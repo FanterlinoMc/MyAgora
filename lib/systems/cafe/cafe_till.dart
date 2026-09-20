@@ -63,6 +63,7 @@ import '../servicescoffee_shop_service.dart' show PosOrderRejected;
 import 'cafe_floor_core.dart';
 import 'cafe_floor_parts.dart';
 import 'cafe_floor_providers.dart';
+import 'cafe_menu_manager.dart';
 import 'cafe_slip.dart';
 import 'cafe_till_core.dart';
 import 'cafe_till_providers.dart';
@@ -124,7 +125,7 @@ class _CafeTillState extends ConsumerState<CafeTill> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const _Rail(),
+                  _Rail(storeId: storeId),
                   SizedBox(
                     width: tabWidth,
                     child: _TabColumn(
@@ -305,11 +306,16 @@ String cafeTillSendErrorMessage(
 ///
 /// §5C names five but does not list them. These five extend the four already
 /// shipped on the phone's tab bar (Floor · Till · Slips · Trade) with the wall
-/// that exists, and every one of them is a surface in the inventory (§1). The
-/// two that are not built are DISABLED WITH THEIR REASON, never routed
-/// nowhere. Design confirms the membership.
+/// that exists, and every one of them is a surface in the inventory (§1).
+/// "Menu" opens the menu manager (spec §5F) as a pushed surface since
+/// 2026-09-20; Trade, the one that is still not built, is DISABLED WITH ITS
+/// REASON, never routed nowhere. Design confirms the membership.
 class _Rail extends ConsumerWidget {
-  const _Rail();
+  const _Rail({required this.storeId});
+
+  /// The café the counter is working in. Passed to the menu manager, which
+  /// falls back to the owner's own store when it is empty.
+  final String storeId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -345,7 +351,10 @@ class _Rail extends ConsumerWidget {
             _RailJob(
               icon: Icons.restaurant_menu_outlined,
               label: l10n.cafeTillNavMenu,
-              reason: l10n.cafeNotBuiltYet,
+              // The menu manager (spec §5F) is a pushed surface, not a fourth
+              // mode of this screen: it is somewhere the counter goes and
+              // comes back from.
+              onTap: () => showCafeMenuManager(context, storeId: storeId),
             ),
             _RailJob(
               icon: Icons.insights_outlined,

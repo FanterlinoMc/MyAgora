@@ -675,3 +675,141 @@ before it verified or reported anything. Everything below was checked by the lea
   prose sits beside it; the punch grid at a raised system text size; the Arabic mirroring of
   the rail and the tab column; and a real signed-in send from a real counter — no send was
   executed against any database.
+
+## 2026-09-20 — Café suite Phase 2: the menu manager (spec §5F)
+
+- **Built:** the café menu manager, `lib/systems/cafe/cafe_menu_manager.dart` (new,
+  1194 × 834, anchor #menu-manager). One list feeding the till and the QR menu, built
+  around marking something off:
+  - **The off-strip**, minimum 50 px (§10), on `palette.fill`, naming every item that is
+    off right now **verbatim**, with "Put them all back" (§8, word for word). When nothing
+    is off it says so instead of drawing an empty band.
+  - **One tap, no editor, no save button** (§5F). The row's On/Off control is drawn
+    150 × 34 and sits inside a 44 px hit area (§9): the pill is centred in a 44 px row and
+    two full-height transparent halves take the taps, so the visual box is unchanged. Each
+    half is its own `Semantics` with `selected`, because the selection is drawn in colour
+    and weight only.
+  - **An off row** takes the fill colour, a `remove_shopping_cart` thumb and
+    "Off since 11:04 · beans ran out". Where no reason has been given the row carries
+    "Say why", which writes `off_reason` and nothing else — the reason is the owner's own
+    words and there is nowhere else on this screen to put them.
+  - **A filter row capped at four groups** (`CafeZoneChip`, reused from the phone floor),
+    with "Rename one to free a slot" (§8, verbatim) shown as a statement when all four
+    `productType` slots are named. No "new group" anywhere, and no rename here: the names
+    live on merchant's store form.
+  - **No fulfilment control** (§5F), no price, no stock stepper, no options: that is
+    #menu-item, which this task deliberately did not build.
+  - Its own data layer in the same file: `CafeMenuItem`, `CafeMenuList`, `CafeMenuReads`
+    (`load`, `setAvailability`, `setOffReason`), `CafeMenuWriteRefused`,
+    `cafeMenuReadsProvider`, `cafeMenuProvider`, `cafeMenuGroupFilterProvider`.
+  - **Reachable from the till rail's "Menu" job** (`cafe/cafe_till.dart` `_Rail`), which was
+    disabled. A pushed `MaterialPageRoute` re-wrapped in `CafeSurface`, not a fourth shell
+    mode: the floor, the till and the wall replace each other, while the menu is somewhere
+    the counter goes and comes back from — and a push gets "back" right in both languages
+    for free. No route was needed, so no shared file was touched.
+  - **Both sides of the migration.** `20260920_cafe_item_options.sql` is not applied, so the
+    read asks for `off_since, off_reason, group_index` and, on 42703/PGRST204, re-reads the
+    base columns: the off row then shows its name and nothing else (no invented "Off since"),
+    groups fall back to `products.category` matched case-folded against the store's four
+    `productType` slots — exactly what the migration's own backfill does — and the strip says
+    reasons are not recorded yet. A write that would send `off_reason` drops it and retries
+    once on the same codes.
+  - **Every write is confirmed.** `UPDATE ... RETURNING` (`.select()` on the update): no rows
+    back means refused (RLS, or a row that is only in a mirror), which raises instead of
+    reporting success — the pos map's own "RLS fails silently two ways" trap. The returned
+    `is_available` is also how the trigger's refusal to put a zero-stock item back is seen.
+  - Writes go to `products`, never to `in_store_products`: the mirror is written by
+    `sync_product_mirror_from_products` (20260321), which already carries `is_available`, and
+    a write aimed at a row that exists only in the copy would match zero rows.
+- **Fixed:** the tap now actually removes the item from the till grid and the QR menu
+  (spec §12.4). `CoffeeShopService._visibleProducts` filtered on `is_active` alone, so
+  `is_available` — the café's one flag, present since the initial schema and mirrored since
+  20260321 — was read by nobody on the café path, and the switch would have been a lie until
+  the migration landed. It now filters `isActive && isAvailable`, read as "not false"
+  (`ProductModel.fromMap` defaults a null to true, so a store whose rows predate the column
+  keeps its whole menu). `is_active` stays the catalogue's listing flag and is not what the
+  switch writes; an inactive item is not listed in the manager at all. Nothing in
+  `createOrder` was touched: the merge, the this-table-and-still-open guard and the wall
+  display's owner-store fallback are exactly as they were.
+- **Planned:** the item panel (#menu-item: price, stock stepper, group, guest description,
+  three option kinds with one default each) — already in the spec and in the CTO's Phase 2,
+  so not a new feature; it is what makes the disabled On segment on a sold-out row
+  reachable. Then Trade (#trade), the last disabled rail job. Both wait for the Phase 0
+  migrations.
+- **Needs from the lead:** eighteen strings. `cafeTillNavMenu`, `posMenuCategoryAll`,
+  `posMenuEmptyTitle`, `posMenuEmptyBody`, `posMenuLoadFailed`, `posWallNoStore`,
+  `posWallNoStoreBody`, `back`, `save`, `cancel` and `retry` were reused as they are.
+
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `cafeMenuOffNow` | `get` | Off right now | خارج القائمة الآن | cafe_menu_manager.dart `_OffStrip` |
+  | `cafeMenuPutThemAllBack` | `get` | Put them all back | أعِدها كلها | `_OffStrip` (spec §8, verbatim) |
+  | `cafeMenuNothingOff` | `get` | Everything is on. | كل الأصناف متاحة. | `_OffStrip` |
+  | `cafeMenuReasonsNotRecorded` | `get` | Reasons are not recorded yet. | لم تُسجَّل الأسباب بعد. | `_OffStrip`, while the café columns are missing |
+  | `cafeMenuOffSince` | `(time)` | Off since {time} | خارج القائمة منذ {time} | `_OffLine` |
+  | `cafeMenuOffSinceReason` | `(time, reason)` | Off since {time} · {reason} | خارج القائمة منذ {time} · {reason} | `_OffLine` (spec §8, the row's wording) |
+  | `cafeMenuSayWhy` | `get` | Say why | اذكر السبب | `_OffLine` |
+  | `cafeMenuReasonTitle` | `get` | Why is it off? | لماذا هو موقوف؟ | the reason dialog |
+  | `cafeMenuReasonHint` | `get` | beans ran out | خلصت حبوب البن | the reason dialog's hint (spec §5F's own example) |
+  | `cafeMenuOn` | `get` | On | متاح | the On/Off control |
+  | `cafeMenuOff` | `get` | Off | موقوف | the On/Off control |
+  | `cafeMenuNeedsStock` | `get` | Sold out. Give it stock to put it back. | نفدت الكمية. أضف رصيدًا لإعادته. | the disabled On segment, and the strip's button when nothing can come back |
+  | `cafeMenuTurnedOff` | `get` | Off the menu. | أصبح خارج القائمة. | after a tap |
+  | `cafeMenuTurnedOn` | `get` | Back on the menu. | عاد إلى القائمة. | after a tap, and after a full "Put them all back" |
+  | `cafeMenuBackPartial` | `(done, total)` | {done} of {total} are back on. | عاد {done} من {total}. | a partial "Put them all back" |
+  | `cafeMenuChangeFailed` | `get` | That item could not be changed. | تعذّر تغيير هذا الصنف. | any refused write |
+  | `cafeMenuNoGroup` | `get` | No group | بلا مجموعة | the filter row, only when some item is in none |
+  | `cafeMenuGroupsFull` | `get` | Rename one to free a slot | غيّر اسم إحداها لتفريغ خانة | the filter row at four named groups (spec §8, verbatim) |
+- **Needs from other teams:** none. `storefront`'s `ProductModel` already exposes
+  `isAvailable` and `stockCount`, so nothing was needed there.
+- **Needs from the CTO:** apply `20260920_cafe_item_options.sql` (Phase 0, file 2 of 4,
+  after `20260920_cafe_rounds.sql`). Until then the screen runs on `is_available` alone: the
+  switch works, but there is no "Off since", no reason, no `group_index`, and stock 0 is not
+  yet the same state as Off. Its one-time repair will take every zero-stock in-store item off
+  the menu the moment it is applied — that is the spec's intent (§12.4) and is reversible by
+  giving the item stock, but it is a visible change to a live café menu, so it is worth
+  expecting.
+- **Files touched:**
+  - `lib/systems/cafe/cafe_menu_manager.dart` (new)
+  - `lib/systems/cafe/cafe_till.dart` (the rail's "Menu" job, its doc comment, one import,
+    `_Rail` gains `storeId`)
+  - `lib/systems/servicescoffee_shop_service.dart` (`_visibleProducts` honours
+    `is_available`, with the reasoning in its doc comment)
+  - `docs/engineering/teams/pos.md`, `docs/engineering/reports/pos.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team pos lib/systems/cafe/cafe_menu_manager.dart lib/systems/cafe/cafe_till.dart lib/systems/servicescoffee_shop_service.dart`
+    - `ok    every file is pos's`
+    - `ok    3 Dart file(s) parse`
+    - `ok    invisible characters: 3/3 files add none`
+    - `ok    strings: 80 uses checked against 1699 AppLocalizations members, 18 missing`
+    - `ok    l10n: app_localizations.dart unchanged from HEAD`
+    - `ok    411  total` (owners)
+    - The 18 FAIL lines are exactly the 18 getters requested above, and nothing else.
+  - **The grouping and off-state logic ran.** `CafeMenuItem`/`CafeMenuList` were copied to a
+    temp directory and `dart run`: `group_index` wins over the category; a category matches a
+    slot trimmed and case-folded; an out-of-range `group_index` falls back to the category; an
+    unmatched category is ungrouped; `offItems` is every item with `is_available` false;
+    `restorableItems` skips a zero-stock row ONCE the café columns are there and, before
+    that, puts every off item back; `namedGroups`, `countIn(slot)`, `countIn(null)` and
+    `CafeMenuList.empty` all answer correctly. 15 checks, all passed.
+  - Four defects found in review and fixed before handing back: (1) the stock gate is now
+    conditional on `cafeColumnsKnown`, because the trigger that makes `is_available = true`
+    a no-op ships with the unapplied migration — without that, an owner on today's database
+    could take a zero-stock item off and then be told "sold out" by a disabled control they
+    could not undo; (2) the empty state now tests the FILTERED list, and a named group with
+    no items gets no chip, so a filter can no longer produce a blank scroll view; (3) the
+    load-failure state shows the title and Retry rather than a body string that describes a
+    failed write; (4) "Say why" appears only while no reason has been given, so it never
+    sits beside the words it would replace.
+  - Read against the migration file, not assumed: `off_since` is stamped by
+    `sync_cafe_item_availability` and is never sent by this client; `off_reason` is trimmed
+    to null when blank; `is_available = true` alone on a zero-stock IN_STORE row is a no-op
+    by design, which is why the On segment is disabled with its reason there.
+- **Not verified:** nothing was rendered. In particular the row at 1194 px with a long
+  Arabic item name beside the fixed 150 px control (the name column is `Expanded` and the
+  price/group row uses `Flexible` precisely because RenderFlex overflow is the defect
+  analyze cannot see, but that is reasoning, not a screenshot); the 44 px hit area over a
+  34 px pill at a raised system text size; the off-strip growing past 50 px with six names
+  in Arabic; and every write — no UPDATE was executed against any database, so the
+  `UPDATE ... RETURNING` refusal path and the trigger's zero-stock refusal are read from the
+  SQL, not observed.

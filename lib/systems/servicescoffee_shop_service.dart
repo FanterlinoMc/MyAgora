@@ -1274,13 +1274,29 @@ class CoffeeShopService {
   String _storeIdFromRow(Map<String, dynamic> row) =>
       row['store_id']?.toString() ?? row['storeId']?.toString() ?? '';
 
+  /// What a guest at the table, and the counter's own grid, may see.
+  ///
+  /// `isAvailable` is the café's one availability flag (café spec §6, §12.4:
+  /// "Off = off the till and the QR, until a human puts it back"), written by
+  /// the menu manager (`cafe/cafe_menu_manager.dart`) and, once
+  /// `20260920_cafe_item_options.sql` is applied, forced false by the server
+  /// on a zero-stock in-store item. It is read as "not false", the same shape
+  /// commerce's cart reconciliation uses, because `is_available` is null on
+  /// rows written before the column had a writer and a null must stay ON.
+  /// `isActive` stays the catalogue's listing flag, which is a different
+  /// thing and is not what this screen's switch writes.
   List<ProductModel> _visibleProducts(List<ProductModel> products) {
     final inStore = products
-        .where((product) => product.isActive && _normalizedType(product.productType) == 'IN_STORE')
+        .where((product) =>
+            product.isActive &&
+            product.isAvailable &&
+            _normalizedType(product.productType) == 'IN_STORE')
         .toList();
     final visible = inStore.isNotEmpty
         ? inStore
-        : products.where((product) => product.isActive).toList();
+        : products
+            .where((product) => product.isActive && product.isAvailable)
+            .toList();
     visible.sort((a, b) => a.name.compareTo(b.name));
     return visible;
   }
