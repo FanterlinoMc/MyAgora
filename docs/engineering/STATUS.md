@@ -86,7 +86,14 @@ against the database.
    `flutter analyze`, and pure-Dart assertions on the logic (17 till, 21 wall, 15 menu,
    64 Trade).
 
-   **Five café migrations are written and none is applied.** In order:
+   **Cafe migrations: 1 and 2 APPLIED 2026-09-21** (lead). cafe_rounds and
+   cafe_item_options are live: the round tables exist with no client write path, 44 items
+   were matched to their group slot, no item needed the stock-0 repair, and is_available is
+   now the single cafe off-flag. **3, 4 and 5 are NOT applied.** File 3
+   (pos_submit_order v2) is 43 KB of money-path SQL and is best pasted into the Supabase
+   SQL editor rather than retyped; files 4 and 5 wait behind it on purpose, because the
+   one-open-tab index in file 4 would make a second round with a stale order id fail at the
+   till until v2 is live. Order: In order:
    `20260920_cafe_rounds.sql` → `20260920_cafe_item_options.sql` →
    `20260920_pos_submit_order_rounds.sql` (rewrites the café order function, so the
    tooling needs your explicit approval) → `20260920_cafe_shop_and_table_settings.sql` →
