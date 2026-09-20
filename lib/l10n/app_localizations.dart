@@ -1410,6 +1410,8 @@ class AppLocalizations {
           'Could not load today\'s figures',
       'cafeTradeStoreOnly':
           'These figures are the café\'s own. Sign in with the store\'s account to see them.',
+      'cafeSlipServerNamed':
+          'Server: {name}',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3325,6 +3327,8 @@ class AppLocalizations {
           'تعذّر تحميل أرقام اليوم',
       'cafeTradeStoreOnly':
           'هذه الأرقام خاصة بالمقهى نفسه. سجّل الدخول بحساب المتجر لعرضها.',
+      'cafeSlipServerNamed':
+          'عضو الخدمة: {name}',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -6079,6 +6083,8 @@ class AppLocalizations {
   String get cafeTradePartial => _translate('cafeTradePartial');
   String get cafeTradeLoadFailed => _translate('cafeTradeLoadFailed');
   String get cafeTradeStoreOnly => _translate('cafeTradeStoreOnly');
+  String cafeSlipServerNamed(String name) =>
+      _translate('cafeSlipServerNamed').replaceAll('{name}', name);
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
