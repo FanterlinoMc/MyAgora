@@ -168,9 +168,14 @@ copy (three lines, two marks each), plus one order reference each in
 `lib/ui/store/web/dashboard_desktop_orders.dart` (~:277) and
 `lib/ui/pages/User/web/account_desktop_orders.dart` (~:896).
 
-**No `psql`, Supabase CLI or Docker.** SQL can be *parsed* (`libpg-query` via
-npm) but never executed. Migrations are applied by the CTO in the Supabase
-dashboard SQL editor.
+**No `psql`, Supabase CLI or Docker.** SQL can be *parsed* with `libpg-query`
+(via npm). **Since 2026-09-20 the Supabase MCP server is connected** (read and
+write, project `asafsxkxrogbzjkmajxq`), so SQL can also be run and migrations
+applied from a session that has those tools: read-only checks freely, and a
+migration only with the CTO's go-ahead for that file. The tools load at session
+start, so a newly added server needs a restart. The permission classifier
+refuses a migration that rewrites the live checkout money functions; that one
+needs explicit CTO approval or the dashboard SQL editor.
 
 **⚠️ Never edit `lib/l10n/app_localizations.dart` or
 `lib/Widgets/design_tokens.dart` with PowerShell `Get-Content` / `WriteAllLines`.**
