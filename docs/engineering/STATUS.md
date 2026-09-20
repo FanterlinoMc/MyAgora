@@ -72,6 +72,49 @@ against the database.
    `export SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=…`, then `node tool/sweep_orphaned_post_media.mjs` (dry run; open a few sample URLs), then `--delete`.
    Then install `sharp` (`mkdir -p build/maintenance/node && cd build/maintenance/node && npm init -y && npm install sharp@0.34.5`), `node tool/resize_existing_photos.mjs` (dry run), `--apply --limit 3` and check those photos in the app, then `--apply`. Deletes cannot be undone; originals of resized photos are kept in `build/maintenance/originals/`.
 2c. **Decisions from Wave B:** (a) the café-cart plan (CTO 2026-09-17: a new design exists for the café profile, product details and cart; the cart work follows it — lead needs its location): a separate `table_cart_items` table (recommended: today café lines share the shopper's delivery cart and can be charged by delivery checkout) vs filtering the shared table; old café cart lines deleted (recommended) or moved; may an owner see a guest's unsent cart (default no); (b) ~~force `pending` on shopper-created orders~~ **approved 2026-09-17**, migration 20; (c) guard the order money columns (`total_price`, `delivery_fee`) against direct edits.
+2d. **The café suite (2026-09-20/21).** Twelve of the spec's thirteen surfaces are built
+   (`docs/design/CAFE_SUITE_SPEC.pdf`, plan in `docs/engineering/CAFE_BUILD_PLAN.md`):
+   floor plan (tablet and owner phone), table detail, till 1b, bar slip, menu manager,
+   item panel, wall display, the three guest QR screens, and Trade. The Arabic pass is
+   the last one. **Nothing has been drawn on a screen yet** — the checks are the gate,
+   `flutter analyze`, and pure-Dart assertions on the logic (17 till, 21 wall, 15 menu,
+   64 Trade).
+
+   **Five café migrations are written and none is applied.** In order:
+   `20260920_cafe_rounds.sql` → `20260920_cafe_item_options.sql` →
+   `20260920_pos_submit_order_rounds.sql` (rewrites the café order function, so the
+   tooling needs your explicit approval) → `20260920_cafe_shop_and_table_settings.sql` →
+   `20260921_cafe_trade_read.sql` (read-only; needs files 1 and 4 first).
+   **Until they are applied the suite runs in fallback:** every tab is one round, no
+   round numbers, no QR marks, no option prices, no zone money, no median, and **no
+   table can turn red** — the late rule has no input, and a hard-coded threshold is
+   forbidden. Nothing shows a wrong figure; it shows no figure and says why.
+
+   **Two visible changes when you apply them:** the item-options file takes every
+   zero-stock café item off the menu at once (the spec's intent, reversible by adding
+   stock); and once options exist, a café that defined "Large +10" starts charging a
+   guest for it.
+
+   **Decisions waiting on you:**
+   - **The order-to-table median's sample floor.** pos refuses to print a median below
+     10 rounds and shows the count instead; backend deliberately encoded no floor,
+     arguing a hidden threshold blanks an owner's figure in the quiet week they most
+     want it. The spec lets any timing sentence in the app rest on this number, so the
+     floor belongs here rather than in a constant in a POS file.
+   - **The wall's buttons.** READY / PREPARING / CLEAR and the long-press sheet are gone
+     (spec §12.7: a ticket leaves only on a tap at the floor or the till, and the display
+     is assumed untouchable). Say if your staff tap that screen and they come back.
+   - **Guest theming.** The spec wants the merchant's storefront theme; no such
+     mechanism exists, so v1 uses the warm café palette, decided in one file.
+   - **Trade vs the analytics dashboard** will quote different revenue for the same day:
+     Trade counts closed café tabs, the dashboard counts everything including open and
+     marketplace orders. Point the dashboard at Trade's rule, or say on it what it counts.
+
+   **Two gaps worth closing before launch:** the router carries the QR token only to the
+   menu route, so a page reload on the cart or order screen loses it; and
+   `orders.updated_at` is the only close time the schema has and is client-writable, so a
+   later edit of a settled tab moves its takings to another day (the fix is a
+   `pos_close_tab` that stamps an immutable close time).
 3. **Supabase Auth → URL Configuration → Redirect URLs.** Add these, including
    the `?**` forms: `https://myagoraz.com/auth/callback`, `https://myagoraz.com/auth/callback?**`,
    `https://myagoraz.web.app/auth/callback`, `https://myagoraz.web.app/auth/callback?**`,
