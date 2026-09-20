@@ -28,6 +28,7 @@
 lib/main.dart                                              shared
 lib/helpers/router.dart                                    shared
 lib/Widgets/design_tokens.dart                             shared
+lib/Widgets/cafe_palette.dart                               shared
 lib/Widgets/navigation_bar.dart                            shared
 lib/Widgets/tab.dart                                       shared
 lib/l10n/                                                  shared
