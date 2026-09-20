@@ -1294,6 +1294,10 @@ class AppLocalizations {
           'No group',
       'cafeMenuGroupsFull':
           'Rename one to free a slot',
+      'posWallOnTheBar':
+          'On the bar',
+      'posWallReadyRunItOut':
+          'Ready — run it out',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3093,6 +3097,10 @@ class AppLocalizations {
           'بلا مجموعة',
       'cafeMenuGroupsFull':
           'غيّر اسم إحداها لتفريغ خانة',
+      'posWallOnTheBar':
+          'على البار',
+      'posWallReadyRunItOut':
+          'جاهز — قدِّمه إلى الطاولة',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5783,6 +5791,8 @@ class AppLocalizations {
   String get cafeMenuChangeFailed => _translate('cafeMenuChangeFailed');
   String get cafeMenuNoGroup => _translate('cafeMenuNoGroup');
   String get cafeMenuGroupsFull => _translate('cafeMenuGroupsFull');
+  String get posWallOnTheBar => _translate('posWallOnTheBar');
+  String get posWallReadyRunItOut => _translate('posWallReadyRunItOut');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
