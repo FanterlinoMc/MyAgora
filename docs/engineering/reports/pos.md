@@ -982,3 +982,151 @@ before it verified or reported anything. Everything below was checked by the lea
     the 5-metre legibility claim, which is arithmetic on font sizes, not a measurement; RTL
     mirroring of the big table number and the ruled note; and the three features above that
     need a migration before they can draw at all. No SQL was run and no database was read.
+
+## 2026-09-20 — Café suite Phase 2: the item panel (#menu-item)
+- **Built:** `lib/systems/cafe/cafe_item_panel.dart` — spec §5F's item panel, a 460-wide
+  side panel on the trailing edge (the table detail's shape, so it mirrors in Arabic and
+  clamps to the screen below 460), opened by tapping a row in the menu manager.
+  - **Price · stock stepper · group · guest description.** Price and stock are staged and
+    written by one Save; the stepper is drawn 32 × 32 inside a 44 px `CafeHitArea` (§9),
+    and the figure beside it is also typeable, because a stepper alone turns "we have 40
+    left" into forty taps. Group is one of the store's four `productType` slots as chips —
+    only a NAMED slot gets one, there is no free text and no fifth, and at four slots the
+    row says "Rename one to free a slot" (§8) exactly as the manager does. The guest
+    description is `products.description`, the line the QR menu prints.
+  - **Options in exactly three kinds** (`CafeOptionKind` size | milk | addon, the same
+    three the `product_options_kind_known` CHECK allows). Each option is a name, a "+n"
+    price on top and a default marker. The one-default-per-kind rule is the server's and
+    the screen matches it rather than duplicating it: `is_default` is only ever sent as
+    `true`, `sort_order` is never sent, the list is sorted by `(sort_order, lower(name),
+    id)` — the promote-on-delete trigger's own ORDER BY — so "deleting the default
+    promotes the next" is visibly the row a reader expected; the current default is drawn
+    selected and does not answer a tap (the only default cannot be un-set); and every
+    option write is followed by a re-read instead of a guess.
+  - **Stock 0 is the sold-out state, and there is no second switch.** The panel has no
+    On/Off control — that control is the manager row's. It owns the other half of the same
+    state: saving a stock of 0 on an item that is on sends `is_available: false` in the
+    SAME write, and saving a stock above 0 on an item that is off and currently at 0 sends
+    `is_available: true` in the same write, because `products_sync_cafe_availability`
+    forces a zero-stock IN_STORE row straight back off and availability alone would be a
+    no-op. A stock change that does not cross zero never touches availability, so an item
+    taken off because the beans ran out stays off while its price is edited. Both stock
+    columns (`stock_count` and `quantity`) are written from the one field, because the
+    stock rule is `GREATEST` of the two.
+  - **No fulfilment control** (§5F, §12.5). Nothing here writes `product_type`.
+  - **Both sides of the unapplied migration.** `product_options` missing (PGRST205 /
+    42P01) → the options editor is replaced by one short line saying options are not
+    switched on yet, and no option, default or reason is invented. `products.group_index`
+    missing (PGRST204 / 42703) → the group is read from `products.category` case-folded
+    against the four slots (`CafeMenuList.groupOf`, the migration's own backfill rule) and
+    a group change writes `category` alone; with the column present the write carries
+    both, which is what backend's note to merchant asks for. Whether the column exists is
+    answered by the row itself: the product is read with a bare `select()`.
+  - **Every write is confirmed by reading the row back.** `UPDATE ... RETURNING` /
+    `.select()` on the update, the insert and the delete: no row back is a refusal and
+    raises, never a silent success on zero rows. The read-back compares only the fields
+    that were sent (price to 2 dp, because the column is `double precision`), so a
+    legitimately unchanged `is_available` on a patch that never mentioned it is not read
+    as a refusal. `products` is written, never a mirror.
+  - **No computed money.** The item price and each "+n" are definitions and are editable;
+    there is deliberately no "item + defaults = X" figure, because no café surface shows a
+    price the server will charge.
+  - In `cafe/cafe_menu_manager.dart`: `CafeMenuItem.fromRow` became public (one parser for
+    `products`, shared with the panel; its parsing helpers moved beside it as top-level
+    `_row*` functions), and `_ItemRow` gained `onOpen` — the thumb and the text column are
+    now one `InkWell` that opens the panel, with the On/Off control keeping the whole of
+    its own hit area. The two files import each other, which Dart allows and which is the
+    price of one parser and one refusal vocabulary.
+- **Fixed:** nothing was broken. The gap this closes is the menu manager's own note that
+  price, stock, group, description and options "are the item panel, which is not built" —
+  and the reason its On segment is disabled on a zero-stock row: the stepper that fixes it
+  now exists.
+- **Planned:** (a) once `20260920_cafe_item_options.sql` is applied, feed the guest sheet
+  from `product_options` — `ItemDetailsBottomSheet` (`optimize_widgets.dart`) still offers
+  a hard-coded, free size/milk list and `_toMenuItem` never sets `MenuItem.customizations`,
+  so an option defined here is not yet offered to a guest; **proposed — needs CTO
+  approval**, because it changes what a guest is charged once file 3 prices options. (b)
+  the same list on the till's punch grid. (c) §5F is now complete, so the next café surface
+  is #trade, which is blocked on backend's proposed read function.
+- **Needs from the lead:** 23 new strings, all `get`. They are used as if they exist; the
+  gate's missing list and this table are the same set.
+
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `cafeItemPanelEyebrow` | get | Item | الصنف | `cafe_item_panel.dart` `_Header` |
+  | `cafeItemGroup` | get | Group | المجموعة | `_GroupRow` |
+  | `cafeItemGroupsOnStoreForm` | get | The four group names are set on the store form. | أسماء المجموعات الأربع تُضبط في نموذج المتجر. | `_GroupRow` |
+  | `cafeItemGuestDescription` | get | What the guest sees | ما يراه الضيف | `_DescriptionField` |
+  | `cafeItemStockIsTheSwitch` | get | Stock 0 is sold out: it leaves the till and the QR menu, exactly as Off does. | رصيد صفر يعني نفاد الصنف: يختفي من الكاشير ومن قائمة الكود تمامًا مثل «موقوف». | `_StockRow` |
+  | `cafeItemBackOnWithStock` | get | Saving a stock above 0 puts it back on the menu. | حفظ رصيد أكبر من صفر يعيده إلى القائمة. | `_StockRow` |
+  | `cafeItemStockUp` | get | One more | واحد أكثر | `_StockRow`, the stepper's semantics |
+  | `cafeItemStockDown` | get | One less | واحد أقل | `_StockRow`, the stepper's semantics |
+  | `cafeItemOptionsTitle` | get | Options | الخيارات | `_OptionsSection` |
+  | `cafeItemOptionsNotOn` | get | Options are not switched on yet. | الخيارات غير مفعّلة بعد. | `_OptionsSection`, when `product_options` is missing |
+  | `cafeItemKindSize` | get | Size | الحجم | `cafeOptionKindWord` |
+  | `cafeItemKindMilk` | get | Milk | الحليب | `cafeOptionKindWord` |
+  | `cafeItemKindAddon` | get | Extras | الإضافات | `cafeOptionKindWord` |
+  | `cafeItemDefault` | get | Default | الافتراضي | `_OptionRow` |
+  | `cafeItemMakeDefault` | get | Make it the default | اجعله الافتراضي | `_OptionRow` |
+  | `cafeItemOnlyDefault` | get | The one default cannot be un-set. Choose another to move it. | لا يمكن إلغاء الافتراضي الوحيد. اختر خيارًا آخر لنقله إليه. | `_OptionRow`, the default marker's tooltip |
+  | `cafeItemAddOption` | get | Add an option | أضف خيارًا | `_KindBlock` |
+  | `cafeItemOptionNeedsName` | get | Give the option a name first. | اكتب اسم الخيار أولاً. | `_KindBlock`, why Add is disabled |
+  | `cafeItemOptionNameHint` | get | e.g. Large | مثال: كبير | `_KindBlock` |
+  | `cafeItemPriceOnTop` | get | Price on top | سعر إضافي | `_KindBlock` |
+  | `cafeItemOptionExists` | get | This item already has an option with that name. | يوجد بالفعل خيار بهذا الاسم لهذا الصنف. | `_writeFailure`, on 23505 |
+  | `cafeItemNoChanges` | get | Nothing has changed yet. | لا يوجد تغيير بعد. | `_saveProblem`, why Save is disabled |
+  | `cafeItemSaved` | get | Saved. | تم الحفظ. | after a field save and after an option is added |
+
+  Reused rather than asked for: `price`, `save`, `cancel`, `delete`, `close`, `retry`,
+  `edit`, `enterDescription`, `productStockLabel`, `productStockSoldOut`,
+  `productPriceRequired`, `productStockRequired`, `posMenuLoadFailed`, `cafeMenuOn`,
+  `cafeMenuOff`, `cafeMenuOffSince`, `cafeMenuOffSinceReason`, `cafeMenuNeedsStock`,
+  `cafeMenuChangeFailed`, `cafeMenuGroupsFull`.
+- **Needs from other teams:**
+  - **merchant → the store form:** `stores."productType0..3"` are the only source of a
+    group name, and the panel says so where a slot is unnamed. If the form ever lets a name
+    be cleared while items sit in that slot, those items fall back to "no group" on the
+    manager's filter row and lose their QR-menu section.
+  - **storefront → the QR menu:** when options are switched on, an item's options are rows
+    in `product_options` (SELECT is open), one default per kind. Nothing there needs to
+    change today.
+- **Needs from the CTO:** `supabase/migrations/20260920_cafe_item_options.sql` (backend's
+  file 2, and it must precede file 3). Until it is applied the options editor cannot draw
+  at all — it is replaced by one line — `group_index` is not written, and stock 0 and Off
+  are kept in step by this client rather than by the trigger.
+- **Files touched:**
+  `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_item_panel.dart` (new),
+  `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_menu_manager.dart`,
+  `D:\Fanterlin's Projects\MyAgora\docs\engineering\teams\pos.md`,
+  `D:\Fanterlin's Projects\MyAgora\docs\engineering\reports\pos.md`
+- **Verified:**
+  - Gate: `bash tool/team_verify.sh --team pos lib/systems/cafe/cafe_item_panel.dart lib/systems/cafe/cafe_menu_manager.dart` →
+    `== 2 file(s) for pos` / `ok every file is pos's` / `ok 2 Dart file(s) parse` /
+    `ok invisible characters: 2/2 files add none` /
+    `ok strings: 86 uses checked against 1719 AppLocalizations members, 23 missing` /
+    `ok l10n: app_localizations.dart unchanged from HEAD` / `ok 413 total` / `FAIL`.
+    The 23 FAIL lines are exactly the 23 getters in the table above, and nothing else.
+  - The option rules were read off the migration, not assumed:
+    `enforce_product_option_default` (the first of a kind becomes the default, the only
+    default cannot be un-set, a new default clears its siblings) and
+    `promote_product_option_default` (ORDER BY `sort_order, lower(btrim(name)), id` LIMIT
+    1), plus `product_options_kind_known`, `product_options_name_shape` (non-blank, ≤ 60),
+    `product_options_price_range` (0..100000) and `idx_product_options_name` (23505 on a
+    duplicate name per item and kind). The client checks the three CHECK ranges before it
+    writes, so they should never fire.
+  - `product_options.store_id` is NOT NULL and its RLS WITH CHECK also requires the product
+    to belong to that store, so every insert carries `CafeMenuList.storeId`.
+  - The category effect was traced, not assumed: `_menuCategoryNameForProduct`
+    (`servicescoffee_shop_service.dart`) returns `products.category` for an in-store item,
+    so the QR menu's chip is the group name this panel writes. Stated as a deliberate
+    cross-surface effect in the map.
+- **Not verified:** nothing was run against a database and no café migration is applied, so
+  every claim about `product_options`, `group_index`, `off_since`/`off_reason` and the
+  availability trigger rests on `supabase/migrations/20260920_cafe_item_options.sql` and
+  backend's 2026-09-20 report, not on the live schema. Not checked: that an owner's RLS
+  really admits the `products` UPDATE and the three `product_options` writes (needs a
+  signed-in owner test); that the read-back comparison never trips on a `double precision`
+  price the database stores differently; and anything visual — the 460 panel at a raised
+  system text size, Arabic's taller line box against the three text fields, the keyboard
+  inset on a phone, and RTL mirroring of the stepper row and the "+n" prefix. `flutter
+  analyze` was not run, as a team does not run it.

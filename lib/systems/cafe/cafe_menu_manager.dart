@@ -6,7 +6,8 @@
 // editor, no save button" — so there is no form here, nothing is staged, and
 // every tap is a write that either lands or says why it did not. The item
 // panel (#menu-item: price, stock stepper, group, description, options) is a
-// SEPARATE surface and is deliberately not built here.
+// SEPARATE surface — `cafe_item_panel.dart`, opened by tapping a row here —
+// so that this screen keeps exactly one control and that control is the flag.
 //
 // THE OFF-STRIP IS THE ARGUMENT. §5F: "the off-strip at the top is the
 // screen's whole argument: what is off right now, in the owner's own words".
@@ -69,6 +70,10 @@ import '../../ui/checkout/widgets/money_text.dart';
 import '../providerstable_providers.dart' show posActiveStoreIdProvider;
 import 'cafe_floor_parts.dart';
 import 'cafe_floor_providers.dart';
+// The item panel imports this file back for `CafeMenuItem` / `CafeMenuList`:
+// one parser for `products`, one vocabulary for a refused write. Two Dart
+// libraries may import each other; neither reads the other at load time.
+import 'cafe_item_panel.dart';
 import 'cafe_reads.dart';
 
 /// The On/Off control, as the design draws it: 150 wide, 34 tall (§5F). The
@@ -101,6 +106,28 @@ class CafeMenuItem {
     this.offSince,
     this.offReason,
   });
+
+  /// One row of `products`, parsed.
+  ///
+  /// Public because the item panel re-reads the same row and must read it the
+  /// same way — two parsers for one table is how a stock rule drifts.
+  factory CafeMenuItem.fromRow(Map<String, dynamic> row) {
+    final stockCount = _rowInt(row['stock_count']);
+    final quantity = _rowInt(row['quantity']);
+    return CafeMenuItem(
+      id: row['id']?.toString() ?? '',
+      name: row['name']?.toString().trim() ?? '',
+      price: _rowDouble(row['price']),
+      stock: stockCount > quantity ? stockCount : quantity,
+      isActive: row['is_active'] != false,
+      isAvailable: row['is_available'] != false,
+      category: row['category']?.toString() ?? '',
+      photoUrl: _rowText(row['photo_url']),
+      groupIndex: _rowGroupIndex(row['group_index']),
+      offSince: _rowDate(row['off_since']),
+      offReason: _rowText(row['off_reason']),
+    );
+  }
 
   final String id;
   final String name;
@@ -393,7 +420,7 @@ class CafeMenuReads {
       if (row == null) return const <String?>[null, null, null, null];
       return <String?>[
         for (var slot = 0; slot < cafeMenuGroupSlots; slot++)
-          _text(row['productType$slot']),
+          _rowText(row['productType$slot']),
       ];
     } catch (error) {
       debugPrint('cafe: group names read failed: $error');
@@ -420,50 +447,36 @@ class CafeMenuReads {
     return type == 'IN_STORE';
   }
 
-  CafeMenuItem _itemFrom(Map<String, dynamic> row) {
-    final stockCount = _int(row['stock_count']);
-    final quantity = _int(row['quantity']);
-    return CafeMenuItem(
-      id: row['id']?.toString() ?? '',
-      name: row['name']?.toString().trim() ?? '',
-      price: _double(row['price']),
-      stock: stockCount > quantity ? stockCount : quantity,
-      isActive: row['is_active'] != false,
-      isAvailable: row['is_available'] != false,
-      category: row['category']?.toString() ?? '',
-      photoUrl: _text(row['photo_url']),
-      groupIndex: _groupIndex(row['group_index']),
-      offSince: _dateOrNull(row['off_since']),
-      offReason: _text(row['off_reason']),
-    );
-  }
+  CafeMenuItem _itemFrom(Map<String, dynamic> row) => CafeMenuItem.fromRow(row);
+}
 
-  int? _groupIndex(dynamic value) {
-    if (value is! num) return null;
-    final index = value.toInt();
-    return index >= 0 && index < cafeMenuGroupSlots ? index : null;
-  }
+// ── Row parsing, shared with the item panel ─────────────────────────────────
 
-  String? _text(dynamic value) {
-    final text = value?.toString().trim() ?? '';
-    return text.isEmpty ? null : text;
-  }
+int? _rowGroupIndex(dynamic value) {
+  if (value is! num) return null;
+  final index = value.toInt();
+  return index >= 0 && index < cafeMenuGroupSlots ? index : null;
+}
 
-  int _int(dynamic value) {
-    if (value is num) return value.toInt();
-    return int.tryParse(value?.toString() ?? '') ?? 0;
-  }
+String? _rowText(dynamic value) {
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
+}
 
-  double _double(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse(value?.toString() ?? '') ?? 0;
-  }
+int _rowInt(dynamic value) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? 0;
+}
 
-  DateTime? _dateOrNull(dynamic value) {
-    if (value == null) return null;
-    if (value is DateTime) return value.toLocal();
-    return DateTime.tryParse(value.toString())?.toLocal();
-  }
+double _rowDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+DateTime? _rowDate(dynamic value) {
+  if (value == null) return null;
+  if (value is DateTime) return value.toLocal();
+  return DateTime.tryParse(value.toString())?.toLocal();
 }
 
 // ── Providers ───────────────────────────────────────────────────────────────
@@ -886,6 +899,14 @@ class _MenuBody extends ConsumerWidget {
                       busy: busy.contains(item.id) || restoring,
                       onToggle: (on) => onToggle(item, on),
                       onSayWhy: () => onSayWhy(item),
+                      // Price, stock, group, description and options are the
+                      // item panel's (§5F, #menu-item); this screen stays the
+                      // one place the On/Off flag is tapped.
+                      onOpen: () => showCafeItemPanel(
+                        context,
+                        list: list,
+                        item: item,
+                      ),
                     );
                   },
                 ),
@@ -1102,6 +1123,7 @@ class _ItemRow extends ConsumerWidget {
     required this.busy,
     required this.onToggle,
     required this.onSayWhy,
+    required this.onOpen,
   });
 
   final CafeMenuList list;
@@ -1109,6 +1131,10 @@ class _ItemRow extends ConsumerWidget {
   final bool busy;
   final void Function(bool on) onToggle;
   final VoidCallback onSayWhy;
+
+  /// Opens the item panel. The row itself is the affordance, so the control
+  /// on the trailing edge keeps the whole of its own hit area.
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1130,10 +1156,21 @@ class _ItemRow extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          _Thumb(item: item),
-          const SizedBox(width: AgoraTokens.s14),
           Expanded(
-            child: Column(
+            child: Semantics(
+              button: true,
+              label: item.name,
+              hint: l10n.edit,
+              child: InkWell(
+                onTap: onOpen,
+                borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    _Thumb(item: item),
+                    const SizedBox(width: AgoraTokens.s14),
+                    Expanded(
+                      child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -1171,6 +1208,11 @@ class _ItemRow extends ConsumerWidget {
                 ),
                 if (off) _OffLine(item: item, list: list, onSayWhy: onSayWhy),
               ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const SizedBox(width: AgoraTokens.s14),
