@@ -1101,6 +1101,125 @@ class AppLocalizations {
           'Finish later',
       'storeSetupFinishLaterNote':
           'Nothing you\'ve typed here is saved.',
+      'cafeFloorTitle':
+          'Floor',
+      'cafeOpenTabs':
+          'Open tabs',
+      'cafeCoversIn':
+          'Covers in',
+      'cafeOnTheFloor':
+          'On the floor',
+      'cafeFindTab':
+          'Find a tab',
+      'cafeNewTab':
+          'New tab',
+      'cafeNewTabWhichTable':
+          'Which table?',
+      'cafeNoFreeTables':
+          'Every table has a tab open.',
+      'cafeNoMatches':
+          'Nothing matches “{query}”.',
+      'cafeSeatGuests':
+          'Seat guests',
+      'cafeOpenTheTab':
+          'Open the tab',
+      'cafeMarkServed':
+          'Mark served',
+      'cafeMarkedServed':
+          'Marked served.',
+      'cafeMarkServedFailed':
+          'That could not be marked served.',
+      'cafeServed':
+          'Served',
+      'cafeStateLate':
+          'Waiting too long',
+      'cafeMinutesShort':
+          '{count} min',
+      'cafeOrderedAt':
+          'Ordered {time}',
+      'cafeOpenedAt':
+          'Opened {time}',
+      'cafeRoundSentAt':
+          'Sent {time}',
+      'cafeRoundNumber':
+          'Round {number}',
+      'cafeAnotherRound':
+          'Another round',
+      'cafeEarlierToday':
+          'Earlier today',
+      'cafeTotalDue':
+          'Total due',
+      'cafeCloseCash':
+          'Close · cash',
+      'cafeCloseCashBody':
+          'Settle the tab in cash at the counter, then close it. The table goes back to available.',
+      'cafeMoveTab':
+          'Move tab',
+      'cafeSplitTab':
+          'Split',
+      'cafeSlip':
+          'Slip',
+      'cafeNotBuiltYet':
+          'Not built yet.',
+      'cafeAddServer':
+          'Add a server',
+      'cafeOrderedByQr':
+          'Ordered by QR',
+      'cafeNoTabOpen':
+          'No tab open',
+      'cafeNoTabOpenBody':
+          'Seat guests to open a tab on this table.',
+      'cafeNoTabsClosedToday':
+          'No tabs closed here today.',
+      'cafeZoneSeated':
+          '{seated} of {total} seated',
+      'cafeZoneUnzoned':
+          'Tables',
+      'cafeOutOfOrderNoReason':
+          'Out of order',
+      'cafeExtraTabsNote':
+          '{count} more tabs are open on tables that already have one. Close them at the counter.',
+      'cafeRoundsNotOnBody':
+          'Rounds are not switched on for this café yet, so a tab is shown as one round.',
+      'cafeTableCode':
+          'The table’s code',
+      'cafeQrLive':
+          'Live',
+      'cafeQrOff':
+          'Switched off',
+      'cafeQrNone':
+          'This table has no code yet.',
+      'cafeQrPrint':
+          'Print',
+      'cafeQrSwitchOff':
+          'Switch off',
+      'cafeQrSwitchOn':
+          'Switch on',
+      'cafeQrSwitchedOff':
+          'The code is switched off. Guests at this table cannot order from it.',
+      'cafeQrSwitchedOn':
+          'The code is live again.',
+      'cafeQrReplace':
+          'Replace',
+      'cafeQrReplaceTitle':
+          'Replace this table’s code?',
+      'cafeQrReplaceBody':
+          'Every printed card for this table stops working. Print the new one before you put it out.',
+      'cafeQrReplaced':
+          'The code was replaced. Print the new card.',
+      'cafeQrFailed':
+          'The code could not be changed.',
+      'cafeTabTill':
+          'Till',
+      'cafeTabSlips':
+          'Slips',
+      'cafeTabTrade':
+          'Trade',
+      'cafeWaitingMinutesOne': 'Waiting 1 minute',
+      'cafeWaitingMinutesTwo': 'Waiting {count} minutes',
+      'cafeWaitingMinutesFew': 'Waiting {count} minutes',
+      'cafeWaitingMinutesMany': 'Waiting {count} minutes',
+      'cafeWaitingMinutesOther': 'Waiting {count} minutes',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2707,6 +2826,125 @@ class AppLocalizations {
           'أكمل لاحقًا',
       'storeSetupFinishLaterNote':
           'لا يُحفظ ما كتبته هنا.',
+      'cafeFloorTitle':
+          'الصالة',
+      'cafeOpenTabs':
+          'حسابات مفتوحة',
+      'cafeCoversIn':
+          'ضيوف بالداخل',
+      'cafeOnTheFloor':
+          'على الصالة',
+      'cafeFindTab':
+          'ابحث عن حساب',
+      'cafeNewTab':
+          'حساب جديد',
+      'cafeNewTabWhichTable':
+          'أي طاولة؟',
+      'cafeNoFreeTables':
+          'كل الطاولات عليها حسابات مفتوحة.',
+      'cafeNoMatches':
+          'لا شيء يطابق “{query}”.',
+      'cafeSeatGuests':
+          'إجلاس ضيوف',
+      'cafeOpenTheTab':
+          'افتح الحساب',
+      'cafeMarkServed':
+          'تم التقديم',
+      'cafeMarkedServed':
+          'تم تسجيل التقديم.',
+      'cafeMarkServedFailed':
+          'تعذّر تسجيل التقديم.',
+      'cafeServed':
+          'تم التقديم',
+      'cafeStateLate':
+          'الانتظار طال',
+      'cafeMinutesShort':
+          '{count} دقيقة',
+      'cafeOrderedAt':
+          'طُلب {time}',
+      'cafeOpenedAt':
+          'فُتح {time}',
+      'cafeRoundSentAt':
+          'أُرسل {time}',
+      'cafeRoundNumber':
+          'الجولة {number}',
+      'cafeAnotherRound':
+          'جولة أخرى',
+      'cafeEarlierToday':
+          'سابقًا اليوم',
+      'cafeTotalDue':
+          'الإجمالي المستحق',
+      'cafeCloseCash':
+          'إغلاق · نقدًا',
+      'cafeCloseCashBody':
+          'استلم قيمة الحساب نقدًا عند الكاشير ثم أغلقه. تعود الطاولة متاحة.',
+      'cafeMoveTab':
+          'نقل الحساب',
+      'cafeSplitTab':
+          'تقسيم',
+      'cafeSlip':
+          'إيصال البار',
+      'cafeNotBuiltYet':
+          'لم يُبنَ بعد.',
+      'cafeAddServer':
+          'أضف عضو الخدمة',
+      'cafeOrderedByQr':
+          'طُلب عبر رمز QR',
+      'cafeNoTabOpen':
+          'لا يوجد حساب مفتوح',
+      'cafeNoTabOpenBody':
+          'أجلِس ضيوفًا لفتح حساب على هذه الطاولة.',
+      'cafeNoTabsClosedToday':
+          'لم يُغلق أي حساب هنا اليوم.',
+      'cafeZoneSeated':
+          '{seated} من {total} مشغولة',
+      'cafeZoneUnzoned':
+          'الطاولات',
+      'cafeOutOfOrderNoReason':
+          'خارج الخدمة',
+      'cafeExtraTabsNote':
+          'يوجد {count} حسابات إضافية مفتوحة على طاولات لديها حساب بالفعل. أغلقها عند الكاشير.',
+      'cafeRoundsNotOnBody':
+          'الجولات غير مفعّلة لهذا المقهى بعد، لذا يظهر الحساب كجولة واحدة.',
+      'cafeTableCode':
+          'رمز الطاولة',
+      'cafeQrLive':
+          'يعمل',
+      'cafeQrOff':
+          'موقوف',
+      'cafeQrNone':
+          'لا يوجد رمز لهذه الطاولة بعد.',
+      'cafeQrPrint':
+          'طباعة',
+      'cafeQrSwitchOff':
+          'إيقاف',
+      'cafeQrSwitchOn':
+          'تشغيل',
+      'cafeQrSwitchedOff':
+          'تم إيقاف الرمز. لا يمكن لضيوف هذه الطاولة الطلب به.',
+      'cafeQrSwitchedOn':
+          'عاد الرمز يعمل.',
+      'cafeQrReplace':
+          'استبدال',
+      'cafeQrReplaceTitle':
+          'استبدال رمز هذه الطاولة؟',
+      'cafeQrReplaceBody':
+          'سيتوقف كل رمز مطبوع لهذه الطاولة عن العمل. اطبع الرمز الجديد قبل وضعه.',
+      'cafeQrReplaced':
+          'تم استبدال الرمز. اطبع البطاقة الجديدة.',
+      'cafeQrFailed':
+          'تعذّر تغيير الرمز.',
+      'cafeTabTill':
+          'الكاشير',
+      'cafeTabSlips':
+          'الإيصالات',
+      'cafeTabTrade':
+          'الحركة',
+      'cafeWaitingMinutesOne': 'في الانتظار منذ دقيقة',
+      'cafeWaitingMinutesTwo': 'في الانتظار منذ دقيقتين',
+      'cafeWaitingMinutesFew': 'في الانتظار منذ {count} دقائق',
+      'cafeWaitingMinutesMany': 'في الانتظار منذ {count} دقيقة',
+      'cafeWaitingMinutesOther': 'في الانتظار منذ {count} دقيقة',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5285,6 +5523,76 @@ class AppLocalizations {
   String get youResumeStoreCaption => _translate('youResumeStoreCaption');
   String get storeSetupFinishLater => _translate('storeSetupFinishLater');
   String get storeSetupFinishLaterNote => _translate('storeSetupFinishLaterNote');
+  String get cafeFloorTitle => _translate('cafeFloorTitle');
+  String get cafeOpenTabs => _translate('cafeOpenTabs');
+  String get cafeCoversIn => _translate('cafeCoversIn');
+  String get cafeOnTheFloor => _translate('cafeOnTheFloor');
+  String get cafeFindTab => _translate('cafeFindTab');
+  String get cafeNewTab => _translate('cafeNewTab');
+  String get cafeNewTabWhichTable => _translate('cafeNewTabWhichTable');
+  String get cafeNoFreeTables => _translate('cafeNoFreeTables');
+  String cafeNoMatches(String query) =>
+      _translate('cafeNoMatches').replaceAll('{query}', query);
+  String get cafeSeatGuests => _translate('cafeSeatGuests');
+  String get cafeOpenTheTab => _translate('cafeOpenTheTab');
+  String get cafeMarkServed => _translate('cafeMarkServed');
+  String get cafeMarkedServed => _translate('cafeMarkedServed');
+  String get cafeMarkServedFailed => _translate('cafeMarkServedFailed');
+  String get cafeServed => _translate('cafeServed');
+  String get cafeStateLate => _translate('cafeStateLate');
+  String cafeMinutesShort(String count) =>
+      _translate('cafeMinutesShort').replaceAll('{count}', count);
+  String cafeOrderedAt(String time) =>
+      _translate('cafeOrderedAt').replaceAll('{time}', time);
+  String cafeOpenedAt(String time) =>
+      _translate('cafeOpenedAt').replaceAll('{time}', time);
+  String cafeRoundSentAt(String time) =>
+      _translate('cafeRoundSentAt').replaceAll('{time}', time);
+  String cafeRoundNumber(String number) =>
+      _translate('cafeRoundNumber').replaceAll('{number}', number);
+  String get cafeAnotherRound => _translate('cafeAnotherRound');
+  String get cafeEarlierToday => _translate('cafeEarlierToday');
+  String get cafeTotalDue => _translate('cafeTotalDue');
+  String get cafeCloseCash => _translate('cafeCloseCash');
+  String get cafeCloseCashBody => _translate('cafeCloseCashBody');
+  String get cafeMoveTab => _translate('cafeMoveTab');
+  String get cafeSplitTab => _translate('cafeSplitTab');
+  String get cafeSlip => _translate('cafeSlip');
+  String get cafeNotBuiltYet => _translate('cafeNotBuiltYet');
+  String get cafeAddServer => _translate('cafeAddServer');
+  String get cafeOrderedByQr => _translate('cafeOrderedByQr');
+  String get cafeNoTabOpen => _translate('cafeNoTabOpen');
+  String get cafeNoTabOpenBody => _translate('cafeNoTabOpenBody');
+  String get cafeNoTabsClosedToday => _translate('cafeNoTabsClosedToday');
+  String cafeZoneSeated(String seated, String total) =>
+      _translate('cafeZoneSeated').replaceAll('{seated}', seated).replaceAll('{total}', total);
+  String get cafeZoneUnzoned => _translate('cafeZoneUnzoned');
+  String get cafeOutOfOrderNoReason => _translate('cafeOutOfOrderNoReason');
+  String cafeExtraTabsNote(String count) =>
+      _translate('cafeExtraTabsNote').replaceAll('{count}', count);
+  String get cafeRoundsNotOnBody => _translate('cafeRoundsNotOnBody');
+  String get cafeTableCode => _translate('cafeTableCode');
+  String get cafeQrLive => _translate('cafeQrLive');
+  String get cafeQrOff => _translate('cafeQrOff');
+  String get cafeQrNone => _translate('cafeQrNone');
+  String get cafeQrPrint => _translate('cafeQrPrint');
+  String get cafeQrSwitchOff => _translate('cafeQrSwitchOff');
+  String get cafeQrSwitchOn => _translate('cafeQrSwitchOn');
+  String get cafeQrSwitchedOff => _translate('cafeQrSwitchedOff');
+  String get cafeQrSwitchedOn => _translate('cafeQrSwitchedOn');
+  String get cafeQrReplace => _translate('cafeQrReplace');
+  String get cafeQrReplaceTitle => _translate('cafeQrReplaceTitle');
+  String get cafeQrReplaceBody => _translate('cafeQrReplaceBody');
+  String get cafeQrReplaced => _translate('cafeQrReplaced');
+  String get cafeQrFailed => _translate('cafeQrFailed');
+  String get cafeTabTill => _translate('cafeTabTill');
+  String get cafeTabSlips => _translate('cafeTabSlips');
+  String get cafeTabTrade => _translate('cafeTabTrade');
+  /// Late is always a count of minutes that passed, never an estimate
+  /// (cafe spec section 8).
+  String cafeWaitingMinutes(int count, String formattedCount) =>
+      _countPhrase('cafeWaitingMinutes', count, formattedCount);
+
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
