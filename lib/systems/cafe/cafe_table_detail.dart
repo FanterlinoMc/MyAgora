@@ -51,6 +51,7 @@ import '../table_models.dart';
 import 'cafe_floor_core.dart';
 import 'cafe_floor_parts.dart';
 import 'cafe_floor_providers.dart';
+import 'cafe_slip.dart';
 
 /// Open the table detail as a side panel on the trailing edge.
 ///
@@ -884,24 +885,37 @@ class _RoundBlock extends ConsumerWidget {
                         .copyWith(color: palette.inkMuted),
                   ),
                 ],
-                if (round.isOnTheBar) ...<Widget>[
-                  const SizedBox(height: AgoraTokens.s10),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: CafeButton(
-                      label: l10n.cafeMarkServed,
-                      compact: true,
-                      onPressed: cafeMarkServedRound(
-                        context,
-                        ref,
-                        table,
-                        round,
-                        roundsAvailable: roundsAvailable,
+                const SizedBox(height: AgoraTokens.s10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    if (round.isOnTheBar)
+                      CafeButton(
+                        label: l10n.cafeMarkServed,
+                        compact: true,
+                        onPressed: cafeMarkServedRound(
+                          context,
+                          ref,
+                          table,
+                          round,
+                          roundsAvailable: roundsAvailable,
+                        ),
+                        disabledReason: l10n.cafeRoundsNotOnBody,
                       ),
-                      disabledReason: l10n.cafeRoundsNotOnBody,
+                    // Reprint THIS round, at the prices it was sent with.
+                    CafeButton(
+                      label: l10n.cafeSlip,
+                      compact: true,
+                      onPressed: () => showCafeSlip(
+                        context,
+                        storeId: table.storeId,
+                        tableId: table.id,
+                        roundId: round.id,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ],
             ),
           ),
@@ -1113,7 +1127,17 @@ class _Actions extends ConsumerWidget {
                 label: l10n.cafeSlip,
                 compact: true,
                 expand: true,
-                disabledReason: l10n.cafeNotBuiltYet,
+                // The bar slip (spec §5E). It re-reads the tab and prints the
+                // RECORDED round, so a reprint cannot pick up a menu price
+                // that changed since the round was sent.
+                onPressed: tab == null
+                    ? null
+                    : () => showCafeSlip(
+                          context,
+                          storeId: table.storeId,
+                          tableId: table.id,
+                        ),
+                disabledReason: l10n.cafeNoTabOpen,
               ),
             ),
           ],

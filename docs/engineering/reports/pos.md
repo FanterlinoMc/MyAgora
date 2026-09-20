@@ -514,3 +514,164 @@ before it verified or reported anything. Everything below was checked by the lea
   text size, the Arabic mirroring of the 5 px stripe and the badge dot, and the actions
   with no server path yet (Move tab, Split, Slip are disabled with a reason, as briefed).
 - **Next:** the till (1b) and the bar slip finish Phase 1.
+
+## 2026-09-20 — Café suite Phase 1b: the till (#till-b) and the bar slip (#slip)
+
+- **Built:** four new files under `lib/systems/cafe/`, plus two anchored edits to Phase 1a's
+  own files. Phase 1 is now complete: floor · table detail · till · slip.
+  - `cafe_till_core.dart` — pure Dart, no Flutter, so it can be `dart run` here: `CafePunch`,
+    `cafePunchKey` (product + sorted `k=v` customisations — the same line key
+    `_orderMergeKey` and `pos_submit_order` use, minus the unit price, because one product on
+    one round carries one menu price), `cafeMergePunch`, `cafeSetPunchQuantity`,
+    `cafeTillTabsByWait` (late first, then longest wait), `cafeServedRounds`, `cafeSlipRound`.
+  - `cafe_till_providers.dart` — `cafeTillModeProvider`, `cafeTillTargetProvider`,
+    `cafeTillCategoryProvider`, and `cafeTillRoundProvider`, the round being assembled, held
+    **per table, in memory only**.
+  - `cafe_till.dart` — **1b only, no toggle, 1a not built**. The rail's five fast jobs, a
+    296 px open-tab column sorted by wait with the late tab on `c-alarm`, and the menu grid
+    with the round assembling in a 13 px strip above it. Punching adds to the round; "Send to
+    the bar" creates it through `CoffeeShopService.createOrder`.
+  - `cafe_slip.dart` — the 302 px slip: shop name, then **"BAR SLIP — NOT A RECEIPT"**
+    directly under it, the table number at 700 44/1, round · zone · time, the server, lines
+    with their modifiers indented, the kitchen note **boxed in a 1.5 px rule**, and a footer
+    with what is already served, the running tab and **"pay at the counter"**.
+  - `cafe_table_detail.dart` — "Slip" was disabled with a reason; it now opens the slip for
+    the tab, and each round block gained its own "Slip" for a reprint of that round.
+  - `table_management_grid.dart` — the shell gained the till: an app-bar toggle (shown only
+    at `AgoraTokens.isWeb`, so a phone cannot flip into a 1194 px surface) and a branch
+    inside the existing `LayoutBuilder`. **No route was added**: the floor, the till and the
+    wall are one counter screen in three modes, the precedent `wallDisplayModeProvider` set,
+    and a route would have meant `router.dart`, which is the lead's.
+- **Fixed:** "Slip" in the table detail was one of three controls drawn disabled because no
+  surface existed behind it. Two remain (Move tab, Split); Slip is live.
+- **Money, twice over.** The till is the second caller of the one method that writes money
+  for a table, and it changes nothing inside it: same envelope, same error vocabulary, same
+  idempotency key kept across a transport failure and dropped on a `PosOrderRejected`, same
+  rule that a refusal never falls back. `p_qr_token` is null — the owner at the counter is
+  exempt and the token must never be read out of the `tables` row. **The client sends no
+  prices**: the strip's figure is the menu price, labelled provisional
+  (`cafeTillProvisionalTotal`), and every recorded figure on the screen and on the slip comes
+  from `orders.total_price` / the recorded round. The slip re-reads the tab instead of
+  printing what was punched, which is what makes a reprint safe across a menu price change
+  (spec §6.1, "price frozen at send").
+- **Unmigrated database.** Phase 0's `20260920_*` migrations are not applied, so the till and
+  the slip run on what exists today: `createOrder` returns only the order id, and the slip
+  reads `data.round_id` / `round_number` / `round_source` / `round_sent_at` **indirectly** —
+  it re-reads the tab through `cafeTableTabProvider`, which reads `cafe_rounds` when that
+  table is there and answers `unavailable` (PGRST205 / 42P01) when it is not. With no round
+  data the slip prints the tab as one round and **says so** (`cafeRoundsNotOnBody`) rather
+  than inventing a round number; the footer then says the served rounds are unknown instead
+  of "nothing served yet". No new RPC, no change to `createOrder`'s signature.
+- **Finding, and a map correction (known issue 8).** "Every send rewrites `orders.user_id` to
+  the sender" is **direct-path only**. `20260915_pos_submit_order.sql`, which is applied,
+  sets `v_order_user := v_existing.user_id` when a round attaches and its `UPDATE
+  public.orders` never touches `user_id` (`:737-778`); v2 does the same (`:729-786`). So a
+  till adding a round to a guest's QR-opened tab does **not** take the tab away from the
+  guest on a migrated database. The rewrite survives only in `_createOrderDirect`. The map's
+  row now says this; it mattered because the till makes that case routine.
+- **Interpretation flagged for design.** §5C says both tills share "the same rail and the
+  same five fast jobs" but never lists the five. Built as **Floor · Till · Wall · Menu ·
+  Trade**: it extends the four already shipped on `CafePhoneTabBar` (Floor · Till · Slips ·
+  Trade) with the wall that exists, and every one is a surface in §1's inventory. Menu and
+  Trade are disabled with their reason. Design confirms the membership.
+- **Planned:**
+  - Phase 2 — the wall display rebuilt to two columns, and the menu manager + item panel.
+    The item panel is what finally gives the till size / milk / add-on options with a
+    price-on-top; until then the till punches plain, because
+    `CoffeeShopService._toMenuItem` never populates `MenuItem.customizations` and the only
+    option lists in this app are two hard-coded ones on the guest sheet that carry no price.
+  - Wire the phone tab bar's "Till" once there is a phone posture for it. It is still
+    disabled with its reason: the till is drawn at 1194 × 834.
+- **Needs from the lead:**
+  - **19 strings.** The gate's missing list and this table are the same 19 getters.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `cafeTillSendToBar` | get | Send to the bar | أرسل إلى البار | cafe_till.dart `_RoundStrip` |
+    | `cafeTillRoundEmpty` | get | Punch an item to start the round. | اضغط على صنف لبدء الجولة. | cafe_till.dart `_RoundStrip` (disabled reason) |
+    | `cafeTillPickTab` | get | Choose a tab | اختر فاتورة | cafe_till.dart `_RoundStrip` |
+    | `cafeTillPickTabBody` | get | Choose an open tab, or open one on a free table. | اختر فاتورة مفتوحة، أو افتح واحدة على طاولة خالية. | cafe_till.dart `_RoundStrip`, `_PunchTile` |
+    | `cafeTillNoOpenTabs` | get | No tabs are open. | لا توجد فواتير مفتوحة. | cafe_till.dart `_TabColumn` |
+    | `cafeTillPendingUnits` | `(count)` | Not sent: {count} | لم تُرسل: {count} | cafe_till.dart `_TabCard` |
+    | `cafeTillProvisionalTotal` | get | Menu prices — the bar prices the round | أسعار القائمة — البار يسعّر الجولة | cafe_till.dart `_RoundStrip` |
+    | `cafeTillClearRound` | get | Clear the round | امسح الجولة | cafe_till.dart `_RoundStrip` |
+    | `cafeTillSent` | get | Sent to the bar. | أُرسلت إلى البار. | cafe_till.dart `_send` |
+    | `cafeTillNavMenu` | get | Menu | القائمة | cafe_till.dart `_Rail` |
+    | `cafeSlipNotAReceipt` | get | BAR SLIP — NOT A RECEIPT | قسيمة البار — ليست فاتورة | cafe_slip.dart `CafeSlip` |
+    | `cafeSlipPayAtCounter` | get | pay at the counter | الدفع عند الكاشير | cafe_slip.dart `CafeSlip` |
+    | `cafeSlipServer` | get | Server | عضو الخدمة | cafe_slip.dart `CafeSlip` |
+    | `cafeSlipKitchenNote` | get | NOTE | ملاحظة | cafe_slip.dart `CafeSlip` (the boxed line) |
+    | `cafeSlipRunningTab` | get | Running tab | إجمالي الفاتورة حتى الآن | cafe_slip.dart `CafeSlip` |
+    | `cafeSlipAlreadyServed` | `(rounds)` | Already served: {rounds} | قُدّم بالفعل: {rounds} | cafe_slip.dart `CafeSlip` |
+    | `cafeSlipNothingServedYet` | get | Nothing served yet. | لم يُقدَّم شيء بعد. | cafe_slip.dart `CafeSlip` |
+    | `cafeSlipServedUnknown` | get | What has been served is not recorded yet. | ما تم تقديمه غير مسجَّل بعد. | cafe_slip.dart `CafeSlip` (no round data) |
+    | `cafeSlipPrintUnavailable` | get | No printer is connected to this app. Show this slip at the bar. | لا توجد طابعة متصلة بالتطبيق. اعرض هذه القسيمة على البار. | cafe_slip.dart `CafeSlipSheet` (disabled reason) |
+
+    Two notes on the wording. `cafeSlipNotAReceipt` is §8 verbatim in English, **em dash
+    included**; the Arabic deliberately says قسيمة rather than إيصال, because the existing
+    `cafeSlip` is already "إيصال البار" and a line denying it is a receipt should not use
+    the word for one. `cafeTillPendingUnits` and `cafeSlipAlreadyServed` are phrased as
+    `label: {value}` so neither needs an Arabic plural.
+  - **A monospace face, or a ruling that the generic is enough.** §3.2 asks for the slip in
+    `ui-monospace`; `pubspec.yaml` is platform's, so this build uses the platform generic
+    (`cafeSlipMono`, fallbacks `Courier New` → `Roboto Mono` → `monospace`) for the numeric
+    COLUMNS only, and leaves prose on `ref.localizedStyle` so Arabic keeps Alexandria. If it
+    renders wrong, the fix is a bundled face from platform, in one named place.
+- **Needs from other teams:**
+  - **platform → `pubspec.yaml`:** bundle a monospace family for the slip, if the lead rules
+    the generic is not enough (above).
+  - **backend → Phase 0:** nothing new. The till and the slip already read `round_id`,
+    `round_number`, `round_source` and `round_sent_at` through `cafe_rounds` when
+    `20260920_cafe_rounds.sql` and `20260920_pos_submit_order_rounds.sql` are applied, and
+    degrade without them.
+- **Needs from the CTO:** apply Phase 0's `20260920_*` migrations when they are ready. Until
+  then the till works but every tab is one round, so the slip cannot print a round number,
+  "Mark served" stays disabled, and no table can turn red on a second round.
+- **Files touched:**
+  - `lib/systems/cafe/cafe_till_core.dart` (new)
+  - `lib/systems/cafe/cafe_till_providers.dart` (new)
+  - `lib/systems/cafe/cafe_till.dart` (new)
+  - `lib/systems/cafe/cafe_slip.dart` (new)
+  - `lib/systems/cafe/cafe_table_detail.dart` (the Slip action, and a per-round Slip)
+  - `lib/systems/table_management_grid.dart` (the till mode: header note, import, app-bar
+    toggle, width branch)
+  - `docs/engineering/teams/pos.md`
+  - `docs/engineering/reports/pos.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team pos <the six Dart files>`:
+    `ok    every file is pos's` / `ok    6 Dart file(s) parse` /
+    `ok    invisible characters: 6/6 files add none` /
+    `ok    strings: 150 uses checked against 1680 AppLocalizations members, 19 missing` /
+    `ok    l10n: app_localizations.dart unchanged from HEAD` / `ok    410  total` / `FAIL`.
+    The 19 FAIL lines are exactly the 19 getters requested above, and nothing else fails.
+  - `cafe_till_core.dart` copied to a temp directory with `cafe_floor_core.dart` and run
+    under `dart run` with a driver: **17 of 17 PASS.** Same product and same options merge
+    into one line; the same product with different options does not; the key is independent
+    of option order and reads `p1|milk=Oat;size=Large`; a different product does not merge;
+    the provisional total and unit count are right; a stepper at 0 removes the line; the tab
+    order puts the late tab first, then the longest wait; with `lateMinutes` null nothing is
+    late and the order is pure wait; a fully served tab waits from `openedAt`; the slip picks
+    the newest round by default, a named round when asked, and null for a tab with none.
+  - By construction, not by rendering: the client sends no prices (`posSubmitItemsPayload`
+    carries product id, quantity and customisations only) and the slip's figures all come
+    from the recorded tab.
+  - **The till's category chips match their items.** Read rather than assumed:
+    `getCategoriesStream` → `_resolveCategoryNames` builds every `MenuCategory.id` out of
+    `item.categoryId.trim()` (and `_menuCategoryNameForProduct` never returns an empty
+    string, so the `productType0..3` fallback branch is unreachable while any item exists).
+    The till compares trimmed and case-folded, the same way
+    `getMenuItemsByCategoryStream` does, so a chip cannot yield an empty grid — which is
+    what would have happened silently had the two fields come from different columns.
+- **Not verified:**
+  - **The slip's "Running tab" can be one emission behind.** It is `tab.recordedTotal`, which
+    comes from `getTableOrdersStream` → `OrderRepository.observeStoreOrders`, not from a
+    fresh read of the order; the rounds beside it ARE re-queried per emission. If that stream
+    replays a cached row after the send, the rounds would be current while the total is one
+    round old — on paper, at the counter. Worth a real send at `/release-gate`.
+  - Nothing was rendered. In particular — the 84 + 296 + grid row at exactly
+  900 px (the strip is a `Wrap` and the tab column is clamped to 45 % of the pane precisely
+  because a `Row` of non-flex children there is the overflow analyze cannot see, but that is
+  reasoning, not a screenshot); the slip's monospace on web and on Android, and how Arabic
+  prose sits beside it; the punch grid at a raised system text size; the Arabic mirroring of
+  the rail and the tab column; and a real signed-in send from a real counter — no send was
+  executed against any database.

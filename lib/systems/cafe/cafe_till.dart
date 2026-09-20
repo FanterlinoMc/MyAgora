@@ -1,0 +1,1272 @@
+// CAFÉ TILL — 1b, TABS FIRST. 1194 × 834 (spec §5C, anchor #till-b).
+//
+// WHICH LAYOUT, AND WHY ONLY ONE. The spec drew two tills and asked Product to
+// pick. The CTO picked 1b on 2026-09-20 (`docs/engineering/CAFE_BUILD_PLAN.md`,
+// "Decided"): "most till taps are a second round on a table that is already
+// open, and 1b starts there". 1a is NOT built and is NOT behind a flag —
+// "two till layouts in one build is two sets of muscle memory".
+//
+// THE SHAPE, LEADING EDGE TO TRAILING (spec §5C):
+//   rail          the five fast jobs, on the dark ground
+//   296 px        the open tabs, SORTED BY WAIT, the late one in c-alarm
+//   the rest      the round assembling in a strip, and the menu grid under it
+//
+// 296 IS A TARGET, NOT A HARD WIDTH. At the 900 px gate this screen opens at,
+// rail + 296 leaves ~530 for the grid; a hard `SizedBox` there has nothing to
+// absorb a rounding error and RenderFlex overflow is the defect `flutter
+// analyze` cannot see (CLAUDE.md). The column is therefore clamped against the
+// pane it is actually in, and the grid takes the remainder — measured by its
+// own `LayoutBuilder`, which is exactly what `PosMenuMetrics` asks for.
+//
+// THE MONEY RULE, TWICE OVER:
+//   * The strip's running figure is the MENU price × quantity and is labelled
+//     provisional. The client sends no prices: `posSubmitItemsPayload` carries
+//     product id, quantity and customisations, and `pos_submit_order` prices
+//     every line from `products` (spec §6.1, "price frozen at send").
+//   * Every RECORDED figure on this screen — a tab's running total in the
+//     column, the slip — comes from `orders.total_price` by way of
+//     `CafeTab.totalDue`, never from the menu.
+//
+// SENDING IS `createOrder`, UNCHANGED. The till is a second caller of the one
+// method that writes money for a table: same envelope, same error vocabulary,
+// same idempotency key held across a transport failure, same rule that a
+// refusal never falls back. `p_qr_token` is null, because the store's owner at
+// the counter is exempt from the table's code and the token must never be read
+// out of the `tables` row.
+//
+// WHAT IS NOT OFFERED, BECAUSE THERE IS NOTHING TRUE BEHIND IT:
+//   * size / milk / add-ons at the till. `CoffeeShopService._toMenuItem` never
+//     populates `MenuItem.customizations`, so the only option lists in this
+//     app are two hard-coded ones on the guest sheet that carry no price.
+//     Option definitions arrive with the Phase 0 item migration and the
+//     Phase 2 item panel; punching plain until then is honest.
+//   * covers, a discount, a tax line, any payment control. Cash at the
+//     counter, and the suite has no payment surface at all (spec §2).
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../Widgets/cafe_palette.dart';
+import '../../Widgets/design_tokens.dart';
+import '../../helpers/localization_helper.dart';
+import '../../l10n/app_localizations.dart';
+import '../../ui/Notification/commerce_ui.dart';
+import '../../ui/checkout/checkout_data.dart' show latinInt;
+import '../../ui/checkout/widgets/money_text.dart';
+import '../components/menu_grid.dart';
+import '../models.dart' show CartItem, MenuCategory, MenuItem;
+import '../providers.dart' hide tablesProvider;
+import '../providerstable_providers.dart';
+import '../servicescoffee_shop_service.dart' show PosOrderRejected;
+import 'cafe_floor_core.dart';
+import 'cafe_floor_parts.dart';
+import 'cafe_floor_providers.dart';
+import 'cafe_slip.dart';
+import 'cafe_till_core.dart';
+import 'cafe_till_providers.dart';
+
+/// The rail's width. Narrow on purpose: it is five icons and five words, and
+/// every pixel it takes comes off the menu grid.
+const double _railWidth = 84;
+
+/// The counter's till.
+class CafeTill extends ConsumerStatefulWidget {
+  const CafeTill({super.key});
+
+  @override
+  ConsumerState<CafeTill> createState() => _CafeTillState();
+}
+
+class _CafeTillState extends ConsumerState<CafeTill> {
+  /// One idempotency key per send, per table, kept across a transport failure
+  /// so a lost response cannot add the round twice — the same rule the guest
+  /// cart follows.
+  final Map<String, String> _sendKeys = <String, String>{};
+  bool _sending = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = CafePalette.of(context);
+    final floorAsync = ref.watch(cafeFloorProvider);
+    final now = ref.watch(cafeNowProvider).value ?? DateTime.now();
+    final floor = floorAsync.value;
+
+    final target = ref.watch(cafeTillTargetProvider);
+    final storeId = _storeIdFor(floor, target);
+    final settings = storeId.isEmpty
+        ? null
+        : ref.watch(cafeShopSettingsProvider(storeId)).value;
+
+    return Scaffold(
+      backgroundColor: palette.page,
+      body: SafeArea(
+        child: floorAsync.when(
+          loading: () =>
+              Center(child: CircularProgressIndicator(color: palette.accent)),
+          error: (error, stack) => _TillFailed(
+            onRetry: () => ref.invalidate(cafeFloorProvider),
+          ),
+          data: (floor) => LayoutBuilder(
+            builder: (context, constraints) {
+              final total = constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : AgoraTokens.webBreakpoint;
+              final rest = (total - _railWidth).clamp(0.0, total);
+              // 296 is the drawing's figure; never more than 45 % of what is
+              // left, so the grid keeps a workable pane on a 900 px window.
+              var tabWidth = CafeMetrics.tillTabColumnWidth;
+              final ceiling = rest * 0.45;
+              if (tabWidth > ceiling) tabWidth = ceiling;
+              if (tabWidth < 0) tabWidth = 0;
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const _Rail(),
+                  SizedBox(
+                    width: tabWidth,
+                    child: _TabColumn(
+                      floor: floor,
+                      lateMinutes: settings?.lateMinutes,
+                      now: now,
+                      selected: target,
+                    ),
+                  ),
+                  Expanded(
+                    child: _OrderPane(
+                      floor: floor,
+                      storeId: storeId,
+                      tableId: target,
+                      sending: _sending,
+                      onSend: _send,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Which store's menu the grid shows: the chosen tab's store, or — before
+  /// anything is chosen — the first store on the floor. An owner with two
+  /// cafés therefore gets the right menu the moment they touch a tab.
+  String _storeIdFor(CafeFloor? floor, String? tableId) {
+    final tables = floor?.tables ?? const <CafeFloorTable>[];
+    for (final table in tables) {
+      if (table.id == tableId && table.storeId.trim().isNotEmpty) {
+        return table.storeId.trim();
+      }
+    }
+    for (final table in tables) {
+      if (table.storeId.trim().isNotEmpty) return table.storeId.trim();
+    }
+    return '';
+  }
+
+  /// "Send to the bar" (spec §7): creates the round, which stamps `sent_at`,
+  /// pushes the ticket to the wall and starts the late clock.
+  Future<void> _send(String storeId, String tableId) async {
+    final l10n = AppLocalizations.of(context)!;
+    final round = ref.read(cafeTillRoundProvider.notifier).of(tableId);
+    if (round.isEmpty || _sending) return;
+
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null || userId.isEmpty) {
+      cafeSay(context, ref, l10n.posItemSignInRequired, bad: true);
+      return;
+    }
+
+    // The tab this round joins, if the table already has one. `createOrder`
+    // re-checks that the order is this table's and still open, and starts a
+    // new one when it is not — the guard stays where every caller passes it.
+    CafeTab? tab;
+    for (final table in ref.read(cafeFloorProvider).value?.tables ??
+        const <CafeFloorTable>[]) {
+      if (table.id == tableId) tab = table.tab;
+    }
+
+    final items = <CartItem>[
+      for (final line in round)
+        CartItem(
+          cartItemId: cafePunchKeyOf(line),
+          menuItemId: line.productId,
+          storeId: storeId,
+          tableId: tableId,
+          name: line.name,
+          basePrice: line.menuPrice,
+          quantity: line.quantity,
+          customizations: line.options.isEmpty ? null : line.options,
+          createdAt: DateTime.now(),
+        ),
+    ];
+
+    setState(() => _sending = true);
+    final key = _sendKeys[tableId] ??= const Uuid().v4();
+    try {
+      final orderId = await ref.read(coffeeShopServiceProvider).createOrder(
+            storeId: storeId,
+            tableId: tableId,
+            userId: userId,
+            items: items,
+            existingOrderId: tab?.orderId,
+            idempotencyKey: key,
+            // The owner at the till is exempt from the table's code, and the
+            // token must never be read out of the `tables` row.
+            qrToken: null,
+          );
+
+      _sendKeys.remove(tableId);
+      ref.read(cafeTillRoundProvider.notifier).clear(tableId);
+      ref.invalidate(cafeFloorProvider);
+      ref.invalidate(
+        cafeTableTabProvider((storeId: storeId, tableId: tableId)),
+      );
+      ref.invalidate(tablesProvider);
+
+      if (!mounted) return;
+      cafeSay(context, ref, l10n.cafeTillSent);
+      // The slip prints what the ROUND came back as. It re-reads the tab
+      // rather than printing the punches, so every figure on paper is the
+      // recorded one.
+      showCafeSlip(context, storeId: storeId, tableId: tableId);
+    } catch (error) {
+      // A refusal rolled back on the server, so the next send is a new
+      // request; anything else may have been stored and keeps its key.
+      if (error is PosOrderRejected) _sendKeys.remove(tableId);
+      if (mounted) {
+        cafeSay(
+          context,
+          ref,
+          cafeTillSendErrorMessage(l10n, error, items),
+          bad: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+}
+
+/// `pos_submit_order`'s refusals in the counter's language. The server's own
+/// `message` is English only, so the code is what is mapped — the same table
+/// the guest cart maps, minus the two codes only a guest can raise.
+String cafeTillSendErrorMessage(
+  AppLocalizations l10n,
+  Object error,
+  List<CartItem> sent,
+) {
+  if (error is! PosOrderRejected) return l10n.posCartSendFailed;
+  switch (error.code) {
+    case 'unauthorized':
+      return l10n.posOrderErrorUnauthorized;
+    case 'empty_order':
+      return l10n.posOrderErrorEmpty;
+    case 'invalid_request':
+      return l10n.posOrderErrorInvalidRequest;
+    case 'invalid_item':
+      final index = error.index;
+      if (index != null && index >= 0 && index < sent.length) {
+        final name = sent[index].name.trim();
+        if (name.isNotEmpty) return l10n.posOrderErrorInvalidItemNamed(name);
+      }
+      return l10n.posOrderErrorInvalidItem;
+    case 'store_not_found':
+      return l10n.posOrderErrorStoreNotFound;
+    case 'store_closed':
+      return l10n.posOrderErrorStoreClosed;
+    case 'table_not_found':
+      return l10n.posOrderErrorTableNotFound;
+    case 'product_unavailable':
+      final productId = error.productId?.trim() ?? '';
+      for (final line in sent) {
+        final name = line.name.trim();
+        if (productId.isNotEmpty &&
+            line.menuItemId.trim() == productId &&
+            name.isNotEmpty) {
+          return l10n.posOrderErrorProductUnavailableNamed(name);
+        }
+      }
+      return l10n.posOrderErrorProductUnavailable;
+    case 'pos_order_internal_failure':
+      return l10n.posOrderErrorInternal;
+    default:
+      return l10n.posCartSendFailed;
+  }
+}
+
+// ── The rail ────────────────────────────────────────────────────────────────
+
+/// The five fast jobs (spec §5C: "the same rail and the same five fast jobs").
+///
+/// §5C names five but does not list them. These five extend the four already
+/// shipped on the phone's tab bar (Floor · Till · Slips · Trade) with the wall
+/// that exists, and every one of them is a surface in the inventory (§1). The
+/// two that are not built are DISABLED WITH THEIR REASON, never routed
+/// nowhere. Design confirms the membership.
+class _Rail extends ConsumerWidget {
+  const _Rail();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Container(
+      width: _railWidth,
+      color: palette.dark,
+      padding: const EdgeInsetsDirectional.symmetric(vertical: AgoraTokens.s14),
+      child: SingleChildScrollView(
+        child: Column(
+          children: <Widget>[
+            _RailJob(
+              icon: Icons.table_restaurant_outlined,
+              label: l10n.cafeFloorTitle,
+              onTap: () =>
+                  ref.read(cafeTillModeProvider.notifier).state = false,
+            ),
+            _RailJob(
+              icon: Icons.point_of_sale_outlined,
+              label: l10n.cafeTabTill,
+              selected: true,
+            ),
+            _RailJob(
+              icon: Icons.tv_outlined,
+              label: l10n.posWallTitle,
+              onTap: () {
+                ref.read(cafeTillModeProvider.notifier).state = false;
+                ref.read(wallDisplayModeProvider.notifier).state = true;
+              },
+            ),
+            _RailJob(
+              icon: Icons.restaurant_menu_outlined,
+              label: l10n.cafeTillNavMenu,
+              reason: l10n.cafeNotBuiltYet,
+            ),
+            _RailJob(
+              icon: Icons.insights_outlined,
+              label: l10n.cafeTabTrade,
+              reason: l10n.cafeNotBuiltYet,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RailJob extends ConsumerWidget {
+  const _RailJob({
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.selected = false,
+    this.reason,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool selected;
+
+  /// Present means disabled, and says why.
+  final String? reason;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final disabled = reason != null;
+    final ink = disabled
+        ? palette.card.withValues(alpha: 0.35)
+        : selected
+            ? palette.card
+            : palette.card.withValues(alpha: 0.72);
+
+    final job = Semantics(
+      selected: selected,
+      enabled: !disabled,
+      hint: reason,
+      button: !disabled,
+      child: Container(
+        margin: const EdgeInsetsDirectional.symmetric(
+          horizontal: 6,
+          vertical: 3,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? palette.accent : null,
+          borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
+        ),
+        child: InkWell(
+          onTap: disabled ? null : onTap,
+          borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(minHeight: CafeMetrics.minTapTarget),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                vertical: AgoraTokens.s10,
+                horizontal: 4,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(icon, size: AgoraTokens.icon19, color: ink),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label115)
+                        .copyWith(color: ink),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return disabled ? Tooltip(message: reason!, child: job) : job;
+  }
+}
+
+// ── The open-tab column ─────────────────────────────────────────────────────
+
+/// 296 px of open tabs, sorted by wait, the late one in the alarm colour
+/// (spec §5C). Below them, the free tables, so "a second round" and "a new
+/// tab" are the same two taps.
+class _TabColumn extends ConsumerWidget {
+  const _TabColumn({
+    required this.floor,
+    required this.lateMinutes,
+    required this.now,
+    required this.selected,
+  });
+
+  final CafeFloor floor;
+  final int? lateMinutes;
+  final DateTime now;
+  final String? selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    final open =
+        cafeTillTabsByWait(floor.tables, lateMinutes: lateMinutes, now: now);
+    final free = floor.tables
+        .where((table) =>
+            !table.hasOpenTab &&
+            table.rawStatus.trim().toLowerCase() != 'out_of_order')
+        .toList()
+      ..sort((a, b) => cafeCompareTableNumbers(a.tableNumber, b.tableNumber));
+
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.card,
+        border: BorderDirectional(
+          end: BorderSide(
+            color: palette.hairline(0.13),
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+      ),
+      child: ListView(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AgoraTokens.s10,
+          AgoraTokens.s14,
+          AgoraTokens.s10,
+          AgoraTokens.s22,
+        ),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: AgoraTokens.s10),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    l10n.cafeOpenTabs,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title15)
+                        .copyWith(color: palette.ink),
+                  ),
+                ),
+                Text(
+                  latinInt(open.length),
+                  style: cafeNumerals(
+                    TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      height: 1.2,
+                      color: palette.inkMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (open.isEmpty)
+            Padding(
+              padding:
+                  const EdgeInsetsDirectional.only(bottom: AgoraTokens.s14),
+              child: Text(
+                l10n.cafeTillNoOpenTabs,
+                style: ref
+                    .localizedStyle(AgoraTokens.label125)
+                    .copyWith(color: palette.inkMuted),
+              ),
+            ),
+          for (final table in open)
+            _TabCard(
+              table: table,
+              now: now,
+              isLate: table.isLate(lateMinutes: lateMinutes, now: now),
+              selected: table.id == selected,
+            ),
+          if (free.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s14),
+            Text(
+              l10n.cafeNewTab,
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: palette.inkDim),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final table in free)
+                  CafeButton(
+                    label: cafeTableName(l10n, table),
+                    compact: true,
+                    onPressed: () => ref
+                        .read(cafeTillTargetProvider.notifier)
+                        .state = table.id,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One open tab in the column: the table, what it has been waiting, its
+/// recorded total, and — when the counter has punched into it — how many
+/// units are waiting to be sent.
+class _TabCard extends ConsumerWidget {
+  const _TabCard({
+    required this.table,
+    required this.now,
+    required this.isLate,
+    required this.selected,
+  });
+
+  final CafeFloorTable table;
+  final DateTime now;
+  final bool isLate;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final tab = table.tab!;
+    final waited = cafeWaitedMinutes(cafeTabWaitingSince(tab), now);
+    final pending = cafePunchUnitCount(
+      ref.watch(cafeTillRoundProvider)[table.id] ?? const <CafePunch>[],
+    );
+
+    final ground = isLate ? palette.alarm : palette.page;
+    final ink = isLate ? palette.onAlarm : palette.ink;
+    final meta = isLate ? palette.alarmInkSecondary : palette.inkMuted;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: 6),
+      child: Material(
+        color: ground,
+        borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
+        child: InkWell(
+          onTap: () =>
+              ref.read(cafeTillTargetProvider.notifier).state = table.id,
+          borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
+          child: Container(
+            padding: const EdgeInsetsDirectional.all(AgoraTokens.s10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
+              border: Border.all(
+                color: selected
+                    ? (isLate ? palette.onAlarm : palette.accent)
+                    : palette.hairline(isLate ? 0.0 : 0.13),
+                width: selected ? 2 : AgoraTokens.hairlineWidth,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        cafeTableName(l10n, table),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ref
+                            .localizedStyle(AgoraTokens.title15)
+                            .copyWith(color: ink),
+                      ),
+                    ),
+                    MoneyText(
+                      amount: tab.totalDue,
+                      numeralStyle: AgoraTokens.numeral17,
+                      currencyStyle: AgoraTokens.label115,
+                      color: isLate ? palette.onAlarm : palette.priceInk,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                // A COUNT of what happened, never an estimate (spec §2). The
+                // late tab says it in words as well as in colour (§9).
+                Text(
+                  isLate
+                      ? l10n.cafeWaitingMinutes(waited, latinInt(waited))
+                      : l10n.cafeOpenedAt(cafeClockTime(context, tab.openedAt)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: meta),
+                ),
+                if (pending > 0) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.cafeTillPendingUnits(latinInt(pending)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label115)
+                        .copyWith(
+                          color: isLate ? palette.onAlarm : palette.accentDeep,
+                        ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── The round strip and the menu grid ───────────────────────────────────────
+
+class _OrderPane extends ConsumerWidget {
+  const _OrderPane({
+    required this.floor,
+    required this.storeId,
+    required this.tableId,
+    required this.sending,
+    required this.onSend,
+  });
+
+  final CafeFloor floor;
+  final String storeId;
+  final String? tableId;
+  final bool sending;
+  final Future<void> Function(String storeId, String tableId) onSend;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.s14,
+            AgoraTokens.s14,
+            AgoraTokens.s14,
+            0,
+          ),
+          child: _RoundStrip(
+            floor: floor,
+            storeId: storeId,
+            tableId: tableId,
+            sending: sending,
+            onSend: onSend,
+          ),
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        Expanded(
+          child: storeId.isEmpty
+              ? const _NoStoreHint()
+              : _MenuPane(storeId: storeId, tableId: tableId),
+        ),
+      ],
+    );
+  }
+}
+
+/// The round assembling above the grid (spec §5C: "the round assembled in a
+/// 13 px strip above it").
+class _RoundStrip extends ConsumerWidget {
+  const _RoundStrip({
+    required this.floor,
+    required this.storeId,
+    required this.tableId,
+    required this.sending,
+    required this.onSend,
+  });
+
+  final CafeFloor floor;
+  final String storeId;
+  final String? tableId;
+  final bool sending;
+  final Future<void> Function(String storeId, String tableId) onSend;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final id = tableId;
+    final round = id == null
+        ? const <CafePunch>[]
+        : (ref.watch(cafeTillRoundProvider)[id] ?? const <CafePunch>[]);
+
+    CafeFloorTable? table;
+    for (final candidate in floor.tables) {
+      if (candidate.id == id) table = candidate;
+    }
+
+    final canSend =
+        id != null && storeId.isNotEmpty && round.isNotEmpty && !sending;
+
+    return Container(
+      padding: const EdgeInsetsDirectional.all(13),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
+        border: Border.all(
+          color: palette.hairline(0.13),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          // A Wrap, not a Row: the strip carries a title, a figure and two
+          // buttons inside a pane that is ~530 px at the 900 px gate this
+          // screen opens at, and a Row of non-flex children there is exactly
+          // the RenderFlex overflow `flutter analyze` cannot see. A Wrap moves
+          // a control to a second run instead, which is also what §10 asks of
+          // every height in this suite.
+          Wrap(
+            spacing: AgoraTokens.s10,
+            runSpacing: AgoraTokens.s10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      table == null
+                          ? l10n.cafeTillPickTab
+                          : cafeTableName(l10n, table),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.title17)
+                          .copyWith(color: palette.ink),
+                    ),
+                    Text(
+                      table == null
+                          ? l10n.cafeTillPickTabBody
+                          : l10n.posMenuThisRoundTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label115)
+                          .copyWith(color: palette.inkMuted),
+                    ),
+                  ],
+                ),
+              ),
+              if (round.isNotEmpty) ...<Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    MoneyText(
+                      amount: cafePunchRoundTotal(round),
+                      numeralStyle: AgoraTokens.numeral19,
+                      currencyStyle: AgoraTokens.label115,
+                      color: palette.priceInk,
+                    ),
+                    // Provisional: the client sends no prices, and the server
+                    // prices every line from `products`.
+                    Text(
+                      l10n.cafeTillProvisionalTotal,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label115)
+                          .copyWith(color: palette.inkDim),
+                    ),
+                  ],
+                ),
+                CafeButton(
+                  label: l10n.cafeTillClearRound,
+                  compact: true,
+                  onPressed: id == null
+                      ? null
+                      : () =>
+                          ref.read(cafeTillRoundProvider.notifier).clear(id),
+                ),
+              ],
+              CafeButton(
+                label: l10n.cafeTillSendToBar,
+                icon: Icons.local_cafe_outlined,
+                tone: CafeButtonTone.accent,
+                onPressed: canSend ? () => onSend(storeId, id) : null,
+                disabledReason: id == null
+                    ? l10n.cafeTillPickTabBody
+                    : round.isEmpty
+                        ? l10n.cafeTillRoundEmpty
+                        : null,
+              ),
+            ],
+          ),
+          if (round.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final line in round)
+                  _PunchChip(tableId: id!, line: line),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One punched line, with the §9 stepper: drawn at 32 px, tapped at 44.
+class _PunchChip extends ConsumerWidget {
+  const _PunchChip({required this.tableId, required this.line});
+
+  final String tableId;
+  final CafePunch line;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final key = cafePunchKeyOf(line);
+    final notifier = ref.read(cafeTillRoundProvider.notifier);
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(AgoraTokens.s10, 2, 2, 2),
+      decoration: BoxDecoration(
+        color: palette.page,
+        borderRadius: BorderRadius.circular(CafeMetrics.radiusChip),
+        border: Border.all(
+          color: palette.hairline(0.15),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: Text(
+              line.name.trim(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: palette.ink),
+            ),
+          ),
+          const SizedBox(width: 6),
+          CafeHitArea(
+            onTap: () =>
+                notifier.setQuantity(tableId, key, line.quantity - 1),
+            child: Icon(
+              line.quantity <= 1
+                  ? Icons.delete_outline
+                  : Icons.remove_circle_outline,
+              size: AgoraTokens.icon19,
+              color: palette.inkSecondary,
+            ),
+          ),
+          Text(
+            latinInt(line.quantity),
+            style: cafeNumerals(
+              TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                height: 1.2,
+                color: palette.ink,
+              ),
+            ),
+          ),
+          CafeHitArea(
+            onTap: () =>
+                notifier.setQuantity(tableId, key, line.quantity + 1),
+            child: Icon(
+              Icons.add_circle_outline,
+              size: AgoraTokens.icon19,
+              color: palette.accentDeep,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The menu: the café's own categories, then the grid the counter punches.
+class _MenuPane extends ConsumerWidget {
+  const _MenuPane({required this.storeId, required this.tableId});
+
+  final String storeId;
+  final String? tableId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final itemsAsync = ref.watch(menuItemsProvider(storeId));
+    final categoriesAsync = ref.watch(menuCategoriesProvider(storeId));
+    final category = ref.watch(cafeTillCategoryProvider);
+
+    return itemsAsync.when(
+      loading: () =>
+          Center(child: CircularProgressIndicator(color: palette.accent)),
+      error: (error, stack) => Center(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
+          child: Text(
+            l10n.posMenuLoadFailed,
+            textAlign: TextAlign.center,
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: palette.inkMuted),
+          ),
+        ),
+      ),
+      data: (items) {
+        final categories = categoriesAsync.value ?? const <MenuCategory>[];
+        // `getCategoriesStream` builds each `MenuCategory.id` from
+        // `item.categoryId.trim()`, so the chips and the items are the same
+        // strings — matched the way the service matches them
+        // (`getMenuItemsByCategoryStream`), trimmed and case-folded, so a row
+        // with a stray space or a capital does not fall out of its own chip.
+        final wanted = category?.trim().toLowerCase();
+        final visible = wanted == null
+            ? items
+            : items
+                .where((item) => item.categoryId.trim().toLowerCase() == wanted)
+                .toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (categories.isNotEmpty)
+              SizedBox(
+                height: CafeMetrics.minTapTarget + 6,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AgoraTokens.s14,
+                  ),
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: CafeButton(
+                        label: l10n.posMenuCategoryAll,
+                        compact: true,
+                        tone: category == null
+                            ? CafeButtonTone.primary
+                            : CafeButtonTone.quiet,
+                        onPressed: () => ref
+                            .read(cafeTillCategoryProvider.notifier)
+                            .state = null,
+                      ),
+                    ),
+                    for (final entry in categories)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6),
+                        child: CafeButton(
+                          label: entry.name,
+                          compact: true,
+                          tone: category == entry.id
+                              ? CafeButtonTone.primary
+                              : CafeButtonTone.quiet,
+                          onPressed: () => ref
+                              .read(cafeTillCategoryProvider.notifier)
+                              .state = entry.id,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: visible.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding:
+                            const EdgeInsetsDirectional.all(AgoraTokens.s26),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              l10n.posMenuEmptyTitle,
+                              textAlign: TextAlign.center,
+                              style: ref
+                                  .localizedStyle(AgoraTokens.title17)
+                                  .copyWith(color: palette.ink),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.posMenuEmptyBody,
+                              textAlign: TextAlign.center,
+                              style: ref
+                                  .localizedStyle(AgoraTokens.body135)
+                                  .copyWith(color: palette.inkMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : LayoutBuilder(
+                      // The grid is measured by the PANE it is in, never by
+                      // the window: the rail and the tab column take a third
+                      // of the width off, which is how a four-column grid ends
+                      // up overflowing a three-column space.
+                      builder: (context, constraints) {
+                        const inset = AgoraTokens.s14;
+                        final paneWidth = (constraints.maxWidth - inset * 2)
+                            .clamp(0.0, 4000.0)
+                            .toDouble();
+                        return GridView.builder(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            inset,
+                            0,
+                            inset,
+                            AgoraTokens.s22,
+                          ),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: PosMenuMetrics.columnsFor(
+                              paneWidth,
+                              isWide: true,
+                            ),
+                            crossAxisSpacing:
+                                PosMenuMetrics.gapFor(isWide: true),
+                            mainAxisSpacing:
+                                PosMenuMetrics.gapFor(isWide: true),
+                            mainAxisExtent: _tileExtent(context),
+                          ),
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) => _PunchTile(
+                            item: visible[index],
+                            enabled: tableId != null,
+                            onPunch: () => ref
+                                .read(cafeTillRoundProvider.notifier)
+                                .punch(
+                                  tableId!,
+                                  CafePunch(
+                                    productId: visible[index].id,
+                                    name: visible[index].name,
+                                    menuPrice: visible[index].price,
+                                    imageUrl: visible[index].imageUrl,
+                                  ),
+                                ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// A punch tile is shorter than the shopper grid's: no description line, and
+  /// a smaller photo, because a counter reads a name and a price. Budgeted the
+  /// way [PosMenuMetrics.tileExtent] budgets its own — name (≈19) + price
+  /// (≈23) = 42 of type, and only the type scales with the reader's setting.
+  double _tileExtent(BuildContext context) =>
+      88 + AgoraTokens.s10 + (42 * PosMenuMetrics.textScaleOf(context)) + 20 + 6;
+}
+
+/// One item, as a button that punches it onto the round.
+///
+/// Not [MenuItemCard]: that tile takes its price colour from
+/// `AgoraTokens.accentOn` and its border from `AgoraTokens.hairlineOn`, which
+/// are the shopper app's blue on a warm café card. Spec §3 is explicit that
+/// staff surfaces use the café palette only, and §9 pins which of the two
+/// accent inks may carry a price on a light ground. The ARITHMETIC is shared:
+/// the column count and the text-scale rule come from [PosMenuMetrics].
+class _PunchTile extends ConsumerWidget {
+  const _PunchTile({
+    required this.item,
+    required this.enabled,
+    required this.onPunch,
+  });
+
+  final MenuItem item;
+  final bool enabled;
+  final VoidCallback onPunch;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    final tile = Material(
+      color: palette.card,
+      borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? onPunch : null,
+        child: Container(
+          padding: const EdgeInsetsDirectional.all(AgoraTokens.s10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
+            border: Border.all(
+              color: palette.hairline(0.13),
+              width: AgoraTokens.hairlineWidth,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(
+                height: 88,
+                width: double.infinity,
+                child: AdaptiveRemoteImage(
+                  imageUrl: item.imageUrl ?? '',
+                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                  placeholderIcon: Icons.restaurant_menu_outlined,
+                  errorIcon: Icons.broken_image_outlined,
+                ),
+              ),
+              const SizedBox(height: AgoraTokens.s10),
+              Text(
+                item.name.trim(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ref
+                    .localizedStyle(AgoraTokens.title14)
+                    .copyWith(color: palette.ink),
+              ),
+              const Spacer(),
+              MoneyText(
+                amount: item.price,
+                numeralStyle: AgoraTokens.numeral17,
+                currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+                color: palette.priceInk,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (enabled) return tile;
+    return Tooltip(
+      message: l10n.cafeTillPickTabBody,
+      child: Opacity(opacity: 0.5, child: tile),
+    );
+  }
+}
+
+// ── States ──────────────────────────────────────────────────────────────────
+
+/// Nothing to punch into: no store, which on this screen means no table.
+class _NoStoreHint extends ConsumerWidget {
+  const _NoStoreHint();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              l10n.posFloorEmptyTitle,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.title17)
+                  .copyWith(color: palette.ink),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.posFloorEmptyBody,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: palette.inkMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TillFailed extends ConsumerWidget {
+  const _TillFailed({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              l10n.posFloorLoadFailed,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.title17)
+                  .copyWith(color: palette.ink),
+            ),
+            const SizedBox(height: AgoraTokens.s14),
+            CafeButton(label: l10n.retry, onPressed: onRetry),
+          ],
+        ),
+      ),
+    );
+  }
+}

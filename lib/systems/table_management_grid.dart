@@ -4,8 +4,16 @@
 // surfaces and owns none of them.
 //
 //   wall mode on          → `pos/wall_display.dart`   (unchanged, Phase 2)
+//   till mode on, ≥ 900   → `cafe/cafe_till.dart`          (#till-b)
 //   width ≥ 900           → `cafe/cafe_floor_tablet.dart`  (#floor-tablet)
 //   width < 900           → `cafe/cafe_floor_phone.dart`   (#floor-phone)
+//
+// WHY THE TILL IS A MODE AND NOT A ROUTE. `wallDisplayModeProvider` set the
+// precedent: the floor, the till and the wall are one counter screen in three
+// postures, and the till's own rail switches between them. A route would also
+// mean `router.dart`, which is the lead's file, for no behaviour a mode does
+// not already give. The till is offered only at ≥ 900: it is drawn at
+// 1194 × 834 and a phone flipping into it would get the floor anyway.
 //
 // The compositions moved out on 2026-09-20 with café suite Phase 1. This file
 // used to be 2,823 lines: the board, the tiles, the stats strip, the urgent
@@ -51,6 +59,8 @@ import '../l10n/app_localizations.dart';
 import 'cafe/cafe_floor_parts.dart';
 import 'cafe/cafe_floor_phone.dart';
 import 'cafe/cafe_floor_tablet.dart';
+import 'cafe/cafe_till.dart';
+import 'cafe/cafe_till_providers.dart';
 import 'pos/notification_panel.dart';
 import 'pos/wall_display.dart';
 import 'providerstable_providers.dart';
@@ -100,6 +110,26 @@ class ManageTablesV2 extends ConsumerWidget {
                     );
                   },
                 ),
+                // The till (spec §5C, 1b). Offered only where it is drawn to
+                // be used: a counter tablet, never a phone.
+                if (AgoraTokens.isWeb(context))
+                  Consumer(
+                    builder: (context, ref2, _) {
+                      final till = ref2.watch(cafeTillModeProvider);
+                      return IconButton(
+                        icon: Icon(
+                          till
+                              ? Icons.table_restaurant_outlined
+                              : Icons.point_of_sale_outlined,
+                        ),
+                        tooltip:
+                            till ? l10n.cafeFloorTitle : l10n.cafeTabTill,
+                        onPressed: () => ref2
+                            .read(cafeTillModeProvider.notifier)
+                            .state = !till,
+                      );
+                    },
+                  ),
                 IconButton(
                   icon: const Icon(Icons.add),
                   tooltip: l10n.posFloorAddTable,
@@ -123,10 +153,19 @@ class ManageTablesV2 extends ConsumerWidget {
                     // `MediaQuery`, so a floor rendered inside a panel is
                     // measured by the panel — the same construction the
                     // merchant dashboard uses.
-                    builder: (context, constraints) =>
-                        constraints.maxWidth >= AgoraTokens.webBreakpoint
-                            ? const CafeFloorTablet()
-                            : const CafeFloorPhone(),
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < AgoraTokens.webBreakpoint) {
+                        return const CafeFloorPhone();
+                      }
+                      // The till and the floor are the same screen in two
+                      // postures; the till's own rail switches back.
+                      return Consumer(
+                        builder: (context, ref2, _) =>
+                            ref2.watch(cafeTillModeProvider)
+                                ? const CafeTill()
+                                : const CafeFloorTablet(),
+                      );
+                    },
                   ),
                 ),
               ],
