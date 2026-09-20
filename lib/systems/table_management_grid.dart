@@ -3,7 +3,7 @@
 // WHAT THIS FILE IS NOW. A shell, and nothing else: it chooses between three
 // surfaces and owns none of them.
 //
-//   wall mode on          → `pos/wall_display.dart`   (unchanged, Phase 2)
+//   wall mode on          → `pos/wall_display.dart`        (#wall, Phase 2)
 //   till mode on, ≥ 900   → `cafe/cafe_till.dart`          (#till-b)
 //   width ≥ 900           → `cafe/cafe_floor_tablet.dart`  (#floor-tablet)
 //   width < 900           → `cafe/cafe_floor_phone.dart`   (#floor-phone)

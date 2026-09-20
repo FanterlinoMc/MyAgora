@@ -828,13 +828,18 @@ class _RoundBlock extends ConsumerWidget {
                   ),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  l10n.cafeRoundNumber(latinInt(round.number)),
-                  style: ref
-                      .localizedStyle(AgoraTokens.title135)
-                      .copyWith(color: palette.ink),
-                ),
-                const SizedBox(width: AgoraTokens.s10),
+                // A synthetic round is the whole tab, so its number is the
+                // placeholder 1, not a recorded fact. Printing it would invent
+                // a round the café never sent (spec §6.1).
+                if (!round.synthetic) ...<Widget>[
+                  Text(
+                    l10n.cafeRoundNumber(latinInt(round.number)),
+                    style: ref
+                        .localizedStyle(AgoraTokens.title135)
+                        .copyWith(color: palette.ink),
+                  ),
+                  const SizedBox(width: AgoraTokens.s10),
+                ],
                 Expanded(
                   child: Text(
                     round.isCancelled

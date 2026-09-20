@@ -705,7 +705,9 @@ class _TileFoot extends ConsumerWidget {
                         ? l10n.cafeOrderedByQr
                         : allServed
                             ? l10n.cafeServed
-                            : l10n.cafeRoundNumber(latinInt(latest.number)),
+                            : latest.synthetic
+                                ? ''
+                                : l10n.cafeRoundNumber(latinInt(latest.number)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,

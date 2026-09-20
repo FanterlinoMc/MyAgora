@@ -813,3 +813,172 @@ before it verified or reported anything. Everything below was checked by the lea
   in Arabic; and every write — no UPDATE was executed against any database, so the
   `UPDATE ... RETURNING` refusal path and the trigger's zero-stock refusal are read from the
   SQL, not observed.
+
+## 2026-09-20 — The wall display, rebuilt to spec §5D: two columns of tickets, read at five metres
+- **Built:** the bar/pass board the café spec draws (`#wall`, 1280 × 720), replacing the
+  `GridView` of one card per table.
+  - `lib/systems/pos/wall_tickets.dart` (new, pure Dart, no Flutter import at all):
+    `PosWallTicket`, `PosWallBoard`, `posWallTicketsForTab`, `posWallBoard`,
+    `posWallIsReadyStatus`. **A ticket is a ROUND, not a tab** — and where `cafe_rounds`
+    is unreadable it falls back to one ticket per open tab, which is what the app shows
+    today. A fallback ticket prints **no round number and no QR chip**: `CafeRound.wholeTab`
+    stamps `number: 1` and `source: till` for its own bookkeeping, and neither is a
+    recorded fact, so both are gated on `!synthetic` rather than on null. Served and
+    cancelled rounds are off the board.
+  - `lib/systems/pos/wall_display.dart` rewritten: left column "On the bar", oldest first
+    so the newest is last; right column "Ready — run it out" on the green set
+    (`CafePalette.wall.available` #1E2A14 / `accent` #7FA05E / `availableInk` #C5E0A4).
+    The late ticket takes the darkest alarm ground (#3A140E) inside a 2 px #C0392B border
+    **and** says `cafeWaitingMinutes` in words, so no state is carried by colour alone (§9).
+    QR-sourced tickets carry the amber chip. Empty board: `check_circle_outline` +
+    `posWallCaughtUp` ("All caught up", §8 verbatim). Sent time on every ticket
+    (`cafeRoundSentAt`), the kitchen note ruled off in amber, no price anywhere (§2: cash
+    at the counter), no queue position and no ETA.
+  - **The type floor is code, not a comment.** §9 pins "nothing below 15 px" and
+    `AgoraTokens.arabic` takes 2 px off every localised style, so `_wallProse` applies the
+    locale treatment first and then clamps up to `CafeMetrics.wallMinTextSize`. Latin 19 →
+    Arabic 17 for an item line (§5D's minimum), 17 → 15 for metadata; table numbers 50 px
+    through `cafeNumerals`, above §5D's 46. An unnumbered table draws `posFloorUnnumbered`
+    at prose size, not blown up to 50.
+  - Nothing is a fixed height (§10 names "wall ticket rows"): each ticket is a
+    `ConstrainedBox(minHeight: 92)` in a `ListView`, the meta row is a `Wrap`, and the
+    column branch is on the `LayoutBuilder`'s constraints, never `MediaQuery`. Below 900
+    the two columns stack.
+  - `posWallTicketsProvider`: `allActiveOrdersProvider` (unchanged — the store resolution
+    and its **owner-store fallback** via `posActiveStoreIdProvider` are untouched) joined
+    with one `CafeReads.roundsForOrders` read per emission. The screen keeps the previous
+    board up while the next is fetched, so a wall never blinks to a spinner on somebody
+    else's order. The header clock is its own widget with its own 1 s timer, so a second's
+    tick repaints six characters instead of every ticket; the late state recomputes on
+    `cafeNowProvider`, the suite's shared 10 s tick, from ONE `now`.
+- **Fixed:**
+  - **The wall could clear its own tickets.** The board carried READY / PREPARING / CLEAR
+    per card and a long-press status sheet that wrote `orders.status`. §12.7 is explicit —
+    "the wall clears a ticket only on a human tap on the floor plan or the till" — and §5D's
+    build note assumes "no keyboard, no pointer, and a display that is never touched". All
+    of it is removed; the wall now writes nothing. **This is a deliberate behaviour
+    removal, not a regression:** `CoffeeShopService.updateOrderStatus` →
+    `pos_set_order_status` (with its PGRST202/PGRST203/42883 fallback) is untouched and
+    still live on the table detail and the till, and `posOrderStatusErrorMessage` is
+    byte-identical in this file because `cafe/cafe_table_detail.dart` imports it by path.
+    If the lead wants the buttons back, they were the only callers of the orphaned getters
+    listed below.
+  - **A hard-coded late rule on a café surface.** `_ageTone` coloured a card at 10 / 15 /
+    20 minutes. Late is `stores.late_minutes`, 3–25, set per café, and with that column
+    unreadable the rule is UNKNOWN and no late state may be drawn at all
+    (`cafe_reads.dart` header). The board now reads `cafeShopSettingsProvider` and
+    `cafeIsLate` like every other café surface.
+  - **A store-wide fetch-and-enrich per table on a mounted screen.** The board watched
+    `tablePrioritiesProvider` (known issue 19) only to resolve table numbers. It now reads
+    `tablesProvider`, which the floor already loads. Known issue 1 is closed by re-reading:
+    the gate and the feed are both `posActiveStoreIdProvider`, and the board waits on it
+    rather than flashing "no store open".
+  - **Dead file deleted** (README rule 11): `lib/systems/pos/timer_badge.dart`. The wall was
+    its last referrer — proven by grepping `TimerBadge` and `timer_badge` across `lib/`,
+    `test/`, `tool/`, `tools/` and `web/`, zero hits outside the file itself — and its
+    hard-coded minute ladder is exactly what the café late rule replaces. It has no OWNERS
+    row of its own (the `lib/systems/` directory row covers it), so OWNERS is unchanged and
+    still passes. Restore, if the lead disagrees, is
+    `git checkout -- lib/systems/pos/timer_badge.dart`.
+- **Planned:** nothing queued. Two things worth a later pass, both **proposed — needs CTO
+  approval**: (1) the same synthetic-round bug this task avoided exists on the floor —
+  `_TileFoot` in `cafe/cafe_floor_parts.dart` prints `cafeRoundNumber(1)` for a synthetic
+  round, i.e. an invented round number, and `cafe/cafe_table_detail.dart` should be checked
+  for the same; (2) the wall has no per-column empty line, only a board-wide "All caught
+  up" — if the bar wants one, it is one string.
+- **Needs from the lead:**
+  - **Strings** (the two the gate FAILs on; this list and the gate's match exactly):
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `posWallOnTheBar` | `get` | On the bar | على البار | `lib/systems/pos/wall_display.dart` `_WallBody`, the left column heading |
+    | `posWallReadyRunItOut` | `get` | Ready — run it out | جاهز — قدِّمه إلى الطاولة | `lib/systems/pos/wall_display.dart` `_WallBody`, the right column heading |
+
+    The Arabic for "the bar" is taken from the till's own `cafeTillSendToBar`
+    ("أرسل إلى البار") so the two surfaces name one place the same way.
+  - **Orphaned getters**, for the lead to keep or remove in `app_localizations.dart` (a
+    team may not edit it): `posWallMarked`, `posWallMarkedPartial`, `posWallClearTitle`,
+    `posWallClearBody`, `posWallUpdateFailed`, `posWallOrderStatus`, `posWallTableSummary`,
+    `posWallOpenCount`, `posFloorStatusUpdated`, `posFloorStatusFailed` — each now has zero
+    `.<getter>` hits in `lib/`. Keeping them costs nothing and would make restoring the
+    buttons a one-file change; removing them is a parity-neutral edit in both maps.
+  - No token, route or other shared-file change.
+- **Needs from other teams:** none.
+- **Needs from the CTO:** three of §5D's features cannot render until two migrations are
+  applied, and every one of them is deliberately silent rather than faked:
+  - `20260920_cafe_rounds.sql` — until it is applied, `cafe_rounds` answers PGRST205/42P01,
+    every ticket is the whole tab, and **no round number and no QR chip appear anywhere on
+    the wall**. There is no second source for either: nothing else in the schema records
+    that a guest scanned the code.
+  - `20260920_cafe_shop_and_table_settings.sql` — until it is applied,
+    `stores.late_minutes` is unreadable, so **the alarm ground, the 2 px border and
+    "Waiting N minutes" never appear**. The code path exists and is exercised by the driver
+    below; the rule is not.
+  - Neither is a request to apply them — that is the CTO's call — but the wall looks like a
+    plain list until they are, and that is the reason.
+- **Files touched:**
+  - `lib/systems/pos/wall_display.dart` (rewritten)
+  - `lib/systems/pos/wall_tickets.dart` (new)
+  - `lib/systems/pos/timer_badge.dart` (deleted)
+  - `lib/systems/table_management_grid.dart` (one header comment line: the wall is no
+    longer "unchanged")
+  - `docs/engineering/teams/pos.md`, `docs/engineering/reports/pos.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team pos lib/systems/pos/wall_display.dart lib/systems/pos/wall_tickets.dart lib/systems/table_management_grid.dart`
+
+    ```
+    == 3 file(s) for pos
+    == lane
+      ok    every file is pos's
+    == parse
+      ok    3 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 3/3 files add none
+      FAIL  missing string getter `posWallOnTheBar`, used at lib/systems/pos/wall_display.dart:487
+      FAIL  missing string getter `posWallReadyRunItOut`, used at lib/systems/pos/wall_display.dart:496
+      ok    strings: 32 uses checked against 1717 AppLocalizations members, 2 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    412  total
+    FAIL
+    ```
+
+    The two FAILs are the two strings requested above and nothing else.
+  - **The ticket rules were RUN, not reasoned about.** `wall_tickets.dart` and
+    `cafe/cafe_floor_core.dart` were copied to a temp directory with a 21-check driver and
+    `dart run`: **ALL PASS**. Covered: a synthetic ticket prints no round number, carries no
+    QR chip, is stamped with the tab's opening time and trims its note; with rounds, a
+    served round and a cancelled round are both off the board and the survivor keeps its
+    number, source and id; `orders.status == 'ready'` promotes a tab to the right column
+    (case-insensitively) and still falls back to the whole tab when no rows come back; the
+    board splits 3/1 and orders oldest-first, newest-last; a ticket does not leave by age;
+    and the late rule shows nothing when `lateMinutes` is null, trips at 20 minutes under a
+    10-minute rule, and counts whole minutes.
+  - Type floor checked by arithmetic against `AgoraTokens.arabic` (−2 px) and
+    `CafeMetrics.wallMinTextSize` (15): item 19 → 17 AR, metadata 17 → 15 AR, headings 26 →
+    24 AR, QR chip 16 (numerals, no drop), table number 50 (numerals, no drop). No style on
+    this screen comes from the `AgoraTokens` label scale, which would render 10.5 in Arabic.
+  - Colours checked against §3.1's "Wall set" row and §5D: ground #1A1108, ink #F5E7D0,
+    ready #1E2A14 / #7FA05E / #C5E0A4, late #3A140E with a 2 px #C0392B border, amber
+    #E28B3A used only on the dark ground (§9). All read from `CafePalette.wall`; no colour
+    is written as a literal in the screen.
+  - `posOrderStatusErrorMessage` compared with HEAD: unchanged, and
+    `cafe/cafe_table_detail.dart:46` still resolves it.
+  - `timer_badge.dart` proven dead before deletion (grep of `TimerBadge` and `timer_badge`
+    across `lib/`, `test/`, `tool/`, `tools/`, `web/`: no hit outside the file).
+  - **Two judgement calls, named rather than left to be discovered.** (1) A real round
+    carries only its OWN `cafe_rounds.note`; it does not fall back to `orders.notes`, or the
+    tab's note would print on every round of that tab — the same sentence three times on a
+    five-metre board. The fallback ticket, which IS the tab, still carries it. This is a
+    post-migration-only difference and no runnable check can reach it today. (2) Two clocks
+    in two formats: the header is hard-coded `HH:mm:ss` (a wall clock, Western digits, forced
+    to `en`), while a ticket's "Sent {time}" goes through `cafeClockTime`, which follows
+    `MediaQuery.alwaysUse24HourFormatOf` like the floor and the slip. Consistency with the
+    rest of the suite was preferred over consistency within the screen; if the CTO wants one
+    format, the ticket line is the one to change.
+  - **Not verified:** anything visual. Nothing was rendered, `flutter analyze` was not run
+    (a team may not), and no build exists. Specifically unchecked: RenderFlex overflow at
+    1280 × 720 with a long item name, a raised system text size or Arabic's taller line box
+    — the likeliest defect on this screen, and the reason nothing here has a fixed height;
+    the 5-metre legibility claim, which is arithmetic on font sizes, not a measurement; RTL
+    mirroring of the big table number and the ruled note; and the three features above that
+    need a migration before they can draw at all. No SQL was run and no database was read.
