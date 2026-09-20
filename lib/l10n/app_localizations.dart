@@ -1258,6 +1258,42 @@ class AppLocalizations {
           'What has been served is not recorded yet.',
       'cafeSlipPrintUnavailable':
           'No printer is connected to this app. Show this slip at the bar.',
+      'cafeMenuOffNow':
+          'Off right now',
+      'cafeMenuPutThemAllBack':
+          'Put them all back',
+      'cafeMenuNothingOff':
+          'Everything is on.',
+      'cafeMenuReasonsNotRecorded':
+          'Reasons are not recorded yet.',
+      'cafeMenuOffSince':
+          'Off since {time}',
+      'cafeMenuOffSinceReason':
+          'Off since {time} · {reason}',
+      'cafeMenuSayWhy':
+          'Say why',
+      'cafeMenuReasonTitle':
+          'Why is it off?',
+      'cafeMenuReasonHint':
+          'beans ran out',
+      'cafeMenuOn':
+          'On',
+      'cafeMenuOff':
+          'Off',
+      'cafeMenuNeedsStock':
+          'Sold out. Give it stock to put it back.',
+      'cafeMenuTurnedOff':
+          'Off the menu.',
+      'cafeMenuTurnedOn':
+          'Back on the menu.',
+      'cafeMenuBackPartial':
+          '{done} of {total} are back on.',
+      'cafeMenuChangeFailed':
+          'That item could not be changed.',
+      'cafeMenuNoGroup':
+          'No group',
+      'cafeMenuGroupsFull':
+          'Rename one to free a slot',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3021,6 +3057,42 @@ class AppLocalizations {
           'ما تم تقديمه غير مسجَّل بعد.',
       'cafeSlipPrintUnavailable':
           'لا توجد طابعة متصلة بالتطبيق. اعرض هذه القسيمة على البار.',
+      'cafeMenuOffNow':
+          'خارج القائمة الآن',
+      'cafeMenuPutThemAllBack':
+          'أعِدها كلها',
+      'cafeMenuNothingOff':
+          'كل الأصناف متاحة.',
+      'cafeMenuReasonsNotRecorded':
+          'لم تُسجَّل الأسباب بعد.',
+      'cafeMenuOffSince':
+          'خارج القائمة منذ {time}',
+      'cafeMenuOffSinceReason':
+          'خارج القائمة منذ {time} · {reason}',
+      'cafeMenuSayWhy':
+          'اذكر السبب',
+      'cafeMenuReasonTitle':
+          'لماذا هو موقوف؟',
+      'cafeMenuReasonHint':
+          'خلصت حبوب البن',
+      'cafeMenuOn':
+          'متاح',
+      'cafeMenuOff':
+          'موقوف',
+      'cafeMenuNeedsStock':
+          'نفدت الكمية. أضف رصيدًا لإعادته.',
+      'cafeMenuTurnedOff':
+          'أصبح خارج القائمة.',
+      'cafeMenuTurnedOn':
+          'عاد إلى القائمة.',
+      'cafeMenuBackPartial':
+          'عاد {done} من {total}.',
+      'cafeMenuChangeFailed':
+          'تعذّر تغيير هذا الصنف.',
+      'cafeMenuNoGroup':
+          'بلا مجموعة',
+      'cafeMenuGroupsFull':
+          'غيّر اسم إحداها لتفريغ خانة',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5690,6 +5762,27 @@ class AppLocalizations {
   String get cafeSlipNothingServedYet => _translate('cafeSlipNothingServedYet');
   String get cafeSlipServedUnknown => _translate('cafeSlipServedUnknown');
   String get cafeSlipPrintUnavailable => _translate('cafeSlipPrintUnavailable');
+  String get cafeMenuOffNow => _translate('cafeMenuOffNow');
+  String get cafeMenuPutThemAllBack => _translate('cafeMenuPutThemAllBack');
+  String get cafeMenuNothingOff => _translate('cafeMenuNothingOff');
+  String get cafeMenuReasonsNotRecorded => _translate('cafeMenuReasonsNotRecorded');
+  String cafeMenuOffSince(String time) =>
+      _translate('cafeMenuOffSince').replaceAll('{time}', time);
+  String cafeMenuOffSinceReason(String time, String reason) =>
+      _translate('cafeMenuOffSinceReason').replaceAll('{time}', time).replaceAll('{reason}', reason);
+  String get cafeMenuSayWhy => _translate('cafeMenuSayWhy');
+  String get cafeMenuReasonTitle => _translate('cafeMenuReasonTitle');
+  String get cafeMenuReasonHint => _translate('cafeMenuReasonHint');
+  String get cafeMenuOn => _translate('cafeMenuOn');
+  String get cafeMenuOff => _translate('cafeMenuOff');
+  String get cafeMenuNeedsStock => _translate('cafeMenuNeedsStock');
+  String get cafeMenuTurnedOff => _translate('cafeMenuTurnedOff');
+  String get cafeMenuTurnedOn => _translate('cafeMenuTurnedOn');
+  String cafeMenuBackPartial(String done, String total) =>
+      _translate('cafeMenuBackPartial').replaceAll('{done}', done).replaceAll('{total}', total);
+  String get cafeMenuChangeFailed => _translate('cafeMenuChangeFailed');
+  String get cafeMenuNoGroup => _translate('cafeMenuNoGroup');
+  String get cafeMenuGroupsFull => _translate('cafeMenuGroupsFull');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
