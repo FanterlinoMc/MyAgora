@@ -1360,6 +1360,56 @@ class AppLocalizations {
           'Extras',
       'cafeOptionExtra':
           '+{price}',
+      'cafeTradeTakings':
+          'Takings',
+      'cafeTradeTabsClosed':
+          'Tabs closed',
+      'cafeTradeAverageTab':
+          'Average tab',
+      'cafeTradeClosedOnly':
+          'Closed tabs only. An open tab is not trade yet.',
+      'cafeTradeNothingToday':
+          'No tab has been closed today yet.',
+      'cafeTradeByHour':
+          'The day, by the hour a tab closed',
+      'cafeTradeByHourOpened':
+          'The day, by the hour a tab opened',
+      'cafeTradeToday':
+          'Today',
+      'cafeTradeShapeCaption':
+          'The outline is {day}, the same weekday one week back — a comparison, not a forecast.',
+      'cafeTradeNoComparison':
+          'No tab was closed on {day}, so there is no shape to compare with.',
+      'cafeTradeOrderToTable':
+          'Order to table',
+      'cafeTradeMinutesAndSeconds':
+          'min:sec',
+      'cafeTradeMedianFrom':
+          'The middle wait of {count} rounds that were sent and served.',
+      'cafeTradeMedianThin':
+          'Too few rounds for a middle worth quoting: {count} recorded.',
+      'cafeTradeMedianNone':
+          'No round has been sent and served in this period.',
+      'cafeTradeMedianNoRounds':
+          'Rounds are not recorded for this café yet, so there is no order-to-table time to show.',
+      'cafeTradeMedianPeriod':
+          'Rounds sent and served in {period}.',
+      'cafeTradeZoneTitle':
+          'By zone',
+      'cafeTradeZoneClosed':
+          'Closed today',
+      'cafeTradeZoneOpen':
+          'Open now',
+      'cafeTradeZoneUnplaced':
+          'Some closed tabs are on tables that are no longer on the floor, so they are not in these rows.',
+      'cafeTradeZoneNothingYet':
+          'No zone has taken anything yet today.',
+      'cafeTradePartial':
+          'More tabs closed in this window than could be read at once, so these figures are partial.',
+      'cafeTradeLoadFailed':
+          'Could not load today\'s figures',
+      'cafeTradeStoreOnly':
+          'These figures are the café\'s own. Sign in with the store\'s account to see them.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3225,6 +3275,56 @@ class AppLocalizations {
           'إضافات',
       'cafeOptionExtra':
           '+{price}',
+      'cafeTradeTakings':
+          'المتحصلات',
+      'cafeTradeTabsClosed':
+          'حسابات مُغلقة',
+      'cafeTradeAverageTab':
+          'متوسط الحساب',
+      'cafeTradeClosedOnly':
+          'الحسابات المُغلقة فقط. الحساب المفتوح لا يُحتسب بعد.',
+      'cafeTradeNothingToday':
+          'لم يُغلق أي حساب اليوم حتى الآن.',
+      'cafeTradeByHour':
+          'اليوم، بحسب ساعة إغلاق الحساب',
+      'cafeTradeByHourOpened':
+          'اليوم، بحسب ساعة فتح الحساب',
+      'cafeTradeToday':
+          'اليوم',
+      'cafeTradeShapeCaption':
+          'الخط الخارجي هو {day}، اليوم نفسه من الأسبوع الماضي — مقارنة وليست توقعًا.',
+      'cafeTradeNoComparison':
+          'لم يُغلق أي حساب في {day}، فلا يوجد شكل للمقارنة به.',
+      'cafeTradeOrderToTable':
+          'من الطلب إلى الطاولة',
+      'cafeTradeMinutesAndSeconds':
+          'د:ث',
+      'cafeTradeMedianFrom':
+          'القيمة الوسيطة لانتظار {count} جولة أُرسلت وقُدِّمت.',
+      'cafeTradeMedianThin':
+          'عدد الجولات أقل من أن يُذكر له وسيط: {count} مُسجَّلة.',
+      'cafeTradeMedianNone':
+          'لم تُرسل وتُقدَّم أي جولة في هذه المدة.',
+      'cafeTradeMedianNoRounds':
+          'الجولات غير مُسجَّلة لهذا المقهى بعد، فلا يوجد زمن من الطلب إلى الطاولة لعرضه.',
+      'cafeTradeMedianPeriod':
+          'جولات أُرسلت وقُدِّمت في {period}.',
+      'cafeTradeZoneTitle':
+          'حسب المنطقة',
+      'cafeTradeZoneClosed':
+          'مُغلق اليوم',
+      'cafeTradeZoneOpen':
+          'مفتوح الآن',
+      'cafeTradeZoneUnplaced':
+          'بعض الحسابات المُغلقة على طاولات لم تعد ضمن القاعة، لذا هي ليست في هذه الصفوف.',
+      'cafeTradeZoneNothingYet':
+          'لم تُحصّل أي منطقة شيئًا اليوم حتى الآن.',
+      'cafeTradePartial':
+          'عدد الحسابات المُغلقة في هذه المدة أكبر مما يمكن قراءته دفعة واحدة، لذا هذه الأرقام جزئية.',
+      'cafeTradeLoadFailed':
+          'تعذّر تحميل أرقام اليوم',
+      'cafeTradeStoreOnly':
+          'هذه الأرقام خاصة بالمقهى نفسه. سجّل الدخول بحساب المتجر لعرضها.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5949,6 +6049,36 @@ class AppLocalizations {
   String get cafeOptionExtras => _translate('cafeOptionExtras');
   String cafeOptionExtra(String price) =>
       _translate('cafeOptionExtra').replaceAll('{price}', price);
+  String get cafeTradeTakings => _translate('cafeTradeTakings');
+  String get cafeTradeTabsClosed => _translate('cafeTradeTabsClosed');
+  String get cafeTradeAverageTab => _translate('cafeTradeAverageTab');
+  String get cafeTradeClosedOnly => _translate('cafeTradeClosedOnly');
+  String get cafeTradeNothingToday => _translate('cafeTradeNothingToday');
+  String get cafeTradeByHour => _translate('cafeTradeByHour');
+  String get cafeTradeByHourOpened => _translate('cafeTradeByHourOpened');
+  String get cafeTradeToday => _translate('cafeTradeToday');
+  String cafeTradeShapeCaption(String day) =>
+      _translate('cafeTradeShapeCaption').replaceAll('{day}', day);
+  String cafeTradeNoComparison(String day) =>
+      _translate('cafeTradeNoComparison').replaceAll('{day}', day);
+  String get cafeTradeOrderToTable => _translate('cafeTradeOrderToTable');
+  String get cafeTradeMinutesAndSeconds => _translate('cafeTradeMinutesAndSeconds');
+  String cafeTradeMedianFrom(String count) =>
+      _translate('cafeTradeMedianFrom').replaceAll('{count}', count);
+  String cafeTradeMedianThin(String count) =>
+      _translate('cafeTradeMedianThin').replaceAll('{count}', count);
+  String get cafeTradeMedianNone => _translate('cafeTradeMedianNone');
+  String get cafeTradeMedianNoRounds => _translate('cafeTradeMedianNoRounds');
+  String cafeTradeMedianPeriod(String period) =>
+      _translate('cafeTradeMedianPeriod').replaceAll('{period}', period);
+  String get cafeTradeZoneTitle => _translate('cafeTradeZoneTitle');
+  String get cafeTradeZoneClosed => _translate('cafeTradeZoneClosed');
+  String get cafeTradeZoneOpen => _translate('cafeTradeZoneOpen');
+  String get cafeTradeZoneUnplaced => _translate('cafeTradeZoneUnplaced');
+  String get cafeTradeZoneNothingYet => _translate('cafeTradeZoneNothingYet');
+  String get cafeTradePartial => _translate('cafeTradePartial');
+  String get cafeTradeLoadFailed => _translate('cafeTradeLoadFailed');
+  String get cafeTradeStoreOnly => _translate('cafeTradeStoreOnly');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
