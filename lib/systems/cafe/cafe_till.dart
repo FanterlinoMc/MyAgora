@@ -67,6 +67,7 @@ import 'cafe_menu_manager.dart';
 import 'cafe_slip.dart';
 import 'cafe_till_core.dart';
 import 'cafe_till_providers.dart';
+import 'cafe_trade.dart';
 
 /// The rail's width. Narrow on purpose: it is five icons and five words, and
 /// every pixel it takes comes off the menu grid.
@@ -307,9 +308,10 @@ String cafeTillSendErrorMessage(
 /// §5C names five but does not list them. These five extend the four already
 /// shipped on the phone's tab bar (Floor · Till · Slips · Trade) with the wall
 /// that exists, and every one of them is a surface in the inventory (§1).
-/// "Menu" opens the menu manager (spec §5F) as a pushed surface since
-/// 2026-09-20; Trade, the one that is still not built, is DISABLED WITH ITS
-/// REASON, never routed nowhere. Design confirms the membership.
+/// "Menu" opens the menu manager (spec §5F) and "Trade" the day figures
+/// (spec §5H), both as pushed surfaces since 2026-09-20 and 2026-09-21. All
+/// five now lead somewhere; none is routed nowhere. Design confirms the
+/// membership.
 class _Rail extends ConsumerWidget {
   const _Rail({required this.storeId});
 
@@ -359,7 +361,9 @@ class _Rail extends ConsumerWidget {
             _RailJob(
               icon: Icons.insights_outlined,
               label: l10n.cafeTabTrade,
-              reason: l10n.cafeNotBuiltYet,
+              // Trade (spec §5H) is a pushed surface for the menu manager's
+              // reason: it is somewhere the counter goes and comes back from.
+              onTap: () => showCafeTrade(context, storeId: storeId),
             ),
           ],
         ),
@@ -374,7 +378,6 @@ class _RailJob extends ConsumerWidget {
     required this.label,
     this.onTap,
     this.selected = false,
-    this.reason,
   });
 
   final IconData icon;
@@ -382,24 +385,14 @@ class _RailJob extends ConsumerWidget {
   final VoidCallback? onTap;
   final bool selected;
 
-  /// Present means disabled, and says why.
-  final String? reason;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = CafePalette.of(context);
-    final disabled = reason != null;
-    final ink = disabled
-        ? palette.card.withValues(alpha: 0.35)
-        : selected
-            ? palette.card
-            : palette.card.withValues(alpha: 0.72);
+    final ink = selected ? palette.card : palette.card.withValues(alpha: 0.72);
 
-    final job = Semantics(
+    return Semantics(
       selected: selected,
-      enabled: !disabled,
-      hint: reason,
-      button: !disabled,
+      button: true,
       child: Container(
         margin: const EdgeInsetsDirectional.symmetric(
           horizontal: 6,
@@ -410,7 +403,7 @@ class _RailJob extends ConsumerWidget {
           borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
         ),
         child: InkWell(
-          onTap: disabled ? null : onTap,
+          onTap: onTap,
           borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
           child: ConstrainedBox(
             constraints:
@@ -441,8 +434,6 @@ class _RailJob extends ConsumerWidget {
         ),
       ),
     );
-
-    return disabled ? Tooltip(message: reason!, child: job) : job;
   }
 }
 
