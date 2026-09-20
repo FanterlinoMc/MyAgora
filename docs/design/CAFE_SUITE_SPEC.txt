@@ -1,0 +1,928 @@
+===== PAGE 1 =====
+CAFÉ SUITE BUILD HANDOFF STATUS: SPECIFIED · 1 OPEN DECISION · 2 BLOCKING FLAGS
+
+Café table service and the till
+
+Everything needed to build thirteen surfaces for a café with table service and
+
+cash at the counter. A tab belongs to a table, not a guest, and it is settled in cash
+
+at the counter — there is no in-app payment, no courier and no delivery anywhere
+
+in this suite.
+
+READ THIS FIRST
+
+1. Two items are blocked on a ruling from Data & Ranking Integrity — see §11. The guest status
+
+ladder and the “five to seven minutes” line must not be built until they are answered.
+
+2. The till has two candidate layouts (§5C). One ships; the other is deleted, not kept behind a
+
+flag. Design recommends 1b.
+
+3. This suite does not use the shopper-app dark blue tokens. It has its own warm palette (§3),
+
+used on every staff surface. Guest surfaces inherit the merchant's storefront theme instead.
+
+4. Every measurement in this doc is from the design file. Where a fixed height is given, §10 says
+
+which ones must become min-height in build.
+
+1 · Surface inventory
+
+Nine staff surfaces and four guest ones. All answer one question in different postures: which
+
+table is waiting, and what does it owe.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 2 =====
+ANCHOR SURFACE VIEWPORT AUDIENCE
+
+#floor-tablet Floor plan, zoned 1194 × 834 tablet Counter / floor staff
+
+#floor-phone Same floor, owner phone 424 × 764 Owner
+
+#table-detail Table / tab panel 460 side panel Floor staff
+
+#till-a / #till-b Till — two candidates 1194 × 834 Counter
+
+#wall Bar / pass display 1280 × 720 TV Bar, read at 5 m
+
+#slip Bar slip (thermal) 80 mm / 302 px Bar
+
+#menu-manager Availability list 1194 × 834 Owner / counter
+
+#menu-item Item panel 460 side panel Owner
+
+#trade Trade / day figures 1194 × 834 Owner
+
+#guest-menu QR menu 424 × 764 Guest
+
+#guest-confirm Confirm the table 424 × 764 Guest
+
+#guest-status Order status (flagged) 424 × 764 Guest
+
+#ar-floor / #ar-guest Arabic RTL builds 424 × 764 Both
+
+2 · Rules that hold across every surface
+
+A tab is per table. Guests are named on it for service, never billed separately by the system.
+
+Money is cash at the counter. No payment sheet, no tip field, no card state anywhere.
+
+Times shown to anyone are elapsed counts of events that happened — “sent 13:41”, “waiting
+
+14 minutes”, “ready 40 s ago”. Never a countdown, never a prediction.
+
+One colour vocabulary for table state (§4), learned once, identical on tablet, phone, till, wall
+
+and the Arabic build.
+
+A ticket leaves the wall only when a human taps it on the floor plan or the till. Nothing self-
+
+clears on a timer.
+
+No rank, score, tier chip, movement arrow or opening-hours judgement on any café surface.
+
+3 · Tokens
+
+The app's dark blue tokens belong to the shopper app. The café palette below is warm and is
+
+used across every staff surface, because a barista should learn one set of colour meanings,
+
+not four. The three guest surfaces take the merchant's storefront theme — shown in Warm here;
+
+a café on Espresso, Matcha or Slate gets a QR menu that matches its own page.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 3 =====
+3.1 COLOUR
+
+TOKEN HEX USED FOR
+
+c-page #F6E8D2 Screen background, tablet and phone
+
+c-card #FFF8EC Cards, headers, tiles, panels
+
+c-dark / c-ink #33210F
+Nav rail, detail header, guest header, “Close · cash”;
+
+primary text
+
+c-ink-2 #4A3520 Secondary button labels, inactive chips
+
+c-ink-muted #7A6247 Metadata inside cards
+
+c-ink-dim #6B5537
+Eyebrows, captions, disabled numerals, out-of-
+
+order stripe
+
+c-accent #B4571E Occupied, primary action, “Send to the bar”
+
+c-accent-deep #8E4315
+Accent text and icons on a light ground — the
+
+contrast floor
+
+c-amber #E28B3A Price and clock — on dark grounds only
+
+c-green / -ink #5F7548 / #46592F Available; served
+
+c-teal / -ink #2F6F7E / #22545F Reserved
+
+c-alarm / on-
+
+alarm
+#A8291B / #FFF3EE Waiting too long (plus #FFD9CE secondary ink)
+
+c-fill #EBD6B6
+Image placeholders, chart bars, off-rows (#D9AE7C,
+
+#DCC49E variants)
+
+Wall set #1A1108 / #F5E7D0
+Inverted. Ready #1E2A14 · #7FA05E · #C5E0A4; late
+
+#3A140E · #C0392B
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 4 =====
+3.2 HAIRLINES, RADII, TYPE
+
+Hairlines
+
+All rgba(51,33,15,α) — .09–.10 dividers · .12–.14 card border ·
+
+.15–.16 field border · .18 secondary button border · .22–.26 dashed
+
+(empty state, note, “open a new tab”)
+
+Radii
+6–7 badge · 9 small button/chip · 10–12 control · 13–14 CTA · 14–
+
+16 card/tile · 20 tablet shell · 26 phone shell · 999 pill
+
+Type
+Roboto Latin · Alexandria Arabic · slip in ui-monospace. Line height
+
+1.2–1.5 Latin, 1.4–1.7 Arabic.
+
+Table number
+900 30/1 · −1px tablet tile · 24 phone · 52 detail header · 46–56 wall ·
+
+700 44/1 slip
+
+Shadow
+Device shells only: 0 20px 44px rgba(51,33,15,.15). Cards use
+
+hairlines, not shadows.
+
+4 · The five table states
+
+One vocabulary on every surface, including the 5 px status stripe down the leading edge of each
+
+tile (trailing edge in Arabic).
+
+STATE STRIPE / FILL BADGE TILE FOOT
+
+Available c-green stripe Outlined, c-green-ink
+“Seat guests”
+
+button
+
+Occupied c-accent stripe Filled, c-accent
+
+Running total +
+
+round no. /
+
+“Served” /
+
+“Ordered by QR”
+
+Reserved c-teal stripe Outlined, c-teal-ink Name + time held
+
+Out of
+
+order
+
+c-ink-dim stripe, dashed
+
+border, card at 50 %
+
+Outlined,
+
+do_not_disturb_on +
+
+“OUT”
+
+Reason string
+
+Waiting
+
+too long
+
+c-alarm stripe, 2 px c-alarm
+
+border, 4 px
+
+rgba(168,41,27,.13) halo
+
+Filled c-alarm, shows the
+
+minute count, not a word
+
+Items + time
+
+ordered
+
+THE LATE RULE
+
+Late is a floor rule, not a constant: lateMinutes, range 3–25, default 10, set per café. The
+
+red state is a count of minutes elapsed since the round was sent to the bar. It is never an
+
+estimate of when food will arrive. “Waiting too long” is a derived state, not a stored one — it
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 5 =====
+must recompute on a ticking clock, not only on data change.
+
+5 · Surface by surface
+
+A · Floor plan #floor-tablet · #floor-phone
+
+Zones, not a flat grid: Window · Terrace · Upstairs. Each is a labelled band with a hairline rule
+
+and a right-hand “n of m seated” count, plus zone revenue behind the showZoneRevenue flag — an
+
+owner-only number, hidden by default on a shared counter tablet.
+
+Counter tablet, 1194 × 834. Late banner under the top bar; zone bands with seated counts; table
+
+12 in the waiting-too-long state.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 6 =====
+Tile
+172 × 128 tablet · 102 high in a 2-up grid on phone. Stripe 5 px (4 px
+
+phone). Padding 12–13 px. Radius 14–16.
+
+Top bar
+Day + shop, then open tabs · covers in · on the floor (money), then the
+
+four state counts, then “Find a tab” and “New tab”.
+
+Late banner
+
+52 px, c-alarm. Table, its items, the time it was ordered, and two
+
+actions: Open the tab / Mark served. On phone the same banner is a
+
+14 px-radius card inside the scroll.
+
+Owner phone
+Same floor, zone chips instead of bands, 62 px tab bar: Floor · Till ·
+
+Slips · Trade.
+
+Tap targets
+
+Whole tile opens the table detail. “Seat guests” opens a new tab
+
+directly. Late-banner actions are drawn at 32 px and need an
+
+expanded hit area (§10).
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 7 =====
+Left: owner phone, 424 × 764 — zone chips, late card in flow, 62 px tab bar. Right: table detail,
+
+460 wide.
+
+B · Table detail #table-detail · 460 wide
+
+Dark header: zone eyebrow, 900 52/1 table number, state badge, “3 guests of 6 · opened 13:28”,
+
+and two people pills (guest name, server).
+
+Body: an “Earlier today” strip (closed tabs and their money), then the open tab grouped by
+
+round with a timestamp per round, then “Total due”.
+
+QR-sourced rounds carry an rgba(180,87,30,.12) header and a qr_code_2 glyph.
+
+Actions: Another round / Close · cash, then Move tab · Split · Slip, then the table's QR card
+
+(live / print / switch off / replace).
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 8 =====
+Switching a table out of order switches its QR off with it — one action, two effects, no
+
+second confirmation.
+
+C · Till — one decision open #till-a vs #till-b
+
+Both are 1194 × 834 with the same rail and the same five fast jobs. They differ only in what the
+
+counter sees first.
+
+1A — MENU FIRST
+1B — TABS FIRST
+
+(RECOMMENDED)
+
+Left
+Menu grid; “Most punched today” as
+
+four dark tiles
+
+296 px open-tab column, sorted by
+
+wait, late tab in c-alarm
+
+Right
+366 px order panel: table, lines, note,
+
+this round / earlier rounds / tab total
+
+Menu grid, with the round assembled
+
+in a 13 px strip above it
+
+Fastest
+
+at
+Punching a regular drink cold Second rounds and closing out
+
+RECOMMENDATION: 1B
+
+The floor rule this suite is built on is that most till taps are a second round on a table that is
+
+already open, and 1b starts there. Product decides. The other is deleted, not kept behind a
+
+setting — two till layouts in one build is two sets of muscle memory.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 9 =====
+1b — open tabs on the left, sorted by wait; menu grid right with the assembling round above it.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 10 =====
+1a — menu first, order panel right. Build only if Product overrules.
+
+D · Wall display #wall · 1280 × 720, read at 5 m
+
+Inverted palette. Left column “On the bar”, newest last; the late ticket in #3A140E with a 2 px
+
+#C0392B border.
+
+Right column “Ready — run it out” in #1E2A14 / #7FA05E.
+
+Table numbers 46–56 px; item lines 17 px minimum; nothing below 15 px.
+
+QR-sourced tickets carry an amber “QR” chip. Empty state: check_circle_outline + “All
+
+caught up”.
+
+No information by colour alone — the late ticket says “Waiting 14 minutes” in words. A ticket
+
+leaves this screen only on a human tap on the floor plan or the till.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 11 =====
+Wall display, 1280 × 720. Needs no input device; assume no keyboard, no pointer, and a display
+
+that is never touched.
+
+E · Bar slip #slip · 80 mm / 302 px
+
+Monospace, one job. “BAR SLIP — NOT A RECEIPT” sits directly under the shop name. Table
+
+number at 700 44/1, then round number, zone, time, server. Items with modifiers indented under
+
+them. The kitchen note is boxed in a 1.5 px rule — it is the line that gets missed. Footer states
+
+what is already served, the running tab, and “pay at the counter”.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 12 =====
+Left: 80 mm slip. Right: item panel, 460 wide — price, stock stepper, group, guest description,
+
+three option kinds.
+
+F · Menu manager and item panel #menu-manager · #menu-item
+
+One list feeds the till and the QR menu. The design is built around marking something off: one
+
+isAvailable flag, one tap on the row's On/Off control (150 px wide, 34 px tall), no editor, no
+
+save button.
+
+A 50 px #EBD6B6 strip names every item currently off, verbatim, with “Put them all back”.
+
+An off row goes #EBD6B6 with a remove_shopping_cart thumb and “Off since 11:04 · beans
+
+ran out”.
+
+Four group names only (product_type0..3, first required). The filter row is capped at four and
+
+says “Rename one to free a slot” rather than offering an endless “new group”.
+
+No fulfilment control on an item. It is a store-level setting; the screen this replaces showed a
+
+DELIVERY / IN_STORE badge here that was a readout of something else entirely.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 13 =====
+Item panel: price · stock stepper · group; guest description; options in three kinds only —
+
+size, milk, addon — each a name, a “+n” price on top, and exactly one DEFAULT. Stock 0 is
+
+how a store says sold out — the same switch as the row's Off, never a second one.
+
+Menu manager. The off-strip at the top is the screen's whole argument: what is off right now, in
+
+the owner's own words.
+
+G · Guest side of the QR #guest-menu · #guest-confirm · #guest-status
+
+These three take the merchant's storefront theme, not the café staff palette. The table number
+
+is the first thing the guest sees and the last thing they confirm — ordering onto the wrong table
+
+is the one mistake this flow can make, so the confirm screen repeats it with “Wrong table? Scan
+
+the card in front of you again.” A second round merges into the tab already open, at the prices
+
+already recorded, and every screen says payment is cash at the counter.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 14 =====
+Guest menu · confirm · status. The status screen's five-stage ladder is blocked pending the
+
+ruling in §11.
+
+H · Trade #trade
+
+Closed tabs only. Today's bars are solid; the rest of the day is drawn as last Tuesday's shape
+
+and the caption says exactly that — it is a comparison, not a forecast. The order-to-table median
+
+lives here (6:40 in the design) and is the only defensible source for any timing prose elsewhere.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 15 =====
+Trade. Every figure is a past figure; nothing on this screen projects forward.
+
+I · Arabic #ar-floor · #ar-guest
+
+Not a mirror bolted on. The tile status stripe moves to the trailing (left) edge, the nav rail and
+
+badge dots mirror, and the money column stays on the outside edge where a thumb reaches it.
+
+Alexandria at a slightly larger optical size and looser line height (1.4–1.7 vs 1.2–1.5). Numbers,
+
+prices and table numbers stay Western digits, as the rest of the app does. Currency reads ﻪﻴﻨﺟ
+
+after the figure.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 16 =====
+Arabic floor and guest menu. Build from the same components mirrored — never a
+
+separate screen.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 17 =====
+6 · Data contract
+
+ELEMENT SOURCE RULE
+
+Tab total
+Sum of rounds on the
+
+table
+
+Cash, settled at the counter. No in-app
+
+payment, no tip field
+
+Round
+
+timestamps
+
+When the round was sent
+
+to the bar
+
+Shown as clock times, never as a
+
+countdown
+
+Minutes on the
+
+bar
+now − sentAt A count of elapsed time. Never a prediction
+
+QR-sourced
+
+round
+
+Guest order against the
+
+table's code
+Marked on the tab, the wall and the slip
+
+isAvailable Item flag
+One boolean. Off = off the till and the QR,
+
+until a human puts it back
+
+Item group product_type0..3
+Exactly four names, first required. No
+
+dynamic group creation
+
+Customisation
+kind ∈ size | milk |
+
+addon
+
+Name, price-on-top, one default. Nothing
+
+else fits an order line
+
+Sold out stock = 0 The same state as Off, not a second flag
+
+Trade figures Closed tabs
+Today solid; rest of day is last Tuesday's
+
+shape, and the caption says so
+
+Zone revenue
+Closed + open tabs in a
+
+zone
+
+Behind showZoneRevenue; off by default on a
+
+shared tablet
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 18 =====
+6.1 SHAPE THE SCREENS READ
+
+Table { id, number, zone: 'window'|'terrace'|'upstairs', seats,
+
+state: 'available'|'occupied'|'reserved'|'out_of_order',
+
+outOfOrderReason?, qrEnabled, qrCode }
+
+Tab { id, tableId, openedAt, covers, guestName?, serverName,
+
+rounds: Round[], closedAt?, closedTotal? } // one open tab per table
+
+Round { id, number, sentAt, source: 'till'|'qr',
+
+lines: Line[], note?, servedAt?, cancelledAt? }
+
+Line { itemId, name, qty, unitPrice, options: Option[] } // price frozen at send
+
+Option { kind: 'size'|'milk'|'addon', name, priceOnTop }
+
+Item { id, name, price, stock, isAvailable, offSince?, offReason?,
+
+group: 0|1|2|3, guestDescription?, options: OptionDef[] }
+
+Shop { name, lateMinutes: 3..25 = 10, showZoneRevenue: bool,
+
+groupNames: [string, string?, string?, string?], theme }
+
+derived lateFor(round) = now - round.sentAt >= lateMinutes * 60_000
+
+sc-camel-table-state = out_of_order > late > occupied > reserved >
+
+available
+
+sc-camel-tab-total = Σ lines (unitPrice + Σ options.priceOnTop) × qty
+
+Prices are frozen on the round at send time — reprinting a slip or re-reading an old tab must
+
+never pick up a menu price that changed since.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 19 =====
+7 · Behaviour and transitions
+
+ACTION EFFECT
+
+Seat guests Opens a tab on the table, asks covers only. Table → occupied. No round yet.
+
+Send to the
+
+bar
+
+Creates the round, stamps sentAt, pushes a ticket to the wall, prints the slip.
+
+The late clock starts here.
+
+Mark served
+Stamps servedAt, clears the late state, moves the wall ticket to Ready → off.
+
+Human tap only.
+
+QR round
+
+arrives
+
+Merges into the open tab (opening one if the table was available), marked
+
+source: 'qr' on tab, wall and slip.
+
+Close · cash
+Closes the tab at its total, table → available, tab drops into “Earlier today” and
+
+into Trade.
+
+Move tab
+Whole tab and its rounds move to another table; timestamps and QR marks
+
+travel with it.
+
+Out of order
+Requires a reason string; switches the table's QR off with it. Blocked while a
+
+tab is open.
+
+Item Off /
+
+stock 0
+
+One state. Removes the item from the till grid and the QR menu at once;
+
+records offSince + reason; stays off until a human returns it.
+
+Cancel a
+
+round
+
+Shows no progress indicator at all — it never reached a stage, so drawing it
+
+part-way up a ladder would be a lie.
+
+8 · Copy that must ship verbatim
+
+Slip header “BAR SLIP — NOT A RECEIPT”, directly under the shop name
+
+Slip footer “pay at the counter”
+
+Guest confirm “Wrong table? Scan the card in front of you again.”
+
+Menu off-strip “Put them all back”; row reads “Off since 11:04 · beans ran out”
+
+Group cap “Rename one to free a slot” — never “new group”
+
+Wall empty “All caught up”
+
+Late, in words
+“Waiting 14 minutes” — a count, never “late” alone and never an
+
+estimate
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 20 =====
+9 · Accessibility
+
+Below the 44 px floor as drawn — each needs an expanded tap area without changing the
+
+visual box:
+
+Guest “Add” button 32 px → 44 px hit area
+
+Round + stepper 32 × 32 → 44 px
+
+Availability On/Off segments 34 px → 44 px
+
+QR row: Print / Switch off / Replace 34 px → 44 px
+
+Late banner's two actions 32 px → 44 px
+
+c-amber #E28B3A is a dark-ground colour only. On c-card it fails contrast — use c-accent-
+
+deep #8E4315.
+
+The wall is the only surface with a viewing distance: nothing below 15 px, table numbers 46
+
+px+, and no information carried by colour alone.
+
+Zone bands must survive a raised system text size by growing, not clipping. Tile heights are
+
+fixed in the design and are the first thing to become min-height in build.
+
+Arabic: verify the 5 px stripe, the badge dot and the currency suffix all mirror, and that
+
+Alexandria's taller line box does not clip the 112 px tile.
+
+10 · Fixed heights to relax in build
+
+Everything below is pinned in the design file so the drawing reads true; in code each becomes a
+
+minimum, and the container grows: floor tile 128 / 102 · phone tile 112 · late banner 52 · menu
+
+off-strip 50 · On/Off control 34 · phone tab bar 62 · wall ticket rows. Text size, Arabic line boxes
+
+and a long item name are the three things that will push past them.
+
+11 · Blocking guardrail flags
+
+TWO RULINGS NEEDED FROM DATA & RANKING INTEGRITY BEFORE BUILD
+
+1 · The guest status ladder. #guest-status draws five stages — Sent · Received · Preparing
+
+· Ready · Collected. An order-status timeline is one of the four conflicts ruled in M-15, and
+
+M-16 bans order tracking. The case for allowing it here is narrow and needs a ruling, not
+
+an assumption: the stages are marked by café staff inside one room, there is no courier,
+
+no dispatch and no map. If the ruling is no, the screen keeps its header and the “Coming”
+
+list and drops the ladder.
+
+2 · “Usually five to seven minutes at this hour.” This is an ETA in prose. Either it is
+
+computed from the café's own recorded order-to-table times — Trade already holds the
+
+median, 6:40 — and labelled as a past figure, or it is cut. It must not be a guess.
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 21 =====
+Clean elsewhere. No rank, score, tier chip or movement arrow on any café surface, and opening
+
+hours do not appear. The wall's “ready 40 s ago” and the late banner's “14 minutes” are elapsed
+
+counts of events that happened, which is exactly why they are allowed where an ETA is not.
+
+12 · Acceptance criteria
+
+1. Five table states, one vocabulary, on every surface including the wall and the Arabic build.
+
+2. The late state is driven by the café's own lateMinutes rule and shows a count, never
+
+an estimate.
+
+3. A tab is per table; a QR round merges into the open tab at recorded prices and is marked as
+
+QR-sourced.
+
+4. Marking an item off removes it from the till and the QR menu in one tap, and it stays off until
+
+a human returns it. Stock 0 and Off are the same state.
+
+5. The item editor offers exactly four groups and exactly three customisation kinds. No
+
+fulfilment control.
+
+6. The slip prints “NOT A RECEIPT” and boxes the kitchen note.
+
+7. The wall clears a ticket only on a human tap on the floor plan or the till.
+
+8. Arabic is built from the same parts mirrored, with Western digits retained.
+
+9. No café surface shows a rank, a score, or an opening-hours judgement.
+
+10. The guest status ladder ships only with a ruling recorded against it.
+
+13 · Open questions for Product
+
+1a or 1b for the till. One ships; the other is deleted.
+
+Is showZoneRevenue an owner-only switch, or off by default on a shared counter tablet?
+
+Does a split tab produce two slips, two cash events, or one event with two lines?
+
+Who may switch a table out of order, and does that need a reason string? (The design
+
+assumes one: “Wobbly leg — Hany fixes it Thursday”.)
+
+Reservations appear as a state but have no entry flow yet. In scope, or does the café keep
+
+a book?
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
+
+===== PAGE 22 =====
+14 · Suggested build order
+
+PHASE SHIPS NEEDS FIRST
+
+1 · Serve
+Tokens, table states, floor tablet, table
+
+detail, the chosen till, slip
+Till decision (§5C)
+
+2 · The
+
+room
+
+Wall display, menu manager + item
+
+panel
+Phase 1 round model
+
+3 · Guest
+
+QR
+
+QR menu, confirm, status (header +
+
+“Coming” list)
+
+Storefront theme plumbing; ruling on
+
+the ladder (§11)
+
+4 · Owner Owner phone floor, Trade showZoneRevenue answer
+
+5 · Arabic RTL pass across all of the above
+Alexandria loaded; logical-property
+
+audit
+
+Source of truth for pixels is the design file Cafe POS and Table System; source of truth for
+
+rules is this document and the vault spec it derives from (Design/Cafe table service and till —
+
+Design Spec.md).
+
+MYAGORA · CAFÉ TABLE SERVICE & TILL IMPLEMENTATION SPEC · V1.0
+
+Design file: Cafe POS and Table System (Omelette) 20 Sep 2026
