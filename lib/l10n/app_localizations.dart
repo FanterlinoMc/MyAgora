@@ -1220,6 +1220,44 @@ class AppLocalizations {
       'cafeWaitingMinutesFew': 'Waiting {count} minutes',
       'cafeWaitingMinutesMany': 'Waiting {count} minutes',
       'cafeWaitingMinutesOther': 'Waiting {count} minutes',
+      'cafeTillSendToBar':
+          'Send to the bar',
+      'cafeTillRoundEmpty':
+          'Punch an item to start the round.',
+      'cafeTillPickTab':
+          'Choose a tab',
+      'cafeTillPickTabBody':
+          'Choose an open tab, or open one on a free table.',
+      'cafeTillNoOpenTabs':
+          'No tabs are open.',
+      'cafeTillPendingUnits':
+          'Not sent: {count}',
+      'cafeTillProvisionalTotal':
+          'Menu prices — the bar prices the round',
+      'cafeTillClearRound':
+          'Clear the round',
+      'cafeTillSent':
+          'Sent to the bar.',
+      'cafeTillNavMenu':
+          'Menu',
+      'cafeSlipNotAReceipt':
+          'BAR SLIP — NOT A RECEIPT',
+      'cafeSlipPayAtCounter':
+          'pay at the counter',
+      'cafeSlipServer':
+          'Server',
+      'cafeSlipKitchenNote':
+          'NOTE',
+      'cafeSlipRunningTab':
+          'Running tab',
+      'cafeSlipAlreadyServed':
+          'Already served: {rounds}',
+      'cafeSlipNothingServedYet':
+          'Nothing served yet.',
+      'cafeSlipServedUnknown':
+          'What has been served is not recorded yet.',
+      'cafeSlipPrintUnavailable':
+          'No printer is connected to this app. Show this slip at the bar.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2945,6 +2983,44 @@ class AppLocalizations {
       'cafeWaitingMinutesFew': 'في الانتظار منذ {count} دقائق',
       'cafeWaitingMinutesMany': 'في الانتظار منذ {count} دقيقة',
       'cafeWaitingMinutesOther': 'في الانتظار منذ {count} دقيقة',
+      'cafeTillSendToBar':
+          'أرسل إلى البار',
+      'cafeTillRoundEmpty':
+          'اضغط على صنف لبدء الجولة.',
+      'cafeTillPickTab':
+          'اختر حسابًا',
+      'cafeTillPickTabBody':
+          'اختر حسابًا مفتوحًا، أو افتح حسابًا على طاولة خالية.',
+      'cafeTillNoOpenTabs':
+          'لا توجد حسابات مفتوحة.',
+      'cafeTillPendingUnits':
+          'لم تُرسل: {count}',
+      'cafeTillProvisionalTotal':
+          'أسعار القائمة — البار يسعّر الجولة',
+      'cafeTillClearRound':
+          'امسح الجولة',
+      'cafeTillSent':
+          'أُرسلت إلى البار.',
+      'cafeTillNavMenu':
+          'القائمة',
+      'cafeSlipNotAReceipt':
+          'قسيمة البار — ليست فاتورة',
+      'cafeSlipPayAtCounter':
+          'الدفع عند الكاشير',
+      'cafeSlipServer':
+          'عضو الخدمة',
+      'cafeSlipKitchenNote':
+          'ملاحظة',
+      'cafeSlipRunningTab':
+          'إجمالي الحساب حتى الآن',
+      'cafeSlipAlreadyServed':
+          'قُدّم بالفعل: {rounds}',
+      'cafeSlipNothingServedYet':
+          'لم يُقدَّم شيء بعد.',
+      'cafeSlipServedUnknown':
+          'ما تم تقديمه غير مسجَّل بعد.',
+      'cafeSlipPrintUnavailable':
+          'لا توجد طابعة متصلة بالتطبيق. اعرض هذه القسيمة على البار.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5593,6 +5669,27 @@ class AppLocalizations {
   String cafeWaitingMinutes(int count, String formattedCount) =>
       _countPhrase('cafeWaitingMinutes', count, formattedCount);
 
+  String get cafeTillSendToBar => _translate('cafeTillSendToBar');
+  String get cafeTillRoundEmpty => _translate('cafeTillRoundEmpty');
+  String get cafeTillPickTab => _translate('cafeTillPickTab');
+  String get cafeTillPickTabBody => _translate('cafeTillPickTabBody');
+  String get cafeTillNoOpenTabs => _translate('cafeTillNoOpenTabs');
+  String cafeTillPendingUnits(String count) =>
+      _translate('cafeTillPendingUnits').replaceAll('{count}', count);
+  String get cafeTillProvisionalTotal => _translate('cafeTillProvisionalTotal');
+  String get cafeTillClearRound => _translate('cafeTillClearRound');
+  String get cafeTillSent => _translate('cafeTillSent');
+  String get cafeTillNavMenu => _translate('cafeTillNavMenu');
+  String get cafeSlipNotAReceipt => _translate('cafeSlipNotAReceipt');
+  String get cafeSlipPayAtCounter => _translate('cafeSlipPayAtCounter');
+  String get cafeSlipServer => _translate('cafeSlipServer');
+  String get cafeSlipKitchenNote => _translate('cafeSlipKitchenNote');
+  String get cafeSlipRunningTab => _translate('cafeSlipRunningTab');
+  String cafeSlipAlreadyServed(String rounds) =>
+      _translate('cafeSlipAlreadyServed').replaceAll('{rounds}', rounds);
+  String get cafeSlipNothingServedYet => _translate('cafeSlipNothingServedYet');
+  String get cafeSlipServedUnknown => _translate('cafeSlipServedUnknown');
+  String get cafeSlipPrintUnavailable => _translate('cafeSlipPrintUnavailable');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
