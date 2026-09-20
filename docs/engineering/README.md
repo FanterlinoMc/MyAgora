@@ -154,6 +154,13 @@ CTO request
     (Engineering.md, changelog); the ledger moves only through ledger-move
 ```
 
+## The café suite
+
+Thirteen surfaces for café table service and the till, specified in
+`docs/design/CAFE_SUITE_SPEC.pdf` (text copy beside it for grepping). The engineering
+plan — phases, owners, the rulings already made, and the two questions still open — is
+`docs/engineering/CAFE_BUILD_PLAN.md`. Read both before touching `lib/systems/`.
+
 ## Before a deploy: the release gate
 
 The lead runs **`/release-gate`** (`.claude/skills/release-gate/SKILL.md`) between
