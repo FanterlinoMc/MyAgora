@@ -154,6 +154,20 @@ CTO request
     (Engineering.md, changelog); the ledger moves only through ledger-move
 ```
 
+## Before a deploy: the release gate
+
+The lead runs **`/release-gate`** (`.claude/skills/release-gate/SKILL.md`) between
+"the teams are done" and "it is live": it scopes the diff by team, runs the gate and one
+analyze, reviews the changed code for defects, checks the bilingual strings and RTL,
+proves every change survives an unmigrated database, orders the migrations, builds, and
+only then asks the CTO to deploy. It ends by writing the STATUS entry, including a test
+for every line a team left unverified.
+
+For a big release, or when several passes have stacked up unshipped, the heavier
+`.claude/workflows/release-sweep.js` reviews the diff across seven dimensions in parallel
+and re-checks each finding before reporting. It costs a lot of tokens, so the CTO asks for
+it; the slash command is the everyday path.
+
 ## Reporting
 
 Two levels, so the CTO reads one page and the detail is still there:
