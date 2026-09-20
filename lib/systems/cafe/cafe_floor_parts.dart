@@ -77,6 +77,64 @@ String cafeTableName(AppLocalizations l10n, CafeFloorTable table) =>
         ? l10n.posFloorUnnumbered
         : l10n.posFloorTableNumber(table.tableNumber);
 
+// ── Arabic type, the café's own rule (spec §I, §3.2, §9) ────────────────────
+//
+// `AgoraTokens.arabic` takes 2 px OFF every localised style and pins 1.45.
+// That is the shopper app's rule and §I asks for the opposite on a café
+// surface: "Alexandria at a slightly larger optical size and looser line
+// height (1.4–1.7 vs 1.2–1.5)". `AgoraTokens` is the lead's file, so the café
+// keeps its own rule in these two helpers instead of editing it. The wall
+// already did this privately (`_wallProse` clamps back up to 15 px); these are
+// the same move, named once, for the surfaces a barista reads at arm's length.
+
+/// Café prose in the reader's language: Alexandria at the LATIN step, not 2 px
+/// under it, with the line box opened into §I's 1.4–1.7.
+///
+/// Where this matters: `AgoraTokens.label115` is 11.5 px, and
+/// `ref.localizedStyle` renders it at **9.5** in Arabic — a tile foot, a slip
+/// label, the till's round strip and Trade's legend all sit on it. 9.5 px on a
+/// counter tablet is not a label, it is a squint.
+TextStyle cafeProse(WidgetRef ref, TextStyle base) {
+  final styled = ref.localizedStyle(base);
+  if (!ref.isArabic) return styled;
+  return styled.copyWith(
+    fontSize: base.fontSize,
+    letterSpacing: 0,
+    height: _cafeArabicLeading(base.height),
+  );
+}
+
+/// A figure that sits inside a LOCALISED PHRASE — "Table 12", "5 min", "2 PM"
+/// — rather than on its own.
+///
+/// [cafeNumerals] pins the style to Roboto. That is right for a bare figure
+/// (`latinInt(count)`) and wrong for a phrase: `main.dart` hands the Arabic
+/// tree Alexandria, and a family override takes Alexandria off the Arabic WORD
+/// beside the digits. **Western digits are a property of the string here, not
+/// of the family** — every figure on a café surface already goes through
+/// `latinInt` / `latinPrice` / `latinDigits` — so Alexandria keeps them
+/// Western on its own and §I's "Western digits" rule survives intact.
+///
+/// It also clears the tracking. Several of these phrases carry
+/// `letterSpacing: -1` to tighten a big Latin table number; on Arabic any
+/// tracking breaks the cursive joins (CLAUDE.md), and a negative one closes
+/// them into a blur.
+TextStyle cafeFigured(WidgetRef ref, TextStyle base) {
+  if (!ref.isArabic) return cafeNumerals(base);
+  return base.copyWith(
+    letterSpacing: 0,
+    height: _cafeArabicLeading(base.height),
+  );
+}
+
+/// [height] clamped into §I's Arabic band. A null or `1` leading — which every
+/// big café numeral carries, because Roboto sits happily in its own em — is
+/// what clips Alexandria's taller line box on the 112 px tile (§9's check).
+double _cafeArabicLeading(double? height) {
+  if (height == null || height < 1.4) return 1.4;
+  return height > 1.7 ? 1.7 : height;
+}
+
 /// A clock time, in Western digits in both languages (spec §I).
 ///
 /// `MaterialLocalizations` cannot drift from the locale the tree is rendering,
@@ -371,7 +429,10 @@ class CafeStateBadge extends ConsumerWidget {
         ? Text(
             l10n.cafeMinutesShort(latinInt(minutes)),
             maxLines: 1,
-            style: cafeNumerals(
+            // A PHRASE, not a figure: "5 min" / "5 دقيقة". [cafeFigured] keeps
+            // Alexandria on the word and the digits Western.
+            style: cafeFigured(
+              ref,
               TextStyle(
                 fontSize: compact ? 11 : 12,
                 fontWeight: FontWeight.w900,
@@ -478,7 +539,12 @@ class CafeTableTile extends ConsumerWidget {
                       : table.tableNumber,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: cafeNumerals(
+                  // The unnumbered branch is a SENTENCE ("طاولة بلا رقم"), so
+                  // this cannot be `cafeNumerals`: it would set Roboto and a
+                  // −1 track on Arabic cursive, and `height: 1` is exactly the
+                  // line box §9 says must not clip.
+                  style: cafeFigured(
+                    ref,
                     TextStyle(
                       fontSize: compact ? 24 : 30,
                       fontWeight: FontWeight.w900,
@@ -658,8 +724,7 @@ class _TileFoot extends ConsumerWidget {
           reason.isEmpty ? l10n.cafeOutOfOrderNoReason : reason,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: ref
-              .localizedStyle(AgoraTokens.label115)
+          style: cafeProse(ref, AgoraTokens.label115)
               .copyWith(color: palette.inkDim),
         );
 
@@ -675,8 +740,7 @@ class _TileFoot extends ConsumerWidget {
           l10n.cafeWaitingMinutes(minutes, latinInt(minutes)),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: ref
-              .localizedStyle(AgoraTokens.label125)
+          style: cafeProse(ref, AgoraTokens.label125)
               .copyWith(color: palette.alarm, fontWeight: FontWeight.w700),
         );
 
@@ -711,8 +775,7 @@ class _TileFoot extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,
-                style: ref
-                    .localizedStyle(AgoraTokens.label115)
+                style: cafeProse(ref, AgoraTokens.label115)
                     .copyWith(color: palette.inkMuted),
               ),
             ),

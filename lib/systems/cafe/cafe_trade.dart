@@ -1117,8 +1117,11 @@ class _LegendEntry extends ConsumerWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(AgoraTokens.label115)
+            // `cafeProse`, not `localizedStyle`: this label is what tells the
+            // reader which bar is which (§9 — never the drawing alone), and
+            // `AgoraTokens.arabic` would set it at 9.5 px. `Flexible` +
+            // ellipsis already absorb the wider line.
+            style: cafeProse(ref, AgoraTokens.label115)
                 .copyWith(color: palette.inkSecondary),
           ),
         ),
@@ -1204,7 +1207,13 @@ class _Bars extends ConsumerWidget {
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.clip,
-                      style: cafeNumerals(
+                      // The axis label is a PHRASE wherever the reader is on a
+                      // 12-hour clock: `formatHour` in `ar` answers "2 م", and
+                      // pinning Roboto over it takes Alexandria off the
+                      // meridiem letter. The digits are already Western —
+                      // `_hourLabel` folds them through `latinDigits`.
+                      style: cafeFigured(
+                        ref,
                         TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,

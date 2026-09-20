@@ -789,8 +789,12 @@ class _RoundStrip extends ConsumerWidget {
                           : cafeTableName(l10n, table),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ref
-                          .localizedStyle(AgoraTokens.title17)
+                      // `cafeProse`, not `localizedStyle`: the strip is the
+                      // line a counter reads while both hands are busy, and
+                      // `AgoraTokens.arabic` would render the label under it
+                      // at 9.5 px (§I asks for the opposite). The `Wrap` and
+                      // the 240 px box absorb the extra line box (§10).
+                      style: cafeProse(ref, AgoraTokens.title17)
                           .copyWith(color: palette.ink),
                     ),
                     Text(
@@ -799,8 +803,7 @@ class _RoundStrip extends ConsumerWidget {
                           : l10n.posMenuThisRoundTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ref
-                          .localizedStyle(AgoraTokens.label115)
+                      style: cafeProse(ref, AgoraTokens.label115)
                           .copyWith(color: palette.inkMuted),
                     ),
                   ],
@@ -823,8 +826,7 @@ class _RoundStrip extends ConsumerWidget {
                       l10n.cafeTillProvisionalTotal,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ref
-                          .localizedStyle(AgoraTokens.label115)
+                      style: cafeProse(ref, AgoraTokens.label115)
                           .copyWith(color: palette.inkDim),
                     ),
                   ],

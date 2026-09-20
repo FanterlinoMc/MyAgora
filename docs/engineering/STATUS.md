@@ -104,6 +104,9 @@ against the database.
    - **The wall's buttons.** READY / PREPARING / CLEAR and the long-press sheet are gone
      (spec §12.7: a ticket leaves only on a tap at the floor or the till, and the display
      is assumed untouchable). Say if your staff tap that screen and they come back.
+   - ~~Which way money reads in Arabic~~ **settled 2026-09-21 (CTO): numbers stay in
+     English form (Western digits) and money keeps the existing left-to-right pin, so a
+     figure reads the same on every screen.** The cafe slip already matches it.
    - **Guest theming.** The spec wants the merchant's storefront theme; no such
      mechanism exists, so v1 uses the warm café palette, decided in one file.
    - **Trade vs the analytics dashboard** will quote different revenue for the same day:

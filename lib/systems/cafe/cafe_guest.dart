@@ -47,6 +47,10 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/checkout/checkout_data.dart' show latinInt;
 import '../../ui/checkout/widgets/money_text.dart';
 import '../pos/pos_table_number.dart';
+// One symbol only, and deliberately narrow: the guest surfaces do not build
+// from the staff parts, but §I's Arabic type rule is one rule for the whole
+// suite and a second copy of it here is how the two drift.
+import 'cafe_floor_parts.dart' show cafeFigured;
 import 'cafe_reads.dart' show cafeIsMissingColumn, cafeIsMissingRelation;
 
 // ── The surface ─────────────────────────────────────────────────────────────
@@ -185,9 +189,12 @@ class CafeGuestTableBanner extends ConsumerWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: cafeNumerals(
-                      ref.localizedStyle(AgoraTokens.title28),
-                    ).copyWith(color: palette.card),
+                    // "Table 12" / "طاولة 12" — a phrase, so the numeral face
+                    // may not be pinned over the whole line (§I): the digits
+                    // are already Western because `posTableLabel` builds them
+                    // that way.
+                    style: cafeFigured(ref, AgoraTokens.title28)
+                        .copyWith(color: palette.card),
                   ),
                 if (name.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 2),

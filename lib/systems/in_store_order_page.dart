@@ -66,6 +66,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../Widgets/adaptive_appbar.dart';
 import '../Widgets/design_tokens.dart';
 import '../helpers/localization_helper.dart';
+import '../helpers/search_text.dart' show latinDigits;
 import '../l10n/app_localizations.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt;
 import '../ui/checkout/widgets/money_text.dart';
@@ -1091,18 +1092,27 @@ String _menuUri(
       },
     ).toString();
 
-/// "Wed, Sep 12 · 4:05 PM", in the reader's language.
+/// "Wed, Sep 12 · 4:05 PM", in the reader's language — and in WESTERN DIGITS.
+///
+/// intl's `ar` DATE symbols are Arabic-Indic, so `MaterialLocalizations` hands
+/// back "١٢ سبتمبر" here where `NumberFormat` would have given Western digits
+/// (CLAUDE.md, Digits). Spec §I keeps every figure on a café surface Western,
+/// and the staff side already does it — `cafeClockTime` / `cafeFullDate` both
+/// fold through [latinDigits]. This is the guest side of the same rule.
 String _placedStamp(BuildContext context, DateTime at) {
   final material = MaterialLocalizations.of(context);
   final local = at.toLocal();
-  return '${material.formatMediumDate(local)} · '
-      '${material.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+  return latinDigits(
+    '${material.formatMediumDate(local)} · '
+    '${material.formatTimeOfDay(TimeOfDay.fromDateTime(local))}',
+  );
 }
 
-/// A clock value alone, in the reader's language.
-String _clock(BuildContext context, DateTime at) =>
-    MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(at.toLocal()));
+/// A clock value alone, in the reader's language, Western digits (as above).
+String _clock(BuildContext context, DateTime at) => latinDigits(
+      MaterialLocalizations.of(context)
+          .formatTimeOfDay(TimeOfDay.fromDateTime(at.toLocal())),
+    );
 
 Future<void> _openStoreInGoogleMaps(
   BuildContext context,

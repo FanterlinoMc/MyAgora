@@ -30,10 +30,19 @@
 //   * the COLUMNS — quantity, price, the rules that align with them — use the
 //     platform's generic monospace, where alignment is the whole point;
 //   * the WORDS — the shop name, the verbatim lines, the labels — go through
-//     `ref.localizedStyle`, so Arabic keeps Alexandria and its taller line
-//     box rather than falling back to whatever the platform picks for a
-//     generic mono, which has no Arabic at all.
-// Digits stay Western in both languages, as everywhere else (§I).
+//     `cafeProse`, so Arabic keeps Alexandria and its taller line box rather
+//     than falling back to whatever the platform picks for a generic mono,
+//     which has no Arabic at all.
+// Digits stay Western in both languages, as everywhere else (§I), because the
+// STRINGS are built that way (`latinInt`, `latinPrice`) — not because a family
+// is pinned over them.
+//
+// `cafeProse` rather than `ref.localizedStyle` since the Arabic pass
+// (2026-09-21): `AgoraTokens.arabic` takes 2 px off, which rendered the slip's
+// labels at 9.5 px, and §I asks for the opposite. The CURRENCY WORD on the
+// running-tab line moved out of the mono span at the same time, for the reason
+// two paragraphs up; the figure beside it stayed mono so the column still
+// lines up with the prices above.
 //
 // NO PRINTER. Nothing in this app talks to a thermal printer, so the slip is
 // drawn on screen and the print control says why it is disabled rather than
@@ -44,7 +53,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../Widgets/cafe_palette.dart';
 import '../../Widgets/design_tokens.dart';
-import '../../helpers/localization_helper.dart';
+// No `localization_helper` import any more: every style on this file goes
+// through `cafeProse` (`cafe_floor_parts.dart`), which owns the locale call.
 import '../../l10n/app_localizations.dart';
 import '../../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
 import '../providerstable_providers.dart';
@@ -256,8 +266,7 @@ class CafeSlip extends ConsumerWidget {
             Text(
               shopName,
               textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.title15)
+              style: cafeProse(ref, AgoraTokens.title15)
                   .copyWith(color: palette.ink),
             ),
           const SizedBox(height: 2),
@@ -265,8 +274,7 @@ class CafeSlip extends ConsumerWidget {
           Text(
             l10n.cafeSlipNotAReceipt,
             textAlign: TextAlign.center,
-            style: ref
-                .localizedStyle(AgoraTokens.label125)
+            style: cafeProse(ref, AgoraTokens.label125)
                 .copyWith(color: palette.ink, fontWeight: FontWeight.w900),
           ),
           const _SlipRule(),
@@ -277,7 +285,13 @@ class CafeSlip extends ConsumerWidget {
                 ? l10n.posFloorUnnumbered
                 : l10n.posFloorTableNumber(tableNumber.trim()),
             textAlign: TextAlign.center,
-            style: cafeNumerals(
+            // §3.2 pins "700 44/1" for this line, and §9 asks in the same
+            // breath that Alexandria's taller line box is not clipped. Both
+            // branches are localised phrases ("Table 12", "طاولة بلا رقم"), so
+            // [cafeFigured] keeps Roboto's 44/1 in Latin and opens the leading
+            // in Arabic without taking Alexandria off the word.
+            style: cafeFigured(
+              ref,
               TextStyle(
                 fontSize: tableNumber.trim().isEmpty ? 22 : 44,
                 fontWeight: FontWeight.w700,
@@ -300,8 +314,7 @@ class CafeSlip extends ConsumerWidget {
                 cafeClockTime(context, tab.openedAt),
             ].join(' · '),
             textAlign: TextAlign.center,
-            style: ref
-                .localizedStyle(AgoraTokens.label125)
+            style: cafeProse(ref, AgoraTokens.label125)
                 .copyWith(color: palette.inkSecondary),
           ),
           if ((tab.serverName ?? '').trim().isNotEmpty) ...<Widget>[
@@ -309,8 +322,7 @@ class CafeSlip extends ConsumerWidget {
             Text(
               '${l10n.cafeSlipServer}: ${tab.serverName!.trim()}',
               textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: cafeProse(ref, AgoraTokens.label115)
                   .copyWith(color: palette.inkMuted),
             ),
           ],
@@ -319,8 +331,7 @@ class CafeSlip extends ConsumerWidget {
             Text(
               l10n.cafeOrderedByQr,
               textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: cafeProse(ref, AgoraTokens.label115)
                   .copyWith(color: palette.accentDeep),
             ),
           ],
@@ -329,8 +340,7 @@ class CafeSlip extends ConsumerWidget {
             Text(
               l10n.cafeRoundsNotOnBody,
               textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: cafeProse(ref, AgoraTokens.label115)
                   .copyWith(color: palette.inkDim),
             ),
           ],
@@ -340,8 +350,7 @@ class CafeSlip extends ConsumerWidget {
           if (printed == null || printed.lines.isEmpty)
             Text(
               l10n.posOrderNoLines,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, AgoraTokens.label125)
                   .copyWith(color: palette.inkMuted),
             )
           else
@@ -362,8 +371,7 @@ class CafeSlip extends ConsumerWidget {
                 children: <Widget>[
                   Text(
                     l10n.cafeSlipKitchenNote,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, AgoraTokens.label115)
                         .copyWith(
                           color: palette.ink,
                           fontWeight: FontWeight.w900,
@@ -372,8 +380,7 @@ class CafeSlip extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     printed!.note!.trim(),
-                    style: ref
-                        .localizedStyle(AgoraTokens.body135)
+                    style: cafeProse(ref, AgoraTokens.body135)
                         .copyWith(color: palette.ink),
                   ),
                 ],
@@ -395,8 +402,7 @@ class CafeSlip extends ConsumerWidget {
                             l10n.cafeRoundNumber(latinInt(round.number)))
                         .join(' · '),
                   ),
-            style: ref
-                .localizedStyle(AgoraTokens.label115)
+            style: cafeProse(ref, AgoraTokens.label115)
                 .copyWith(color: palette.inkMuted),
           ),
           const SizedBox(height: 6),
@@ -406,18 +412,37 @@ class CafeSlip extends ConsumerWidget {
               Expanded(
                 child: Text(
                   l10n.cafeSlipRunningTab,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label125)
+                  style: cafeProse(ref, AgoraTokens.label125)
                       .copyWith(color: palette.ink),
                 ),
               ),
-              Text(
-                '${latinPrice(tab.totalDue)} ${l10n.egp}',
-                style: cafeSlipMono(
-                  color: palette.ink,
-                  size: 15,
-                  weight: FontWeight.w700,
+              // The figure stays monospaced so it lines up with the prices in
+              // `_SlipLine` above it; the CURRENCY WORD does not, because this
+              // file's own rule is that words never go into a generic
+              // monospace — it has no Arabic at all. `ltr` and the order of
+              // the two spans are `MoneyText`'s, deliberately: one suite may
+              // not render money two ways in Arabic.
+              Text.rich(
+                TextSpan(
+                  children: <InlineSpan>[
+                    TextSpan(
+                      text: latinPrice(tab.totalDue),
+                      style: cafeSlipMono(
+                        color: palette.ink,
+                        size: 15,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                    const TextSpan(text: ' '),
+                    TextSpan(
+                      text: l10n.egp,
+                      style: cafeProse(ref, AgoraTokens.label115),
+                    ),
+                  ],
                 ),
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(color: palette.ink),
               ),
             ],
           ),
@@ -426,8 +451,7 @@ class CafeSlip extends ConsumerWidget {
           Text(
             l10n.cafeSlipPayAtCounter,
             textAlign: TextAlign.center,
-            style: ref
-                .localizedStyle(AgoraTokens.label125)
+            style: cafeProse(ref, AgoraTokens.label125)
                 .copyWith(color: palette.ink),
           ),
         ],
@@ -478,8 +502,7 @@ class _SlipLine extends ConsumerWidget {
                   line.name.trim().isEmpty
                       ? l10n.posOrderItemsColumn
                       : line.name.trim(),
-                  style: ref
-                      .localizedStyle(AgoraTokens.body135)
+                  style: cafeProse(ref, AgoraTokens.body135)
                       .copyWith(color: palette.ink),
                 ),
               ),
@@ -496,8 +519,7 @@ class _SlipLine extends ConsumerWidget {
               padding: const EdgeInsetsDirectional.only(start: 26, top: 1),
               child: Text(
                 '· $option',
-                style: ref
-                    .localizedStyle(AgoraTokens.label115)
+                style: cafeProse(ref, AgoraTokens.label115)
                     .copyWith(color: palette.inkSecondary),
               ),
             ),
@@ -553,8 +575,7 @@ class _SlipMessage extends ConsumerWidget {
         child: Text(
           message,
           textAlign: TextAlign.center,
-          style: ref
-              .localizedStyle(AgoraTokens.body135)
+          style: cafeProse(ref, AgoraTokens.body135)
               .copyWith(color: palette.inkMuted),
         ),
       ),

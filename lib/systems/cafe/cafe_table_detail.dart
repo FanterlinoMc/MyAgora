@@ -293,7 +293,12 @@ class _Header extends ConsumerWidget {
                       : table.tableNumber,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: cafeNumerals(
+                  // The unnumbered branch is a sentence, and 52/1 with a −1
+                  // track is the worst case for Alexandria (§9). [cafeFigured]
+                  // keeps the digits Western without taking the Arabic face
+                  // off the words.
+                  style: cafeFigured(
+                    ref,
                     TextStyle(
                       fontSize: 52,
                       fontWeight: FontWeight.w900,
