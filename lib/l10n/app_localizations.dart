@@ -1344,6 +1344,22 @@ class AppLocalizations {
           'Nothing has changed yet.',
       'cafeItemSaved':
           'Saved.',
+      'cafeGuestWrongTable':
+          'Wrong table? Scan the card in front of you again.',
+      'cafeGuestOrderingFor':
+          'Ordering for',
+      'cafeGuestCashAtCounter':
+          'Payment is cash at the counter.',
+      'cafeGuestSeeMenu':
+          'See the menu',
+      'cafeOptionSize':
+          'Size',
+      'cafeOptionMilk':
+          'Milk',
+      'cafeOptionExtras':
+          'Extras',
+      'cafeOptionExtra':
+          '+{price}',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3193,6 +3209,22 @@ class AppLocalizations {
           'لا يوجد تغيير بعد.',
       'cafeItemSaved':
           'تم الحفظ.',
+      'cafeGuestWrongTable':
+          'الطاولة غير صحيحة؟ امسح البطاقة التي أمامك مرة أخرى.',
+      'cafeGuestOrderingFor':
+          'الطلب لـ',
+      'cafeGuestCashAtCounter':
+          'الدفع نقدًا عند الكاشير.',
+      'cafeGuestSeeMenu':
+          'عرض القائمة',
+      'cafeOptionSize':
+          'الحجم',
+      'cafeOptionMilk':
+          'الحليب',
+      'cafeOptionExtras':
+          'إضافات',
+      'cafeOptionExtra':
+          '+{price}',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5908,6 +5940,15 @@ class AppLocalizations {
   String get cafeItemOptionExists => _translate('cafeItemOptionExists');
   String get cafeItemNoChanges => _translate('cafeItemNoChanges');
   String get cafeItemSaved => _translate('cafeItemSaved');
+  String get cafeGuestWrongTable => _translate('cafeGuestWrongTable');
+  String get cafeGuestOrderingFor => _translate('cafeGuestOrderingFor');
+  String get cafeGuestCashAtCounter => _translate('cafeGuestCashAtCounter');
+  String get cafeGuestSeeMenu => _translate('cafeGuestSeeMenu');
+  String get cafeOptionSize => _translate('cafeOptionSize');
+  String get cafeOptionMilk => _translate('cafeOptionMilk');
+  String get cafeOptionExtras => _translate('cafeOptionExtras');
+  String cafeOptionExtra(String price) =>
+      _translate('cafeOptionExtra').replaceAll('{price}', price);
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
