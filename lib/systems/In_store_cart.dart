@@ -85,6 +85,7 @@ import '../l10n/app_localizations.dart';
 import '../ui/Notification/commerce_ui.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
 import '../ui/checkout/widgets/money_text.dart';
+import 'cafe/cafe_guest.dart';
 import 'models.dart';
 import 'pos/pos_table_number.dart';
 import 'providers.dart';
@@ -187,13 +188,13 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final userId = _userId;
 
     if (userId == null) {
-      return Scaffold(
-        backgroundColor: colorScheme.surface,
+      return CafeGuestSurface(
+          child: Scaffold(
+        backgroundColor: cafeGuestPalette.page,
         appBar: AdaptiveAppBar(
           centerTitle: false,
           automaticallyImplyLeading: true,
@@ -214,7 +215,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
             ),
           ),
         ),
-      );
+      ));
     }
 
     // Every `ref.watch` this State makes happens HERE, in `build`. A
@@ -241,12 +242,13 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       _linkQrToken,
     );
 
-    return LayoutBuilder(
+    return CafeGuestSurface(
+      child: LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= AgoraTokens.webBreakpoint;
 
         return Scaffold(
-          backgroundColor: colorScheme.surface,
+          backgroundColor: cafeGuestPalette.page,
           appBar: AdaptiveAppBar(
             centerTitle: false,
             automaticallyImplyLeading: true,
@@ -335,7 +337,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
           ),
         );
       },
-    );
+    ));
   }
 
   Widget _buildCartContent(
@@ -369,7 +371,10 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
           _AttachedOrderNotice(orderNumber: _shortOrderId(attachedOrderId)),
           const SizedBox(height: AgoraTokens.s16),
         ],
-        _LocationCard(store: store, tableId: widget.tableId),
+        CafeGuestTableBanner(
+          tableId: widget.tableId,
+          storeName: store?.name ?? '',
+        ),
         const SizedBox(height: AgoraTokens.s16),
         _PosPanel(
           child: Column(
@@ -382,7 +387,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
                   Divider(
                     height: AgoraTokens.hairlineWidth,
                     thickness: AgoraTokens.hairlineWidth,
-                    color: AgoraTokens.hairlineOn(context),
+                    color: cafeGuestPalette.hairline(),
                   ),
                   const SizedBox(height: AgoraTokens.s14),
                 ],
@@ -425,7 +430,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
           width: AgoraTokens.webSideColumn400,
           decoration: BoxDecoration(
             border: BorderDirectional(
-              start: BorderSide(color: AgoraTokens.hairlineOn(context)),
+              start: BorderSide(color: cafeGuestPalette.hairline()),
             ),
           ),
           child: SingleChildScrollView(
@@ -470,7 +475,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l10n.posCartUpdateFailed),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          backgroundColor: cafeGuestPalette.alarm,
         ),
       );
     }
@@ -495,7 +500,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l10n.posCartRemoveFailed),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          backgroundColor: cafeGuestPalette.alarm,
         ),
       );
     }
@@ -535,8 +540,8 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
                 ref.read(cartProvider.notifier).clear();
               },
               style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
+                backgroundColor: cafeGuestPalette.alarm,
+                foregroundColor: cafeGuestPalette.onAlarm,
               ),
               child: Text(l10n.clearCart),
             ),
@@ -610,12 +615,23 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       return;
     }
 
-    final result = await showDialog<Map<String, String?>>(
-      context: context,
-      builder: (context) => _OrderCustomizationDialog(
-        total: total,
-        itemCount: items.fold(0, (sum, item) => sum + item.quantity),
-      ),
+    // #guest-confirm (spec §5G): the table, then the details, then Send —
+    // one surface, not two modals. It returns the SAME map the details dialog
+    // it replaced returned, and null on cancel or a barrier dismiss, so the
+    // line below still stands between a guest's second thought and a write.
+    final attachedForNote = _resolveAttachedOrderId(
+      ref.read(currentOrderProvider),
+    );
+    final result = await showCafeGuestConfirm(
+      context,
+      tableId: widget.tableId,
+      storeName:
+          ref.read(storeStreamProvider(widget.storeId)).asData?.value?.name ??
+              '',
+      total: total,
+      itemCount: items.fold(0, (sum, item) => sum + item.quantity),
+      existingOrderNumber:
+          attachedForNote == null ? null : _shortOrderId(attachedForNote),
     );
 
     if (result == null) return;
@@ -700,7 +716,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_orderPlacementErrorMessage(context, e, items)),
-            backgroundColor: Theme.of(context).colorScheme.error,
+            backgroundColor: cafeGuestPalette.alarm,
           ),
         );
       }
@@ -781,7 +797,6 @@ class _CartTitle extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final orderId = ref.watch(currentOrderProvider);
 
@@ -795,7 +810,7 @@ class _CartTitle extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
           style: ref
               .localizedStyle(AgoraTokens.title17)
-              .copyWith(color: colorScheme.onSurface),
+              .copyWith(color: cafeGuestPalette.ink),
         ),
         Text(
           orderId != null && orderId.trim().isNotEmpty
@@ -805,79 +820,9 @@ class _CartTitle extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
           style: ref
               .localizedStyle(AgoraTokens.label115)
-              .copyWith(color: colorScheme.onSurfaceVariant),
+              .copyWith(color: cafeGuestPalette.inkMuted),
         ),
       ],
-    );
-  }
-}
-
-/// Where this order is being eaten. Store name, table, address when there is
-/// one — no chevron, because nothing opens.
-class _LocationCard extends ConsumerWidget {
-  const _LocationCard({required this.store, required this.tableId});
-
-  final CoffeeShop? store;
-  final String tableId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    final storeName = store?.name.trim() ?? '';
-    final address = store?.address?.trim() ?? '';
-    final tableLabel = posTableLabel(ref, l10n, tableId);
-
-    return _PosPanel(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: AgoraTokens.logoTile48,
-            height: AgoraTokens.logoTile48,
-            decoration: BoxDecoration(
-              color: AgoraTokens.accent.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(AgoraTokens.r14),
-            ),
-            child: Icon(
-              Icons.table_restaurant_rounded,
-              size: AgoraTokens.icon22,
-              color: AgoraTokens.accentOn(context),
-            ),
-          ),
-          const SizedBox(width: AgoraTokens.s14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  ref.eyebrow(l10n.posCartDineInAt),
-                  style: ref
-                      .localizedStyle(AgoraTokens.eyebrow11)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  storeName.isEmpty ? tableLabel : '$storeName · $tableLabel',
-                  style: ref
-                      .localizedStyle(AgoraTokens.title15)
-                      .copyWith(color: colorScheme.onSurface),
-                ),
-                if (address.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 4),
-                  Text(
-                    address,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
-                        .copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -903,7 +848,6 @@ class _CartLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final extras = _posCustomizationLine(item.customizations);
 
@@ -936,7 +880,7 @@ class _CartLine extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ref
                         .localizedStyle(AgoraTokens.title14)
-                        .copyWith(color: colorScheme.onSurface),
+                        .copyWith(color: cafeGuestPalette.ink),
                   ),
                   if (extras != null) ...<Widget>[
                     const SizedBox(height: 2),
@@ -946,7 +890,7 @@ class _CartLine extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: ref
                           .localizedStyle(AgoraTokens.label115)
-                          .copyWith(color: colorScheme.onSurfaceVariant),
+                          .copyWith(color: cafeGuestPalette.inkMuted),
                     ),
                   ],
                   if (item.quantity > 1) ...<Widget>[
@@ -957,7 +901,7 @@ class _CartLine extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: ref
                           .localizedStyle(AgoraTokens.label115)
-                          .copyWith(color: colorScheme.onSurfaceVariant),
+                          .copyWith(color: cafeGuestPalette.inkMuted),
                     ),
                   ],
                 ],
@@ -969,7 +913,7 @@ class _CartLine extends ConsumerWidget {
               icon: const Icon(Icons.close_rounded),
               iconSize: AgoraTokens.icon20,
               tooltip: l10n.remove,
-              color: colorScheme.onSurfaceVariant,
+              color: cafeGuestPalette.inkMuted,
               constraints: const BoxConstraints(
                 minWidth: AgoraTokens.iconBox44,
                 minHeight: AgoraTokens.iconBox44,
@@ -992,7 +936,7 @@ class _CartLine extends ConsumerWidget {
                     // figure on this row is ambiguous about what it multiplies.
                     amount: item.total,
                     numeralStyle: AgoraTokens.numeral19,
-                    color: AgoraTokens.accentOn(context),
+                    color: cafeGuestPalette.priceInk,
                   ),
                 ),
               ),
@@ -1009,7 +953,7 @@ class _CartLine extends ConsumerWidget {
                 textAlign: TextAlign.center,
                 textDirection: TextDirection.ltr,
                 style: AgoraTokens.numerals(AgoraTokens.numeral19)
-                    .copyWith(color: colorScheme.onSurface),
+                    .copyWith(color: cafeGuestPalette.ink),
               ),
             ),
             _PosStepperButton(
@@ -1046,7 +990,6 @@ class _SummaryBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final replacing = attachedOrderId != null;
     final shortId = replacing ? _shortOrderId(attachedOrderId!) : '';
@@ -1071,14 +1014,14 @@ class _SummaryBlock extends ConsumerWidget {
                     l10n.posCartOrderTotal,
                     style: ref
                         .localizedStyle(AgoraTokens.title15)
-                        .copyWith(color: colorScheme.onSurface),
+                        .copyWith(color: cafeGuestPalette.ink),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     l10n.checkoutItemCount(itemCount, latinInt(itemCount)),
                     style: ref
                         .localizedStyle(AgoraTokens.label115)
-                        .copyWith(color: colorScheme.onSurfaceVariant),
+                        .copyWith(color: cafeGuestPalette.inkMuted),
                   ),
                 ],
               ),
@@ -1092,7 +1035,7 @@ class _SummaryBlock extends ConsumerWidget {
                 child: MoneyText(
                   amount: total,
                   numeralStyle: AgoraTokens.numeral24,
-                  color: colorScheme.onSurface,
+                  color: cafeGuestPalette.ink,
                 ),
               ),
             ),
@@ -1105,28 +1048,31 @@ class _SummaryBlock extends ConsumerWidget {
           l10n.posCartTotalNote,
           style: ref
               .localizedStyle(AgoraTokens.label115)
-              .copyWith(color: colorScheme.onSurfaceVariant),
+              .copyWith(color: cafeGuestPalette.inkMuted),
         ),
+        const SizedBox(height: AgoraTokens.s10),
+        // Spec §2: money is cash at the counter, on every guest surface.
+        const CafeGuestCashLine(),
         const SizedBox(height: AgoraTokens.s16),
         SizedBox(
           height: AgoraTokens.primaryButtonMax,
           child: FilledButton(
             onPressed: isPlacingOrder ? null : onSubmit,
             style: FilledButton.styleFrom(
-              backgroundColor: AgoraTokens.accent,
-              foregroundColor: AgoraTokens.onAccent,
-              disabledBackgroundColor: AgoraTokens.accent.withOpacity(0.4),
+              backgroundColor: cafeGuestPalette.accent,
+              foregroundColor: cafeGuestPalette.card,
+              disabledBackgroundColor: cafeGuestPalette.accent.withOpacity(0.4),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AgoraTokens.r14),
               ),
             ),
             child: isPlacingOrder
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AgoraTokens.onAccent,
+                      color: cafeGuestPalette.card,
                     ),
                   )
                 : Text(
@@ -1137,7 +1083,7 @@ class _SummaryBlock extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ref
                         .localizedStyle(AgoraTokens.title135)
-                        .copyWith(color: AgoraTokens.onAccent),
+                        .copyWith(color: cafeGuestPalette.card),
                   ),
           ),
         ),
@@ -1153,9 +1099,9 @@ class _SummaryBlock extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: cafeGuestPalette.card,
         border: BorderDirectional(
-          top: BorderSide(color: AgoraTokens.hairlineOn(context)),
+          top: BorderSide(color: cafeGuestPalette.hairline()),
         ),
       ),
       child: SafeArea(
@@ -1181,15 +1127,14 @@ class _AttachedOrderNotice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
     return Container(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
       decoration: BoxDecoration(
-        color: colorScheme.errorContainer.withOpacity(0.45),
+        color: cafeGuestPalette.fill.withOpacity(0.45),
         borderRadius: BorderRadius.circular(AgoraTokens.r14),
-        border: Border.all(color: colorScheme.error.withOpacity(0.35)),
+        border: Border.all(color: cafeGuestPalette.alarm.withOpacity(0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1199,7 +1144,7 @@ class _AttachedOrderNotice extends ConsumerWidget {
             // rather than overwriting it, so there is nothing to warn about.
             Icons.receipt_long_outlined,
             size: AgoraTokens.icon20,
-            color: colorScheme.onSurfaceVariant,
+            color: cafeGuestPalette.inkMuted,
           ),
           const SizedBox(width: AgoraTokens.s10),
           Expanded(
@@ -1207,207 +1152,8 @@ class _AttachedOrderNotice extends ConsumerWidget {
               l10n.posCartAddToOrderNote(orderNumber),
               style: ref
                   .localizedStyle(AgoraTokens.label125)
-                  .copyWith(color: colorScheme.onSurface),
+                  .copyWith(color: cafeGuestPalette.ink),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Name and notes, collected before the order is written.
-///
-/// Unchanged contract: pops `{'customerName': …, 'notes': …}`, each null when
-/// its field is blank, and `null` outright when cancelled.
-class _OrderCustomizationDialog extends ConsumerStatefulWidget {
-  final double total;
-  final int itemCount;
-
-  const _OrderCustomizationDialog({
-    required this.total,
-    required this.itemCount,
-  });
-
-  @override
-  ConsumerState<_OrderCustomizationDialog> createState() =>
-      _OrderCustomizationDialogState();
-}
-
-class _OrderCustomizationDialogState
-    extends ConsumerState<_OrderCustomizationDialog> {
-  final _nameController = TextEditingController();
-  final _notesController = TextEditingController();
-  late FocusNode _nameFocusNode;
-  late FocusNode _notesFocusNode;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameFocusNode = FocusNode();
-    _notesFocusNode = FocusNode();
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _notesController.dispose();
-    _nameFocusNode.dispose();
-    _notesFocusNode.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    Navigator.of(context).pop({
-      'customerName': _nameController.text.trim().isEmpty
-          ? null
-          : _nameController.text.trim(),
-      'notes': _notesController.text.trim().isEmpty
-          ? null
-          : _notesController.text.trim(),
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AgoraTokens.r14),
-      borderSide: BorderSide(color: AgoraTokens.hairlineOn(context)),
-    );
-
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      padding: MediaQuery.viewInsetsOf(context),
-      child: AlertDialog(
-        scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AgoraTokens.r20),
-        ),
-        backgroundColor: colorScheme.surface,
-        titlePadding: const EdgeInsetsDirectional.fromSTEB(
-          AgoraTokens.s22,
-          AgoraTokens.s22,
-          AgoraTokens.s22,
-          AgoraTokens.s10,
-        ),
-        contentPadding: const EdgeInsetsDirectional.fromSTEB(
-          AgoraTokens.s22,
-          AgoraTokens.s10,
-          AgoraTokens.s22,
-          AgoraTokens.s10,
-        ),
-        actionsPadding: const EdgeInsetsDirectional.fromSTEB(
-          AgoraTokens.s16,
-          0,
-          AgoraTokens.s16,
-          AgoraTokens.s16,
-        ),
-        title: Text(
-          l10n.posCartDetailsTitle,
-          style: ref
-              .localizedStyle(AgoraTokens.title17)
-              .copyWith(color: colorScheme.onSurface),
-        ),
-        content: SizedBox(
-          width: AgoraTokens.onboardingFormColumnMax,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Container(
-                padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
-                decoration: BoxDecoration(
-                  color: AgoraTokens.accent.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        l10n.checkoutItemCount(
-                          widget.itemCount,
-                          latinInt(widget.itemCount),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ref
-                            .localizedStyle(AgoraTokens.title135)
-                            .copyWith(color: colorScheme.onSurface),
-                      ),
-                    ),
-                    const SizedBox(width: AgoraTokens.s10),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 160),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: MoneyText(
-                          amount: widget.total,
-                          numeralStyle: AgoraTokens.numeral19,
-                          color: AgoraTokens.accentOn(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AgoraTokens.s18),
-              TextField(
-                controller: _nameController,
-                focusNode: _nameFocusNode,
-                decoration: InputDecoration(
-                  labelText: l10n.posCartCustomerName,
-                  hintText: l10n.posCartCustomerNameHint,
-                  prefixIcon: const Icon(Icons.person_outline),
-                  border: border,
-                  enabledBorder: border,
-                ),
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                autofocus: true,
-                onSubmitted: (_) =>
-                    FocusScope.of(context).requestFocus(_notesFocusNode),
-              ),
-              const SizedBox(height: AgoraTokens.s14),
-              TextField(
-                controller: _notesController,
-                focusNode: _notesFocusNode,
-                decoration: InputDecoration(
-                  labelText: l10n.notes,
-                  hintText: l10n.posCartNotesHint,
-                  prefixIcon: const Icon(Icons.note_outlined),
-                  border: border,
-                  enabledBorder: border,
-                  alignLabelWithHint: true,
-                ),
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-              ),
-            ],
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: _submit,
-            style: FilledButton.styleFrom(
-              backgroundColor: AgoraTokens.accent,
-              foregroundColor: AgoraTokens.onAccent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AgoraTokens.r14),
-              ),
-            ),
-            child: Text(l10n.posCartSend),
           ),
         ],
       ),
@@ -1421,7 +1167,7 @@ class _OrderCustomizationDialogState
 // waiting to happen. The menu and order screens carry their own copies at the
 // same measurements.
 
-/// A surface panel — `colorScheme.surface`, r16, one hairline.
+/// A surface panel — `cafeGuestPalette.card`, r16, one hairline.
 class _PosPanel extends StatelessWidget {
   const _PosPanel({required this.child});
 
@@ -1432,9 +1178,9 @@ class _PosPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: cafeGuestPalette.card,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
-        border: Border.all(color: AgoraTokens.hairlineOn(context)),
+        border: Border.all(color: cafeGuestPalette.hairline()),
       ),
       child: child,
     );
@@ -1459,7 +1205,6 @@ class _PosEmptyState extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
@@ -1471,7 +1216,7 @@ class _PosEmptyState extends ConsumerWidget {
             Icon(
               icon,
               size: 56,
-              color: isError ? colorScheme.error : colorScheme.onSurfaceVariant,
+              color: isError ? cafeGuestPalette.alarm : cafeGuestPalette.inkMuted,
             ),
             const SizedBox(height: AgoraTokens.s16),
             Text(
@@ -1479,7 +1224,7 @@ class _PosEmptyState extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: ref
                   .localizedStyle(AgoraTokens.title17)
-                  .copyWith(color: colorScheme.onSurface),
+                  .copyWith(color: cafeGuestPalette.ink),
             ),
             const SizedBox(height: AgoraTokens.s10),
             Text(
@@ -1487,7 +1232,7 @@ class _PosEmptyState extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: ref
                   .localizedStyle(AgoraTokens.body135)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+                  .copyWith(color: cafeGuestPalette.inkMuted),
             ),
             if (action != null) ...<Widget>[
               const SizedBox(height: AgoraTokens.s22),
@@ -1513,13 +1258,12 @@ class _PosStepperButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final enabled = onPressed != null;
 
     return Material(
       color: enabled
-          ? colorScheme.surfaceVariant.withOpacity(0.45)
-          : colorScheme.surfaceVariant.withOpacity(0.18),
+          ? cafeGuestPalette.fill.withOpacity(0.45)
+          : cafeGuestPalette.fill.withOpacity(0.18),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1532,8 +1276,8 @@ class _PosStepperButton extends StatelessWidget {
             icon,
             size: AgoraTokens.icon20,
             color: enabled
-                ? colorScheme.onSurface
-                : colorScheme.onSurface.withOpacity(0.32),
+                ? cafeGuestPalette.ink
+                : cafeGuestPalette.ink.withOpacity(0.32),
           ),
         ),
       ),

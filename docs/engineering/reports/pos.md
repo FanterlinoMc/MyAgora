@@ -1130,3 +1130,64 @@ before it verified or reported anything. Everything below was checked by the lea
   system text size, Arabic's taller line box against the three text fields, the keyboard
   inset on a phone, and RTL mirroring of the stepper row and the "+n" prefix. `flutter
   analyze` was not run, as a team does not run it.
+
+## 2026-09-21 — Café suite phase 3: the three guest surfaces of the QR (§5G)
+- **Built:** the guest side of the QR, on one shared kit.
+  - `lib/systems/cafe/cafe_guest.dart` (new): `cafeGuestPalette` + `CafeGuestSurface` — the **one** place the guest theme is decided; `CafeGuestPanel`; `CafeGuestTableBanner` (the table number, first and largest, resolved through `posTableLabel`, never from the uuid's shape); `CafeGuestCashLine` ("cash at the counter", §2); `cafeGuestGroupNamesProvider` (the four `stores."productType0..3"` slots); `CafeGuestOption` / `cafeGuestOptionKinds` / `cafeGuestOptionsProvider` / `cafeGuestUnitPrice` / `cafeGuestOptionKindLabel`; and `showCafeGuestConfirm` → `_CafeGuestConfirmSheet`, the **#guest-confirm** surface.
+  - **#guest-menu** (`lib/systems/menue_screens.dart`): wrapped in `CafeGuestSurface`; the table banner and the cash line are the first sliver, above the category rail; `_CategoryRail` now draws the **four fixed groups** (§6) from the store's own slot names and falls back to today's free-text categories when a store has named none. Selecting a slot filters through the existing `menuItemsByCategoryProvider`, which folds case on both sides, so the guest's grouping equals `CafeMenuList.groupOf`'s.
+  - **#guest-confirm**: built once and wired **into the send path**, which is the only place "before the order goes in" is true — the printed QR goes straight to `/cloudehub/menu`, so a confirm that lived only at `/table/` would never be met. `showCafeGuestConfirm` replaced `_OrderCustomizationDialog` in `In_store_cart.dart` `_placeOrder`: same `{customerName, notes}` map, null on cancel *and* on a barrier dismiss, and `if (result == null) return;` still sits above `setState(_isPlacingOrder)` and `_sendKey ??=`. It repeats the table number and carries §8 verbatim: "Wrong table? Scan the card in front of you again." The same surface is the body of `table_page_v2.dart`.
+  - **#guest-status** (`lib/systems/in_store_order_page.dart`): restyled on the café palette, table banner first, cash line under the recorded total. **The five-stage ladder is unchanged** (`_timelineStages` / `_stageIndex`), per the CTO's narrow M-16 exception. `_HeroCard` stopped repeating the table and the shop.
+  - Priced options (§6.1) in the item sheet (`optimize_widgets.dart`): the three kinds come from `product_options`, a kind with no tap falls back to its `is_default` row, `+price` shows on the chip, and the Add bar and the `CartItem` carry `products.price + SUM(price_on_top)` — the same arithmetic `pos_submit_order` v2 does server-side. `product_options` is not applied, so the provider answers an empty list and every figure is the item price, unchanged.
+  - The cart got the same café surface, `CafeGuestTableBanner` in place of `_LocationCard`, and the cash line under the total note.
+  - Reviewed after the first pass and corrected: the "scan the code on your table" notice had been swept onto `fill` at 45 %, which over `card` is a beige rectangle — it is the precondition for the one write on that screen, so it is back on an alarm ground (`alarm` at 10 % inside an `alarm` 45 % border, glyph on `accentDeep`); `#guest-status` was showing the table THREE times (app bar, banner, details row) and the details row is gone; the confirm sheet's `Center` gained `heightFactor: 1`, without which an `Align` under a bounded height sizes to `constraints.biggest` and the sheet would be 92 % of the screen whatever it holds; and `CafeGuestTableBanner` gained `numberHint`, so the confirm landing — which has the `tables` row in hand — prints the real number at once instead of the neutral "Table" while `public_tables` resolves.
+- **Fixed:**
+  - **Known issue 12 — the table page redirected unconditionally.** `initState` armed a 500 ms `pushReplacement` to the menu whether or not `tableProvider` ever produced a table, so "Table not found" flashed and the guest was pushed into a menu for a table that does not exist. The redirect is now a tap ("See the menu"), building the same URL with the same `extra`; the reservation, the `qr` read and the swallow-everything `catch` are untouched. The error states stay on screen.
+  - A guest could send a round without ever being shown, at full size, which table it was going onto. The banner and the confirm close that; it is the one mistake §5G says this flow can make.
+  - Dead code deleted: `MenuItemCardV2` (`optimize_widgets.dart`, proven dead by a repo-wide grep — it was the last user of `cached_network_image` and `Widgets/card.dart` in that file, both imports removed), `_OrderCustomizationDialog` and `_LocationCard` (`In_store_cart.dart`, both replaced).
+  - Availability: verified that `_visibleProducts` already gates the QR menu on `is_available` (phase 2), so the brief's "real availability gate" needed no change. It is read as "not false", so a store whose rows predate the column keeps its menu.
+- **Planned:** phase 4 (owner phone floor, Trade) and phase 5 (the Arabic RTL pass) per `CAFE_BUILD_PLAN.md`; both are already approved as phases. Nothing new proposed.
+- **Needs from the lead:**
+  - Eight strings. §8's line must ship word for word, question mark and terminal period included.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `cafeGuestWrongTable` | get | Wrong table? Scan the card in front of you again. | الطاولة غير صحيحة؟ امسح البطاقة التي أمامك مرة أخرى. | cafe/cafe_guest.dart `_CafeGuestConfirmSheet`; table_page_v2.dart `_TableWelcome` |
+    | `cafeGuestOrderingFor` | get | Ordering for | الطلب لـ | cafe/cafe_guest.dart `CafeGuestTableBanner` (an eyebrow) |
+    | `cafeGuestCashAtCounter` | get | Payment is cash at the counter. | الدفع نقدًا عند الكاشير. | cafe/cafe_guest.dart `CafeGuestCashLine` (menu, cart, confirm, status) |
+    | `cafeGuestSeeMenu` | get | See the menu | عرض القائمة | table_page_v2.dart `_TableWelcome` |
+    | `cafeOptionSize` | get | Size | الحجم | cafe/cafe_guest.dart `cafeGuestOptionKindLabel` |
+    | `cafeOptionMilk` | get | Milk | الحليب | cafe/cafe_guest.dart `cafeGuestOptionKindLabel` |
+    | `cafeOptionExtras` | get | Extras | إضافات | cafe/cafe_guest.dart `cafeGuestOptionKindLabel` |
+    | `cafeOptionExtra` | (price) | +{price} | +{price} | optimize_widgets.dart `_ModifierChip` |
+
+  - **`router.dart` (the lead's file), restating Known issue 3:** the router still passes `qr` only to `/cloudehub/menu`. `/cloudehub/cart` and `/cloudehub/order` read it out of their own URL as a workaround, and `/table/:tableId` now does the same in `_linkQrToken`. A full page reload on any of those three is one router change away from being safe. **Nothing here changed the token path**: it still comes from the scanned link's `qr=`, never from the `tables` row, and every POS URI this pass builds still carries it.
+  - Five l10n getters this pass orphaned (reported, not removed): `welcomeToTableLabel`, `scanThisTablesQrCodeToOrder`, `redirectingToMenu`, `pleaseWaitAMoment`, `posCartDineInAt`.
+  - No `OWNERS` change: `lib/systems/` → `pos` already covers `cafe/cafe_guest.dart`.
+- **Needs from other teams:**
+  - **storefront → `ProductModel` / `product_repository.dart`:** parse `products.group_index` (SMALLINT, 0–3, added by `20260920_cafe_item_options.sql`). The guest menu can only fold items into the four groups by matching the free-text `category` against the slot names; the menu manager prefers `group_index`. Once that migration is applied, an item whose `group_index` was set by hand to something its `category` text does not match will group correctly for the counter and fall to "All" for the guest.
+- **Needs from the CTO:**
+  - **Guest surface theming (build plan, "Still open" 1) is answered for v1 as a stand-in, and it is flagged as one.** The spec says these three inherit the merchant's storefront theme (Warm / Espresso / Matcha / Slate); no such mechanism exists — `stores` has no theme column. All three are drawn on `CafePalette.warm`, decided in exactly one file (`cafe/cafe_guest.dart`: `cafeGuestPalette` + `CafeGuestSurface`), so a merchant theme is a one-place change later. No guest screen calls `cafeTheme` itself.
+  - `20260920_cafe_item_options.sql` to apply (and, for round numbers, `20260920_cafe_rounds.sql` + `20260920_pos_submit_order_rounds.sql`), in the migrations' own order. Until then the guest sees no option and no round number, by design.
+- **Files touched:**
+  - `lib/systems/cafe/cafe_guest.dart` (new)
+  - `lib/systems/menue_screens.dart`
+  - `lib/systems/In_store_cart.dart`
+  - `lib/systems/in_store_order_page.dart`
+  - `lib/systems/optimize_widgets.dart`
+  - `lib/systems/table_page_v2.dart`
+  - `docs/engineering/teams/pos.md`
+  - `docs/engineering/reports/pos.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team pos <the six Dart files>`:
+    - `ok    every file is pos's`
+    - `ok    6 Dart file(s) parse`
+    - `ok    invisible characters: 6/6 files add none`
+    - `FAIL  missing string getter` × 8 — `cafeGuestCashAtCounter`, `cafeGuestOrderingFor`, `cafeGuestSeeMenu`, `cafeGuestWrongTable`, `cafeOptionExtra`, `cafeOptionExtras`, `cafeOptionMilk`, `cafeOptionSize`: the eight requested above, and nothing else
+    - `ok    strings: 156 uses checked against 1742 AppLocalizations members, 8 missing`
+    - `ok    l10n: app_localizations.dart unchanged from HEAD`
+    - `ok    413  total` (owners)
+  - The option arithmetic, copied to a temp directory and `dart run`: no options → unit = the item price (45.0); defaults applied with no tap → 45.0; Large (+10) + Oat (+7.5) → 62.5; the `customizations` map that reaches `pos_submit_order` → `{size: Large, milk: Regular}` (the untapped kind resolves to its default, not to nothing); × qty 3 → 165.0.
+  - Timing prose: grepped every `pos*` / `cafe*` key in the EN map for `minute|usually|soon|estimat`. The only hits are `cafeWaitingMinutes*`, `cafeMinutesShort`, `posFloorWaiting` and `posFloorUrgentTitle` — all staff surfaces, all elapsed counts of events that happened. No guest surface carries any of them. `_placedStamp`, `_clock` and `posOrderPlacedAt` are stamps of things that happened, which §2 and §11 allow.
+  - `_placeOrder` re-read top to bottom after the edit: empty → sign-in → `qrToken`/`isOwner` + `posOrderScanTableCode` → confirm → `if (result == null) return;` → `setState` → `_sendKey ??=` → `createOrder`. Unchanged apart from which widget the modal builds.
+  - The existing-lines merge (`_mergeOrderLines`), the this-table-and-still-open guard and the wall's owner-store fallback were not touched: no file in this pass edits `servicescoffee_shop_service.dart` or `pos/wall_display.dart`.
+- **Not verified:** nothing was rendered. No `flutter analyze`, no build, no device (team rules). Specifically unchecked: RenderFlex behaviour of the new banner and confirm sheet at 320 px and at a raised text scale; the café palette's contrast on the guest surfaces in the Arabic build; whether `CafeGuestSurface`'s four `ColorScheme` patches cover every Material default these screens reach (the screens themselves now read no `colorScheme` at all, so the patches serve only Material's own widgets — text fields, dialogs, progress indicators, snackbars, app bar — and that list came from grep, not from rendering); the confirm sheet's keyboard behaviour on a short phone, and whether `heightFactor: 1` plus the 92 % ceiling behaves when the content DOES exceed the ceiling (the `Flexible` scroll view should take the slack, unrendered); and every option path, because `product_options` is not applied — the arithmetic above is `dart run`-proven, the read is not.

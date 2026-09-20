@@ -10,27 +10,26 @@
 //   tokens, the same type scale, the same directional insets, no colour and no
 //   measurement that is not in `AgoraTokens`.
 //
-// WHAT THIS PAGE ACTUALLY IS. It is a doorway, not a destination. `initState`
-//   reserves an order for the table and then `pushReplacement`s to
-//   `/cloudehub/menu`; nothing here is meant to be read for more than about a
-//   second. Every state below is therefore drawn as *one* centred card rather
-//   than as a page — a guest who is about to be moved somewhere else should
-//   not be given a layout to explore.
+// WHAT THIS PAGE IS SINCE 2026-09-20 (café suite phase 3): **#guest-confirm**,
+//   the spec's "confirm the table" surface (§5G). It used to be a doorway —
+//   `initState` reserved an order and `pushReplacement`d to `/cloudehub/menu`
+//   500 ms later, whether or not `tableProvider` had ever produced a table, so
+//   "Table not found" flashed and the guest was pushed into the menu for a
+//   table that does not exist (Known issue 12). The redirect is now a TAP:
+//   the table number is the first and largest thing on the screen, §8's
+//   "Wrong table? Scan the card in front of you again." sits under it, and
+//   "See the menu" carries the same URL and the same `extra` the timer used
+//   to. Ordering onto the wrong table is the one mistake this flow can make.
 //
-// BEHAVIOUR PRESERVED VERBATIM. The `_hasRedirected` latch, the order
-//   reservation through `coffeeShopServiceProvider.reserveOrderForTable` with
-//   an empty `userId` and its swallow-everything `catch`, the 500 ms settle,
-//   the `Uri`-built `/cloudehub/menu` path with `tableId` and `storeId` as
-//   query parameters *and* the same three values passed again through `extra`,
-//   the blank-identifier gate, and all three `tableProvider` states. Not one
-//   of those lines moved.
+// BEHAVIOUR PRESERVED VERBATIM. The order reservation through
+//   `coffeeShopServiceProvider.reserveOrderForTable` with an empty `userId`
+//   and its swallow-everything `catch`, the `Uri`-built `/cloudehub/menu` path
+//   with `tableId` and `storeId` as query parameters *and* the same three
+//   values passed again through `extra`, the blank-identifier gate, and all
+//   three `tableProvider` states. Only the trigger moved, and the 500 ms
+//   settle went with it: a guest's own tap is the settle now.
 //
 // ⚠️ WHAT THIS SCREEN CANNOT HONESTLY SHOW, AND SO DOES NOT.
-//   * The redirect is unconditional. It is armed in `initState` and fires
-//     whether or not `tableProvider` ever produced a table, so "Table not
-//     found" is a state a guest sees for a moment and is then pushed past
-//     into a menu for a table that does not exist. That is a routing decision
-//     and not a layout one, so it is reported rather than silently changed.
 //   * `table.status` here is the *stored* column. `providerstable_providers`
 //     computes an `_resolveEffectiveTableStatus` from live orders for the
 //     floor grid and this page does not — so the word is labelled as the
@@ -58,9 +57,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../Widgets/cafe_palette.dart';
 import '../Widgets/design_tokens.dart';
 import '../helpers/localization_helper.dart';
 import '../l10n/app_localizations.dart';
+import 'cafe/cafe_guest.dart';
 import 'providers.dart';
 import 'providerstable_providers.dart';
 import 'table_models.dart';
@@ -86,77 +87,87 @@ class TablePageV2 extends ConsumerStatefulWidget {
 }
 
 class _TablePageV2State extends ConsumerState<TablePageV2> {
-  bool _hasRedirected = false;
+  bool _hasPrepared = false;
+
+  /// The id `reserveOrderForTable` handed back, carried to the menu exactly as
+  /// it was before. It is not read for anything on this screen.
+  String? _reservedOrderId;
 
   @override
   void initState() {
     super.initState();
-    _initializeCacheAndRedirect();
+    _prepare();
   }
 
-  Future<void> _initializeCacheAndRedirect() async {
-    if (!_hasRedirected && mounted) {
-      _hasRedirected = true;
+  /// Everything the old `_initializeCacheAndRedirect` did **except the
+  /// redirect** (see the header's ⚠️ note, and Known issue 12): the current
+  /// table, the table's code, and the order reservation still happen here, in
+  /// the same order, with the same swallow-everything `catch`.
+  Future<void> _prepare() async {
+    if (_hasPrepared || !mounted) return;
+    _hasPrepared = true;
 
-      // Set current table
-      ref.read(currentTableProvider.notifier).state = widget.tableId;
+    // Set current table
+    ref.read(currentTableProvider.notifier).state = widget.tableId;
+    posRememberQrToken(ref, widget.tableId, _linkQrToken);
 
-      // Reserve an order for this table so we have an orderId across the flow.
-      // This creates a lightweight "open" order and marks the table occupied.
-      String? reservedOrderId;
-      try {
-        final service = ref.read(coffeeShopServiceProvider);
-        // No authenticated customer id in public table flow; pass empty userId
-        reservedOrderId = await service.reserveOrderForTable(
-          storeId: widget.storeId,
-          tableId: widget.tableId,
-          userId: '',
-        );
-      } catch (_) {
-        // If reservation fails, continue without an orderId.
-        reservedOrderId = null;
-      }
-
-      // Short delay for smooth UX
-      await Future.delayed(const Duration(milliseconds: 500));
-
-      if (mounted) {
-        // The table's code rides to the menu: `pos_submit_order` refuses a
-        // guest order without it. Read after the await above, when the route
-        // state is available to this context.
-        var qrToken = widget.qrToken?.trim() ?? '';
-        if (qrToken.isEmpty) {
-          try {
-            qrToken =
-                GoRouterState.of(context).uri.queryParameters['qr']?.trim() ??
-                    '';
-          } catch (_) {
-            qrToken = '';
-          }
-        }
-        // Use pushReplacement with full URL to preserve query parameters
-        final menuUrl = Uri(
-          path: '/cloudehub/menu',
-          queryParameters: {
-            'tableId': widget.tableId,
-            'storeId': widget.storeId,
-            if (qrToken.isNotEmpty) 'qr': qrToken,
-          },
-        ).toString();
-        // Pass reserved orderId via extras so MenuScreen can pick it up
-        context.pushReplacement(menuUrl, extra: {
-          'tableId': widget.tableId,
-          'storeId': widget.storeId,
-          if (reservedOrderId != null) 'orderId': reservedOrderId,
-          if (qrToken.isNotEmpty) 'qr': qrToken,
-        });
-      }
+    // Reserve an order for this table so we have an orderId across the flow.
+    // This creates a lightweight "open" order and marks the table occupied.
+    String? reservedOrderId;
+    try {
+      final service = ref.read(coffeeShopServiceProvider);
+      // No authenticated customer id in public table flow; pass empty userId
+      reservedOrderId = await service.reserveOrderForTable(
+        storeId: widget.storeId,
+        tableId: widget.tableId,
+        userId: '',
+      );
+    } catch (_) {
+      // If reservation fails, continue without an orderId.
+      reservedOrderId = null;
     }
+
+    if (mounted) setState(() => _reservedOrderId = reservedOrderId);
+  }
+
+  /// The table's code: the route's `qr` first, then this page's own URL, which
+  /// is where it actually arrives today — `router.dart` is the lead's file and
+  /// does not hand `qr` to this route (Known issue 3).
+  String? get _linkQrToken {
+    final fromWidget = widget.qrToken?.trim() ?? '';
+    if (fromWidget.isNotEmpty) return fromWidget;
+    try {
+      final fromUrl =
+          GoRouterState.of(context).uri.queryParameters['qr']?.trim() ?? '';
+      return fromUrl.isEmpty ? null : fromUrl;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// "See the menu" — the redirect that used to fire on a timer, now on a tap.
+  /// The URL is built exactly as before, `extra` included.
+  void _openMenu() {
+    final qrToken = _linkQrToken ?? '';
+    final menuUrl = Uri(
+      path: '/cloudehub/menu',
+      queryParameters: {
+        'tableId': widget.tableId,
+        'storeId': widget.storeId,
+        if (qrToken.isNotEmpty) 'qr': qrToken,
+      },
+    ).toString();
+    // Pass reserved orderId via extras so MenuScreen can pick it up
+    context.pushReplacement(menuUrl, extra: {
+      'tableId': widget.tableId,
+      'storeId': widget.storeId,
+      if (_reservedOrderId != null) 'orderId': _reservedOrderId,
+      if (qrToken.isNotEmpty) 'qr': qrToken,
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final AppLocalizations l = AppLocalizations.of(context)!;
 
     // Preserved exactly: a blank store or table identifier never reaches the
@@ -165,10 +176,9 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
     // broken.
     if (widget.storeId.trim().isEmpty || widget.tableId.trim().isEmpty) {
       return _frame(
-        colorScheme,
         _TableMessage(
           icon: Icons.link_off_rounded,
-          tint: AgoraTokens.stateBlocked,
+          tint: cafeGuestPalette.alarm,
           title: l.invalidLink,
           body: l.missingStoreOrTableIdentifierPleaseScanTheQrCodeAgain,
           onBack: _canPop ? () => Navigator.of(context).pop() : null,
@@ -181,25 +191,28 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
         ref.watch(tableProvider(widget.tableId));
 
     return _frame(
-      colorScheme,
       tableAsync.when(
         data: (CoffeeShopTable? table) {
           if (table == null) {
             return _TableMessage(
               icon: Icons.search_off_rounded,
-              tint: AgoraTokens.stateBlocked,
+              tint: cafeGuestPalette.alarm,
               title: l.tableNotFound,
               body: l.thisTableMayHaveBeenRemovedOrTheLinkIsInvalid,
               onBack: _canPop ? () => Navigator.of(context).pop() : null,
               backLabel: l.goBack,
             );
           }
-          return _TableWelcome(table: table);
+          return _TableWelcome(
+            table: table,
+            tableId: widget.tableId,
+            onOpenMenu: _openMenu,
+          );
         },
         loading: () => _TableProgress(title: l.loadingMenu),
         error: (Object error, StackTrace stack) => _TableMessage(
           icon: Icons.wifi_off_rounded,
-          tint: AgoraTokens.stateBusy,
+          tint: cafeGuestPalette.inkDim,
           title: l.connectionError,
           body: l.unableToLoadTableInformationPleaseCheckYourConnection,
           onBack: _canPop ? () => Navigator.of(context).pop() : null,
@@ -216,9 +229,16 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
   bool get _canPop => Navigator.of(context).canPop();
 
   /// One centred card, on the page, at the width the composition allows.
-  Widget _frame(ColorScheme colorScheme, Widget child) {
+  ///
+  /// [CafeGuestSurface] is the guest theme (spec §5G); it is applied here, at
+  /// the one place every state of this screen passes through.
+  Widget _frame(Widget child) {
+    return CafeGuestSurface(child: _scaffold(child));
+  }
+
+  Widget _scaffold(Widget child) {
     return Scaffold(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: cafeGuestPalette.page,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
@@ -279,16 +299,15 @@ class _TableCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final bool isWide = _TableLandingScope.of(context);
 
     return Container(
       padding: EdgeInsets.all(isWide ? AgoraTokens.s22 : AgoraTokens.s18),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
+        color: cafeGuestPalette.fill.withOpacity(0.3),
         borderRadius: BorderRadius.circular(AgoraTokens.r18),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: cafeGuestPalette.hairline(),
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -322,7 +341,7 @@ class _TableGlyph extends StatelessWidget {
         ),
         // The glyph is drawn on a 18%-opacity wash of its own tint over the
         // page, not on the tint itself — a filled plate would need
-        // `AgoraTokens.onAccent` content and a navy glyph reads as disabled.
+        // `cafeGuestPalette.card` content and a navy glyph reads as disabled.
         child: Icon(icon, size: AgoraTokens.icon24, color: tint),
       ),
     );
@@ -357,7 +376,6 @@ class _TableMessage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final bool isWide = _TableLandingScope.of(context);
     final VoidCallback? back = onBack;
 
@@ -372,7 +390,7 @@ class _TableMessage extends ConsumerWidget {
               .localizedStyle(isWide
                   ? AgoraTokens.displayWeb28
                   : AgoraTokens.displayMobile22)
-              .copyWith(color: colorScheme.onSurface),
+              .copyWith(color: cafeGuestPalette.ink),
         ),
         const SizedBox(height: AgoraTokens.s10),
         Text(
@@ -380,7 +398,7 @@ class _TableMessage extends ConsumerWidget {
           textAlign: TextAlign.center,
           style: ref
               .localizedStyle(AgoraTokens.body135)
-              .copyWith(color: colorScheme.onSurfaceVariant),
+              .copyWith(color: cafeGuestPalette.inkMuted),
         ),
         if (back != null) ...<Widget>[
           const SizedBox(height: AgoraTokens.s22),
@@ -390,8 +408,8 @@ class _TableMessage extends ConsumerWidget {
               onPressed: back,
               style: ElevatedButton.styleFrom(
                 // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-                backgroundColor: AgoraTokens.accent,
-                foregroundColor: AgoraTokens.onAccent,
+                backgroundColor: cafeGuestPalette.accent,
+                foregroundColor: cafeGuestPalette.card,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AgoraTokens.r13),
@@ -419,7 +437,6 @@ class _TableProgress extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
     return _TableCard(
       children: <Widget>[
@@ -430,7 +447,7 @@ class _TableProgress extends ConsumerWidget {
             child: CircularProgressIndicator(
               strokeWidth: 2,
               valueColor:
-                  AlwaysStoppedAnimation<Color>(AgoraTokens.accentOn(context)),
+                  AlwaysStoppedAnimation<Color>(cafeGuestPalette.priceInk),
             ),
           ),
         ),
@@ -440,60 +457,60 @@ class _TableProgress extends ConsumerWidget {
           textAlign: TextAlign.center,
           style: ref
               .localizedStyle(AgoraTokens.title17)
-              .copyWith(color: colorScheme.onSurface),
+              .copyWith(color: cafeGuestPalette.ink),
         ),
       ],
     );
   }
 }
 
-/// The table the guest is sitting at, and the notice that the menu is coming.
+/// **#guest-confirm** — the table a guest is about to order onto.
+///
+/// This used to be a welcome card under a spinner, because the screen
+/// redirected to the menu 500 ms after it opened whether or not the table
+/// existed (Known issue 12, and this file's own ⚠️ note). Spec §5G makes the
+/// same moment a decision instead: the table number is the first and largest
+/// thing, "Wrong table? Scan the card in front of you again." sits directly
+/// under it, and the guest taps to go on. Ordering onto the wrong table is the
+/// one mistake this flow can make, and nothing else on the screen is worth a
+/// second of a guest's attention beside it.
 class _TableWelcome extends ConsumerWidget {
-  const _TableWelcome({required this.table});
+  const _TableWelcome({
+    required this.table,
+    required this.tableId,
+    required this.onOpenMenu,
+  });
 
   final CoffeeShopTable table;
 
+  /// The `tables.id` from the link, which is what every later screen keys on.
+  final String tableId;
+
+  final VoidCallback onOpenMenu;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final AppLocalizations l = AppLocalizations.of(context)!;
-    final bool isWide = _TableLandingScope.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        CafeGuestTableBanner(
+          tableId: tableId,
+          numberHint: table.tableNumber,
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        // Spec §8, verbatim.
+        Text(
+          l.cafeGuestWrongTable,
+          style: ref
+              .localizedStyle(AgoraTokens.label125)
+              .copyWith(color: cafeGuestPalette.accentDeep),
+        ),
+        const SizedBox(height: AgoraTokens.s18),
         _TableCard(
           children: <Widget>[
-            _TableGlyph(
-              icon: Icons.table_restaurant_rounded,
-              tint: AgoraTokens.accentOn(context),
-            ),
-            const SizedBox(height: AgoraTokens.s16),
-            Text(
-              l.welcomeToTableLabel(table.tableNumber),
-              textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(isWide
-                      ? AgoraTokens.displayWeb28
-                      : AgoraTokens.displayMobile22)
-                  .copyWith(color: colorScheme.onSurface),
-            ),
-            const SizedBox(height: AgoraTokens.s10),
-            Text(
-              l.scanThisTablesQrCodeToOrder,
-              textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.body135)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: AgoraTokens.s22),
-            Divider(
-              height: AgoraTokens.hairlineWidth,
-              thickness: AgoraTokens.hairlineWidth,
-              color: AgoraTokens.hairlineOn(context),
-            ),
-            const SizedBox(height: AgoraTokens.s18),
             // Only what the row actually holds. The original drew this list
             // inside a hard `SizedBox(height: 150)`, which five facts and four
             // rules cannot fit in — a guaranteed overflow that no analyzer can
@@ -526,43 +543,28 @@ class _TableWelcome extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: AgoraTokens.s18),
-        Row(
-          children: <Widget>[
-            SizedBox(
-              width: AgoraTokens.icon19,
-              height: AgoraTokens.icon19,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  AgoraTokens.accentOn(context),
-                ),
+        const CafeGuestCashLine(),
+        const SizedBox(height: AgoraTokens.s18),
+        // The redirect, on a tap. It used to fire on a 500 ms timer whether
+        // or not the table existed.
+        SizedBox(
+          height: AgoraTokens.primaryButtonMax,
+          child: FilledButton.icon(
+            onPressed: onOpenMenu,
+            icon: const Icon(Icons.restaurant_menu),
+            label: Text(
+              l.cafeGuestSeeMenu,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: cafeGuestPalette.accent,
+              foregroundColor: cafeGuestPalette.card,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(CafeMetrics.radiusCta),
               ),
             ),
-            const SizedBox(width: AgoraTokens.s14),
-            // Expanded against one fixed 19px box: nothing in this row can
-            // overflow, at any width or text scale.
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    l.redirectingToMenu,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label125)
-                        .copyWith(color: colorScheme.onSurface),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l.pleaseWaitAMoment,
-                    style: ref
-                        .localizedStyle(AgoraTokens.footnote115)
-                        .copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     );
@@ -588,7 +590,6 @@ class _TableFact extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AgoraTokens.s14),
@@ -598,7 +599,7 @@ class _TableFact extends ConsumerWidget {
           Icon(
             icon,
             size: AgoraTokens.icon20,
-            color: colorScheme.onSurfaceVariant,
+            color: cafeGuestPalette.inkMuted,
           ),
           const SizedBox(width: AgoraTokens.s10),
           Expanded(
@@ -610,17 +611,17 @@ class _TableFact extends ConsumerWidget {
                   label,
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
+                      .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
                   style: isNumeral
                       ? AgoraTokens.numerals(AgoraTokens.title15)
-                          .copyWith(color: colorScheme.onSurface)
+                          .copyWith(color: cafeGuestPalette.ink)
                       : ref
                           .localizedStyle(AgoraTokens.body135)
-                          .copyWith(color: colorScheme.onSurface),
+                          .copyWith(color: cafeGuestPalette.ink),
                 ),
               ],
             ),
@@ -643,26 +644,25 @@ class _TableStatusFact extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final AppLocalizations l = AppLocalizations.of(context)!;
 
     late final Color fill;
     late final String label;
     switch (status) {
       case 'available':
-        fill = AgoraTokens.stateReady;
+        fill = cafeGuestPalette.available;
         label = l.available;
         break;
       case 'occupied':
-        fill = AgoraTokens.stateBusy;
+        fill = cafeGuestPalette.inkDim;
         label = l.occupied;
         break;
       case 'reserved':
-        fill = AgoraTokens.accent;
+        fill = cafeGuestPalette.accent;
         label = l.reserved;
         break;
       case 'out_of_order':
-        fill = AgoraTokens.stateBlocked;
+        fill = cafeGuestPalette.alarm;
         label = l.outOfOrder;
         break;
       default:
@@ -680,7 +680,7 @@ class _TableStatusFact extends ConsumerWidget {
           Icon(
             Icons.info_outline_rounded,
             size: AgoraTokens.icon20,
-            color: colorScheme.onSurfaceVariant,
+            color: cafeGuestPalette.inkMuted,
           ),
           const SizedBox(width: AgoraTokens.s10),
           Expanded(
@@ -692,7 +692,7 @@ class _TableStatusFact extends ConsumerWidget {
                   l.tableStatusLabel,
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
+                      .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
                 const SizedBox(height: 4),
                 // A `Wrap` rather than a `Row`: an Arabic status at a raised
@@ -715,7 +715,7 @@ class _TableStatusFact extends ConsumerWidget {
                         // about 9:1 on ready, 8.6:1 on busy, 6.5:1 on blocked.
                         style: ref
                             .localizedStyle(AgoraTokens.title115)
-                            .copyWith(color: AgoraTokens.onAccent),
+                            .copyWith(color: cafeGuestPalette.card),
                       ),
                     ),
                   ],

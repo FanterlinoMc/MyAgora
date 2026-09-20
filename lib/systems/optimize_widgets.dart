@@ -10,11 +10,12 @@
 //
 // WHAT DID NOT CHANGE — this is the write path into the till.
 //
-//   * The `CartItem` built here is byte-for-byte the one that was built before:
-//     the same `uuid.v4()` cart id, `menuItemId`, `storeId` taken from the ITEM
-//     (not the screen), `tableId`, `name`, `basePrice: item.price`,
-//     `quantity`, `total: item.price * quantity`, `imageUrl`, and a
-//     `customizations` map carrying `size` and `milk`.
+//   * The `CartItem` built here is the one that was built before: the same
+//     `uuid.v4()` cart id, `menuItemId`, `storeId` taken from the ITEM (not
+//     the screen), `tableId`, `name`, `quantity`, `imageUrl`, and a
+//     `customizations` map keyed by option kind. `basePrice` / `total` are the
+//     item price plus the options chosen, which IS `item.price` until
+//     `product_options` is applied (see the note at the foot of this header).
 //   * It is still written with `CoffeeShopService.addItemToCart` (a Supabase
 //     `cart_items` row, `metadata.table_id` + `metadata.customizations`), still
 //     echoed into `cartProvider` via `onAddToCart`, still pops, still fires
@@ -39,7 +40,16 @@
 //      sizes drew the size group three times. Both were presentation faults and
 //      are fixed; what gets recorded is unchanged.
 //
-// Only `size` and `milk` are recorded — that is the map the old code built and
+// SINCE 2026-09-20 (café suite phase 3) the three option kinds come from
+// `product_options` through `cafeGuestOptionsProvider`, not from
+// `MenuItem.customizations`, and their `price_on_top` IS shown and IS added to
+// the line: `pos_submit_order` v2 charges it server-side, so the chip is money
+// the till really takes. `product_options` is not applied yet, so the provider
+// answers an empty list, no group renders, and `unitPrice == item.price` — the
+// screen below is byte-identical to the one above until the migration lands.
+// The paragraph below is the state before that.
+//
+// Only `size` and `milk` were recorded — that is the map the old code built and
 // it is preserved exactly — so only those two groups are drawn. A store that
 // configures any other modifier type would have had it silently dropped on
 // save; drawing a control that records nothing would be worse than not drawing
@@ -47,7 +57,6 @@
 // `CoffeeShopService._toMenuItem` never populates `MenuItem.customizations`, so
 // no modifier group has ever rendered against real data.
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -57,144 +66,11 @@ import '../Widgets/design_tokens.dart';
 import '../helpers/localization_helper.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/Notification/commerce_ui.dart';
-import '../ui/checkout/checkout_data.dart' show latinInt;
+import '../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
 import '../ui/checkout/widgets/money_text.dart';
-import '../Widgets/card.dart';
+import 'cafe/cafe_guest.dart';
 import 'models.dart';
 import 'providers.dart';
-
-/// DEAD — no referrer anywhere in `lib/`.
-///
-/// Kept, not deleted, pending confirmation (the same treatment CLAUDE.md
-/// records for the orphaned onboarding screens). It is left as it was found
-/// deliberately: it still prints `'\$'` against an EGP price and still reads
-/// `MenuItem.isAvailable`, whose "Sold Out" claim this codebase cannot source
-/// — see the note on availability in `menue_screens.dart`. Restyling a widget
-/// nothing renders would only make the dead code look live.
-class MenuItemCardV2 extends StatelessWidget {
-  final MenuItem item;
-  final VoidCallback onTap;
-
-  const MenuItemCardV2({
-    super.key,
-    required this.item,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return CloudCard(
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Image (fixed-height to avoid layout flex issues in grids)
-              if (item.imageUrl != null)
-                SizedBox(
-                  height: 120,
-                  width: double.infinity,
-                  child: CachedNetworkImage(
-                    imageUrl: item.imageUrl!,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => Center(
-                      child: CircularProgressIndicator(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    errorWidget: (context, url, error) => Container(
-                      color: theme.colorScheme.surfaceVariant,
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.restaurant,
-                        size: 40,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                )
-              else
-                Container(
-                  height: 120,
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.restaurant,
-                    size: 40,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-
-              // Content
-              Padding(
-                padding: const EdgeInsets.all(5),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Title
-                    Text(
-                      item.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                    // Description
-                    Text(
-                      item.description,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withOpacity(0.7),
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                    // Price & Availability
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '\$${item.price.toStringAsFixed(2)}',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (!item.isAvailable)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.errorContainer,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'Sold Out',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// The sheet a menu tap opens: picture, description, modifiers, quantity, and
 /// one button that writes the line.
@@ -221,21 +97,52 @@ class ItemDetailsBottomSheet extends ConsumerStatefulWidget {
 
 class _ItemDetailsBottomSheetState
     extends ConsumerState<ItemDetailsBottomSheet> {
-  /// The two modifier types this sheet records. See the file header.
-  static const List<String> _recordedTypes = <String>['size', 'milk'];
-
   int _quantity = 1;
-  String? _selectedSize;
-  String? _selectedMilk;
   bool _isAdding = false;
 
+  /// What the guest has tapped, by option kind. A kind with no entry falls
+  /// back to that kind's `is_default` row — the schema guarantees exactly one
+  /// — so there is no state to seed during `build`.
+  final Map<String, String> _chosen = <String, String>{};
+
   String? get _userId => Supabase.instance.client.auth.currentUser?.id;
+
+  /// The option chosen for [kind], or its default.
+  CafeGuestOption? _optionFor(List<CafeGuestOption> options, String kind) {
+    final ofKind = options.where((option) => option.kind == kind).toList();
+    if (ofKind.isEmpty) return null;
+    final picked = _chosen[kind];
+    for (final option in ofKind) {
+      if (option.name == picked) return option;
+    }
+    for (final option in ofKind) {
+      if (option.isDefault) return option;
+    }
+    return ofKind.first;
+  }
+
+  /// Every kind's resolved option, in the spec's order.
+  List<CafeGuestOption> _resolved(List<CafeGuestOption> options) => <CafeGuestOption>[
+        for (final kind in cafeGuestOptionKinds)
+          if (_optionFor(options, kind) != null) _optionFor(options, kind)!,
+      ];
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final total = widget.item.price * _quantity;
+    // The item's priced options (spec §6.1). `product_options` is not applied,
+    // so this resolves to an empty list and everything below reduces to
+    // today's behaviour — no group drawn, `unit == item.price`. Nothing is
+    // invented on the way to the migration.
+    final options =
+        ref.watch(cafeGuestOptionsProvider(widget.item.id)).asData?.value ??
+            const <CafeGuestOption>[];
+    final chosen = _resolved(options);
+    // The same arithmetic `pos_submit_order` v2 does on the server:
+    // unit = products.price + SUM(product_options.price_on_top).
+    final unitPrice = cafeGuestUnitPrice(widget.item.price, chosen);
+    final total = unitPrice * _quantity;
     final description = widget.item.description.trim();
 
     return AnimatedPadding(
@@ -287,9 +194,9 @@ class _ItemDetailsBottomSheetState
                         ),
                         const SizedBox(height: AgoraTokens.s16),
                         MoneyText(
-                          amount: widget.item.price,
+                          amount: unitPrice,
                           numeralStyle: AgoraTokens.numeral22,
-                          color: AgoraTokens.accentOn(context),
+                          color: cafeGuestPalette.priceInk,
                         ),
                         if (description.isNotEmpty) ...<Widget>[
                           const SizedBox(height: AgoraTokens.s10),
@@ -297,17 +204,18 @@ class _ItemDetailsBottomSheetState
                             description,
                             style: ref
                                 .localizedStyle(AgoraTokens.body135)
-                                .copyWith(color: colorScheme.onSurfaceVariant),
+                                .copyWith(color: cafeGuestPalette.inkMuted),
                           ),
                         ],
-                        ..._modifierGroups(colorScheme),
+                        ..._modifierGroups(options),
                         const SizedBox(height: AgoraTokens.s22),
                         _quantityRow(colorScheme, l10n),
                       ],
                     ),
                   ),
                 ),
-                _addBar(context, l10n, colorScheme, total),
+                _addBar(context, l10n, colorScheme, total, unitPrice,
+                    chosen),
               ],
             ),
           ),
@@ -338,7 +246,7 @@ class _ItemDetailsBottomSheetState
               overflow: TextOverflow.ellipsis,
               style: ref
                   .localizedStyle(AgoraTokens.title20)
-                  .copyWith(color: colorScheme.onSurface),
+                  .copyWith(color: cafeGuestPalette.ink),
             ),
           ),
           const SizedBox(width: AgoraTokens.s10),
@@ -351,55 +259,52 @@ class _ItemDetailsBottomSheetState
               minWidth: AgoraTokens.iconBox44,
               minHeight: AgoraTokens.iconBox44,
             ),
-            color: colorScheme.onSurfaceVariant,
+            color: cafeGuestPalette.inkMuted,
           ),
         ],
       ),
     );
   }
 
-  /// One group per recorded modifier TYPE, in a fixed order — not one group per
-  /// option, which is what drew the size group once for every size.
-  List<Widget> _modifierGroups(ColorScheme colorScheme) {
-    final options = widget.item.customizations;
-    if (options == null || options.isEmpty) return const <Widget>[];
+  /// One group per option KIND present on this item — size, milk, extras
+  /// (spec §6.1, "exactly three customisation kinds").
+  ///
+  /// The prices ARE shown now, and that is the whole difference. They used to
+  /// be hidden because `CustomizationOption.price` was never charged: the old
+  /// groups came off `MenuItem.customizations`, which `_toMenuItem` never
+  /// populates, so no group has ever rendered against real data. These come
+  /// from `product_options`, which `pos_submit_order` v2 prices server-side, so
+  /// a "+5.00" chip is money the till really takes.
+  List<Widget> _modifierGroups(List<CafeGuestOption> options) {
+    if (options.isEmpty) return const <Widget>[];
+    final l10n = AppLocalizations.of(context)!;
 
     final groups = <Widget>[];
-    for (final type in _recordedTypes) {
-      final ofType = options
-          .where((option) => option.type.trim().toLowerCase() == type)
-          .toList();
-      if (ofType.isEmpty) continue;
-
-      final selected = type == 'size' ? _selectedSize : _selectedMilk;
+    for (final kind in cafeGuestOptionKinds) {
+      final ofKind = options.where((option) => option.kind == kind).toList();
+      if (ofKind.isEmpty) continue;
+      final selected = _optionFor(options, kind);
 
       groups.addAll(<Widget>[
         const SizedBox(height: AgoraTokens.s22),
         Text(
-          ref.eyebrow(type),
+          ref.eyebrow(cafeGuestOptionKindLabel(l10n, kind)),
           style: ref
               .localizedStyle(AgoraTokens.eyebrow11)
-              .copyWith(color: colorScheme.onSurfaceVariant),
+              .copyWith(color: cafeGuestPalette.inkMuted),
         ),
         const SizedBox(height: AgoraTokens.s10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: <Widget>[
-            for (final option in ofType)
+            for (final option in ofKind)
               _ModifierChip(
-                // The name alone. `CustomizationOption.price` is never added to
-                // what the line is charged, so printing it would be a price the
-                // till does not take.
                 label: option.name,
-                isSelected: selected == option.name,
-                onSelected: () => setState(() {
-                  if (type == 'size') {
-                    _selectedSize = option.name;
-                  } else {
-                    _selectedMilk = option.name;
-                  }
-                }),
+                priceOnTop: option.priceOnTop,
+                isSelected: selected?.name == option.name,
+                onSelected: () =>
+                    setState(() => _chosen[kind] = option.name),
               ),
           ],
         ),
@@ -416,7 +321,7 @@ class _ItemDetailsBottomSheetState
             l10n.quantity,
             style: ref
                 .localizedStyle(AgoraTokens.title15)
-                .copyWith(color: colorScheme.onSurface),
+                .copyWith(color: cafeGuestPalette.ink),
           ),
         ),
         _StepperButton(
@@ -433,7 +338,7 @@ class _ItemDetailsBottomSheetState
             textAlign: TextAlign.center,
             textDirection: TextDirection.ltr,
             style: AgoraTokens.numerals(AgoraTokens.numeral22)
-                .copyWith(color: colorScheme.onSurface),
+                .copyWith(color: cafeGuestPalette.ink),
           ),
         ),
         _StepperButton(
@@ -449,12 +354,14 @@ class _ItemDetailsBottomSheetState
     AppLocalizations l10n,
     ColorScheme colorScheme,
     double total,
+    double unitPrice,
+    List<CafeGuestOption> chosen,
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: cafeGuestPalette.card,
         border: BorderDirectional(
-          top: BorderSide(color: AgoraTokens.hairlineOn(context)),
+          top: BorderSide(color: cafeGuestPalette.hairline()),
         ),
       ),
       child: SafeArea(
@@ -464,10 +371,11 @@ class _ItemDetailsBottomSheetState
           child: SizedBox(
             height: AgoraTokens.primaryButtonMax,
             child: FilledButton(
-              onPressed: _isAdding ? null : _add,
+              onPressed:
+                  _isAdding ? null : () => _add(unitPrice, chosen),
               style: FilledButton.styleFrom(
-                backgroundColor: AgoraTokens.accent,
-                foregroundColor: AgoraTokens.onAccent,
+                backgroundColor: cafeGuestPalette.accent,
+                foregroundColor: cafeGuestPalette.card,
                 padding: const EdgeInsetsDirectional.symmetric(
                   horizontal: AgoraTokens.s16,
                 ),
@@ -476,12 +384,12 @@ class _ItemDetailsBottomSheetState
                 ),
               ),
               child: _isAdding
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AgoraTokens.onAccent,
+                        color: cafeGuestPalette.card,
                       ),
                     )
                   : Row(
@@ -494,7 +402,7 @@ class _ItemDetailsBottomSheetState
                             overflow: TextOverflow.ellipsis,
                             style: ref
                                 .localizedStyle(AgoraTokens.title135)
-                                .copyWith(color: AgoraTokens.onAccent),
+                                .copyWith(color: cafeGuestPalette.card),
                           ),
                         ),
                         const SizedBox(width: AgoraTokens.s10),
@@ -506,7 +414,7 @@ class _ItemDetailsBottomSheetState
                             child: MoneyText(
                               amount: total,
                               numeralStyle: AgoraTokens.numeral19,
-                              color: AgoraTokens.onAccent,
+                              color: cafeGuestPalette.card,
                             ),
                           ),
                         ),
@@ -520,7 +428,7 @@ class _ItemDetailsBottomSheetState
   }
 
   /// Unchanged write path — see the file header.
-  Future<void> _add() async {
+  Future<void> _add(double unitPrice, List<CafeGuestOption> chosen) async {
     final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -539,13 +447,20 @@ class _ItemDetailsBottomSheetState
       storeId: widget.item.storeId,
       tableId: widget.tableId,
       name: widget.item.name,
-      basePrice: widget.item.price,
+      // `unitPrice` is the item price plus the options chosen — zero options,
+      // and it IS `widget.item.price`, which is every line until
+      // `20260920_cafe_item_options.sql` is applied. The server still prices
+      // the round itself (`pos_submit_order`); this figure only has to make
+      // the cart's running total agree with what the counter will ask for.
+      basePrice: unitPrice,
       quantity: _quantity,
-      total: widget.item.price * _quantity,
+      total: unitPrice * _quantity,
       imageUrl: widget.item.imageUrl,
-      customizations: {
-        if (_selectedSize != null) 'size': _selectedSize!,
-        if (_selectedMilk != null) 'milk': _selectedMilk!,
+      // One entry per kind, value = the option's NAME. That is the shape
+      // `pos_submit_order` matches against `product_options.name`,
+      // case-insensitively, and the shape `_orderMergeKey` already keys on.
+      customizations: <String, String>{
+        for (final option in chosen) option.kind: option.name,
       },
       createdAt: DateTime.now(),
     );
@@ -586,7 +501,7 @@ class _ItemDetailsBottomSheetState
       messenger.showSnackBar(
         SnackBar(
           content: Text(l10n.posItemAddFailed),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          backgroundColor: cafeGuestPalette.alarm,
         ),
       );
     }
@@ -597,20 +512,27 @@ class _ItemDetailsBottomSheetState
 class _ModifierChip extends ConsumerWidget {
   const _ModifierChip({
     required this.label,
+    required this.priceOnTop,
     required this.isSelected,
     required this.onSelected,
   });
 
   final String label;
+
+  /// What this option adds to the unit price. Zero prints nothing: a "+0"
+  /// chip is noise, and free is the common case.
+  final double priceOnTop;
+
   final bool isSelected;
   final VoidCallback onSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final ink = isSelected ? cafeGuestPalette.card : cafeGuestPalette.ink;
 
     return Material(
-      color: isSelected ? AgoraTokens.accent : colorScheme.surface,
+      color: isSelected ? cafeGuestPalette.accent : cafeGuestPalette.card,
       borderRadius: BorderRadius.circular(AgoraTokens.pill),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -626,17 +548,34 @@ class _ModifierChip extends ConsumerWidget {
             border: Border.all(
               color: isSelected
                   ? Colors.transparent
-                  : AgoraTokens.hairlineOn(context),
+                  : cafeGuestPalette.hairline(),
             ),
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: ref.localizedStyle(AgoraTokens.title135).copyWith(
-                  color: isSelected
-                      ? AgoraTokens.onAccent
-                      : colorScheme.onSurface,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title135)
+                      .copyWith(color: ink),
                 ),
+              ),
+              if (priceOnTop > 0) ...<Widget>[
+                const SizedBox(width: 6),
+                Text(
+                  l10n.cafeOptionExtra(latinPrice(priceOnTop)),
+                  maxLines: 1,
+                  textDirection: TextDirection.ltr,
+                  style: AgoraTokens.numerals(AgoraTokens.label115)
+                      .copyWith(color: ink),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -660,8 +599,8 @@ class _StepperButton extends StatelessWidget {
 
     return Material(
       color: enabled
-          ? colorScheme.surfaceVariant.withOpacity(0.45)
-          : colorScheme.surfaceVariant.withOpacity(0.18),
+          ? cafeGuestPalette.fill.withOpacity(0.45)
+          : cafeGuestPalette.fill.withOpacity(0.18),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -674,8 +613,8 @@ class _StepperButton extends StatelessWidget {
             icon,
             size: AgoraTokens.icon20,
             color: enabled
-                ? colorScheme.onSurface
-                : colorScheme.onSurface.withOpacity(0.32),
+                ? cafeGuestPalette.ink
+                : cafeGuestPalette.ink.withOpacity(0.32),
           ),
         ),
       ),

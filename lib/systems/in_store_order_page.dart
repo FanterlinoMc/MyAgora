@@ -69,6 +69,7 @@ import '../helpers/localization_helper.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt;
 import '../ui/checkout/widgets/money_text.dart';
+import 'cafe/cafe_guest.dart';
 import 'models.dart';
 import 'pos/pos_table_number.dart';
 import 'providers.dart';
@@ -93,12 +94,12 @@ class InStoreOrderPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
 
     if (orderId.trim().isEmpty) {
-      return Scaffold(
-        backgroundColor: colorScheme.surface,
+      return CafeGuestSurface(
+          child: Scaffold(
+        backgroundColor: cafeGuestPalette.page,
         appBar: AdaptiveAppBar(
           centerTitle: false,
           automaticallyImplyLeading: true,
@@ -112,7 +113,7 @@ class InStoreOrderPage extends ConsumerWidget {
             isError: true,
           ),
         ),
-      );
+      ));
     }
 
     final orderAsync = ref.watch(orderStreamProvider(orderId));
@@ -133,12 +134,13 @@ class InStoreOrderPage extends ConsumerWidget {
       linkCode,
     );
 
-    return LayoutBuilder(
+    return CafeGuestSurface(
+      child: LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= AgoraTokens.webBreakpoint;
 
         return Scaffold(
-          backgroundColor: colorScheme.surface,
+          backgroundColor: cafeGuestPalette.page,
           appBar: AdaptiveAppBar(
             centerTitle: false,
             automaticallyImplyLeading: true,
@@ -168,7 +170,7 @@ class InStoreOrderPage extends ConsumerWidget {
           ),
         );
       },
-    );
+    ));
   }
 
   Widget _buildEmptyState(BuildContext context, String? tableCode) {
@@ -213,7 +215,15 @@ class _OrderContent extends ConsumerWidget {
     final cancelled = _isCancelled(order.status);
 
     final statusColumn = <Widget>[
-      _HeroCard(order: order, store: store, tableId: tableId),
+      // Spec §5G: the table number is the first thing on a guest surface, here
+      // too — a guest reading the ladder is still reading a tab that belongs
+      // to a table, not to them.
+      CafeGuestTableBanner(
+        tableId: tableId,
+        storeName: store?.name.trim() ?? '',
+      ),
+      const SizedBox(height: AgoraTokens.s16),
+      _HeroCard(order: order),
       if (cancelled) ...<Widget>[
         const SizedBox(height: AgoraTokens.s16),
         const _CancelledBanner(),
@@ -232,6 +242,10 @@ class _OrderContent extends ConsumerWidget {
       _SectionHeading(title: l.posOrderItemsHeading),
       const SizedBox(height: AgoraTokens.s14),
       _OrderItemsCard(order: order),
+      const SizedBox(height: AgoraTokens.s14),
+      // Spec §2: money is cash at the counter, on every guest surface. It sits
+      // under the recorded total, which is the figure the counter will ask for.
+      const CafeGuestCashLine(),
       const SizedBox(height: AgoraTokens.s22),
       SizedBox(
         height: AgoraTokens.primaryButtonMax,
@@ -245,8 +259,8 @@ class _OrderContent extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
           ),
           style: FilledButton.styleFrom(
-            backgroundColor: AgoraTokens.accent,
-            foregroundColor: AgoraTokens.onAccent,
+            backgroundColor: cafeGuestPalette.accent,
+            foregroundColor: cafeGuestPalette.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AgoraTokens.r14),
             ),
@@ -289,7 +303,7 @@ class _OrderContent extends ConsumerWidget {
           width: AgoraTokens.webSideColumn400,
           decoration: BoxDecoration(
             border: BorderDirectional(
-              start: BorderSide(color: AgoraTokens.hairlineOn(context)),
+              start: BorderSide(color: cafeGuestPalette.hairline()),
             ),
           ),
           child: ListView(
@@ -313,7 +327,6 @@ class _OrderTitle extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
     final tableLabel = posTableLabel(ref, l, tableId);
 
@@ -329,7 +342,7 @@ class _OrderTitle extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
           style: ref
               .localizedStyle(AgoraTokens.title17)
-              .copyWith(color: colorScheme.onSurface),
+              .copyWith(color: cafeGuestPalette.ink),
         ),
         if (tableLabel.isNotEmpty)
           Text(
@@ -338,31 +351,26 @@ class _OrderTitle extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: ref
                 .localizedStyle(AgoraTokens.label115)
-                .copyWith(color: colorScheme.onSurfaceVariant),
+                .copyWith(color: cafeGuestPalette.inkMuted),
           ),
       ],
     );
   }
 }
 
-/// Store, table, when it was placed, who it is for, and where it has got to.
+/// Where the tab has got to, when it was placed, and who it is for.
+///
+/// The store and the table live in [CafeGuestTableBanner] above this card
+/// since 2026-09-20; repeating them here would be two table numbers on the
+/// one surface whose whole job is to carry exactly one.
 class _HeroCard extends ConsumerWidget {
-  const _HeroCard({
-    required this.order,
-    required this.store,
-    required this.tableId,
-  });
+  const _HeroCard({required this.order});
 
   final Order order;
-  final CoffeeShop? store;
-  final String tableId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
-    final storeName = store?.name.trim() ?? '';
-    final tableLabel = posTableLabel(ref, l, tableId);
     final customer = order.customerName?.trim() ?? '';
 
     return _PosPanel(
@@ -370,27 +378,18 @@ class _HeroCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          // The table and the shop moved to `CafeGuestTableBanner` above, so
+          // they are not repeated here: one table number on a guest surface,
+          // and it is the largest thing on the screen.
           Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              if (tableLabel.isNotEmpty)
-                _Pill(
-                  label: tableLabel,
-                  tone: _PillTone.neutral,
-                ),
               _StatusChip(status: order.status),
             ],
           ),
           const SizedBox(height: AgoraTokens.s14),
-          Text(
-            storeName.isEmpty ? l.inStoreOrder : storeName,
-            style: ref
-                .localizedStyle(AgoraTokens.title20)
-                .copyWith(color: colorScheme.onSurface),
-          ),
-          const SizedBox(height: 4),
           Text(
             // Placed at — a real timestamp on the row, not a promise about the
             // future. Formatted through `MaterialLocalizations`, which the
@@ -403,7 +402,7 @@ class _HeroCard extends ConsumerWidget {
             l.posOrderPlacedAt(_placedStamp(context, order.createdAt)),
             style: ref
                 .localizedStyle(AgoraTokens.label115)
-                .copyWith(color: colorScheme.onSurfaceVariant),
+                .copyWith(color: cafeGuestPalette.inkMuted),
           ),
           if (customer.isNotEmpty) ...<Widget>[
             const SizedBox(height: AgoraTokens.s10),
@@ -411,7 +410,7 @@ class _HeroCard extends ConsumerWidget {
               customer,
               style: ref
                   .localizedStyle(AgoraTokens.title135)
-                  .copyWith(color: colorScheme.onSurface),
+                  .copyWith(color: cafeGuestPalette.ink),
             ),
           ],
         ],
@@ -425,15 +424,14 @@ class _CancelledBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
 
     return Container(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
       decoration: BoxDecoration(
-        color: colorScheme.errorContainer.withOpacity(0.45),
+        color: cafeGuestPalette.fill.withOpacity(0.45),
         borderRadius: BorderRadius.circular(AgoraTokens.r14),
-        border: Border.all(color: colorScheme.error.withOpacity(0.35)),
+        border: Border.all(color: cafeGuestPalette.alarm.withOpacity(0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,7 +439,7 @@ class _CancelledBanner extends ConsumerWidget {
           Icon(
             Icons.error_outline,
             size: AgoraTokens.icon20,
-            color: colorScheme.error,
+            color: cafeGuestPalette.alarm,
           ),
           const SizedBox(width: AgoraTokens.s10),
           Expanded(
@@ -449,7 +447,7 @@ class _CancelledBanner extends ConsumerWidget {
               l.posOrderCancelledBanner,
               style: ref
                   .localizedStyle(AgoraTokens.label125)
-                  .copyWith(color: colorScheme.onSurface),
+                  .copyWith(color: cafeGuestPalette.ink),
             ),
           ),
         ],
@@ -505,31 +503,21 @@ class _OrderDetailsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
     final storeName = store?.name.trim() ?? '';
     final address = store?.address?.trim() ?? '';
     final waiter = order.waiterName?.trim() ?? '';
     final notes = order.notes?.trim() ?? '';
-    // The NUMBER, carried separately from the label. The old code built the
-    // localised label and then ran `replaceFirst('Table ', '')` on it, which
-    // matches nothing in Arabic and so printed the whole label in a row
-    // headed "table number". Now looked up (`posTableNumber`, Known issue
-    // 23), not guessed from the id's shape; the row is omitted rather than
-    // shown as a mangled uuid or as the neutral "Table" text in a numeric
-    // field, while the hero above already carries that neutral fallback.
-    final tableNumber = posTableNumber(ref, tableId);
-
+    // NO TABLE ROW. `CafeGuestTableBanner` carries the table number at the top
+    // of this screen since 2026-09-20, and the app bar carries it again while
+    // the page scrolls; a third copy in a detail list is repetition, not
+    // detail. (It used to live here because the hero's pill was the only
+    // other place it appeared. Known issue 23's fix — look the number up
+    // rather than cut it out of the label — now lives in the banner.)
     final rows = <Widget>[
       if (storeName.isNotEmpty)
         _DetailRow(label: l.posOrderBranch, value: storeName),
       _DetailRow(label: l.posOrderType, value: l.posEatIn),
-      if (tableNumber.isNotEmpty)
-        _DetailRow(
-          label: l.tableNumberLabel,
-          value: tableNumber,
-          numeric: true,
-        ),
       _DetailRow(label: l.orderStatus, value: _statusText(l, order.status)),
       if (waiter.isNotEmpty)
         _DetailRow(label: l.posOrderWaiter, value: waiter),
@@ -557,8 +545,8 @@ class _OrderDetailsCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: colorScheme.onSurface,
-                  side: BorderSide(color: AgoraTokens.hairlineOn(context)),
+                  foregroundColor: cafeGuestPalette.ink,
+                  side: BorderSide(color: cafeGuestPalette.hairline()),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AgoraTokens.r14),
                   ),
@@ -572,21 +560,21 @@ class _OrderDetailsCard extends ConsumerWidget {
               ref.eyebrow(l.notes),
               style: ref
                   .localizedStyle(AgoraTokens.eyebrow11)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+                  .copyWith(color: cafeGuestPalette.inkMuted),
             ),
             const SizedBox(height: 6),
             Container(
               width: double.infinity,
               padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceVariant.withOpacity(0.32),
+                color: cafeGuestPalette.fill.withOpacity(0.32),
                 borderRadius: BorderRadius.circular(AgoraTokens.r12),
               ),
               child: Text(
                 notes,
                 style: ref
                     .localizedStyle(AgoraTokens.body135)
-                    .copyWith(color: colorScheme.onSurface),
+                    .copyWith(color: cafeGuestPalette.ink),
               ),
             ),
           ],
@@ -603,7 +591,6 @@ class _OrderItemsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
 
     final lineSum =
@@ -627,7 +614,7 @@ class _OrderItemsCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ref
                       .localizedStyle(AgoraTokens.eyebrow11)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
+                      .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ),
               const SizedBox(width: AgoraTokens.s10),
@@ -635,7 +622,7 @@ class _OrderItemsCard extends ConsumerWidget {
                 ref.eyebrow(l.price),
                 style: ref
                     .localizedStyle(AgoraTokens.eyebrow11)
-                    .copyWith(color: colorScheme.onSurfaceVariant),
+                    .copyWith(color: cafeGuestPalette.inkMuted),
               ),
             ],
           ),
@@ -645,7 +632,7 @@ class _OrderItemsCard extends ConsumerWidget {
               l.posOrderNoLines,
               style: ref
                   .localizedStyle(AgoraTokens.body135)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+                  .copyWith(color: cafeGuestPalette.inkMuted),
             ),
           for (var i = 0; i < order.items.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(height: AgoraTokens.s14),
@@ -655,7 +642,7 @@ class _OrderItemsCard extends ConsumerWidget {
           Divider(
             height: AgoraTokens.hairlineWidth,
             thickness: AgoraTokens.hairlineWidth,
-            color: AgoraTokens.hairlineOn(context),
+            color: cafeGuestPalette.hairline(),
           ),
           const SizedBox(height: AgoraTokens.s16),
           Row(
@@ -666,7 +653,7 @@ class _OrderItemsCard extends ConsumerWidget {
                   l.posOrderRecordedTotal,
                   style: ref
                       .localizedStyle(AgoraTokens.title15)
-                      .copyWith(color: colorScheme.onSurface),
+                      .copyWith(color: cafeGuestPalette.ink),
                 ),
               ),
               const SizedBox(width: AgoraTokens.s10),
@@ -681,7 +668,7 @@ class _OrderItemsCard extends ConsumerWidget {
                     // will read.
                     amount: order.total,
                     numeralStyle: AgoraTokens.numeral24,
-                    color: colorScheme.onSurface,
+                    color: cafeGuestPalette.ink,
                   ),
                 ),
               ),
@@ -695,7 +682,7 @@ class _OrderItemsCard extends ConsumerWidget {
                 Icon(
                   Icons.warning_amber_rounded,
                   size: AgoraTokens.icon15,
-                  color: colorScheme.error,
+                  color: cafeGuestPalette.alarm,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -703,7 +690,7 @@ class _OrderItemsCard extends ConsumerWidget {
                     l.posOrderTotalMismatch,
                     style: ref
                         .localizedStyle(AgoraTokens.label115)
-                        .copyWith(color: colorScheme.error),
+                        .copyWith(color: cafeGuestPalette.alarm),
                   ),
                 ),
               ],
@@ -722,7 +709,6 @@ class _OrderItemRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
     final extras = _posCustomizationLine(item.customizations);
 
@@ -740,7 +726,7 @@ class _OrderItemRow extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ref
                     .localizedStyle(AgoraTokens.title135)
-                    .copyWith(color: colorScheme.onSurface),
+                    .copyWith(color: cafeGuestPalette.ink),
               ),
               if (extras != null) ...<Widget>[
                 const SizedBox(height: 2),
@@ -750,7 +736,7 @@ class _OrderItemRow extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
+                      .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ],
               const SizedBox(height: 2),
@@ -758,7 +744,7 @@ class _OrderItemRow extends ConsumerWidget {
                 l.checkoutLineQuantity(latinInt(item.quantity)),
                 textDirection: TextDirection.ltr,
                 style: AgoraTokens.numerals(AgoraTokens.label12)
-                    .copyWith(color: colorScheme.onSurfaceVariant),
+                    .copyWith(color: cafeGuestPalette.inkMuted),
               ),
             ],
           ),
@@ -773,7 +759,7 @@ class _OrderItemRow extends ConsumerWidget {
               amount: item.total,
               numeralStyle: AgoraTokens.numeral17,
               currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
-              color: AgoraTokens.accentOn(context),
+              color: cafeGuestPalette.priceInk,
             ),
           ),
         ),
@@ -799,11 +785,10 @@ class _TimelineStageTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final active = AgoraTokens.accentOn(context);
+    final active = cafeGuestPalette.priceInk;
     final lineColor = (isComplete || isCurrent)
         ? active.withOpacity(0.35)
-        : AgoraTokens.hairlineOn(context);
+        : cafeGuestPalette.hairline();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -818,7 +803,7 @@ class _TimelineStageTile extends ConsumerWidget {
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.start,
             style: AgoraTokens.numerals(AgoraTokens.label115)
-                .copyWith(color: colorScheme.onSurfaceVariant),
+                .copyWith(color: cafeGuestPalette.inkMuted),
           ),
         ),
         const SizedBox(width: AgoraTokens.s10),
@@ -834,12 +819,12 @@ class _TimelineStageTile extends ConsumerWidget {
                       ? active
                       : isCurrent
                           ? active.withOpacity(0.18)
-                          : colorScheme.surface,
+                          : cafeGuestPalette.card,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isCurrent || isComplete
                         ? active
-                        : AgoraTokens.hairlineOn(context),
+                        : cafeGuestPalette.hairline(),
                     width: 1.5,
                   ),
                 ),
@@ -847,9 +832,7 @@ class _TimelineStageTile extends ConsumerWidget {
                     ? Icon(
                         Icons.check,
                         size: 11,
-                        color: Theme.of(context).brightness == Brightness.light
-                            ? colorScheme.surface
-                            : AgoraTokens.onAccent,
+                        color: cafeGuestPalette.card,
                       )
                     : null,
               ),
@@ -871,8 +854,8 @@ class _TimelineStageTile extends ConsumerWidget {
               label,
               style: ref.localizedStyle(AgoraTokens.title135).copyWith(
                     color: isComplete || isCurrent
-                        ? colorScheme.onSurface
-                        : colorScheme.onSurfaceVariant.withOpacity(0.7),
+                        ? cafeGuestPalette.ink
+                        : cafeGuestPalette.inkMuted.withOpacity(0.7),
                   ),
             ),
           ),
@@ -883,22 +866,13 @@ class _TimelineStageTile extends ConsumerWidget {
 }
 
 class _DetailRow extends ConsumerWidget {
-  const _DetailRow({
-    required this.label,
-    required this.value,
-    this.numeric = false,
-  });
+  const _DetailRow({required this.label, required this.value});
 
   final String label;
   final String value;
 
-  /// A table number is a numeral, so it keeps Western digits and its own
-  /// direction — the same rule prices follow.
-  final bool numeric;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -908,7 +882,7 @@ class _DetailRow extends ConsumerWidget {
             ref.eyebrow(label),
             style: ref
                 .localizedStyle(AgoraTokens.eyebrow11)
-                .copyWith(color: colorScheme.onSurfaceVariant),
+                .copyWith(color: cafeGuestPalette.inkMuted),
           ),
         ),
         const SizedBox(width: AgoraTokens.s10),
@@ -916,13 +890,9 @@ class _DetailRow extends ConsumerWidget {
           child: Text(
             value,
             textAlign: TextAlign.end,
-            textDirection: numeric ? TextDirection.ltr : null,
-            style: numeric
-                ? AgoraTokens.numerals(AgoraTokens.title135)
-                    .copyWith(color: colorScheme.onSurface)
-                : ref
-                    .localizedStyle(AgoraTokens.title135)
-                    .copyWith(color: colorScheme.onSurface),
+            style: ref
+                .localizedStyle(AgoraTokens.title135)
+                .copyWith(color: cafeGuestPalette.ink),
           ),
         ),
       ],
@@ -940,7 +910,7 @@ class _SectionHeading extends ConsumerWidget {
     return Text(
       ref.eyebrow(title),
       style: ref.localizedStyle(AgoraTokens.title17).copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
+            color: cafeGuestPalette.ink,
           ),
     );
   }
@@ -956,7 +926,6 @@ class _Pill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final filled = tone == _PillTone.accent;
 
     return Container(
@@ -965,13 +934,13 @@ class _Pill extends ConsumerWidget {
         vertical: AgoraTokens.statusPillPadV,
       ),
       decoration: BoxDecoration(
-        color: filled ? AgoraTokens.accent : colorScheme.surfaceVariant.withOpacity(0.4),
+        color: filled ? cafeGuestPalette.accent : cafeGuestPalette.fill.withOpacity(0.4),
         borderRadius: BorderRadius.circular(AgoraTokens.pill),
       ),
       child: Text(
         label,
         style: ref.localizedStyle(AgoraTokens.label125).copyWith(
-              color: filled ? AgoraTokens.onAccent : colorScheme.onSurface,
+              color: filled ? cafeGuestPalette.card : cafeGuestPalette.ink,
             ),
       ),
     );
@@ -992,7 +961,6 @@ class _StatusChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
     final normalized = status.trim().toLowerCase();
     final label = _statusText(l, status);
@@ -1002,10 +970,10 @@ class _StatusChip extends ConsumerWidget {
     }
 
     final Color tone = normalized == 'cancelled'
-        ? colorScheme.error
+        ? cafeGuestPalette.alarm
         : normalized == 'completed'
-            ? colorScheme.onSurfaceVariant
-            : AgoraTokens.accentOn(context);
+            ? cafeGuestPalette.inkMuted
+            : cafeGuestPalette.priceInk;
 
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(
@@ -1038,9 +1006,9 @@ class _PosPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: cafeGuestPalette.card,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
-        border: Border.all(color: AgoraTokens.hairlineOn(context)),
+        border: Border.all(color: cafeGuestPalette.hairline()),
       ),
       child: child,
     );
@@ -1064,7 +1032,6 @@ class _PosEmptyState extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
@@ -1076,7 +1043,7 @@ class _PosEmptyState extends ConsumerWidget {
             Icon(
               icon,
               size: 56,
-              color: isError ? colorScheme.error : colorScheme.onSurfaceVariant,
+              color: isError ? cafeGuestPalette.alarm : cafeGuestPalette.inkMuted,
             ),
             const SizedBox(height: AgoraTokens.s16),
             Text(
@@ -1084,7 +1051,7 @@ class _PosEmptyState extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: ref
                   .localizedStyle(AgoraTokens.title17)
-                  .copyWith(color: colorScheme.onSurface),
+                  .copyWith(color: cafeGuestPalette.ink),
             ),
             const SizedBox(height: AgoraTokens.s10),
             Text(
@@ -1092,7 +1059,7 @@ class _PosEmptyState extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: ref
                   .localizedStyle(AgoraTokens.body135)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+                  .copyWith(color: cafeGuestPalette.inkMuted),
             ),
             if (action != null) ...<Widget>[
               const SizedBox(height: AgoraTokens.s22),

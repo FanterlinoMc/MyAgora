@@ -59,6 +59,7 @@ import '../helpers/localization_helper.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt;
 import '../ui/checkout/widgets/money_text.dart';
+import 'cafe/cafe_guest.dart';
 import 'components/menu_grid.dart' show MenuItemCard, PosMenuMetrics;
 import 'models.dart';
 import 'optimize_widgets.dart' show ItemDetailsBottomSheet;
@@ -72,15 +73,18 @@ class _ScanTableCodeNotice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
     return Container(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
       decoration: BoxDecoration(
-        color: colorScheme.errorContainer.withOpacity(0.45),
+        // An alarm ground, not `fill`: this is the notice that tells a guest
+        // with no table code that they must scan before they build a round —
+        // the precondition for the one write on this screen. `fill` at any
+        // alpha over `card` is a tan rectangle that reads as decoration.
+        color: cafeGuestPalette.alarm.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(AgoraTokens.r14),
-        border: Border.all(color: colorScheme.error.withOpacity(0.35)),
+        border: Border.all(color: cafeGuestPalette.alarm.withValues(alpha: 0.45)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,7 +92,8 @@ class _ScanTableCodeNotice extends ConsumerWidget {
           Icon(
             Icons.qr_code_scanner_rounded,
             size: AgoraTokens.icon20,
-            color: colorScheme.onSurfaceVariant,
+            // `accentDeep`, so the glyph is not the same weight as body copy.
+            color: cafeGuestPalette.accentDeep,
           ),
           const SizedBox(width: AgoraTokens.s10),
           Expanded(
@@ -96,7 +101,7 @@ class _ScanTableCodeNotice extends ConsumerWidget {
               l10n.posOrderScanTableCode,
               style: ref
                   .localizedStyle(AgoraTokens.label125)
-                  .copyWith(color: colorScheme.onSurface),
+                  .copyWith(color: cafeGuestPalette.ink),
             ),
           ),
         ],
@@ -191,6 +196,13 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
         ref.watch(posIsStoreOwnerProvider(widget.storeId)).asData?.value;
     final needsTableCode = qrToken == null && isOwner == false;
     final categories = ref.watch(menuCategoriesProvider(widget.storeId));
+    // The four fixed groups (spec §6): the store's own
+    // `stores."productType0..3"`, the same four slots the menu manager names
+    // and the item migration backfills `group_index` from. A store that has
+    // named none of them keeps the free-text category rail it has today.
+    final groupNames =
+        ref.watch(cafeGuestGroupNamesProvider(widget.storeId)).asData?.value ??
+            const <String?>[null, null, null, null];
     final selectedCategory = ref.watch(posMenuCategoryProvider);
     final menuItems = ref.watch(
       selectedCategory == null
@@ -199,12 +211,13 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
               (storeId: widget.storeId, categoryId: selectedCategory)),
     );
 
-    return LayoutBuilder(
+    return CafeGuestSurface(
+      child: LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= AgoraTokens.webBreakpoint;
 
         return Scaffold(
-          backgroundColor: Theme.of(context).colorScheme.surface,
+          backgroundColor: cafeGuestPalette.page,
           appBar: AdaptiveAppBar(
             centerTitle: false,
             automaticallyImplyLeading: true,
@@ -241,6 +254,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
                           selectedCategory: selectedCategory,
                           menuItems: menuItems,
                           needsTableCode: needsTableCode,
+                          groupNames: groupNames,
                         ),
                       ),
                       SizedBox(
@@ -258,11 +272,12 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
                     selectedCategory: selectedCategory,
                     menuItems: menuItems,
                     needsTableCode: needsTableCode,
+                    groupNames: groupNames,
                   ),
           ),
         );
       },
-    );
+    ));
   }
 
   /// The category rail and the grid. Identical either side of the breakpoint
@@ -277,6 +292,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
     required String? selectedCategory,
     required AsyncValue<List<MenuItem>> menuItems,
     required bool needsTableCode,
+    required List<String?> groupNames,
   }) {
     final l10n = AppLocalizations.of(context)!;
     final inset =
@@ -289,6 +305,27 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
 
         return CustomScrollView(
           slivers: <Widget>[
+            // Spec §5G: the table number is the first thing the guest sees,
+            // and the cash rule is on every guest surface (§2).
+            SliverPadding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                inset,
+                AgoraTokens.s14,
+                inset,
+                0,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    CafeGuestTableBanner(tableId: widget.tableId),
+                    const SizedBox(height: AgoraTokens.s10),
+                    const CafeGuestCashLine(),
+                  ],
+                ),
+              ),
+            ),
             if (needsTableCode)
               SliverPadding(
                 padding: EdgeInsetsDirectional.fromSTEB(
@@ -302,6 +339,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
             SliverToBoxAdapter(
               child: _CategoryRail(
                 categories: categories,
+                groupNames: groupNames,
                 selectedCategoryId: selectedCategory,
                 inset: inset,
                 onSelect: (categoryId) => ref
@@ -399,23 +437,25 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: cafeGuestPalette.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AgoraTokens.sheetTopRadius),
         ),
       ),
-      builder: (context) => ItemDetailsBottomSheet(
+      builder: (context) => CafeGuestSurface(
+        child: ItemDetailsBottomSheet(
         item: item,
         storeId: widget.storeId,
         tableId: widget.tableId,
         onAddToCart: (cartItem) {
           ref.read(cartProvider.notifier).addItem(cartItem);
         },
-        onAddedToCart: () {
-          // Navigate to cart screen for coffee shop ordering flow
-          _navigateToCart(context);
-        },
+          onAddedToCart: () {
+            // Navigate to cart screen for coffee shop ordering flow
+            _navigateToCart(context);
+          },
+        ),
       ),
     );
   }
@@ -424,7 +464,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
 /// "Table 4" over the store's name.
 ///
 /// The store line used to be `Colors.white70`, which is a dark-app-bar colour
-/// on a bar that takes `colorScheme.surface` — in the light theme it was white
+/// on a bar that takes `cafeGuestPalette.card` — in the light theme it was white
 /// text on a white bar.
 class _MenuTitle extends ConsumerWidget {
   const _MenuTitle({required this.tableId});
@@ -433,7 +473,6 @@ class _MenuTitle extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final storeName = ref.watch(currentStoreProvider)?.name.trim() ?? '';
 
@@ -447,7 +486,7 @@ class _MenuTitle extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
           style: ref
               .localizedStyle(AgoraTokens.title17)
-              .copyWith(color: colorScheme.onSurface),
+              .copyWith(color: cafeGuestPalette.ink),
         ),
         if (storeName.isNotEmpty)
           Text(
@@ -456,31 +495,52 @@ class _MenuTitle extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: ref
                 .localizedStyle(AgoraTokens.label115)
-                .copyWith(color: colorScheme.onSurfaceVariant),
+                .copyWith(color: cafeGuestPalette.inkMuted),
           ),
       ],
     );
   }
 }
 
-/// The horizontal category filter.
+/// The group filter — **the four fixed groups** of spec §6, not a list that
+/// grows with whatever a category field happens to say.
+///
+/// The four names are the store's own `stores."productType0..3"`, which is
+/// where the menu manager reads them and where the item migration backfills
+/// `group_index` from. They are category NAMES, and `getCategoriesStream`
+/// builds every `MenuCategory` with `id == name`, so selecting one filters
+/// through the existing `menuItemsByCategoryProvider` unchanged.
+///
+/// A store that has named none of its four slots keeps the free-text rail it
+/// has today: four empty chips would be worse than the categories a guest can
+/// actually use. An item whose category matches no slot is not lost either —
+/// it is on "All", which is the rail's default.
 class _CategoryRail extends ConsumerWidget {
   const _CategoryRail({
     required this.categories,
+    required this.groupNames,
     required this.selectedCategoryId,
     required this.inset,
     required this.onSelect,
   });
 
   final AsyncValue<List<MenuCategory>> categories;
+
+  /// The four slots, in order; an entry is null when that slot is unnamed.
+  final List<String?> groupNames;
+
   final String? selectedCategoryId;
   final double inset;
   final void Function(String? categoryId) onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
+
+    final groups = <String>[
+      for (final name in groupNames)
+        if ((name ?? '').trim().isNotEmpty) name!.trim(),
+    ];
 
     Widget note(String text) => Padding(
           padding: EdgeInsetsDirectional.symmetric(horizontal: inset),
@@ -492,10 +552,38 @@ class _CategoryRail extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               style: ref
                   .localizedStyle(AgoraTokens.label115)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+                  .copyWith(color: cafeGuestPalette.inkMuted),
             ),
           ),
         );
+
+    // The four groups win whenever the store has named any of them.
+    if (groups.isNotEmpty) {
+      return SizedBox(
+        height: AgoraTokens.minTarget + AgoraTokens.s14,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsetsDirectional.symmetric(horizontal: inset),
+          children: <Widget>[
+            _CategoryChip(
+              label: l10n.posMenuCategoryAll,
+              isSelected: selectedCategoryId == null,
+              onSelected: () => onSelect(null),
+            ),
+            for (final group in groups)
+              _CategoryChip(
+                label: group,
+                // Case-folded, the same fold `CafeMenuList.groupOf` uses on
+                // the counter's side — the two must agree about which group a
+                // drink is in.
+                isSelected: (selectedCategoryId ?? '').trim().toLowerCase() ==
+                    group.toLowerCase(),
+                onSelected: () => onSelect(group),
+              ),
+          ],
+        ),
+      );
+    }
 
     return SizedBox(
       height: AgoraTokens.minTarget + AgoraTokens.s14,
@@ -544,7 +632,6 @@ class _CategoryChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
@@ -555,7 +642,7 @@ class _CategoryChip extends ConsumerWidget {
         alignment: Alignment.center,
         widthFactor: 1,
         child: Material(
-          color: isSelected ? AgoraTokens.accent : colorScheme.surface,
+          color: isSelected ? cafeGuestPalette.accent : cafeGuestPalette.card,
           borderRadius: BorderRadius.circular(AgoraTokens.pill),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -573,7 +660,7 @@ class _CategoryChip extends ConsumerWidget {
                 border: Border.all(
                   color: isSelected
                       ? Colors.transparent
-                      : AgoraTokens.hairlineOn(context),
+                      : cafeGuestPalette.hairline(),
                 ),
               ),
               alignment: Alignment.center,
@@ -585,8 +672,8 @@ class _CategoryChip extends ConsumerWidget {
                       // Content on a filled accent surface is navy, never
                       // white — white on #4FB8F0 measures 2.22:1.
                       color: isSelected
-                          ? AgoraTokens.onAccent
-                          : colorScheme.onSurface,
+                          ? cafeGuestPalette.card
+                          : cafeGuestPalette.ink,
                     ),
               ),
             ),
@@ -609,16 +696,15 @@ class _RoundRail extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final total = lines.fold<double>(0, (sum, line) => sum + line.total);
     final units = lines.fold<int>(0, (sum, line) => sum + line.quantity);
 
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: cafeGuestPalette.card,
         border: BorderDirectional(
-          start: BorderSide(color: AgoraTokens.hairlineOn(context)),
+          start: BorderSide(color: cafeGuestPalette.hairline()),
         ),
       ),
       child: Column(
@@ -638,14 +724,14 @@ class _RoundRail extends ConsumerWidget {
                   l10n.posMenuThisRoundTitle,
                   style: ref
                       .localizedStyle(AgoraTokens.title17)
-                      .copyWith(color: colorScheme.onSurface),
+                      .copyWith(color: cafeGuestPalette.ink),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   l10n.posMenuThisRoundBody,
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
+                      .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ],
             ),
@@ -662,7 +748,7 @@ class _RoundRail extends ConsumerWidget {
                         textAlign: TextAlign.center,
                         style: ref
                             .localizedStyle(AgoraTokens.body135)
-                            .copyWith(color: colorScheme.onSurfaceVariant),
+                            .copyWith(color: cafeGuestPalette.inkMuted),
                       ),
                     ),
                   )
@@ -677,7 +763,7 @@ class _RoundRail extends ConsumerWidget {
                     separatorBuilder: (_, __) => Divider(
                       height: AgoraTokens.s22,
                       thickness: AgoraTokens.hairlineWidth,
-                      color: AgoraTokens.hairlineOn(context),
+                      color: cafeGuestPalette.hairline(),
                     ),
                     itemBuilder: (context, index) =>
                         _RoundRailLine(line: lines[index]),
@@ -694,7 +780,7 @@ class _RoundRail extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: ref
                           .localizedStyle(AgoraTokens.title15)
-                          .copyWith(color: colorScheme.onSurface),
+                          .copyWith(color: cafeGuestPalette.ink),
                     ),
                   ),
                   const SizedBox(width: AgoraTokens.s10),
@@ -706,7 +792,7 @@ class _RoundRail extends ConsumerWidget {
                       child: MoneyText(
                         amount: total,
                         numeralStyle: AgoraTokens.numeral22,
-                        color: colorScheme.onSurface,
+                        color: cafeGuestPalette.ink,
                       ),
                     ),
                   ),
@@ -718,8 +804,8 @@ class _RoundRail extends ConsumerWidget {
                 child: FilledButton(
                   onPressed: onReview,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AgoraTokens.accent,
-                    foregroundColor: AgoraTokens.onAccent,
+                    backgroundColor: cafeGuestPalette.accent,
+                    foregroundColor: cafeGuestPalette.card,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AgoraTokens.r14),
                     ),
@@ -733,7 +819,7 @@ class _RoundRail extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ref
                         .localizedStyle(AgoraTokens.title135)
-                        .copyWith(color: AgoraTokens.onAccent),
+                        .copyWith(color: cafeGuestPalette.card),
                   ),
                 ),
               ),
@@ -752,7 +838,6 @@ class _RoundRailLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final extras = _posCustomizationLine(line.customizations);
 
@@ -770,7 +855,7 @@ class _RoundRailLine extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ref
                     .localizedStyle(AgoraTokens.title135)
-                    .copyWith(color: colorScheme.onSurface),
+                    .copyWith(color: cafeGuestPalette.ink),
               ),
               if (extras != null) ...<Widget>[
                 const SizedBox(height: 2),
@@ -780,7 +865,7 @@ class _RoundRailLine extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
+                      .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ],
               const SizedBox(height: 4),
@@ -788,7 +873,7 @@ class _RoundRailLine extends ConsumerWidget {
                 l10n.checkoutLineQuantity(latinInt(line.quantity)),
                 textDirection: TextDirection.ltr,
                 style: AgoraTokens.numerals(AgoraTokens.label12)
-                    .copyWith(color: colorScheme.onSurfaceVariant),
+                    .copyWith(color: cafeGuestPalette.inkMuted),
               ),
             ],
           ),
@@ -803,7 +888,7 @@ class _RoundRailLine extends ConsumerWidget {
               amount: line.total,
               numeralStyle: AgoraTokens.numeral17,
               currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
-              color: AgoraTokens.accentOn(context),
+              color: cafeGuestPalette.priceInk,
             ),
           ),
         ),
@@ -819,8 +904,9 @@ class _InvalidLinkScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+    return CafeGuestSurface(
+        child: Scaffold(
+      backgroundColor: cafeGuestPalette.page,
       appBar: AdaptiveAppBar(
         centerTitle: false,
         automaticallyImplyLeading: true,
@@ -838,7 +924,7 @@ class _InvalidLinkScaffold extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -866,7 +952,6 @@ class _PosEmptyState extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Center(
       child: ConstrainedBox(
@@ -880,8 +965,8 @@ class _PosEmptyState extends ConsumerWidget {
                 icon,
                 size: 56,
                 color: isError
-                    ? colorScheme.error
-                    : colorScheme.onSurfaceVariant,
+                    ? cafeGuestPalette.alarm
+                    : cafeGuestPalette.inkMuted,
               ),
               const SizedBox(height: AgoraTokens.s16),
               Text(
@@ -889,7 +974,7 @@ class _PosEmptyState extends ConsumerWidget {
                 textAlign: TextAlign.center,
                 style: ref
                     .localizedStyle(AgoraTokens.title17)
-                    .copyWith(color: colorScheme.onSurface),
+                    .copyWith(color: cafeGuestPalette.ink),
               ),
               const SizedBox(height: AgoraTokens.s10),
               Text(
@@ -897,7 +982,7 @@ class _PosEmptyState extends ConsumerWidget {
                 textAlign: TextAlign.center,
                 style: ref
                     .localizedStyle(AgoraTokens.body135)
-                    .copyWith(color: colorScheme.onSurfaceVariant),
+                    .copyWith(color: cafeGuestPalette.inkMuted),
               ),
               if (action != null) ...<Widget>[
                 const SizedBox(height: AgoraTokens.s22),
@@ -919,13 +1004,12 @@ class _PosDockedBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: cafeGuestPalette.card,
         border: BorderDirectional(
-          top: BorderSide(color: AgoraTokens.hairlineOn(context)),
+          top: BorderSide(color: cafeGuestPalette.hairline()),
         ),
       ),
       child: SafeArea(
