@@ -199,11 +199,6 @@ class EditTableFormNotifier extends Notifier<EditTableFormState> {
     );
   }
 
-  /// Toggle QR code visibility
-  void toggleQRCodeVisibility() {
-    state = state.copyWith(showQRCode: !state.showQRCode);
-  }
-
   /// Reset form to initial state
   void reset() {
     state = const EditTableFormState();

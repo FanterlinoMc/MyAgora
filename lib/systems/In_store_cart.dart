@@ -78,6 +78,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Widgets/adaptive_appbar.dart';
+import '../Widgets/cafe_palette.dart' show CafeMetrics;
 import '../Widgets/design_tokens.dart';
 import '../helpers/localization_helper.dart';
 import '../helpers/router.dart' show signInLocation;
@@ -523,8 +524,10 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         curve: Curves.easeOut,
         padding: MediaQuery.viewInsetsOf(context),
         child: AlertDialog(
+          backgroundColor: cafeGuestPalette.card,
+          surfaceTintColor: cafeGuestPalette.card,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AgoraTokens.r20),
+            borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
           ),
           title: Text(l10n.clearCartQuestion),
           content: Text(l10n.clearCartConfirmationMessage),
@@ -567,8 +570,10 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: cafeGuestPalette.card,
+        surfaceTintColor: cafeGuestPalette.card,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AgoraTokens.r20),
+          borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
         ),
         title: Text(l10n.posCartSignInTitle),
         content: Text(l10n.posCartSignInBody),

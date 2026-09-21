@@ -1782,3 +1782,71 @@ before it verified or reported anything. Everything below was checked by the lea
   PASS
   ```
   **Not verified:** the fix was never rendered — `flutter run`/`flutter test` do not work in this checkout (CLAUDE.md), so no screenshot or device check confirms the 360 px layout visually, only that it parses and that the three `Row`s named in the brief are no longer unbounded by construction. §5H draws one composition for every width; whether the rest of the screen (the day-figures `Wrap`, `MoneyText` internals in `checkout/widgets/money_text.dart`, which pos does not own) also holds at 360 px was not re-checked beyond the sweep above.
+
+## 2026-09-21 — Café redesign pass: the table editor, the notification strip, and a sweep of the café flow
+- **Built:** the table editor `lib/systems/edit_table_v2.dart` (`/CreateTables`, create and edit) rebuilt in the café design. It wraps itself in `CafeSurface`, so it is warm whichever route or caller opens it. What each part looks like now:
+  - **Header:** a dark (`c-dark`) band with a 44 px back target (`arrow_back_rounded`, mirrors in Arabic), the title ("New table" / "Edit table") and the subtitle line.
+  - **Composition:** on phones (< 900) one column clamped to 424: a compact preview tile, then the four sections. At ≥ 900 two columns capped at 1100: the form on the start side, and a 360 end column holding the preview tile above the code card. A 2 px progress line under the header runs while the owner-row read or the first `ensureTableQr` is in flight.
+  - **Table:** a café card with number (Required) and seats (Optional, Western-digit figure), side by side, stacking below 336 px. "Enter a table number" appears under the field, in alarm ink with an icon, after Save.
+  - **Where it sits:** the zone field with the café's zones as `CafeZoneChip` suggestions, then location and floor notes.
+  - **Status:** three `_StatusChoice` chips (Available, Reserved, Out of order), each in its floor state colour when selected (green, teal, dim ink; spec §4). Out of order opens the required reason field with the "switches the code off" helper and its error under the field. Reserved opens the optional note.
+  - **The table's code:** a card headed "The table's code" with Live / Switched off / no code on the trailing side. Under it: the off note (`c-fill`), the white QR plate (kept white and black on purpose, because a tinted ground or tinted modules risk scanning; the border and caption are café ink), the link pinned LTR in `accentDeep`, then `CafeButton`s for Download, Share, New code, Turn code off/on and Open the menu (accent). A table with no code gets "Make a code". A new table shows "This table has no code yet." A spinner shows while the code is being prepared.
+  - **Preview:** the floor's own `CafeTableTile`, fed the unsaved number, seats, zone, status and reason. It is inert (no taps, hidden from screen readers) and resolved from the status alone (`hasOpenTab: false`, `isLate: false`), so it never invents occupancy or a late clock.
+  - **Sticky save bar:** a card with a top hairline. It shows the save error with the server's reason verbatim under the localised headline, then Delete (on edit only, a quiet alarm-ink outlined action) and Save (dark primary with its own spinner while busy; full width on phones, 280 at the end on wide).
+  - **Dialogs** ("Switch the code back on?", New code, Turn code off, Delete) are café `AlertDialog`s with `CafeButton` actions, each opened inside its own `CafeSurface`. **Messages** are café snackbars (`_say`: `c-dark`/`c-alarm`, the headline plus the verbatim reason, and "Show its code" as an amber action for 6 s after a create).
+  - **Behaviour kept from batch 2B, unchanged:** number and seats; the zone with suggestions; Available / Reserved (note) / Out of order (required reason, code off in the same `updateTable`); "switch the code back on?" when a table comes back into service; the column-then-metadata fallback writes (service, untouched); the delete refusal with an open tab; landing on the floor with "Show its code" after a create; code off / replace / download / share. The logic methods changed only where they call `_say` / `_cafeConfirm` / `_showSaveError`.
+  - **Notification strip** (`lib/systems/pos/notification_panel.dart`): a `c-card` strip with a bottom hairline under the `/ManageTables` app bar, replacing the grey `surfaceVariant` box. It holds a bell icon in `accentDeep`, café chips (`_NotifChip`: 44 px min height, `c-page` ground, hairline; the event icon in accent / teal / green by kind, whose shape also tells the kind; the table label; the guest's name; the arrival time through `cafeClockTime`) and a 44 px Clear target. Batch 2B's tap behaviour is unchanged: the table detail, or the till's No table group.
+- **Fixed:**
+  - `MenuItemCard` (`components/menu_grid.dart`, the guest QR menu's tile) drew its price in the shopper app's `AgoraTokens.accentOn` blue and its border in `hairlineOn` on a warm card. It now uses `CafePalette.of(context)`: the card, a 0.13 hairline, `priceInk` (`accentDeep`), `c-fill` behind the photo, and the card radius.
+  - The `/ManageTables` app bar gets a café hairline in place of the elevation, `actionsIconTheme` in ink-2, and `scrolledUnderElevation: 0` (`table_management_grid.dart`).
+  - The cart's two dialogs (Clear cart, Sign in) take the café card ground and the 15 radius instead of `r20` (`In_store_cart.dart`).
+  - Seats typed in Arabic-Indic digits were silently dropped (`int.tryParse` refuses them). `_updateFormState` now folds them through `latinDigits` first.
+  - Deleted `EditTableFormNotifier.toggleQRCodeVisibility` (`providerstable_providers.dart`). Its only caller was the editor's "hide the QR code" button, which the redesign drops: the code is always shown when there is one.
+- **Sweep findings** (every surface reachable from `/ManageTables` or a table QR link):
+  - Clean, nothing to fix: `table_page_v2.dart`, `menue_screens.dart`, `in_store_order_page.dart`, `optimize_widgets.dart`, `pos/pos_table_number.dart` and every `cafe/*.dart`. Their remaining `Colors.transparent` / `Color(0x66000000)` barriers are suite convention, and their snackbars sit under `CafeGuestSurface`.
+  - `cafe_till.dart`'s comment on `_PunchTile` (about line 1432) says it avoids `MenuItemCard` because that tile is shopper blue. That is no longer true, but the till keeps its own tile (left alone in this pass).
+  - `MenuGrid` (`components/menu_grid.dart`) has no caller, and now asserts outside a café theme. It is a candidate for deletion.
+  - `cafe_table_detail.dart`'s own `_confirmDelete` (header menu → Delete) does NOT carry batch 2B's open-tab refusal. Only the editor does. Proposed next fix, small.
+  - `/AnalyticsDashboard` is **not reachable from any café screen**: its only entries are the merchant dashboard's `dashboard_actions.dart` and `dashboard_desktop_nav.dart`. Not restyled, per the brief.
+- **Planned:**
+  - Add the open-tab refusal to the table detail's delete.
+  - Delete `MenuGrid` once the lead agrees.
+  - Consider letting the till reuse `MenuItemCard` now that it is warm.
+- **Needs from the lead:**
+  - Strings: none. `C:\Users\User\AppData\Local\Temp\cafe_redesign_strings.json` is `[]`. Every label reuses an existing key (`tableEditorIdentitySection`, `tableEditorPlacementSection`, `tableStatusLabel`, `cafeTableCode`, `cafeQrLive/Off/None`, `preview`, `storeSetupRequired/Optional`, and others).
+  - Getters orphaned by this pass (reported, not removed): `tableQrSection`, `tableQrHideAction`.
+- **Needs from other teams:** none.
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - `lib/systems/edit_table_v2.dart`
+  - `lib/systems/pos/notification_panel.dart`
+  - `lib/systems/components/menu_grid.dart`
+  - `lib/systems/table_management_grid.dart`
+  - `lib/systems/In_store_cart.dart`
+  - `lib/systems/providerstable_providers.dart`
+  - `docs/engineering/teams/pos.md` (header note, three Screens entries, the stamp)
+  - `docs/engineering/reports/pos.md`
+- **Verified:**
+  ```
+  == 6 file(s) for pos
+  == lane
+    ok    every file is pos's
+  == parse
+    ok    6 Dart file(s) parse
+  == strings and invisible characters
+    ok    invisible characters: 6/6 files add none
+    ok    strings: 162 uses checked against 1861 AppLocalizations members, 0 missing
+    ok    l10n: app_localizations.dart unchanged from HEAD
+  == owners
+    ok    421  total
+  PASS
+  ```
+  - `toggleQRCodeVisibility`, `tableQrSection` and `tableQrHideAction` were grepped for callers across `lib/`: 0 each.
+  - Every inset in the new code is directional. The code has no raw `Colors.*` except the QR plate's white.
+  - `MenuItemCard`'s one caller (`menue_screens.dart` ≈:376) is inside the `build` (≈:170) that returns `CafeGuestSurface` (≈:214), so its new `CafePalette.of` has a palette in scope.
+  - The seats field is NOT pinned LTR: the pin would reach the decoration and left-align the Arabic hint beside the right-aligned number field. The field shows the digits as typed; the value that is saved and previewed goes through `latinDigits` (`_updateFormState`, `_previewTable`), so an Arabic-Indic entry is stored and drawn as Western digits.
+- **Not verified:**
+  - **Nothing was rendered, and `flutter analyze` was not run**, so type errors and overflow are unchecked. In particular:
+    - the editor at 320–424 in Arabic (the status chips, the number/seats pair, the save bar with Delete + Save at 320)
+    - the 360 end column at exactly 900
+  - Not run against the database: the create round trip and "Show its code", the delete refusal, and the QR download/share after the layout change (the `RepaintBoundary` now sits in a non-lazy `SingleChildScrollView`, so it is always built).

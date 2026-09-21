@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../Widgets/cafe_palette.dart';
+import '../../Widgets/design_tokens.dart';
+import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../cafe/cafe_floor_core.dart' show CafeFloorTable;
+import '../cafe/cafe_floor_parts.dart'
+    show CafeHitArea, cafeClockTime, cafeProse;
 import '../cafe/cafe_table_detail.dart' show showCafeTableDetail;
 import '../cafe/cafe_till_providers.dart'
     show cafeTillModeProvider, cafeTillTargetProvider;
@@ -14,8 +19,9 @@ import '../providers.dart' hide tablesProvider;
 import '../providerstable_providers.dart';
 import '../table_models.dart';
 
-/// A simple, fixed notification panel that listens to `activeOrdersProvider`
-/// and shows recent events. Tapping a notification opens the café table
+/// A fixed notification strip that listens to `activeOrdersProvider` and
+/// shows recent events, on the café palette (redesign pass, 2026-09-21; it
+/// was a `surfaceVariant` box of Material `ActionChip`s). Tapping a notification opens the café table
 /// detail for its table, or the till's "No table" group (café pass 2B; it
 /// used to push the marketplace `OrderDetail`).
 class NotificationPanel extends ConsumerStatefulWidget {
@@ -104,8 +110,6 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     // Listened HERE, in `build`, and before either early return below. It used
     // to be attached in `didChangeDependencies`, which Riverpod asserts against
     // and closes at the next build, and only when `currentStoreProvider` was
@@ -138,19 +142,36 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
     if (_items.isEmpty) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context)!;
+    // Drawn inside `/ManageTables`' `CafeSurface`, so the palette is in scope.
+    final palette = CafePalette.of(context);
 
+    // A strip under the app bar, on the card ground with one hairline under
+    // it: the café's top-bar shape, not a floating grey box.
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.all(12),
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.s16,
+        AgoraTokens.s10,
+        AgoraTokens.s10,
+        AgoraTokens.s10,
+      ),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceVariant,
-        borderRadius: BorderRadius.circular(8),
+        color: palette.card,
+        border: BorderDirectional(
+          bottom: BorderSide(
+            color: palette.hairline(0.12),
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
       ),
       child: Row(
-        children: [
-          const Icon(Icons.notifications_active_outlined),
-          const SizedBox(width: 8),
+        children: <Widget>[
+          Icon(
+            Icons.notifications_active_outlined,
+            size: AgoraTokens.icon20,
+            color: palette.accentDeep,
+          ),
+          const SizedBox(width: AgoraTokens.s10),
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -158,25 +179,12 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
                 children: _items.map((n) {
                   return Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ActionChip(
-                      avatar: Icon(
-                        n.type == _NotifType.created
-                            ? Icons.add_alert
-                            : n.type == _NotifType.updated
-                                ? Icons.update
-                                : Icons.check_circle,
-                        size: 18,
-                      ),
-                      label: Text(
-                        '${_tableLabelFor(n.tableId, tableNumbers, l10n)} ${n.customerName}'
-                            .trim(),
-                      ),
-                      onPressed: () {
-                        // Navigate to order details; keep navigation consistent
-                        // We'll push to the order details route if available
-                        // Using GoRouter navigation is handled by top-level app
-                        // Order id is available as n.id
-                        // Mark as viewed by clearing notifications
+                    child: _NotifChip(
+                      item: n,
+                      label: _tableLabelFor(n.tableId, tableNumbers, l10n),
+                      onTap: () {
+                        // The chip opens the tab it is about, then the strip
+                        // is cleared: it has been seen.
                         _openTab(context, n, tables);
                         _clear();
                       },
@@ -186,10 +194,18 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.clear_all),
-            tooltip: l10n.posClear,
-            onPressed: _clear,
+          const SizedBox(width: 6),
+          Tooltip(
+            message: l10n.posClear,
+            child: CafeHitArea(
+              semanticLabel: l10n.posClear,
+              onTap: _clear,
+              child: Icon(
+                Icons.clear_all,
+                size: AgoraTokens.icon22,
+                color: palette.inkSecondary,
+              ),
+            ),
           ),
         ],
       ),
@@ -260,4 +276,106 @@ class _NotifItem {
       required this.customerName,
       required this.time,
       required this.type});
+}
+
+/// One event, as a café chip: the table, the guest's name when the order
+/// carries one, and the clock time it arrived (an event that happened, which
+/// spec §2 allows). The icon's SHAPE says what kind of event it was, so the
+/// kind is not carried by colour alone.
+class _NotifChip extends ConsumerWidget {
+  const _NotifChip({
+    required this.item,
+    required this.label,
+    required this.onTap,
+  });
+
+  final _NotifItem item;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final name = item.customerName.trim();
+
+    final IconData icon;
+    final Color iconInk;
+    switch (item.type) {
+      case _NotifType.created:
+        icon = Icons.add_alert;
+        iconInk = palette.accentDeep;
+        break;
+      case _NotifType.updated:
+        icon = Icons.update;
+        iconInk = palette.reservedInk;
+        break;
+      case _NotifType.closed:
+        icon = Icons.check_circle;
+        iconInk = palette.availableInk;
+        break;
+    }
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: CafeMetrics.minTapTarget),
+      child: Material(
+        color: palette.page,
+        borderRadius: BorderRadius.circular(CafeMetrics.radiusChip),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(CafeMetrics.radiusChip),
+          child: Container(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(CafeMetrics.radiusChip),
+              border: Border.all(
+                color: palette.hairline(0.16),
+                width: AgoraTokens.hairlineWidth,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(icon, size: AgoraTokens.icon18, color: iconInk),
+                const SizedBox(width: 6),
+                // "Table 4" is a phrase with a figure in it: prose, so the
+                // Arabic word keeps Alexandria and the digits stay Western
+                // (they are Western in the string).
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: cafeProse(ref, AgoraTokens.label13).copyWith(
+                    color: palette.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (name.isNotEmpty) ...<Widget>[
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: cafeProse(ref, AgoraTokens.label125)
+                          .copyWith(color: palette.inkSecondary),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 6),
+                Text(
+                  cafeClockTime(context, item.time),
+                  maxLines: 1,
+                  style: cafeProse(ref, AgoraTokens.label115)
+                      .copyWith(color: palette.inkMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

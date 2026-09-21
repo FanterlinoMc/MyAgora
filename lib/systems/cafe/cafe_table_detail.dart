@@ -423,6 +423,31 @@ void _confirmDelete(
               tone: CafeButtonTone.alarm,
               compact: true,
               onPressed: () async {
+                // The same refusal as the editor: a table with an open tab is
+                // not deleted, and a check that cannot run refuses too.
+                String? refusal;
+                try {
+                  final open = await ref
+                      .read(coffeeShopServiceProvider)
+                      .getActiveOrdersForTable(table.storeId, table.id);
+                  if (open.isNotEmpty) refusal = l10n.tableDeleteHasOpenTab;
+                } catch (_) {
+                  refusal = l10n.tableDeleteCheckFailed;
+                }
+                if (!dialogContext.mounted) return;
+                if (refusal != null) {
+                  final messenger = ScaffoldMessenger.of(dialogContext);
+                  Navigator.of(dialogContext).pop();
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(refusal),
+                      ),
+                    );
+                  return;
+                }
                 final service = ref.read(tableServiceProvider);
                 final ok = await service.deleteTable(table.id);
                 if (!dialogContext.mounted) return;

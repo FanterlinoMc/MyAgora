@@ -37,6 +37,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../Widgets/cafe_palette.dart';
 import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../ui/Notification/commerce_ui.dart';
@@ -155,20 +156,28 @@ class MenuItemCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
+    // Café colours (redesign pass, 2026-09-21). The tile's one caller is the
+    // guest menu, inside `CafeGuestSurface`, but the price took the shopper
+    // app's `AgoraTokens.accentOn` and the border `AgoraTokens.hairlineOn`:
+    // blue on a warm card. Spec §9: on a light ground a price is `accentDeep`
+    // (`priceInk`). A caller outside a café theme now asserts in debug.
+    final palette = CafePalette.of(context);
     final description = item.description.trim();
 
     return Material(
-      color: colorScheme.surface,
-      borderRadius: BorderRadius.circular(AgoraTokens.r16),
+      color: palette.card,
+      borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsetsDirectional.all(PosMenuMetrics.tilePad),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AgoraTokens.r16),
-            border: Border.all(color: AgoraTokens.hairlineOn(context)),
+            borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
+            border: Border.all(
+              color: palette.hairline(0.13),
+              width: AgoraTokens.hairlineWidth,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,6 +190,7 @@ class MenuItemCard extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AgoraTokens.r12),
                   placeholderIcon: Icons.restaurant_menu_outlined,
                   errorIcon: Icons.broken_image_outlined,
+                  backgroundColor: palette.fill,
                 ),
               ),
               const SizedBox(height: AgoraTokens.s10),
@@ -190,7 +200,7 @@ class MenuItemCard extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ref
                     .localizedStyle(AgoraTokens.title14)
-                    .copyWith(color: colorScheme.onSurface),
+                    .copyWith(color: palette.ink),
               ),
               if (description.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 2),
@@ -200,7 +210,7 @@ class MenuItemCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
+                      .copyWith(color: palette.inkMuted),
                 ),
               ],
               const Spacer(),
@@ -208,7 +218,7 @@ class MenuItemCard extends ConsumerWidget {
                 amount: item.price,
                 numeralStyle: AgoraTokens.numeral17,
                 currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
-                color: AgoraTokens.accentOn(context),
+                color: palette.priceInk,
               ),
             ],
           ),

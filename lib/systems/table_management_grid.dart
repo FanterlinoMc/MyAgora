@@ -97,9 +97,20 @@ class ManageTablesV2 extends ConsumerWidget {
             backgroundColor: palette.page,
             appBar: AppBar(
               backgroundColor: palette.card,
-              surfaceTintColor: Colors.transparent,
+              surfaceTintColor: palette.card,
               elevation: 0,
+              scrolledUnderElevation: 0,
+              foregroundColor: palette.ink,
               iconTheme: IconThemeData(color: palette.ink),
+              actionsIconTheme: IconThemeData(color: palette.inkSecondary),
+              // The café's hairline instead of a shadow (spec §3.2: cards and
+              // bars use hairlines, not shadows).
+              shape: BorderDirectional(
+                bottom: BorderSide(
+                  color: palette.hairline(0.12),
+                  width: AgoraTokens.hairlineWidth,
+                ),
+              ),
               // Names the posture on screen, so a phone in till mode does not
               // say "Floor" over a till.
               title: Consumer(
