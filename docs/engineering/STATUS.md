@@ -3,7 +3,7 @@
 > One page, rewritten by the team lead after every batch. The detail behind
 > every line is in `reports/<team>.md`.
 >
-> **As of 2026-09-21** · **live: `3e831953`** (the café suite: all thirteen surfaces of
+> **As of 2026-09-22** · **live: `d3f40ab2`** (the café loop pass and the warm table editor, §0) · previous: `3e831953` (the café suite: all thirteen surfaces of
 > CAFE_SUITE_SPEC — floor plan on tablet and owner phone, table detail, till 1b, bar slip,
 > menu manager, item panel, the two-column wall, the three guest QR screens, Trade — plus
 > the warm palette and the Arabic pass; its five migrations are NOT applied, so the suite
