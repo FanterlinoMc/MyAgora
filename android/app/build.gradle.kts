@@ -29,7 +29,13 @@ plugins {
 
 android {
     namespace = "com.believers.myagoraz"
-    compileSdk = flutter.compileSdkVersion
+    // Pinned, not `flutter.compileSdkVersion` (2026-09-21, Play readiness).
+    // These used to float with the Flutter SDK, so a `flutter upgrade` moved
+    // the compile and target level of the artifact the CTO signs with no diff
+    // in this repo. 36 is what Flutter 3.44.6 resolves to today, so this pin
+    // changes nothing in the current build; it only makes the level a decision
+    // instead of a side effect. Revisit deliberately after a Flutter upgrade.
+    compileSdk = 36
     //ndkVersion = "27.0.12077973"
 
     compileOptions {
@@ -46,8 +52,17 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.believers.myagoraz"
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        // Pinned for the same reason as compileSdk above. 24 and 36 are the
+        // values Flutter 3.44.6 supplies, so the current build is unchanged.
+        // targetSdk 36 is the newest stable API, so it clears Play's minimum
+        // target for new apps and for updates by construction (confirm the
+        // exact floor in the Play Console before the upload).
+        minSdk = 24
+        targetSdk = 36
+        // Still from pubspec.yaml `version:` (1.0.0+1). versionCode is the
+        // build number after the `+`; Play burns it permanently on the first
+        // upload to ANY track, internal testing included, so every later
+        // upload needs a strictly greater one.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         // Resolved from android/local.properties or the MAPS_API_KEY env var;

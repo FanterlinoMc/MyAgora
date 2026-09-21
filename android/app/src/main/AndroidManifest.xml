@@ -2,17 +2,47 @@
   <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!--
+         ACCESS_BACKGROUND_LOCATION was declared here and is removed (2026-09-21,
+         Play readiness). Nothing in this app reads location in the background:
+         `location` is used only while a screen is in front of the user
+         (checkout's "Use my location" in providers/delivery_fee.dart, the store
+         pin in Widgets/Froms/add_business_from.dart, Near me), there is no
+         courier app, and founder decision M-16 forbids live tracking copy. The
+         permission also triggers Play's background-location review, which wants
+         a video justification we have no feature to justify with. No plugin
+         injects it (manifest-merger blame: this file was the only source), so a
+         plain deletion is enough and no tools:node="remove" is needed.
+
+         FOREGROUND_SERVICE was declared here (commented "Location Pakage") and
+         is removed for the same upload. `location` 8.0.1 declares its own
+         FlutterLocationService (foregroundServiceType="location") and
+         LocationPlugin.java binds it with BIND_AUTO_CREATE, which creates the
+         service but never foregrounds it; startForeground is reachable only
+         through enableBackgroundMode(), which no Dart file calls. Declaring a
+         service is not what needs the permission - starting it in the
+         foreground is. Keep the plugin's service declaration: removing it would
+         break the bind and with it "Use my location".
+
+         RECEIVE_BOOT_COMPLETED was declared here and is removed: it exists for
+         notifications that must survive a reboot, and Data/local_notification_service.dart
+         only ever calls show() - there is no zonedSchedule, no periodic
+         notification and no exact alarm anywhere in lib/.
+
+         WAKE_LOCK, VIBRATE and POST_NOTIFICATIONS below stay. Each is also
+         injected by a plugin we use (firebase_messaging declares WAKE_LOCK and
+         POST_NOTIFICATIONS, flutter_local_notifications declares VIBRATE and
+         POST_NOTIFICATIONS), so deleting them would change nothing in the
+         merged manifest, and the features behind them - FCM push, the
+         notification channel, the Android 13+ runtime prompt raised by
+         LocalNotificationService.initialize() - are all live.
+    -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Location Pakage -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-
      <application
-        android:label="myagoraz"
+        android:label="Agora"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
