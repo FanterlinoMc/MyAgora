@@ -1412,6 +1412,52 @@ class AppLocalizations {
           'These figures are the café\'s own. Sign in with the store\'s account to see them.',
       'cafeSlipServerNamed':
           'Server: {name}',
+      'deleteAccountAction':
+          'Delete my account',
+      'deleteAccountRowCaption':
+          'Your profile, reviews, favourites, cart and chats are deleted for good. Past orders stay with the store, without your details.',
+      'deleteAccountTitle':
+          'Delete my account',
+      'deleteAccountLead':
+          'This cannot be undone. Once it is done the account is gone, and nobody — not you and not us — can bring it back.',
+      'deleteAccountGoesTitle':
+          'What is deleted',
+      'deleteAccountGoesBody':
+          'Your name, photo and contact details, your reviews and the votes on them, your favourites, your cart, your chats and your notifications. They are removed, not hidden. The scores your reviews counted toward are worked out again without them.',
+      'deleteAccountStaysTitle':
+          'What stays',
+      'deleteAccountStaysBody':
+          'Orders you already placed stay with the store as its sales record, because the shop\'s books need them. Your name, phone number and address are taken out of them, so they no longer point at you.',
+      'deleteAccountStoreNote':
+          'You have a shop on Agora. A shop cannot be handed to anyone else, so deleting your account closes it for good. If it is still open you will be asked to confirm that before anything is deleted.',
+      'deleteAccountUnderstand':
+          'I understand my account and its data are deleted for good.',
+      'deleteAccountWorking':
+          'Deleting your account…',
+      'deleteAccountStoresTitle':
+          'Your shop closes too',
+      'deleteAccountStoresBody':
+          'A shop cannot be handed to anyone else, so these shops close for good. They stop taking orders and leave the board and search. Their past sales stay as each shop\'s own record.',
+      'deleteAccountStoresAction':
+          'Close them and delete',
+      'deleteAccountUnnamedStore':
+          'Your shop',
+      'deleteAccountOpenOrdersTitle':
+          'Finish these orders first',
+      'deleteAccountOpenOrdersBody':
+          'Someone is waiting for these orders from your shop. Complete or cancel them at the till, or in your shop\'s orders, then come back and delete your account. Nothing has been deleted.',
+      'deleteAccountFailedTitle':
+          'Your account was not deleted',
+      'deleteAccountFailedBody':
+          'Something went wrong on our side and nothing was changed — your account and everything in it are still here. Try again.',
+      'deleteAccountSessionGoneTitle':
+          'You are signed out',
+      'deleteAccountSessionGoneBody':
+          'Your session ended before anything was deleted. Sign in again to delete your account.',
+      'deleteAccountDone':
+          'Your account is deleted.',
+      'deleteAccountDoneOpenOrders':
+          'Your account is deleted. Orders still on their way were left with the store without your name, phone number or address, so it cannot reach you about them.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3329,6 +3375,52 @@ class AppLocalizations {
           'هذه الأرقام خاصة بالمقهى نفسه. سجّل الدخول بحساب المتجر لعرضها.',
       'cafeSlipServerNamed':
           'عضو الخدمة: {name}',
+      'deleteAccountAction':
+          'حذف حسابي',
+      'deleteAccountRowCaption':
+          'يُحذف ملفك ومراجعاتك ومفضلاتك وسلتك ومحادثاتك نهائيًا. تبقى الطلبات السابقة لدى المتجر بدون بياناتك.',
+      'deleteAccountTitle':
+          'حذف حسابي',
+      'deleteAccountLead':
+          'لا يمكن التراجع عن هذا. بعد تنفيذه يختفي الحساب ولا يستطيع أحد، لا أنت ولا نحن، استعادته.',
+      'deleteAccountGoesTitle':
+          'ما الذي يُحذف',
+      'deleteAccountGoesBody':
+          'اسمك وصورتك وبيانات الاتصال بك، ومراجعاتك والتصويتات عليها، ومفضلاتك وسلتك ومحادثاتك وإشعاراتك. تُزال فعليًا ولا تُخفى فقط. وتُحتسب النتيجة التي ساهمت فيها مراجعاتك من جديد بدونها.',
+      'deleteAccountStaysTitle':
+          'ما الذي يبقى',
+      'deleteAccountStaysBody':
+          'تبقى الطلبات التي سبق أن قدّمتها لدى المتجر كسجل مبيعات له، لأن دفاتر المتجر تحتاجها. يُزال منها اسمك ورقم هاتفك وعنوانك فلا تعود تشير إليك.',
+      'deleteAccountStoreNote':
+          'لديك متجر على Agora. لا يمكن تسليم المتجر إلى شخص آخر، لذا فإن حذف حسابك يُغلقه نهائيًا. وإذا كان ما زال مفتوحًا فسنطلب تأكيد ذلك قبل حذف أي شيء.',
+      'deleteAccountUnderstand':
+          'أفهم أن حسابي وبياناته سيُحذفان نهائيًا.',
+      'deleteAccountWorking':
+          'جارٍ حذف حسابك…',
+      'deleteAccountStoresTitle':
+          'متجرك سيُغلق أيضًا',
+      'deleteAccountStoresBody':
+          'لا يمكن تسليم المتجر إلى شخص آخر، لذا تُغلق هذه المتاجر نهائيًا. تتوقف عن استقبال الطلبات وتختفي من الترتيب ومن البحث. تبقى مبيعاتها السابقة كسجل لكل متجر.',
+      'deleteAccountStoresAction':
+          'أغلقها واحذف الحساب',
+      'deleteAccountUnnamedStore':
+          'متجرك',
+      'deleteAccountOpenOrdersTitle':
+          'أنهِ هذه الطلبات أولًا',
+      'deleteAccountOpenOrdersBody':
+          'هناك من ينتظر هذه الطلبات من متجرك. أكملها أو ألغها من الكاشير أو من طلبات متجرك، ثم عد واحذف حسابك. لم يُحذف أي شيء.',
+      'deleteAccountFailedTitle':
+          'لم يُحذف حسابك',
+      'deleteAccountFailedBody':
+          'حدث خطأ لدينا ولم يتغيّر شيء؛ حسابك وكل ما فيه ما زال موجودًا. حاول مرة أخرى.',
+      'deleteAccountSessionGoneTitle':
+          'تم تسجيل خروجك',
+      'deleteAccountSessionGoneBody':
+          'انتهت جلستك قبل حذف أي شيء. سجّل الدخول مرة أخرى لحذف حسابك.',
+      'deleteAccountDone':
+          'تم حذف حسابك.',
+      'deleteAccountDoneOpenOrders':
+          'تم حذف حسابك. الطلبات التي ما زالت في الطريق بقيت لدى المتجر بدون اسمك أو رقم هاتفك أو عنوانك، فلن يتمكن من الوصول إليك بشأنها.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -6085,6 +6177,29 @@ class AppLocalizations {
   String get cafeTradeStoreOnly => _translate('cafeTradeStoreOnly');
   String cafeSlipServerNamed(String name) =>
       _translate('cafeSlipServerNamed').replaceAll('{name}', name);
+  String get deleteAccountAction => _translate('deleteAccountAction');
+  String get deleteAccountRowCaption => _translate('deleteAccountRowCaption');
+  String get deleteAccountTitle => _translate('deleteAccountTitle');
+  String get deleteAccountLead => _translate('deleteAccountLead');
+  String get deleteAccountGoesTitle => _translate('deleteAccountGoesTitle');
+  String get deleteAccountGoesBody => _translate('deleteAccountGoesBody');
+  String get deleteAccountStaysTitle => _translate('deleteAccountStaysTitle');
+  String get deleteAccountStaysBody => _translate('deleteAccountStaysBody');
+  String get deleteAccountStoreNote => _translate('deleteAccountStoreNote');
+  String get deleteAccountUnderstand => _translate('deleteAccountUnderstand');
+  String get deleteAccountWorking => _translate('deleteAccountWorking');
+  String get deleteAccountStoresTitle => _translate('deleteAccountStoresTitle');
+  String get deleteAccountStoresBody => _translate('deleteAccountStoresBody');
+  String get deleteAccountStoresAction => _translate('deleteAccountStoresAction');
+  String get deleteAccountUnnamedStore => _translate('deleteAccountUnnamedStore');
+  String get deleteAccountOpenOrdersTitle => _translate('deleteAccountOpenOrdersTitle');
+  String get deleteAccountOpenOrdersBody => _translate('deleteAccountOpenOrdersBody');
+  String get deleteAccountFailedTitle => _translate('deleteAccountFailedTitle');
+  String get deleteAccountFailedBody => _translate('deleteAccountFailedBody');
+  String get deleteAccountSessionGoneTitle => _translate('deleteAccountSessionGoneTitle');
+  String get deleteAccountSessionGoneBody => _translate('deleteAccountSessionGoneBody');
+  String get deleteAccountDone => _translate('deleteAccountDone');
+  String get deleteAccountDoneOpenOrders => _translate('deleteAccountDoneOpenOrders');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
