@@ -40,6 +40,7 @@ import 'cafe_floor_parts.dart';
 import 'cafe_floor_providers.dart';
 import 'cafe_reads.dart';
 import 'cafe_table_detail.dart';
+import 'cafe_till_providers.dart' show cafeTillModeProvider, cafeTillOpener;
 
 /// The widest a floor tile grows before the band adds a column. 172 is the
 /// spec's tile width; past ~240 a tile stops being a dense board.
@@ -220,6 +221,53 @@ class _Floor extends ConsumerWidget {
                   .copyWith(color: palette.inkDim),
             ),
           ),
+        if (floor.tabsWithoutTable.isNotEmpty)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AgoraTokens.s18,
+              0,
+              AgoraTokens.s18,
+              AgoraTokens.s10,
+            ),
+            child: CafeTabsWithoutTableNote(
+              count: floor.tabsWithoutTable.length,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// "Open tabs with no table: 2" and the way to them (café pass 1). Such a tab
+/// has no tile, so without this line the floor would never admit it exists
+/// while the wall keeps showing it. The till lists them under "No table".
+/// Shared with the phone floor.
+class CafeTabsWithoutTableNote extends ConsumerWidget {
+  const CafeTabsWithoutTableNote({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    return Wrap(
+      spacing: AgoraTokens.s10,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Text(
+          l10n.cafeTabsWithoutTableNote(latinInt(count)),
+          style: cafeProse(ref, AgoraTokens.label115)
+              .copyWith(color: palette.inkSecondary),
+        ),
+        CafeButton(
+          label: l10n.cafeTabTill,
+          icon: Icons.point_of_sale_outlined,
+          compact: true,
+          onPressed: () =>
+              ref.read(cafeTillModeProvider.notifier).state = true,
+        ),
       ],
     );
   }
@@ -439,7 +487,7 @@ class _Band extends ConsumerWidget {
                         state: table.state(lateMinutes: lateMinutes, now: now),
                         now: now,
                         onOpen: () => showCafeTableDetail(context, table),
-                        onSeat: () => cafeSeatGuests(context, table),
+                        onSeat: () => cafeSeatGuests(ref, table),
                       ),
                     ),
                 ],
@@ -565,7 +613,10 @@ class _FloorFailed extends ConsumerWidget {
 
 // ── Actions shared by both floors ───────────────────────────────────────────
 
-/// "Seat guests" — opens the tab on this table (spec §7).
+/// "Seat guests" — opens the tab on this table (spec §7): the TILL, in till
+/// mode, with this table chosen (café pass 1, 2026-09-21). It used to push the
+/// guest QR menu, which wrote the owner's own `cart_items` and ended on the
+/// guest status page; see `cafeTillOpener`.
 ///
 /// WHAT THIS CANNOT DO, AND WHY. The spec says seating asks for covers and
 /// leaves the table occupied with no round. There is no server path for an
@@ -576,8 +627,8 @@ class _FloorFailed extends ConsumerWidget {
 /// first round opens the tab — which is how every café tab in this app has
 /// ever been opened. Covers is not asked, because there is nowhere true to put
 /// it: `orders.metadata.covers` has no writer.
-void cafeSeatGuests(BuildContext context, CafeFloorTable table) {
-  context.push(cafeMenuUri(table.storeId, table.id));
+void cafeSeatGuests(WidgetRef ref, CafeFloorTable table) {
+  cafeTillOpener(ref)(table.id);
 }
 
 /// "New tab" — the same thing, once a table has been chosen.
@@ -644,9 +695,9 @@ void showCafeNewTabPicker(BuildContext context, CafeFloor floor) {
                             onPressed: () {
                               // Resolved before the sheet pops: afterwards
                               // this element is defunct.
-                              final router = GoRouter.of(sheetContext);
+                              final openTill = cafeTillOpener(ref);
                               Navigator.of(sheetContext).pop();
-                              router.push(cafeMenuUri(table.storeId, table.id));
+                              openTill(table.id);
                             },
                           ),
                       ],

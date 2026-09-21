@@ -214,6 +214,12 @@ class _OrderContent extends ConsumerWidget {
     final inset =
         isWide ? AgoraTokens.webContentInset : AgoraTokens.mobilePageInset;
     final cancelled = _isCancelled(order.status);
+    // Café pass 1 (2026-09-21): once the counter has closed or cancelled the
+    // tab, "Open the menu" is gone. It used to stay, carrying this page's
+    // order id, and `createOrder`'s guard then opened a NEW tab for the round
+    // while the guest believed they were adding to the one the counter had
+    // already settled.
+    final closed = _isClosed(order.status);
 
     final statusColumn = <Widget>[
       // Spec §5G: the table number is the first thing on a guest surface, here
@@ -248,6 +254,10 @@ class _OrderContent extends ConsumerWidget {
       // under the recorded total, which is the figure the counter will ask for.
       const CafeGuestCashLine(),
       const SizedBox(height: AgoraTokens.s22),
+      if (closed)
+        // Said once, plainly, in place of the button.
+        _TabClosedNote(cancelled: cancelled)
+      else
       SizedBox(
         height: AgoraTokens.primaryButtonMax,
         child: FilledButton.icon(
@@ -449,6 +459,60 @@ class _CancelledBanner extends ConsumerWidget {
               style: ref
                   .localizedStyle(AgoraTokens.label125)
                   .copyWith(color: cafeGuestPalette.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "This tab is closed", where "Open the menu" was (café pass 1). The way to
+/// order again is the table's code, which starts a new tab — so that is what
+/// it says, rather than offering a button that would quietly do the same.
+class _TabClosedNote extends ConsumerWidget {
+  const _TabClosedNote({required this.cancelled});
+
+  final bool cancelled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context)!;
+    return Container(
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
+      decoration: BoxDecoration(
+        color: cafeGuestPalette.fill.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(AgoraTokens.r14),
+        border: Border.all(color: cafeGuestPalette.hairline()),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            cancelled ? Icons.block : Icons.check_circle_outline,
+            size: AgoraTokens.icon20,
+            color: cafeGuestPalette.inkMuted,
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  l.posOrderTabClosedTitle,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title135)
+                      .copyWith(color: cafeGuestPalette.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  l.posOrderTabClosedBody,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label125)
+                      .copyWith(color: cafeGuestPalette.inkMuted),
+                ),
+              ],
             ),
           ),
         ],
@@ -1185,6 +1249,13 @@ String _stageTimeLabel(
 }
 
 bool _isCancelled(String status) => status.trim().toLowerCase() == 'cancelled';
+
+/// The tab is over: the counter closed it, or it was cancelled. The service
+/// already folds `delivered` into `completed`.
+bool _isClosed(String status) {
+  final value = status.trim().toLowerCase();
+  return value == 'completed' || value == 'cancelled';
+}
 
 /// The till's own status words.
 ///

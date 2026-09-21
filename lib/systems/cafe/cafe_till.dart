@@ -51,20 +51,25 @@ import 'package:uuid/uuid.dart';
 import '../../Widgets/cafe_palette.dart';
 import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
+import '../../helpers/search_text.dart' show latinDigits;
 import '../../l10n/app_localizations.dart';
 import '../../ui/Notification/commerce_ui.dart';
 import '../../ui/checkout/checkout_data.dart' show latinInt;
 import '../../ui/checkout/widgets/money_text.dart';
 import '../components/menu_grid.dart';
-import '../models.dart' show CartItem, MenuCategory, MenuItem;
+import '../models.dart' show CartItem, MenuCategory, MenuItem, Order;
 import '../providers.dart' hide tablesProvider;
 import '../providerstable_providers.dart';
 import '../servicescoffee_shop_service.dart' show PosOrderRejected;
 import 'cafe_floor_core.dart';
 import 'cafe_floor_parts.dart';
+import 'cafe_floor_phone.dart' show CafePhoneTab, CafePhoneTabBar;
 import 'cafe_floor_providers.dart';
 import 'cafe_menu_manager.dart';
+import 'cafe_reads.dart' show CafeShopSettings;
 import 'cafe_slip.dart';
+import 'cafe_table_detail.dart'
+    show CafeTabStatusStep, cafeEndTabWithoutTable;
 import 'cafe_till_core.dart';
 import 'cafe_till_providers.dart';
 import 'cafe_trade.dart';
@@ -101,16 +106,55 @@ class _CafeTillState extends ConsumerState<CafeTill> {
         ? null
         : ref.watch(cafeShopSettingsProvider(storeId)).value;
 
-    return Scaffold(
-      backgroundColor: palette.page,
-      body: SafeArea(
-        child: floorAsync.when(
-          loading: () =>
-              Center(child: CircularProgressIndicator(color: palette.accent)),
-          error: (error, stack) => _TillFailed(
-            onRetry: () => ref.invalidate(cafeFloorProvider),
+    // Measured by the pane the shell gives the till, never `MediaQuery`, the
+    // same rule as the shell's own floor branch.
+    return LayoutBuilder(
+      builder: (context, outer) {
+        final phone = outer.maxWidth.isFinite &&
+            outer.maxWidth < AgoraTokens.webBreakpoint;
+        return Scaffold(
+          backgroundColor: palette.page,
+          body: SafeArea(
+            bottom: !phone,
+            child: floorAsync.when(
+              loading: () => Center(
+                child: CircularProgressIndicator(color: palette.accent),
+              ),
+              error: (error, stack) => _TillFailed(
+                onRetry: () => ref.invalidate(cafeFloorProvider),
+              ),
+              data: (floor) => phone
+                  ? _PhoneTill(
+                      floor: floor,
+                      storeId: storeId,
+                      tableId: target,
+                      lateMinutes: settings?.lateMinutes,
+                      now: now,
+                      sending: _sending,
+                      onSend: _send,
+                    )
+                  : _wideTill(floor, storeId, target, settings, now),
+            ),
           ),
-          data: (floor) => LayoutBuilder(
+          // The phone's way back to the floor, the menu and Trade: the same
+          // four tabs the phone floor carries, with Till selected.
+          bottomNavigationBar: phone
+              ? CafePhoneTabBar(current: CafePhoneTab.till, storeId: storeId)
+              : null,
+        );
+      },
+    );
+  }
+
+  /// The ≥ 900 composition, unchanged: rail · open tabs · strip over grid.
+  Widget _wideTill(
+    CafeFloor floor,
+    String storeId,
+    String? target,
+    CafeShopSettings? settings,
+    DateTime now,
+  ) {
+    return LayoutBuilder(
             builder: (context, constraints) {
               final total = constraints.maxWidth.isFinite
                   ? constraints.maxWidth
@@ -148,9 +192,6 @@ class _CafeTillState extends ConsumerState<CafeTill> {
                 ],
               );
             },
-          ),
-        ),
-      ),
     );
   }
 
@@ -224,6 +265,28 @@ class _CafeTillState extends ConsumerState<CafeTill> {
 
       _sendKeys.remove(tableId);
       ref.read(cafeTillRoundProvider.notifier).clear(tableId);
+
+      // A round added to a tab already marked preparing or ready puts it back
+      // on the bar (café pass 1). `pos_submit_order` leaves an existing
+      // order's status alone, so without this the new round would sit in the
+      // wall's Ready column before anyone made it. A separate status write,
+      // AFTER the money write and outside `createOrder`; if it fails the
+      // round is still sent, and the status step on the tab card is there to
+      // correct it, so the failure is logged rather than shown as a failed
+      // send.
+      final joined = tab;
+      if (joined != null &&
+          joined.orderId == orderId &&
+          cafeRoundReopensTab(joined.status)) {
+        try {
+          await ref
+              .read(coffeeShopServiceProvider)
+              .updateOrderStatus(orderId, 'pending');
+        } catch (error) {
+          debugPrint('cafe till: tab $orderId not put back on the bar: $error');
+        }
+      }
+
       ref.invalidate(cafeFloorProvider);
       ref.invalidate(
         cafeTableTabProvider((storeId: storeId, tableId: tableId)),
@@ -448,12 +511,17 @@ class _TabColumn extends ConsumerWidget {
     required this.lateMinutes,
     required this.now,
     required this.selected,
+    this.onPicked,
   });
 
   final CafeFloor floor;
   final int? lateMinutes;
   final DateTime now;
   final String? selected;
+
+  /// Called after a tab or a free table is chosen. The phone's picker sheet
+  /// closes itself with it; the wide column leaves it null.
+  final VoidCallback? onPicked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -530,7 +598,29 @@ class _TabColumn extends ConsumerWidget {
               now: now,
               isLate: table.isLate(lateMinutes: lateMinutes, now: now),
               selected: table.id == selected,
+              onPicked: onPicked,
             ),
+          // Tabs that name no table (café pass 1). They cannot take a round —
+          // `createOrder` is per table — but they can be moved along, closed
+          // or cancelled, which is what stops them haunting the wall.
+          if (floor.tabsWithoutTable.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s14),
+            Text(
+              l10n.cafeNoTableGroup,
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: palette.inkDim),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              l10n.cafeNoTableGroupBody,
+              style: cafeProse(ref, AgoraTokens.label115)
+                  .copyWith(color: palette.inkMuted),
+            ),
+            const SizedBox(height: 6),
+            for (final order in floor.tabsWithoutTable)
+              _StrayTabCard(order: order, now: now),
+          ],
           if (free.isNotEmpty) ...<Widget>[
             const SizedBox(height: AgoraTokens.s14),
             Text(
@@ -548,9 +638,11 @@ class _TabColumn extends ConsumerWidget {
                   CafeButton(
                     label: cafeTableName(l10n, table),
                     compact: true,
-                    onPressed: () => ref
-                        .read(cafeTillTargetProvider.notifier)
-                        .state = table.id,
+                    onPressed: () {
+                      ref.read(cafeTillTargetProvider.notifier).state =
+                          table.id;
+                      onPicked?.call();
+                    },
                   ),
               ],
             ),
@@ -570,18 +662,21 @@ class _TabCard extends ConsumerWidget {
     required this.now,
     required this.isLate,
     required this.selected,
+    this.onPicked,
   });
 
   final CafeFloorTable table;
   final DateTime now;
   final bool isLate;
   final bool selected;
+  final VoidCallback? onPicked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = CafePalette.of(context);
     final l10n = AppLocalizations.of(context)!;
     final tab = table.tab!;
+    final making = cafeTabStatusWord(l10n, tab.status);
     final waited = cafeWaitedMinutes(cafeTabWaitingSince(tab), now);
     final pending = cafePunchUnitCount(
       ref.watch(cafeTillRoundProvider)[table.id] ?? const <CafePunch>[],
@@ -597,8 +692,10 @@ class _TabCard extends ConsumerWidget {
         color: ground,
         borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
         child: InkWell(
-          onTap: () =>
-              ref.read(cafeTillTargetProvider.notifier).state = table.id,
+          onTap: () {
+            ref.read(cafeTillTargetProvider.notifier).state = table.id;
+            onPicked?.call();
+          },
           borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
           child: Container(
             padding: const EdgeInsetsDirectional.all(AgoraTokens.s10),
@@ -661,9 +758,154 @@ class _TabCard extends ConsumerWidget {
                         ),
                   ),
                 ],
+                // Where the tab has got to, and its one next step (café
+                // pass 1). The step button takes its own tap, so choosing the
+                // card and moving the tab stay two different gestures.
+                if (making != null) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    making,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: cafeProse(ref, AgoraTokens.label125).copyWith(
+                      color: isLate ? palette.onAlarm : palette.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                if (cafeTabNextStatus(tab.status) != null) ...<Widget>[
+                  const SizedBox(height: 6),
+                  CafeTabStatusStep(
+                    orderId: tab.orderId,
+                    status: tab.status,
+                    storeId: table.storeId,
+                    tableId: table.id,
+                  ),
+                ],
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One open tab with NO table (café pass 1): when it was opened, what it
+/// records, where it has got to, its next step, and the two ways to end it.
+/// Not selectable for punching — a round needs a table.
+class _StrayTabCard extends ConsumerWidget {
+  const _StrayTabCard({required this.order, required this.now});
+
+  final Order order;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final making = cafeTabStatusWord(l10n, order.status);
+
+    // A tab like this is often days old (the two on the live data are), so
+    // the day is printed whenever it is not today.
+    final opened = order.createdAt;
+    final clock = cafeClockTime(context, opened);
+    final openedText = cafeIsSameLocalDay(opened, now)
+        ? clock
+        : '${latinDigits(MaterialLocalizations.of(context).formatShortMonthDay(opened.toLocal()))} · $clock';
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: 6),
+      child: Container(
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.s10),
+        decoration: BoxDecoration(
+          color: palette.page,
+          borderRadius: BorderRadius.circular(CafeMetrics.radiusControl),
+          border: Border.all(
+            color: palette.hairline(0.13),
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    l10n.cafeNoTableGroup,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title15)
+                        .copyWith(color: palette.ink),
+                  ),
+                ),
+                MoneyText(
+                  amount: order.total,
+                  numeralStyle: AgoraTokens.numeral17,
+                  currencyStyle: AgoraTokens.label115,
+                  color: palette.priceInk,
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              l10n.cafeOpenedAt(openedText),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: cafeProse(ref, AgoraTokens.label115)
+                  .copyWith(color: palette.inkMuted),
+            ),
+            if (making != null) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                making,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: cafeProse(ref, AgoraTokens.label125).copyWith(
+                  color: palette.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                CafeTabStatusStep(
+                  orderId: order.id,
+                  status: order.status,
+                  storeId: order.storeId,
+                  tableId: '',
+                ),
+                CafeButton(
+                  label: l10n.cafeCloseCash,
+                  compact: true,
+                  onPressed: () => cafeEndTabWithoutTable(
+                    context,
+                    ref,
+                    orderId: order.id,
+                    storeId: order.storeId,
+                    cancel: false,
+                  ),
+                ),
+                CafeButton(
+                  label: l10n.cafeCancelTab,
+                  compact: true,
+                  onPressed: () => cafeEndTabWithoutTable(
+                    context,
+                    ref,
+                    orderId: order.id,
+                    storeId: order.storeId,
+                    cancel: true,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -947,10 +1189,18 @@ class _PunchChip extends ConsumerWidget {
 
 /// The menu: the café's own categories, then the grid the counter punches.
 class _MenuPane extends ConsumerWidget {
-  const _MenuPane({required this.storeId, required this.tableId});
+  const _MenuPane({
+    required this.storeId,
+    required this.tableId,
+    this.isWide = true,
+  });
 
   final String storeId;
   final String? tableId;
+
+  /// False on the phone till: the grid takes the phone's column count and
+  /// gap from [PosMenuMetrics], the same arithmetic the QR menu uses.
+  final bool isWide;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1080,12 +1330,12 @@ class _MenuPane extends ConsumerWidget {
                               SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: PosMenuMetrics.columnsFor(
                               paneWidth,
-                              isWide: true,
+                              isWide: isWide,
                             ),
                             crossAxisSpacing:
-                                PosMenuMetrics.gapFor(isWide: true),
+                                PosMenuMetrics.gapFor(isWide: isWide),
                             mainAxisSpacing:
-                                PosMenuMetrics.gapFor(isWide: true),
+                                PosMenuMetrics.gapFor(isWide: isWide),
                             mainAxisExtent: _tileExtent(context),
                           ),
                           itemCount: visible.length,
@@ -1202,6 +1452,249 @@ class _PunchTile extends ConsumerWidget {
       child: Opacity(opacity: 0.5, child: tile),
     );
   }
+}
+
+// ── The phone till (café pass 1, 2026-09-21) ────────────────────────────────
+//
+// §5C draws the till at 1194 × 834 only, and until this pass a phone could not
+// reach it at all — so "Seat guests" on a phone sent staff through the GUEST
+// menu. This is the same till in one column, built from the same parts and
+// the same providers, with the same `_send`:
+//
+//   the tab    which tab is being punched, its status step, and "Open tabs"
+//              — a sheet holding the wide screen's whole tab column (open
+//              tabs by wait, the "No table" group, the free tables)
+//   the grid   `_MenuPane` at the phone's column count
+//   the round  `_RoundStrip` pinned under the grid: the punched lines with
+//              their steppers, the provisional figure, and "Send to the bar"
+//
+// The rail's five jobs are the phone tab bar's four (Floor · Till · Menu ·
+// Trade) plus the wall toggle in the shell's app bar.
+
+/// The height the round strip may take on a phone before it scrolls, as a
+/// share of the screen: enough for four or five punched lines, and never so
+/// much that the grid it is punched from disappears.
+const double _phoneRoundShare = 0.42;
+
+class _PhoneTill extends ConsumerWidget {
+  const _PhoneTill({
+    required this.floor,
+    required this.storeId,
+    required this.tableId,
+    required this.lateMinutes,
+    required this.now,
+    required this.sending,
+    required this.onSend,
+  });
+
+  final CafeFloor floor;
+  final String storeId;
+  final String? tableId;
+  final int? lateMinutes;
+  final DateTime now;
+  final bool sending;
+  final Future<void> Function(String storeId, String tableId) onSend;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final maxRound = MediaQuery.sizeOf(context).height * _phoneRoundShare;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.s14,
+            AgoraTokens.s10,
+            AgoraTokens.s14,
+            0,
+          ),
+          child: _PhoneTabPicker(
+            floor: floor,
+            tableId: tableId,
+            lateMinutes: lateMinutes,
+            now: now,
+          ),
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        Expanded(
+          child: storeId.isEmpty
+              ? const _NoStoreHint()
+              : _MenuPane(storeId: storeId, tableId: tableId, isWide: false),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: palette.page,
+            border: BorderDirectional(
+              top: BorderSide(
+                color: palette.hairline(0.13),
+                width: AgoraTokens.hairlineWidth,
+              ),
+            ),
+          ),
+          constraints: BoxConstraints(maxHeight: maxRound),
+          child: SingleChildScrollView(
+            padding: const EdgeInsetsDirectional.all(AgoraTokens.s10),
+            child: _RoundStrip(
+              floor: floor,
+              storeId: storeId,
+              tableId: tableId,
+              sending: sending,
+              onSend: onSend,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The phone's tab line: the chosen table (or "Choose a tab"), where its tab
+/// has got to, its one status step, and the button that opens every tab.
+class _PhoneTabPicker extends ConsumerWidget {
+  const _PhoneTabPicker({
+    required this.floor,
+    required this.tableId,
+    required this.lateMinutes,
+    required this.now,
+  });
+
+  final CafeFloor floor;
+  final String? tableId;
+  final int? lateMinutes;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    CafeFloorTable? table;
+    for (final candidate in floor.tables) {
+      if (candidate.id == tableId) table = candidate;
+    }
+    final tab = table?.tab;
+    final making = tab == null ? null : cafeTabStatusWord(l10n, tab.status);
+    final strays = floor.tabsWithoutTable.length;
+
+    final subtitle = table == null
+        ? l10n.cafeTillPickTabBody
+        : tab == null
+            ? l10n.cafeNoTabOpen
+            : making ??
+                l10n.cafeOpenedAt(cafeClockTime(context, tab.openedAt));
+
+    return Container(
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s10),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
+        border: Border.all(
+          color: palette.hairline(0.13),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      table == null
+                          ? l10n.cafeTillPickTab
+                          : cafeTableName(l10n, table),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: cafeProse(ref, AgoraTokens.title17)
+                          .copyWith(color: palette.ink),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: cafeProse(ref, AgoraTokens.label115)
+                          .copyWith(color: palette.inkMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              CafeButton(
+                label: strays > 0
+                    ? '${l10n.cafeOpenTabs} · ${latinInt(floor.openTabs + strays)}'
+                    : '${l10n.cafeOpenTabs} · ${latinInt(floor.openTabs)}',
+                icon: Icons.list_alt_outlined,
+                compact: true,
+                onPressed: () => _showPhoneTabSheet(
+                  context,
+                  lateMinutes: lateMinutes,
+                ),
+              ),
+            ],
+          ),
+          if (tab != null && cafeTabNextStatus(tab.status) != null) ...<Widget>[
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CafeTabStatusStep(
+                orderId: tab.orderId,
+                status: tab.status,
+                storeId: table?.storeId ?? '',
+                tableId: tab.tableId,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Every tab, in a sheet: the wide screen's own tab column, re-read live so a
+/// status step taken inside the sheet shows at once. Choosing a tab or a free
+/// table closes it.
+void _showPhoneTabSheet(BuildContext context, {required int? lateMinutes}) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => CafeSurface(
+      child: Consumer(
+        builder: (context, ref, _) {
+          final palette = CafePalette.of(context);
+          final floor = ref.watch(cafeFloorProvider).value ?? CafeFloor.empty;
+          final now = ref.watch(cafeNowProvider).value ?? DateTime.now();
+          final selected = ref.watch(cafeTillTargetProvider);
+          return SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.8,
+            child: ClipRRect(
+              borderRadius: const BorderRadiusDirectional.only(
+                topStart: Radius.circular(CafeMetrics.radiusShellPhone),
+                topEnd: Radius.circular(CafeMetrics.radiusShellPhone),
+              ).resolve(Directionality.of(context)),
+              child: Material(
+                color: palette.card,
+                child: _TabColumn(
+                  floor: floor,
+                  lateMinutes: lateMinutes,
+                  now: now,
+                  selected: selected,
+                  onPicked: () => Navigator.of(sheetContext).pop(),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
 }
 
 // ── States ──────────────────────────────────────────────────────────────────

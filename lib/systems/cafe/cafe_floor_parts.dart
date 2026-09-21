@@ -151,20 +151,30 @@ String cafeClockTime(BuildContext context, DateTime moment) => latinDigits(
 String cafeFullDate(BuildContext context, DateTime moment) =>
     latinDigits(MaterialLocalizations.of(context).formatFullDate(moment));
 
-/// The order-entry URL for one table.
+// `cafeMenuUri` lived here until café pass 1 (2026-09-21): "Seat guests",
+// "New tab" and "Another round" pushed staff into the GUEST menu with it. They
+// open the till now (`cafeTillOpener`, `cafe_till_providers.dart`), and it had
+// no caller left.
+
+/// The word for a tab's MAKING status, or null when there is nothing to say
+/// beyond "occupied" (café pass 1, 2026-09-21).
 ///
-/// The till (spec §5C) is not built yet, so "Seat guests" and "Another round"
-/// both go to the QR menu, which is the one order-entry surface this app has.
-/// No `qr` token is sent: the owner at the counter is exempt from the table's
-/// code, and the token must never be read out of the `tables` row.
-String cafeMenuUri(String storeId, String tableId, {String? orderId}) => Uri(
-      path: '/cloudehub/menu',
-      queryParameters: <String, String>{
-        'storeId': storeId,
-        'tableId': tableId,
-        if (orderId != null && orderId.trim().isNotEmpty) 'orderId': orderId.trim(),
-      },
-    ).toString();
+/// Only the two statuses a barista sets are named — `preparing` and `ready`,
+/// written by the status step on the table detail and the till — because those
+/// are the ones that change what someone does next. A placed or received tab
+/// is simply occupied, and a closed one is not on the floor at all. The words
+/// are the till's own (`posStatus*`), the same ones the guest's status page
+/// prints, so the floor, the till and the guest name one state one way.
+String? cafeTabStatusWord(AppLocalizations l10n, String status) {
+  switch (status.trim().toLowerCase()) {
+    case 'preparing':
+      return l10n.posStatusPreparing;
+    case 'ready':
+      return l10n.posStatusReady;
+    default:
+      return null;
+  }
+}
 
 /// Why a round refused to move, in words. Delegates to the till's own mapper
 /// for the codes both share, and names the two that only `pos_set_round_state`
@@ -750,6 +760,9 @@ class _TileFoot extends ConsumerWidget {
         final latest = rounds.isEmpty ? null : rounds.last;
         final allServed = rounds.where((r) => !r.isCancelled).isNotEmpty &&
             rounds.where((r) => !r.isCancelled).every((r) => r.isServed);
+        // Preparing / Ready lead when staff have set one: it is the fact that
+        // tells a runner where to go next (café pass 1).
+        final making = allServed ? null : cafeTabStatusWord(l10n, tab.status);
         return Row(
           children: <Widget>[
             Expanded(
@@ -763,7 +776,9 @@ class _TileFoot extends ConsumerWidget {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                latest == null
+                making != null
+                    ? making
+                    : latest == null
                     ? ''
                     : latest.source == CafeRoundSource.qr
                         ? l10n.cafeOrderedByQr
@@ -775,8 +790,10 @@ class _TileFoot extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,
-                style: cafeProse(ref, AgoraTokens.label115)
-                    .copyWith(color: palette.inkMuted),
+                style: cafeProse(ref, AgoraTokens.label115).copyWith(
+                  color: making != null ? palette.accentDeep : palette.inkMuted,
+                  fontWeight: making != null ? FontWeight.w700 : null,
+                ),
               ),
             ),
           ],

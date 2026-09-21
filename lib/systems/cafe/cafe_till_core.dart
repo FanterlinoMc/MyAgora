@@ -184,3 +184,47 @@ CafeRound? cafeSlipRound(CafeTab tab, {String? roundId}) {
   }
   return rounds.last;
 }
+
+// ── The tab's status step (café pass 1, 2026-09-21) ─────────────────────────
+
+/// The one status a staff tap moves an open tab to next, or null when there is
+/// no next step to offer.
+///
+///   pending | confirmed  →  preparing
+///   preparing            →  ready
+///   ready                →  null
+///   anything else        →  null   (closed, cancelled, or a word this
+///                                   client does not know)
+///
+/// WHY IT STOPS AT READY. v1 has no "served" status: `pos_set_order_status`
+/// accepts pending / preparing / ready / completed / cancelled, and "served"
+/// is a ROUND fact (`cafe_rounds.served_at`, "Mark served"), which the café
+/// cannot record until the rounds migration is applied. Recording it on the
+/// order as well would give one state two homes. After ready, the next thing
+/// that happens to a tab is "Close · cash", which already exists and asks
+/// first — so this never offers `completed`, which would settle a tab without
+/// the cash confirmation.
+///
+/// It never answers `confirmed` either: that is the marketplace ladder's step
+/// (commerce's `storeOrderNextStatus`), not the café's.
+String? cafeTabNextStatus(String status) {
+  switch (status.trim().toLowerCase()) {
+    case 'pending':
+    case 'confirmed':
+      return 'preparing';
+    case 'preparing':
+      return 'ready';
+    default:
+      return null;
+  }
+}
+
+/// True when a NEW round sent onto a tab in [status] must put the tab back on
+/// the bar. `pos_submit_order` leaves an existing order's status untouched, so
+/// a round added to a tab already marked preparing or ready would otherwise go
+/// straight to the wall's "Ready" column (or read as in hand) without anyone
+/// having made it.
+bool cafeRoundReopensTab(String status) {
+  final value = status.trim().toLowerCase();
+  return value == 'preparing' || value == 'ready';
+}

@@ -70,6 +70,7 @@ class CafeFloor {
     required this.tables,
     required this.roundsAvailable,
     this.extraOpenTabs = 0,
+    this.tabsWithoutTable = const <Order>[],
   });
 
   final List<CafeFloorTable> tables;
@@ -82,6 +83,16 @@ class CafeFloor {
   /// tab per table" only becomes an invariant with the settings migration, so
   /// this is reported rather than assumed to be zero.
   final int extraOpenTabs;
+
+  /// Open café tabs that name NO table (`orders.metadata.table_id` blank),
+  /// newest first (café pass 1, 2026-09-21).
+  ///
+  /// The floor is drawn per table, so these used to be dropped here — while
+  /// the wall, which reads every open order, kept showing them with no table
+  /// anyone could tap. Live data has two (La cafe, 2026-09-12 and 2026-09-15,
+  /// status `confirmed`). The till lists them under "No table" with the same
+  /// status step, a Close and a Cancel, so staff can end them.
+  final List<Order> tabsWithoutTable;
 
   static const CafeFloor empty = CafeFloor(
     tables: <CafeFloorTable>[],
@@ -233,10 +244,14 @@ Future<CafeFloor> _composeFloor(
   // Newest open order per table wins, and any others are counted. "One open
   // tab per table" is not an invariant until the settings migration lands.
   final byTable = <String, List<Order>>{};
+  final withoutTable = <Order>[];
   for (final order in orders) {
-    final tableId = order.tableId.trim();
-    if (tableId.isEmpty) continue;
     if (cafeIsVoid(order.status)) continue;
+    final tableId = order.tableId.trim();
+    if (tableId.isEmpty) {
+      withoutTable.add(order);
+      continue;
+    }
     byTable.putIfAbsent(tableId, () => <Order>[]).add(order);
   }
 
@@ -267,6 +282,8 @@ Future<CafeFloor> _composeFloor(
     tables: floorTables,
     roundsAvailable: roundsRead.available,
     extraOpenTabs: extras,
+    tabsWithoutTable: withoutTable
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
   );
 }
 

@@ -1458,6 +1458,28 @@ class AppLocalizations {
           'Your account is deleted.',
       'deleteAccountDoneOpenOrders':
           'Your account is deleted. Orders still on their way were left with the store without your name, phone number or address, so it cannot reach you about them.',
+      'cafeStepPreparing':
+          'Start preparing',
+      'cafeStepReady':
+          'Mark ready',
+      'cafeCancelTab':
+          'Cancel tab',
+      'cafeCancelTabBody':
+          'Cancel this tab without taking payment. It leaves the kitchen board and does not count in the day’s takings.',
+      'cafeTabClosed':
+          'Tab closed.',
+      'cafeTabCancelled':
+          'Tab cancelled.',
+      'cafeTabsWithoutTableNote':
+          'Open tabs with no table: {count}. End them at the till.',
+      'cafeNoTableGroup':
+          'No table',
+      'cafeNoTableGroupBody':
+          'These tabs name no table, so no round can be added. Move them along, close them or cancel them here.',
+      'posOrderTabClosedTitle':
+          'This tab is closed',
+      'posOrderTabClosedBody':
+          'To order again, scan the code on your table. That starts a new tab.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3421,6 +3443,28 @@ class AppLocalizations {
           'تم حذف حسابك.',
       'deleteAccountDoneOpenOrders':
           'تم حذف حسابك. الطلبات التي ما زالت في الطريق بقيت لدى المتجر بدون اسمك أو رقم هاتفك أو عنوانك، فلن يتمكن من الوصول إليك بشأنها.',
+      'cafeStepPreparing':
+          'ابدأ التحضير',
+      'cafeStepReady':
+          'علّمه جاهزًا',
+      'cafeCancelTab':
+          'إلغاء الحساب',
+      'cafeCancelTabBody':
+          'ألغِ هذا الحساب دون تحصيل. يختفي من شاشة المطبخ ولا يُحسب في متحصلات اليوم.',
+      'cafeTabClosed':
+          'تم إغلاق الحساب.',
+      'cafeTabCancelled':
+          'تم إلغاء الحساب.',
+      'cafeTabsWithoutTableNote':
+          'حسابات مفتوحة بلا طاولة: {count}. أنهِها من الكاشير.',
+      'cafeNoTableGroup':
+          'بلا طاولة',
+      'cafeNoTableGroupBody':
+          'هذه الحسابات بلا طاولة، فلا يمكن إضافة جولة إليها. حدّث حالتها أو أغلقها أو ألغِها من هنا.',
+      'posOrderTabClosedTitle':
+          'هذا الحساب مغلق',
+      'posOrderTabClosedBody':
+          'للطلب مرة أخرى، امسح الرمز الموجود على طاولتك. سيبدأ ذلك حسابًا جديدًا.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -6200,6 +6244,18 @@ class AppLocalizations {
   String get deleteAccountSessionGoneBody => _translate('deleteAccountSessionGoneBody');
   String get deleteAccountDone => _translate('deleteAccountDone');
   String get deleteAccountDoneOpenOrders => _translate('deleteAccountDoneOpenOrders');
+  String get cafeStepPreparing => _translate('cafeStepPreparing');
+  String get cafeStepReady => _translate('cafeStepReady');
+  String get cafeCancelTab => _translate('cafeCancelTab');
+  String get cafeCancelTabBody => _translate('cafeCancelTabBody');
+  String get cafeTabClosed => _translate('cafeTabClosed');
+  String get cafeTabCancelled => _translate('cafeTabCancelled');
+  String cafeTabsWithoutTableNote(String count) =>
+      _translate('cafeTabsWithoutTableNote').replaceAll('{count}', count);
+  String get cafeNoTableGroup => _translate('cafeNoTableGroup');
+  String get cafeNoTableGroupBody => _translate('cafeNoTableGroupBody');
+  String get posOrderTabClosedTitle => _translate('posOrderTabClosedTitle');
+  String get posOrderTabClosedBody => _translate('posOrderTabClosedBody');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');

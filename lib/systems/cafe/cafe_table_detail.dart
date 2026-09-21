@@ -11,8 +11,13 @@
 //                 "seats · opened 13:28" · people pills
 //   body          "Earlier today" · the open tab GROUPED BY ROUND with a
 //                 timestamp per round · Total due
-//   actions       Another round / Close · cash · Move tab / Split / Slip ·
+//   actions       the status step (Start preparing / Mark ready) ·
+//                 Another round / Close · cash · Move tab / Split / Slip ·
 //                 the table's QR card
+//
+// CAFÉ PASS 1 (2026-09-21). "Seat guests" and "Another round" open the TILL
+// with this table chosen (`cafeTillOpener`), never the guest menu, and the
+// panel carries the tab's one next status step (`CafeTabStatusStep`).
 //
 // GROUPED BY ROUND, WHEN THERE ARE ROUNDS. `cafe_rounds` is not applied, so
 // today every tab arrives as ONE synthetic round with no id. The panel then
@@ -46,12 +51,15 @@ import '../models.dart' show Order;
 import '../pos/wall_display.dart' show posOrderStatusErrorMessage;
 import '../providers.dart' hide tablesProvider;
 import '../providerstable_providers.dart';
-import '../servicescoffee_shop_service.dart' show PosOrderStatusBatchFailed;
+import '../servicescoffee_shop_service.dart'
+    show PosOrderStatusBatchFailed, PosOrderStatusRejected;
 import '../table_models.dart';
 import 'cafe_floor_core.dart';
 import 'cafe_floor_parts.dart';
 import 'cafe_floor_providers.dart';
 import 'cafe_slip.dart';
+import 'cafe_till_core.dart' show cafeTabNextStatus;
+import 'cafe_till_providers.dart' show cafeTillOpener;
 
 /// Open the table detail as a side panel on the trailing edge.
 ///
@@ -244,6 +252,9 @@ class _Header extends ConsumerWidget {
         l10n.posFloorSeatsCount(localeCount(context, seats)),
       if (tab != null)
         l10n.cafeOpenedAt(cafeClockTime(context, tab.openedAt)),
+      // Preparing / Ready, when staff have set one (café pass 1).
+      if (tab != null && cafeTabStatusWord(l10n, tab.status) != null)
+        cafeTabStatusWord(l10n, tab.status)!,
     ].join(' · ');
 
     return Container(
@@ -706,10 +717,12 @@ class _OpenTab extends ConsumerWidget {
             CafeButton(
               label: l10n.cafeSeatGuests,
               tone: CafeButtonTone.primary,
+              // The till, with this table chosen — never the guest menu
+              // (café pass 1). Resolved before the panel pops.
               onPressed: () {
-                final router = GoRouter.of(context);
+                final openTill = cafeTillOpener(ref);
                 Navigator.of(context).pop();
-                router.push(cafeMenuUri(table.storeId, table.id));
+                openTill(table.id);
               },
             ),
           ],
@@ -1075,6 +1088,18 @@ class _Actions extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        // The tab's one next step (café pass 1): placed → Preparing → Ready.
+        // Draws nothing once the tab is ready — "Close · cash" is next.
+        if (tab != null && cafeTabNextStatus(tab.status) != null) ...<Widget>[
+          CafeTabStatusStep(
+            orderId: tab.orderId,
+            status: tab.status,
+            storeId: table.storeId,
+            tableId: table.id,
+            expand: true,
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+        ],
         Row(
           children: <Widget>[
             Expanded(
@@ -1082,16 +1107,13 @@ class _Actions extends ConsumerWidget {
                 label: l10n.cafeAnotherRound,
                 tone: CafeButtonTone.accent,
                 expand: true,
+                // The till, on this table. `createOrder` attaches the round
+                // to the table's open tab (the till reads it off the floor),
+                // so no order id travels here any more.
                 onPressed: () {
-                  final router = GoRouter.of(context);
+                  final openTill = cafeTillOpener(ref);
                   Navigator.of(context).pop();
-                  router.push(
-                    cafeMenuUri(
-                      table.storeId,
-                      table.id,
-                      orderId: tab?.orderId,
-                    ),
-                  );
+                  openTill(table.id);
                 },
               ),
             ),
@@ -1155,6 +1177,193 @@ class _Actions extends ConsumerWidget {
       ],
     );
   }
+}
+
+// ── The tab's status step (café pass 1, 2026-09-21) ─────────────────────────
+//
+// Nothing wrote `preparing` or `ready` after the wall stopped writing (it is a
+// display since 2026-09-20), so the wall's Ready column and the guest's status
+// ladder never moved. This is the one control that moves them: on the table
+// detail and on each of the till's open-tab cards. It writes through the same
+// `CoffeeShopService.updateOrderStatus` every café status change uses —
+// `pos_set_order_status`, owner only, refusals never fall back — and the
+// floor tile, the wall's columns and the guest ladder all read `orders.status`
+// off their own streams, so one tap moves all three.
+
+/// The words for a status change that did not happen. The two refusals a
+/// barista can meet are mapped (`posOrderStatusErrorMessage`); any other
+/// `success: false` envelope shows the server's own message after the
+/// generic line, because an unexplained "could not update" leaves the counter
+/// guessing. That message is English only — the codes are what is localised.
+String cafeTabStatusErrorMessage(AppLocalizations l10n, Object error) {
+  final mapped = posOrderStatusErrorMessage(l10n, error, fallback: '');
+  if (mapped.isNotEmpty) return mapped;
+  final cause = error is PosOrderStatusBatchFailed ? error.firstError : error;
+  if (cause is PosOrderStatusRejected) {
+    final said = cause.message.trim();
+    if (said.isNotEmpty) return '${l10n.posFloorStatusFailed} ($said)';
+  }
+  return l10n.posFloorStatusFailed;
+}
+
+/// Moves one tab to [status] and refreshes what shows it. True on success.
+///
+/// [tableId] may be blank: a tab with no table (the till's "No table" group).
+/// `updateOrderStatus` already skips its table side effects then.
+Future<bool> cafeSetTabStatus(
+  BuildContext context,
+  WidgetRef ref, {
+  required String orderId,
+  required String storeId,
+  required String tableId,
+  required String status,
+  required String doneMessage,
+}) async {
+  final l10n = AppLocalizations.of(context)!;
+  // Read before the await: the caller may be gone by the time it returns.
+  final service = ref.read(coffeeShopServiceProvider);
+  try {
+    await service.updateOrderStatus(orderId, status);
+    ref.invalidate(cafeFloorProvider);
+    if (tableId.trim().isNotEmpty) {
+      ref.invalidate(
+        cafeTableTabProvider((storeId: storeId, tableId: tableId)),
+      );
+      ref.invalidate(tablesProvider);
+    }
+    if (context.mounted) cafeSay(context, ref, doneMessage);
+    return true;
+  } catch (error) {
+    if (context.mounted) {
+      cafeSay(context, ref, cafeTabStatusErrorMessage(l10n, error), bad: true);
+    }
+    return false;
+  }
+}
+
+/// The single next-step button for one open tab: "Start preparing" on a placed
+/// or received tab, "Mark ready" on a preparing one, and nothing once it is
+/// ready (see `cafeTabNextStatus` for why it stops there).
+class CafeTabStatusStep extends ConsumerStatefulWidget {
+  const CafeTabStatusStep({
+    super.key,
+    required this.orderId,
+    required this.status,
+    required this.storeId,
+    required this.tableId,
+    this.expand = false,
+  });
+
+  final String orderId;
+  final String status;
+  final String storeId;
+
+  /// Blank for a tab with no table.
+  final String tableId;
+  final bool expand;
+
+  @override
+  ConsumerState<CafeTabStatusStep> createState() => _CafeTabStatusStepState();
+}
+
+class _CafeTabStatusStepState extends ConsumerState<CafeTabStatusStep> {
+  /// A second tap while the first is unanswered would race two RPCs.
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final next = cafeTabNextStatus(widget.status);
+    if (next == null) return const SizedBox.shrink();
+
+    final label =
+        next == 'preparing' ? l10n.cafeStepPreparing : l10n.cafeStepReady;
+
+    return CafeButton(
+      label: label,
+      icon: next == 'preparing'
+          ? Icons.coffee_maker_outlined
+          : Icons.room_service_outlined,
+      tone: CafeButtonTone.primary,
+      compact: !widget.expand,
+      expand: widget.expand,
+      onPressed: _busy ? null : () => _step(next),
+    );
+  }
+
+  Future<void> _step(String next) async {
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
+    await cafeSetTabStatus(
+      context,
+      ref,
+      orderId: widget.orderId,
+      storeId: widget.storeId,
+      tableId: widget.tableId,
+      status: next,
+      doneMessage: l10n.posFloorStatusUpdated(
+        cafeTabStatusWord(l10n, next) ?? next,
+      ),
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+}
+
+/// Close or cancel a tab that names no table (the till's "No table" group).
+///
+/// `clearTable` is keyed by table, so these go through `updateOrderStatus`
+/// directly. Both ask first. Cancel exists here — and nowhere else in the
+/// suite — because a tab with no table is usually a stale one nobody paid,
+/// and closing it would book its money into today's takings.
+Future<void> cafeEndTabWithoutTable(
+  BuildContext context,
+  WidgetRef ref, {
+  required String orderId,
+  required String storeId,
+  required bool cancel,
+}) async {
+  final l10n = AppLocalizations.of(context)!;
+  final title = cancel ? l10n.cafeCancelTab : l10n.cafeCloseCash;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => CafeSurface(
+      child: Builder(
+        builder: (context) => AlertDialog(
+          backgroundColor: CafePalette.of(context).card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
+          ),
+          title: Text(title, style: ref.localizedStyle(AgoraTokens.title17)),
+          content: Text(
+            cancel ? l10n.cafeCancelTabBody : l10n.cafeCloseCashBody,
+            style: ref.localizedStyle(AgoraTokens.body135),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            CafeButton(
+              label: title,
+              tone: cancel ? CafeButtonTone.alarm : CafeButtonTone.primary,
+              compact: true,
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  await cafeSetTabStatus(
+    context,
+    ref,
+    orderId: orderId,
+    storeId: storeId,
+    tableId: '',
+    status: cancel ? 'cancelled' : 'completed',
+    doneMessage: cancel ? l10n.cafeTabCancelled : l10n.cafeTabClosed,
+  );
 }
 
 /// PRESERVED: "Close · cash" is `clearTable` — every open order on the table

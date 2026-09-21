@@ -6,10 +6,16 @@
 // Arabic build and which holds here for the same reason: two floors that drift
 // are two things to keep true.
 //
-// THE THREE TABS THAT ARE NOT BUILT. Till (spec §5C, 1b), Slips (§5E) and
-// Trade (§5H) are later phases. They are drawn DISABLED, with the reason, not
-// wired to a route that shows an empty screen: a tab bar that moves you
-// somewhere blank is worse than one that says "not yet".
+// THE TAB BAR (café pass 1, 2026-09-21): Floor · Till · Menu · Trade, all
+// four live. Until this pass Till, Slips and Trade were drawn disabled as
+// "Not built yet." although the till, the menu manager and Trade existed —
+// they were reachable only from the ≥ 900 px till rail, so a phone could not
+// reach them at all. Till flips the shell's till mode (the till has a phone
+// composition now); Menu and Trade push the same surfaces the rail pushes.
+// SLIPS WAS REPLACED BY MENU, a deviation from §5A's list: there is no slips
+// LIST surface, and a slip is always one tab's — it prints from the table
+// detail (whole tab, or one round) and after every send. A tab that leads to
+// nothing is what this pass removes.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,11 +31,15 @@ import 'cafe_floor_providers.dart';
 import 'cafe_floor_tablet.dart'
     show
         CafeFloorEmpty,
+        CafeTabsWithoutTableNote,
         cafeMarkServedAction,
         cafeSeatGuests,
         showCafeNewTabPicker;
+import 'cafe_menu_manager.dart' show showCafeMenuManager;
 import 'cafe_reads.dart';
 import 'cafe_table_detail.dart';
+import 'cafe_till_providers.dart' show cafeTillModeProvider;
+import 'cafe_trade.dart' show showCafeTrade;
 
 /// The owner's phone floor.
 class CafeFloorPhone extends ConsumerStatefulWidget {
@@ -85,7 +95,10 @@ class _CafeFloorPhoneState extends ConsumerState<CafeFloorPhone> {
           ),
         ),
       ),
-      bottomNavigationBar: const CafePhoneTabBar(),
+      bottomNavigationBar: CafePhoneTabBar(
+        current: CafePhoneTab.floor,
+        storeId: firstStore,
+      ),
     );
   }
 }
@@ -277,7 +290,7 @@ class _PhoneFloor extends ConsumerWidget {
                   now: now,
                   compact: true,
                   onOpen: () => showCafeTableDetail(context, table),
-                  onSeat: () => cafeSeatGuests(context, table),
+                  onSeat: () => cafeSeatGuests(ref, table),
                 );
               },
             ),
@@ -299,6 +312,10 @@ class _PhoneFloor extends ConsumerWidget {
                     .copyWith(color: palette.inkDim),
               ),
             ],
+            if (floor.tabsWithoutTable.isNotEmpty) ...<Widget>[
+              const SizedBox(height: AgoraTokens.s10),
+              CafeTabsWithoutTableNote(count: floor.tabsWithoutTable.length),
+            ],
           ],
         ),
       ),
@@ -306,12 +323,27 @@ class _PhoneFloor extends ConsumerWidget {
   }
 }
 
-/// Floor · Till · Slips · Trade (spec §5A). A 62 px MINIMUM, never a fixed 62.
+/// Which tab of the phone bar is the current surface.
+enum CafePhoneTab { floor, till }
+
+/// Floor · Till · Menu · Trade (spec §5A, with Slips replaced by Menu — see
+/// the file header). A 62 px MINIMUM, never a fixed 62.
 ///
-/// Only Floor is built. The other three are disabled with their reason rather
-/// than routed nowhere.
+/// Floor and Till are the shell's two postures (`cafeTillModeProvider`), so
+/// they switch in place. Menu and Trade are pushed, exactly as the till rail
+/// pushes them, because they are somewhere you go and come back from.
 class CafePhoneTabBar extends ConsumerWidget {
-  const CafePhoneTabBar({super.key});
+  const CafePhoneTabBar({
+    super.key,
+    required this.current,
+    required this.storeId,
+  });
+
+  final CafePhoneTab current;
+
+  /// The café the counter is working in. Empty is fine: the menu manager and
+  /// Trade both resolve the signed-in owner's own store themselves.
+  final String storeId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -337,22 +369,25 @@ class CafePhoneTabBar extends ConsumerWidget {
           _Tab(
             icon: Icons.table_restaurant_outlined,
             label: l10n.cafeFloorTitle,
-            selected: true,
+            selected: current == CafePhoneTab.floor,
+            onTap: () =>
+                ref.read(cafeTillModeProvider.notifier).state = false,
           ),
           _Tab(
             icon: Icons.point_of_sale_outlined,
             label: l10n.cafeTabTill,
-            reason: l10n.cafeNotBuiltYet,
+            selected: current == CafePhoneTab.till,
+            onTap: () => ref.read(cafeTillModeProvider.notifier).state = true,
           ),
           _Tab(
-            icon: Icons.receipt_long_outlined,
-            label: l10n.cafeTabSlips,
-            reason: l10n.cafeNotBuiltYet,
+            icon: Icons.restaurant_menu_outlined,
+            label: l10n.cafeTillNavMenu,
+            onTap: () => showCafeMenuManager(context, storeId: storeId),
           ),
           _Tab(
             icon: Icons.insights_outlined,
             label: l10n.cafeTabTrade,
-            reason: l10n.cafeNotBuiltYet,
+            onTap: () => showCafeTrade(context, storeId: storeId),
           ),
         ],
       ),
@@ -364,58 +399,54 @@ class _Tab extends ConsumerWidget {
   const _Tab({
     required this.icon,
     required this.label,
+    required this.onTap,
     this.selected = false,
-    this.reason,
   });
 
   final IconData icon;
   final String label;
+  final VoidCallback onTap;
   final bool selected;
-
-  /// Present means disabled, and says why.
-  final String? reason;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = CafePalette.of(context);
-    final disabled = reason != null;
-    final ink = disabled
-        ? palette.inkDim.withValues(alpha: 0.45)
-        : selected
-            ? palette.accentDeep
-            : palette.inkSecondary;
+    final ink = selected ? palette.accentDeep : palette.inkSecondary;
 
-    final tab = Semantics(
-      selected: selected,
-      enabled: !disabled,
-      hint: reason,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: CafeMetrics.minTapTarget),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            vertical: AgoraTokens.s10,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(icon, size: AgoraTokens.icon19, color: ink),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ref
-                    .localizedStyle(AgoraTokens.label115)
-                    .copyWith(color: ink),
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: InkWell(
+          // The selected tab is already on screen; tapping it again does
+          // nothing rather than rebuilding the surface under the reader.
+          onTap: selected ? null : onTap,
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(minHeight: CafeMetrics.minTapTarget),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                vertical: AgoraTokens.s10,
               ),
-            ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(icon, size: AgoraTokens.icon19, color: ink),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label115)
+                        .copyWith(color: ink),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
-    );
-
-    return Expanded(
-      child: disabled ? Tooltip(message: reason!, child: tab) : tab,
     );
   }
 }

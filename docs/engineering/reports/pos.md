@@ -1351,3 +1351,100 @@ before it verified or reported anything. Everything below was checked by the lea
   - The grep counts in "Checked and found already correct" were each run over the full file set, not a sample.
 
 - **Not verified:** **nothing was rendered, in either language.** Both §9 Arabic checks are geometric and were reasoned from the code: the 112 px phone tile and the 52 / 44 px table numbers now ask for a taller line box, and their containers are `minHeight` / `Wrap` / `Flexible` + ellipsis, which §10 says is the point — but no one has looked at it. **The one place in this diff where the growth is not absorbed by `maxLines: 1` + ellipsis, a `Wrap` or a `Flexible`** is the slip's SHOP NAME: `title15` has no `maxLines`, so in Arabic it goes from 13/1.45 to 15/1.4 on a fixed 302 px paper and a long café name may take a second line it did not take before. It cannot overflow — it is a `Column` inside a `SingleChildScrollView` — but it changes the header's proportions, which §3.2's pinned metrics did not anticipate. Kept rather than reverted, because "slightly larger" is precisely what §I asks for and the shop name is the line a bar reads first; **reverting it is one line** (`cafeProse(ref, AgoraTokens.title15)` → the old `ref.localizedStyle`, plus restoring the `localization_helper` import) if the rendered Arabic slip says otherwise. Also unchecked, though it is unchanged by this pass: the slip is a `showDialog` route, so its `Localizations` comes from the Navigator's context while `cafeProse` reads `currentLanguageProvider` — the same two sources the file already mixed (`AppLocalizations.of(context)` beside `ref.localizedStyle`), so no new risk, but the pair has never been seen agreeing on a real dialog. Specifically unchecked: whether Alexandria at 44/1.4 fits the slip's 302 px paper without wrapping; whether the till's round strip still holds four controls on one run at a 900 px window with Arabic at the Latin step; whether Alexandria's Western digits are metrically close enough to Roboto's that the slip's mono price column still reads as a column beside the prose (the figures themselves are still mono — only the currency word moved); and the actual visual bidi order of the slip's total, the ` · ` joins and the `'${latinInt(q)}×'` quantity in a right-to-left paragraph. On that last one: `'3×'` at the end of an RTL run renders as `×3` on screen and still reads correctly right-to-left; pinning it `ltr` would fix the picture but would also re-resolve its `textAlign` inside a fixed-width box, which is composition, so it is **reported rather than changed** (`cafe_table_detail.dart`'s round lines, `pos/wall_display.dart`'s `_TicketLines`). No `flutter analyze`, no build, no test, no SQL, no git write (team rules); the two new helpers are `TextStyle` arithmetic, so only their clamp (`_cafeArabicLeading`) could be executed — the size and family arithmetic around it was checked by reading `design_tokens.dart`, `localization_helper.dart` and `main.dart:233`.
+
+## 2026-09-21 — Café pass 1 ("one ecosystem", fix batch 1): the till at every width, staff off the guest cart, a status step, tabs with no table, the guest page after close
+- **Built:**
+  - **The till on a phone** (`lib/systems/cafe/cafe_till.dart`). `CafeTill` now branches on its own pane: ≥ 900 is the unchanged 1b composition (`_wideTill`), below it `_PhoneTill` is one column — `_PhoneTabPicker` (the chosen table, where its tab has got to, its status step, and "Open tabs · n", which opens `_showPhoneTabSheet`: the wide screen's own `_TabColumn`, re-read live, closing on a pick), then `_MenuPane(isWide: false)`, then `_RoundStrip` pinned under the grid (capped at 42 % of the screen, then it scrolls). Same providers, same `_send`, same `createOrder` call with `qrToken: null`. The phone gets `CafePhoneTabBar(current: till)` as its bottom bar.
+  - **The shell honours till mode at every width** (`lib/systems/table_management_grid.dart`). The app-bar till toggle stays wide-only as briefed; the title says "Till" when the till is on screen.
+  - **Phone tab bar: Floor · Till · Menu · Trade, all live** (`lib/systems/cafe/cafe_floor_phone.dart`, `CafePhoneTabBar(current:, storeId:)`, `CafePhoneTab`). Till flips the mode; Menu pushes `showCafeMenuManager`, Trade pushes `showCafeTrade` (both resolve the owner's store themselves when `storeId` is empty). **Slips was replaced by Menu** — a deviation from §5A's tab list, because there is no slips LIST surface: a slip is always one tab's and prints from the table detail (whole tab or per round) and after every send. Nothing in the bar says "Not built yet." any more.
+  - **One next-step status button** (`CafeTabStatusStep`, `cafeSetTabStatus`, `cafeTabStatusErrorMessage` in `lib/systems/cafe/cafe_table_detail.dart`; the rule `cafeTabNextStatus` in `lib/systems/cafe/cafe_till_core.dart`). pending/confirmed → "Start preparing" writes `preparing`; preparing → "Mark ready" writes `ready`; ready → no button. On the table detail's actions (full width, above Another round / Close · cash), on every till `_TabCard`, on the phone till's tab line and on each "No table" card. Guarded against a double tap (`_busy`). Writes through `CoffeeShopService.updateOrderStatus` → `pos_set_order_status` (live, owner only); a `success: false` envelope is shown as the mapped refusal (`order_finalized`, `store_only`/`unauthorized`) or, for any other code, the generic "Could not update the order" plus the server's own `message`. Nothing falls back.
+  - **Where the status is read** (one tap moves all three): the floor tile foot now prints Preparing / Ready ahead of the round caption (`cafeTabStatusWord`, `lib/systems/cafe/cafe_floor_parts.dart`), and the table detail's header facts add it; the wall's Ready column already promotes on `orders.status == 'ready'` (`posWallIsReadyStatus`, **no change** — the wall stays read-only, and `preparing` stays in "On the bar"); the guest ladder's `_stageIndex` already maps preparing → 2 and ready → 3 (**no change**).
+  - **A new round puts a ready tab back on the bar** (`cafeRoundReopensTab` + `_CafeTillState._send`). `pos_submit_order` leaves an existing order's status untouched, so a round sent onto a `ready` tab would have gone straight to the wall's Ready column. After `createOrder` succeeds on a preparing/ready tab, the till writes `pending` through the same status RPC. A separate write after the money write, outside `createOrder`; its failure is logged, not shown as a failed send.
+  - **Tabs with no table** (`CafeFloor.tabsWithoutTable` in `lib/systems/cafe/cafe_floor_providers.dart`; `_StrayTabCard` in `cafe_till.dart`; `cafeEndTabWithoutTable` in `cafe_table_detail.dart`; `CafeTabsWithoutTableNote` in `lib/systems/cafe/cafe_floor_tablet.dart`). `_composeFloor` used to drop an open order with a blank `metadata.table_id`, while the wall kept showing it. They are now kept, newest first, and the till lists them under **"No table"** (wide column and the phone's sheet) with the day and time opened (the day printed when it is not today — the two live ones are from 2026-09-12 and 2026-09-15), the recorded total, the status step, **Close · cash** (→ `completed`) and **Cancel tab** (→ `cancelled`), both confirmed. Cancel is offered here only: a stale tab nobody paid should not be booked into today's takings. Both floors show "Open tabs with no table: n. End them at the till." with a Till button.
+  - **Guest page after close** (`lib/systems/in_store_order_page.dart`). Once the tab is `completed` or `cancelled` (`_isClosed`), "Open the menu" is replaced by `_TabClosedNote` ("This tab is closed" / scan the table's code to start a new tab). A cancelled tab keeps its existing banner above as well.
+- **Fixed:**
+  - **Phones could not reach the till, the menu manager or Trade.** Cause: the shell drew the till only at ≥ 900, and the phone tab bar drew Till / Slips / Trade disabled as "Not built yet." Fixed as above; no café surface is unreachable at any width (Wall is the app-bar toggle at every width, Slip is on the table detail and after a send).
+  - **Staff went through the guest cart.** Cause: `cafeSeatGuests`, `showCafeNewTabPicker`, the table detail's "Seat guests" and "Another round" all pushed `cafeMenuUri` → `/cloudehub/menu`, which writes the owner's own `cart_items` (known issue 4's unique index waiting for the second table) and ends on the guest status page. Fixed: all five call sites (tablet tile, phone tile, New tab sheet, detail Seat guests, detail Another round) call `cafeTillOpener(ref)` (new, `lib/systems/cafe/cafe_till_providers.dart`), which chooses the table and turns till mode on at any width; the two inside a sheet/panel resolve it before popping. After Send the till stays in till mode and opens the slip sheet — it never navigates. `cafeMenuUri` had no caller left and is deleted. (The table editor's own "Go to menu", `edit_table_v2.dart`, still opens the guest menu on purpose — it is the owner previewing the QR, not order entry — and was not in the brief.)
+  - **Nothing wrote `preparing` or `ready`** since the wall became a display (2026-09-20), so the wall's Ready column and the guest ladder never moved. Fixed by the status step.
+  - **Orphan tabs haunted the wall.** Fixed by the "No table" group.
+  - **"Open the menu" after the tab was closed** sent the guest's next round into a NEW tab (`createOrder`'s guard) while the page still showed the settled one. Fixed.
+  - **Stale comments**: `table_management_grid.dart` (the dropped-dialog note said the wall still writes preparing/ready; the "till only at ≥ 900" rationale), `cafe_floor_phone.dart`'s "three tabs that are not built" header, and `cafe_table_detail.dart`'s shape comment: rewritten.
+- **Planned:**
+  - **Served (not built — why).** The brief allows Served "as metadata only if a safe existing write exists". It does not: `pos_set_order_status` has no `served`; `pos_set_round_state` does not exist on the live database; the only order-metadata write is `assignWaiter`'s direct `orders` UPDATE, the kind of direct row PATCH backend asked pos to stop making; and "served" is already a ROUND fact (`cafe_rounds.served_at`, "Mark served", disabled with its reason until the rounds migration is applied). A second, order-level "served" would give one state two homes. So the step **stops at Ready**, and the next thing that happens to a tab is the existing, confirmed **Close · cash**. The step never offers `completed` (that would settle a tab without the cash confirmation) and never `confirmed` (the marketplace's step). Consequence: a ready tab stays in the wall's Ready column until it is closed or gets a new round.
+  - Render the phone till, the phone tab bar and the "No table" group in both languages before calling this done (see Not verified).
+  - The menu manager and Trade are now reachable at phone width but were drawn at 1194 × 834; if they misrender on a phone, a phone pass over both (spec screens, so a fix rather than a feature).
+- **Needs from the lead:**
+  - **Strings** — 11 keys, also at `C:\Users\User\AppData\Local\Temp\cafe_pass1_strings.json` (same text):
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `cafeStepPreparing` | get | Start preparing | ابدأ التحضير | `cafe/cafe_table_detail.dart` `CafeTabStatusStep` |
+    | `cafeStepReady` | get | Mark ready | علّمه جاهزًا | `cafe/cafe_table_detail.dart` `CafeTabStatusStep` |
+    | `cafeCancelTab` | get | Cancel tab | إلغاء الحساب | `cafe/cafe_table_detail.dart` `cafeEndTabWithoutTable`; `cafe/cafe_till.dart` `_StrayTabCard` |
+    | `cafeCancelTabBody` | get | Cancel this tab without taking payment. It leaves the kitchen board and does not count in the day’s takings. | ألغِ هذا الحساب دون تحصيل. يختفي من شاشة المطبخ ولا يُحسب في متحصلات اليوم. | `cafe/cafe_table_detail.dart` `cafeEndTabWithoutTable` |
+    | `cafeTabClosed` | get | Tab closed. | تم إغلاق الحساب. | `cafe/cafe_table_detail.dart` `cafeEndTabWithoutTable` |
+    | `cafeTabCancelled` | get | Tab cancelled. | تم إلغاء الحساب. | `cafe/cafe_table_detail.dart` `cafeEndTabWithoutTable` |
+    | `cafeTabsWithoutTableNote` | `(count)` | Open tabs with no table: {count}. End them at the till. | حسابات مفتوحة بلا طاولة: {count}. أنهِها من الكاشير. | `cafe/cafe_floor_tablet.dart` `CafeTabsWithoutTableNote` (both floors) |
+    | `cafeNoTableGroup` | get | No table | بلا طاولة | `cafe/cafe_till.dart` `_TabColumn`, `_StrayTabCard` |
+    | `cafeNoTableGroupBody` | get | These tabs name no table, so no round can be added. Move them along, close them or cancel them here. | هذه الحسابات بلا طاولة، فلا يمكن إضافة جولة إليها. حدّث حالتها أو أغلقها أو ألغِها من هنا. | `cafe/cafe_till.dart` `_TabColumn` |
+    | `posOrderTabClosedTitle` | get | This tab is closed | هذا الحساب مغلق | `in_store_order_page.dart` `_TabClosedNote` |
+    | `posOrderTabClosedBody` | get | To order again, scan the code on your table. That starts a new tab. | للطلب مرة أخرى، امسح الرمز الموجود على طاولتك. سيبدأ ذلك حسابًا جديدًا. | `in_store_order_page.dart` `_TabClosedNote` |
+
+    Wording follows the glossary already in the file: الحساب for a tab, الكاشير for the till (`cafeTabTill`), شاشة المطبخ for the wall (`posWallTitle`), المتحصلات for takings (`cafeTradeTakings`), جاهز for ready (`posStatusReady`).
+  - **Two existing getters are live again**: `posFloorStatusUpdated` and `posFloorStatusFailed` (the map listed them as orphaned on 2026-09-20). Do not delete them.
+  - **One getter is orphaned by this pass**: `cafeTabSlips` (its only call site was the phone bar's disabled Slips tab, which Menu replaced). Remove it (en, ar, getter) or keep it for a future slips list; listed in the map's Dead code section. `cafeNotBuiltYet` stays live (Move tab, Split).
+  - **Router: no change needed.** Till, floor and wall stay modes of `/ManageTables`; the menu manager and Trade stay pushed routes.
+  - No token, OWNERS or other shared-file change.
+- **Needs from other teams:**
+  - **backend** → `pos_submit_order` (v1 live; v2 `20260920_pos_submit_order_rounds.sql`): when a round attaches to an order whose status is `preparing` or `ready`, set it back to `pending`. The till now does this itself after its own sends, but a GUEST's second round cannot (the status RPC is owner only), so a guest round sent onto a ready tab still lands in the wall's Ready column until someone steps it.
+  - **backend** → a round-level served write (`pos_set_round_state`, already planned with the rounds migration) is what lets a ticket leave the wall before its tab closes.
+- **Needs from the CTO:** none. Every change works on the live database as it is: the status step uses only `pending` / `preparing` / `ready` / `completed` / `cancelled` through the live `pos_set_order_status`, and nothing calls `pos_set_round_state`.
+- **Files touched:**
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\table_management_grid.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\in_store_order_page.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_till.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_till_core.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_till_providers.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_floor_phone.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_floor_tablet.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_floor_parts.dart` (`cafeMenuUri` deleted)
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_floor_providers.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_table_detail.dart`
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\teams\pos.md`
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\reports\pos.md` (this entry)
+  - No new file, no deleted file, no OWNERS change. Not touched: `servicescoffee_shop_service.dart` (so `createOrder`, `_mergeOrderLines` and the this-table-and-still-open guard are byte-identical to HEAD), `pos/wall_display.dart` and `pos/wall_tickets.dart` (the wall and its owner-store fallback), analytics.
+- **Verified:**
+  - Gate — `bash tool/team_verify.sh --team pos` over the ten Dart files above. Result lines, verbatim:
+
+    ```
+    == 10 file(s) for pos
+    == lane
+      ok    every file is pos's
+    == parse
+      ok    10 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 10/10 files add none
+      FAIL  missing string getter `cafeCancelTab`, used at lib/systems/cafe/cafe_till.dart:896, lib/systems/cafe/cafe_table_detail.dart:1326
+      FAIL  missing string getter `cafeCancelTabBody`, used at lib/systems/cafe/cafe_table_detail.dart:1338
+      FAIL  missing string getter `cafeNoTableGroup`, used at lib/systems/cafe/cafe_till.dart:609, lib/systems/cafe/cafe_till.dart:837
+      FAIL  missing string getter `cafeNoTableGroupBody`, used at lib/systems/cafe/cafe_till.dart:616
+      FAIL  missing string getter `cafeStepPreparing`, used at lib/systems/cafe/cafe_table_detail.dart:1280
+      FAIL  missing string getter `cafeStepReady`, used at lib/systems/cafe/cafe_table_detail.dart:1280
+      FAIL  missing string getter `cafeTabCancelled`, used at lib/systems/cafe/cafe_table_detail.dart:1365
+      FAIL  missing string getter `cafeTabClosed`, used at lib/systems/cafe/cafe_table_detail.dart:1365
+      FAIL  missing string getter `cafeTabsWithoutTableNote`, used at lib/systems/cafe/cafe_floor_tablet.dart:260
+      FAIL  missing string getter `posOrderTabClosedBody`, used at lib/systems/in_store_order_page.dart:510
+      FAIL  missing string getter `posOrderTabClosedTitle`, used at lib/systems/in_store_order_page.dart:503
+      ok    strings: 257 uses checked against 1799 AppLocalizations members, 11 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    420  total
+    FAIL
+    ```
+
+    The eleven FAILs are exactly the eleven keys in the table and the JSON; nothing else fails.
+  - `cafeTabNextStatus` and `cafeRoundReopensTab`, copied with `cafe_floor_core.dart` to a temp directory and driven under `dart run`: **15 checks, ALL PASS** (pending/confirmed → preparing, padded "Preparing" → ready, ready/completed/cancelled/delivered/blank → null; reopen true for preparing/ready/READY, false for pending/confirmed/completed/cancelled).
+  - Checked in the SDK that the icons used exist (`coffee_maker_outlined`, `room_service_outlined`, `list_alt_outlined`) and that `MaterialLocalizations.formatShortMonthDay` exists.
+  - A tab with no table reaches the floor feed: `_isInStoreRow` (`servicescoffee_shop_service.dart`) admits a row on `order_type == 'in_store'` OR `metadata.source == 'pos_in_store'` OR a table id, so a blank table id alone does not drop it; the floor and the wall read the same `getActiveOrdersStream`, which is why the wall shows the two live ones.
+  - `cafeTabSlips` has no call site left in `lib/` (grep); `cafeNotBuiltYet` has two (`cafe_table_detail.dart`).
+- **Not verified:** **nothing was rendered, and `flutter analyze` was not run** (team rules), so type errors and RenderFlex overflow are unchecked — the phone till (`_PhoneTabPicker`'s Row of a title column beside "Open tabs · n" at 320–424 px, the pinned round strip, the 80 % tab sheet), the phone tab bar with four labels in Arabic, the till's 296 px column now carrying a status button and "No table" cards with three buttons in a `Wrap`, and the guest `_TabClosedNote`. The menu manager and Trade have never been opened below 900 px. Not tested against the live database: the status step's round trip through `pos_set_order_status`, the wall moving a ticket to Ready, the guest ladder moving, the reopen-to-pending write after a till send, and closing/cancelling the two live orphan tabs. `cafeTillOpener` flipping the shell from a closed side panel was reasoned, not run.
