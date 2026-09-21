@@ -776,17 +776,16 @@ class _TileFoot extends ConsumerWidget {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                making != null
-                    ? making
-                    : latest == null
-                    ? ''
-                    : latest.source == CafeRoundSource.qr
-                        ? l10n.cafeOrderedByQr
-                        : allServed
-                            ? l10n.cafeServed
-                            : latest.synthetic
-                                ? ''
-                                : l10n.cafeRoundNumber(latinInt(latest.number)),
+                making ??
+                    (latest == null
+                        ? ''
+                        : latest.source == CafeRoundSource.qr
+                            ? l10n.cafeOrderedByQr
+                            : allServed
+                                ? l10n.cafeServed
+                                : latest.synthetic
+                                    ? ''
+                                    : l10n.cafeRoundNumber(latinInt(latest.number))),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,

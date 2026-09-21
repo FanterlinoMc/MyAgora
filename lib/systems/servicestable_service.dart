@@ -15,12 +15,66 @@ class TableQrState {
   final bool disabled;
 }
 
+/// What the owner's table editor needs beyond [CoffeeShopTable]: the row with
+/// its zone and out-of-order reason resolved from either home, and the
+/// reservation note, which lives only in `metadata`.
+class TableOwnerDetails {
+  const TableOwnerDetails({required this.table, required this.reservedNote});
+
+  final CoffeeShopTable table;
+
+  /// `metadata.reserved_note` — who and what time, the owner's own words.
+  /// `''` when there is none. There is no booking entity behind it.
+  final String reservedNote;
+}
+
+// ── Café table fields before and after the migration (café pass 2B) ─────────
+//
+// `tables.zone` and `tables.out_of_order_reason` arrive with
+// `20260920_cafe_shop_and_table_settings.sql`, which is NOT applied. Until it
+// is, a write that names either column answers PGRST204 / 42703, and
+// [TableService.updateTable] retries WITHOUT the columns, keeping the values
+// in `metadata` instead:
+//
+//   * `metadata.zone`                 — a plain string, `''`/absent = unzoned
+//   * `metadata.out_of_order_reason`  — a plain string, NOT nested
+//
+// Every owner read ([TableService.tableFromOwnerRow]) takes the column when it
+// holds text and the metadata copy otherwise, so the floor bands and labels by
+// zone from either source. A write that reaches the columns removes the
+// metadata copies it replaces, so the two homes never disagree afterwards.
+//
+// That migration ABORTS if any table is out of order with no reason IN ITS
+// COLUMN. So, just before it (its own `ADD COLUMN IF NOT EXISTS` then
+// no-ops on the column this adds):
+//
+//   ALTER TABLE public.tables ADD COLUMN IF NOT EXISTS out_of_order_reason TEXT;
+//   UPDATE public.tables
+//      SET out_of_order_reason = left(btrim(metadata->>'out_of_order_reason'), 120)
+//    WHERE status = 'out_of_order'
+//      AND btrim(COALESCE(out_of_order_reason, '')) = ''
+//      AND btrim(COALESCE(metadata->>'out_of_order_reason', '')) <> '';
+//
+// A table out of order with NO reason anywhere (set before this pass) still
+// aborts it: give it one in the editor first. And for the zone, AFTER the
+// file (it adds `zone` as NOT NULL DEFAULT '', which a pre-step must not
+// pre-empt):
+//
+//   UPDATE public.tables SET zone = left(btrim(metadata->>'zone'), 40)
+//    WHERE btrim(COALESCE(zone, '')) = ''
+//      AND btrim(COALESCE(metadata->>'zone', '')) <> '';
+
 class TableService {
   final SupabaseDBService _dbService = SupabaseDBService();
   final _client = Supabase.instance.client;
   final _uuid = const Uuid();
 
   bool _isBlank(String value) => value.trim().isEmpty;
+
+  /// The café columns answered "missing" once this session, so later saves go
+  /// straight to the metadata fallback instead of paying a failing PATCH (and
+  /// an error log line) every time. Reset when a fallback write fails.
+  bool _cafeColumnsMissing = false;
 
   /// The columns a guest may read about a table. `public_tables` (backend,
   /// `20260915_pos_submit_order.sql`) exposes exactly these, with no
@@ -44,6 +98,56 @@ class TableService {
         .toLowerCase();
     return text.contains(relation) &&
         (text.contains('schema cache') || text.contains('does not exist'));
+  }
+
+  /// PostgREST does not know the column (PGRST204, schema cache) or Postgres
+  /// has no such column (42703): the café settings migration is not applied.
+  bool _isMissingColumn(Object error) {
+    if (error is! PostgrestException) return false;
+    final code = error.code ?? '';
+    if (code == 'PGRST204' || code == '42703') return true;
+    final text = '${error.message} ${error.details ?? ''} ${error.hint ?? ''}'
+        .toLowerCase();
+    return text.contains('column') &&
+        (text.contains('schema cache') || text.contains('does not exist'));
+  }
+
+  static String _text(dynamic value) => value?.toString().trim() ?? '';
+
+  /// An owner's `tables` row as the floor and the editor read it: the zone and
+  /// the out-of-order reason from their columns when those hold text, else
+  /// from the `metadata` copies the pre-migration fallback writes. See the
+  /// note above [TableService].
+  static CoffeeShopTable tableFromOwnerRow(Map<String, dynamic> row) {
+    final table = CoffeeShopTable.fromMap(row);
+    final metadata = row['metadata'] is Map
+        ? Map<String, dynamic>.from(row['metadata'] as Map)
+        : const <String, dynamic>{};
+    final columnZone = _text(row['zone']);
+    final metadataZone = _text(metadata['zone']);
+    final columnReason = _text(row['out_of_order_reason']);
+    final metadataReason = _text(metadata['out_of_order_reason']);
+    return table.copyWith(
+      zone: columnZone.isNotEmpty ? columnZone : metadataZone,
+      outOfOrderReason: columnReason.isNotEmpty
+          ? columnReason
+          : (metadataReason.isNotEmpty ? metadataReason : null),
+    );
+  }
+
+  /// One of the owner's tables, with the reservation note, or null when the
+  /// row is gone. Owner only: it reads `tables` (metadata included).
+  Future<TableOwnerDetails?> getOwnerTable(String tableId) async {
+    if (_isBlank(tableId)) return null;
+    final row = await _dbService.selectOne(table: 'tables', id: tableId);
+    if (row == null) return null;
+    final metadata = row['metadata'] is Map
+        ? Map<String, dynamic>.from(row['metadata'] as Map)
+        : const <String, dynamic>{};
+    return TableOwnerDetails(
+      table: tableFromOwnerRow(row),
+      reservedNote: _text(metadata['reserved_note']),
+    );
   }
 
   Future<Set<String>> _ownedStoreIds() async {
@@ -80,7 +184,8 @@ class TableService {
       return _client.from('tables').stream(primaryKey: ['id']).map((data) {
         final tables = data
             .where((row) => storeIds.contains(row['store_id']?.toString() ?? ''))
-            .map((row) => CoffeeShopTable.fromMap(row))
+            // The zone and reason from either home (café pass 2B).
+            .map((row) => tableFromOwnerRow(row))
             .toList()
           ..sort((a, b) => a.tableNumber.compareTo(b.tableNumber));
         return tables;
@@ -200,6 +305,16 @@ class TableService {
     bool clearCapacity = false,
     bool clearLocation = false,
     bool clearNotes = false,
+    // Café pass 2B. Null = leave; `''` = clear. `zone` and
+    // `outOfOrderReason` go to their columns, falling back to `metadata` on
+    // an unmigrated database (see the note above this class);
+    // `reservedNote` lives in `metadata.reserved_note` only.
+    String? zone,
+    String? outOfOrderReason,
+    String? reservedNote,
+    // Null = leave. Written into `metadata.qr.disabled` in THIS update, so
+    // "out of order" and "code off" land together or not at all.
+    bool? qrDisabled,
   }) async {
     if (_isBlank(tableId) || currentUserId == null) return false;
 
@@ -207,6 +322,24 @@ class TableService {
       // Fetch existing metadata to preserve other fields
       final existing = await _dbService.selectOne(table: 'tables', id: tableId);
       final metadata = Map<String, dynamic>.from(existing?['metadata'] as Map? ?? {});
+
+      if (reservedNote != null) {
+        final note = reservedNote.trim();
+        if (note.isEmpty) {
+          metadata.remove('reserved_note');
+        } else {
+          metadata['reserved_note'] = note;
+        }
+      }
+      if (qrDisabled != null) {
+        // Only an existing code block is flipped; the token, version and
+        // printed link are kept, so switching back on revives the same code.
+        final qrData = Map<String, dynamic>.from(metadata['qr'] as Map? ?? {});
+        if (qrData.isNotEmpty) {
+          qrData['disabled'] = qrDisabled;
+          metadata['qr'] = qrData;
+        }
+      }
 
       if (clearLocation) {
         metadata['location'] = null;
@@ -242,12 +375,80 @@ class TableService {
         metadata['active_order_id'] = activeOrderId;
       }
 
-      await _dbService.update(
-        table: 'tables',
-        data: updates,
-        filters: {'id': tableId},
-        returnData: false,
-      );
+      // The café columns, first as columns. A write that reaches them drops
+      // the metadata copies they replace, so the two homes cannot disagree.
+      final cafeColumns = <String, dynamic>{};
+      final columnMetadata = Map<String, dynamic>.from(metadata);
+      if (zone != null) {
+        cafeColumns['zone'] = zone.trim();
+        columnMetadata.remove('zone');
+      }
+      if (outOfOrderReason != null) {
+        final reason = outOfOrderReason.trim();
+        cafeColumns['out_of_order_reason'] = reason.isEmpty ? null : reason;
+        columnMetadata.remove('out_of_order_reason');
+      }
+
+      if (cafeColumns.isEmpty) {
+        await _dbService.update(
+          table: 'tables',
+          data: updates,
+          filters: {'id': tableId},
+          returnData: false,
+        );
+        return true;
+      }
+
+      if (!_cafeColumnsMissing) {
+        try {
+          await _dbService.update(
+            table: 'tables',
+            data: <String, dynamic>{
+              ...updates,
+              ...cafeColumns,
+              'metadata': columnMetadata,
+            },
+            filters: {'id': tableId},
+            returnData: false,
+          );
+          return true;
+        } catch (error) {
+          if (!_isMissingColumn(error)) rethrow;
+          _cafeColumnsMissing = true;
+        }
+      }
+
+      // Unmigrated database: the same update without the columns, the values
+      // kept in `metadata` (plain strings), where [tableFromOwnerRow] reads
+      // them back and a pre-step copies them into the columns later.
+      if (zone != null) {
+        if (zone.trim().isEmpty) {
+          metadata.remove('zone');
+        } else {
+          metadata['zone'] = zone.trim();
+        }
+      }
+      if (outOfOrderReason != null) {
+        if (outOfOrderReason.trim().isEmpty) {
+          metadata.remove('out_of_order_reason');
+        } else {
+          metadata['out_of_order_reason'] = outOfOrderReason.trim();
+        }
+      }
+      try {
+        await _dbService.update(
+          table: 'tables',
+          data: <String, dynamic>{...updates, 'metadata': metadata},
+          filters: {'id': tableId},
+          returnData: false,
+        );
+      } catch (_) {
+        // If the migration landed mid-session, its CHECK refuses an
+        // out-of-order row whose reason is only in metadata. Forget the
+        // remembered answer so the next save tries the columns again.
+        _cafeColumnsMissing = false;
+        rethrow;
+      }
       return true;
     } catch (e) {
       return false;

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../cafe/cafe_floor_core.dart' show CafeFloorTable;
+import '../cafe/cafe_table_detail.dart' show showCafeTableDetail;
+import '../cafe/cafe_till_providers.dart'
+    show cafeTillModeProvider, cafeTillTargetProvider;
 import '../models.dart';
 // `providers.dart` has its own dead `tablesProvider` (a family); hide it so
 // `providerstable_providers.dart`'s live one (table id -> table number) is
@@ -12,7 +15,9 @@ import '../providerstable_providers.dart';
 import '../table_models.dart';
 
 /// A simple, fixed notification panel that listens to `activeOrdersProvider`
-/// and shows recent events. Tapping a notification navigates to the order.
+/// and shows recent events. Tapping a notification opens the café table
+/// detail for its table, or the till's "No table" group (café pass 2B; it
+/// used to push the marketplace `OrderDetail`).
 class NotificationPanel extends ConsumerStatefulWidget {
   const NotificationPanel({super.key});
 
@@ -172,7 +177,7 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
                         // Using GoRouter navigation is handled by top-level app
                         // Order id is available as n.id
                         // Mark as viewed by clearing notifications
-                        _navigateToOrder(context, n.id);
+                        _openTab(context, n, tables);
                         _clear();
                       },
                     ),
@@ -191,14 +196,51 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
     );
   }
 
-  void _navigateToOrder(BuildContext context, String orderId) {
-    if (orderId.trim().isEmpty) {
+  /// Where a chip goes (café pass 2B): the café's own surfaces, never the
+  /// marketplace `OrderDetail`, which knows nothing of rounds, the table or
+  /// the status step.
+  ///
+  /// Every chip is an in-store order: `activeOrdersProvider` reads
+  /// `getActiveOrdersStream`, which keeps only `_isInStoreRow` rows. So the
+  /// branch is on the TABLE: a table this floor knows opens its table detail
+  /// (the same panel a tile tap opens); no table, or one that has since been
+  /// deleted, opens the till, whose "No table" group lists exactly those tabs.
+  void _openTab(
+    BuildContext context,
+    _NotifItem item,
+    List<CoffeeShopTable> tables,
+  ) {
+    final tableId = item.tableId.trim();
+    CoffeeShopTable? table;
+    if (tableId.isNotEmpty) {
+      for (final candidate in tables) {
+        if (candidate.id == tableId) {
+          table = candidate;
+          break;
+        }
+      }
+    }
+
+    if (table == null) {
+      ref.read(cafeTillTargetProvider.notifier).state = null;
+      ref.read(cafeTillModeProvider.notifier).state = true;
       return;
     }
 
-    context.pushNamed(
-      'OrderDetail',
-      extra: orderId,
+    showCafeTableDetail(
+      context,
+      // The panel reads its own tab; it needs only the store, the id and the
+      // number to draw while that read lands.
+      CafeFloorTable(
+        id: table.id,
+        storeId: table.storeId,
+        tableNumber: table.tableNumber,
+        rawStatus: table.status,
+        zone: table.zone,
+        seats: table.capacity,
+        outOfOrderReason: table.outOfOrderReason,
+        qrLink: table.qrCodeUrl,
+      ),
     );
   }
 }

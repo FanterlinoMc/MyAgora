@@ -34,14 +34,22 @@
 // the counter is exempt from the table's code and the token must never be read
 // out of the `tables` row.
 //
+// OPTIONS AT THE TILL (batch 2A, 2026-09-21). An item with `product_options`
+// rows opens `_showOptionPicker` — size / milk / add-on, each kind's default
+// preselected, so the default is ONE tap on "Add" — and the choice travels as
+// `CafePunch.options` → `CartItem.customizations` → `pos_submit_order`, the
+// way the guest sheet sends it. Different options are different lines (the
+// server's own key). An item with no options punches straight away, which is
+// every item today: `product_options` is not applied. Option PRICES are drawn
+// and added only while `cafeOptionPricesChargedProvider` says the server
+// charges them (v2); v1 records the options and charges nothing for them.
+//
+// TAKING PAYMENT (batch 2A). Every tab card and every "No table" card carries
+// "Take payment" and the no-table cards "Cancel tab" — the sheets in
+// `cafe_till_pay.dart`, the same ones the table detail opens.
+//
 // WHAT IS NOT OFFERED, BECAUSE THERE IS NOTHING TRUE BEHIND IT:
-//   * size / milk / add-ons at the till. `CoffeeShopService._toMenuItem` never
-//     populates `MenuItem.customizations`, so the only option lists in this
-//     app are two hard-coded ones on the guest sheet that carry no price.
-//     Option definitions arrive with the Phase 0 item migration and the
-//     Phase 2 item panel; punching plain until then is honest.
-//   * covers, a discount, a tax line, any payment control. Cash at the
-//     counter, and the suite has no payment surface at all (spec §2).
+//   * covers, a tax line.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +62,7 @@ import '../../helpers/localization_helper.dart';
 import '../../helpers/search_text.dart' show latinDigits;
 import '../../l10n/app_localizations.dart';
 import '../../ui/Notification/commerce_ui.dart';
-import '../../ui/checkout/checkout_data.dart' show latinInt;
+import '../../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
 import '../../ui/checkout/widgets/money_text.dart';
 import '../components/menu_grid.dart';
 import '../models.dart' show CartItem, MenuCategory, MenuItem, Order;
@@ -65,12 +73,15 @@ import 'cafe_floor_core.dart';
 import 'cafe_floor_parts.dart';
 import 'cafe_floor_phone.dart' show CafePhoneTab, CafePhoneTabBar;
 import 'cafe_floor_providers.dart';
+import 'cafe_guest.dart'
+    show CafeGuestOption, cafeGuestOptionKindLabel, cafeGuestOptionKinds;
 import 'cafe_menu_manager.dart';
-import 'cafe_reads.dart' show CafeShopSettings;
+import 'cafe_reads.dart' show CafeShopSettings, cafeOptionPricesChargedProvider;
 import 'cafe_slip.dart';
-import 'cafe_table_detail.dart'
-    show CafeTabStatusStep, cafeEndTabWithoutTable;
+import 'cafe_table_detail.dart' show CafeTabStatusStep;
 import 'cafe_till_core.dart';
+import 'cafe_till_pay.dart'
+    show CafeSheetFrame, showCafeCancelTab, showCafePaySheet;
 import 'cafe_till_providers.dart';
 import 'cafe_trade.dart';
 
@@ -773,15 +784,37 @@ class _TabCard extends ConsumerWidget {
                     ),
                   ),
                 ],
-                if (cafeTabNextStatus(tab.status) != null) ...<Widget>[
-                  const SizedBox(height: 6),
-                  CafeTabStatusStep(
-                    orderId: tab.orderId,
-                    status: tab.status,
-                    storeId: table.storeId,
-                    tableId: table.id,
-                  ),
-                ],
+                // Its one next step and "Take payment" (batch 2A), each with
+                // its own tap, so choosing the card, moving the tab and
+                // settling it stay three different gestures. A Wrap: the
+                // column is 296 px at most and both labels grow in Arabic.
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    if (cafeTabNextStatus(tab.status) != null)
+                      CafeTabStatusStep(
+                        orderId: tab.orderId,
+                        status: tab.status,
+                        storeId: table.storeId,
+                        tableId: table.id,
+                      ),
+                    CafeButton(
+                      label: l10n.cafeTakePayment,
+                      icon: Icons.payments_outlined,
+                      compact: true,
+                      onPressed: () => showCafePaySheet(
+                        context,
+                        orderId: tab.orderId,
+                        storeId: table.storeId,
+                        tableId: table.id,
+                        title: cafeTableName(l10n, table),
+                        due: tab.totalDue,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -881,26 +914,29 @@ class _StrayTabCard extends ConsumerWidget {
                   storeId: order.storeId,
                   tableId: '',
                 ),
+                // The same two sheets the table detail opens (batch 2A).
                 CafeButton(
-                  label: l10n.cafeCloseCash,
+                  label: l10n.cafeTakePayment,
+                  icon: Icons.payments_outlined,
                   compact: true,
-                  onPressed: () => cafeEndTabWithoutTable(
+                  onPressed: () => showCafePaySheet(
                     context,
-                    ref,
                     orderId: order.id,
                     storeId: order.storeId,
-                    cancel: false,
+                    tableId: '',
+                    title: l10n.cafeNoTableGroup,
+                    due: order.total,
                   ),
                 ),
                 CafeButton(
                   label: l10n.cafeCancelTab,
                   compact: true,
-                  onPressed: () => cafeEndTabWithoutTable(
+                  onPressed: () => showCafeCancelTab(
                     context,
-                    ref,
                     orderId: order.id,
                     storeId: order.storeId,
-                    cancel: true,
+                    tableId: '',
+                    title: l10n.cafeNoTableGroup,
                   ),
                 ),
               ],
@@ -1140,13 +1176,30 @@ class _PunchChip extends ConsumerWidget {
         children: <Widget>[
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 160),
-            child: Text(
-              line.name.trim(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
-                  .copyWith(color: palette.ink),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  line.name.trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label125)
+                      .copyWith(color: palette.ink),
+                ),
+                // The options this line was punched with (batch 2A): two
+                // chips of one drink with different options are two lines,
+                // and this is how the counter tells them apart.
+                if (line.options.isNotEmpty)
+                  Text(
+                    cafePunchOptionsText(line.options),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: cafeProse(ref, AgoraTokens.label115)
+                        .copyWith(color: palette.inkMuted),
+                  ),
+              ],
             ),
           ),
           const SizedBox(width: 6),
@@ -1209,6 +1262,12 @@ class _MenuPane extends ConsumerWidget {
     final itemsAsync = ref.watch(menuItemsProvider(storeId));
     final categoriesAsync = ref.watch(menuCategoriesProvider(storeId));
     final category = ref.watch(cafeTillCategoryProvider);
+    // Watched here, in `build` (never inside the `LayoutBuilder` below), so
+    // both are ready — and kept alive — by the time a tile is tapped: the
+    // store's options (one read, batch 2A) and whether the server charges
+    // their prices yet.
+    ref.watch(cafeTillOptionsProvider(storeId));
+    ref.watch(cafeOptionPricesChargedProvider);
 
     return itemsAsync.when(
       loading: () =>
@@ -1342,17 +1401,13 @@ class _MenuPane extends ConsumerWidget {
                           itemBuilder: (context, index) => _PunchTile(
                             item: visible[index],
                             enabled: tableId != null,
-                            onPunch: () => ref
-                                .read(cafeTillRoundProvider.notifier)
-                                .punch(
-                                  tableId!,
-                                  CafePunch(
-                                    productId: visible[index].id,
-                                    name: visible[index].name,
-                                    menuPrice: visible[index].price,
-                                    imageUrl: visible[index].imageUrl,
-                                  ),
-                                ),
+                            onPunch: () => _punchItem(
+                              context,
+                              ref,
+                              tableId: tableId!,
+                              storeId: storeId,
+                              item: visible[index],
+                            ),
                           ),
                         );
                       },
@@ -1450,6 +1505,208 @@ class _PunchTile extends ConsumerWidget {
     return Tooltip(
       message: l10n.cafeTillPickTabBody,
       child: Opacity(opacity: 0.5, child: tile),
+    );
+  }
+}
+
+// ── Options at the till (batch 2A, 2026-09-21) ──────────────────────────────
+
+/// Punches [item] onto [tableId]'s round: straight away when it has no
+/// options (every item until `product_options` is applied), else through the
+/// picker with each kind's default preselected.
+///
+/// The options go on the punch as `{kind: name}`, the shape the guest sheet
+/// writes into `CartItem.customizations`, so `posSubmitItemsPayload` sends
+/// them the same way and the server keys the line on them. Their price-on-top
+/// is added to the provisional figure only while the server charges it.
+Future<void> _punchItem(
+  BuildContext context,
+  WidgetRef ref, {
+  required String tableId,
+  required String storeId,
+  required MenuItem item,
+}) async {
+  // Everything read off `ref` is read before the first await: the tile's
+  // element may be rebuilt away while the picker is open.
+  final round = ref.read(cafeTillRoundProvider.notifier);
+  final charged = ref.read(cafeOptionPricesChargedProvider).value == true;
+  final optionsAsync = ref.read(cafeTillOptionsProvider(storeId));
+  final pending = optionsAsync.hasValue
+      ? null
+      : ref.read(cafeTillOptionsProvider(storeId).future);
+
+  var byProduct = optionsAsync.value;
+  if (pending != null) {
+    try {
+      byProduct = await pending;
+    } catch (_) {
+      byProduct = const <String, List<CafeGuestOption>>{};
+    }
+  }
+  final options = byProduct?[item.id] ?? const <CafeGuestOption>[];
+
+  if (options.isEmpty) {
+    round.punch(
+      tableId,
+      CafePunch(
+        productId: item.id,
+        name: item.name,
+        menuPrice: item.price,
+        imageUrl: item.imageUrl,
+      ),
+    );
+    return;
+  }
+
+  if (!context.mounted) return;
+  final chosen = await showModalBottomSheet<List<CafeGuestOption>>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => CafeSurface(
+      child: CafeSheetFrame(
+        child: _OptionPicker(item: item, options: options, charged: charged),
+      ),
+    ),
+  );
+  if (chosen == null) return;
+
+  final onTop = charged
+      ? chosen.fold<double>(0, (sum, option) => sum + option.priceOnTop)
+      : 0.0;
+  round.punch(
+    tableId,
+    CafePunch(
+      productId: item.id,
+      name: item.name,
+      menuPrice: item.price + onTop,
+      options: <String, String>{
+        for (final option in chosen) option.kind: option.name,
+      },
+      imageUrl: item.imageUrl,
+    ),
+  );
+}
+
+/// The compact picker: one row of choices per kind the item has, each kind's
+/// default already chosen, and "Add to the round" — so the default is one tap.
+class _OptionPicker extends ConsumerStatefulWidget {
+  const _OptionPicker({
+    required this.item,
+    required this.options,
+    required this.charged,
+  });
+
+  final MenuItem item;
+  final List<CafeGuestOption> options;
+
+  /// Whether the server charges price-on-top (v2). While false no "+10" is
+  /// drawn and nothing is added: the line records the option, and costs the
+  /// item price.
+  final bool charged;
+
+  @override
+  ConsumerState<_OptionPicker> createState() => _OptionPickerState();
+}
+
+class _OptionPickerState extends ConsumerState<_OptionPicker> {
+  /// Taps, by kind. A kind with no tap resolves to its default.
+  final Map<String, String> _chosen = <String, String>{};
+
+  List<CafeGuestOption> get _resolved => <CafeGuestOption>[
+        for (final kind in cafeGuestOptionKinds)
+          if (cafeTillOptionFor(widget.options, kind, _chosen[kind]) != null)
+            cafeTillOptionFor(widget.options, kind, _chosen[kind])!,
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = CafePalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final resolved = _resolved;
+    final pricedExtras =
+        widget.options.any((option) => option.priceOnTop > 0);
+    final unit = widget.item.price +
+        (widget.charged
+            ? resolved.fold<double>(0, (sum, option) => sum + option.priceOnTop)
+            : 0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                widget.item.name.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: cafeProse(ref, AgoraTokens.title17)
+                    .copyWith(color: palette.ink),
+              ),
+            ),
+            const SizedBox(width: AgoraTokens.s10),
+            MoneyText(
+              amount: unit,
+              numeralStyle: AgoraTokens.numeral19,
+              currencyStyle: AgoraTokens.label115,
+              color: palette.priceInk,
+            ),
+          ],
+        ),
+        for (final kind in cafeGuestOptionKinds)
+          if (widget.options.any((option) => option.kind == kind)) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s14),
+            Text(
+              cafeGuestOptionKindLabel(l10n, kind),
+              style: cafeProse(ref, AgoraTokens.label125)
+                  .copyWith(color: palette.inkSecondary),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final option
+                    in widget.options.where((option) => option.kind == kind))
+                  CafeButton(
+                    // "+10" only while the server charges it; the figure is
+                    // Western digits (`latinPrice`), the currency word is the
+                    // unit figure's above.
+                    label: widget.charged && option.priceOnTop > 0
+                        ? '${option.name} +${latinPrice(option.priceOnTop)}'
+                        : option.name,
+                    compact: true,
+                    tone: identical(
+                      cafeTillOptionFor(widget.options, kind, _chosen[kind]),
+                      option,
+                    )
+                        ? CafeButtonTone.primary
+                        : CafeButtonTone.quiet,
+                    onPressed: () =>
+                        setState(() => _chosen[kind] = option.name),
+                  ),
+              ],
+            ),
+          ],
+        if (!widget.charged && pricedExtras) ...<Widget>[
+          const SizedBox(height: AgoraTokens.s10),
+          Text(
+            l10n.cafeTillExtrasNotCharged,
+            style: cafeProse(ref, AgoraTokens.label115)
+                .copyWith(color: palette.inkMuted),
+          ),
+        ],
+        const SizedBox(height: AgoraTokens.s16),
+        CafeButton(
+          label: l10n.cafeTillOptionAdd,
+          icon: Icons.add,
+          tone: CafeButtonTone.accent,
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(resolved),
+        ),
+      ],
     );
   }
 }

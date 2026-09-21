@@ -1180,7 +1180,7 @@ class AppLocalizations {
       'cafeExtraTabsNote':
           '{count} more tabs are open on tables that already have one. Close them at the counter.',
       'cafeRoundsNotOnBody':
-          'Rounds are not switched on for this café yet, so a tab is shown as one round.',
+          'Rounds arrive with a server update. Until then a tab is shown as one round.',
       'cafeTableCode':
           'The table’s code',
       'cafeQrLive':
@@ -1480,6 +1480,108 @@ class AppLocalizations {
           'This tab is closed',
       'posOrderTabClosedBody':
           'To order again, scan the code on your table. That starts a new tab.',
+      'cafeTakePayment':
+          'Take payment',
+      'cafePayDiscount':
+          'Discount',
+      'cafePayDiscountTooBig':
+          'The discount can’t be more than the amount due.',
+      'cafePayNet':
+          'To pay',
+      'cafePayHow':
+          'How it was paid',
+      'cafePaySplit':
+          'Split across two methods',
+      'cafePayOneMethod':
+          'One method only',
+      'cafePayRest':
+          'Rest of the bill',
+      'cafePaySplitInvalid':
+          'Each method needs an amount above zero, less than the whole bill.',
+      'cafePaySameMethod':
+          'Choose two different methods.',
+      'cafePayCashGiven':
+          'Cash handed over',
+      'cafePayCashShort':
+          'That is less than the cash part of the bill.',
+      'cafePayExact':
+          'Exact',
+      'cafePayChange':
+          'Change',
+      'cafePayConfirm':
+          'Confirm payment',
+      'cafePayAmountChanged':
+          'The amount due has changed. Check it and confirm again.',
+      'cafePayNotRecordedNote':
+          'Discounts, card and wallet arrive with a server update. For now the tab closes as paid in cash, and the payment itself is not recorded.',
+      'cafePayPaidTitle':
+          'Paid',
+      'cafePayAlreadyClosed':
+          'This tab was already closed. Nothing was changed.',
+      'cafePayTableStillOpen':
+          'Another tab is still open on this table, so it stays occupied.',
+      'cafePayTabWasCancelled':
+          'This tab was cancelled, so it can’t be paid.',
+      'cafePayFailed':
+          'Could not take the payment. Nothing was changed.',
+      'cafePayRetrySafe':
+          'No answer from the server. Try again — the tab will not be charged twice.',
+      'cafeCancelReasonLabel':
+          'Say why it is being cancelled',
+      'cafeCancelReasonWalkedOut':
+          'Walked out',
+      'cafeCancelReasonMistake':
+          'Entered by mistake',
+      'cafeCancelReasonChangedMind':
+          'Guest changed their mind',
+      'cafeCancelReasonHint':
+          'Or write a short reason',
+      'cafeCancelReasonNotRecorded':
+          'Tab cancelled. Its reason is not recorded yet.',
+      'cafeCancelFailed':
+          'Could not cancel the tab. Nothing was changed.',
+      'cafeTillOptionAdd':
+          'Add to the round',
+      'cafeTillExtrasNotCharged':
+          'Extras are recorded on the order but not charged yet.',
+      'tableOutOfOrderReasonLabel':
+          'Why is it out of order?',
+      'tableOutOfOrderReasonHint':
+          'Wobbly leg, fixed on Thursday',
+      'tableOutOfOrderReasonRequired':
+          'Say why, so the floor staff know.',
+      'tableOutOfOrderQrNote':
+          'Saving switches this table\'s code off, so guests cannot order from it.',
+      'tableBackInServiceTitle':
+          'Switch the code back on?',
+      'tableBackInServiceBody':
+          'This table\'s code is off. Switch it on so guests can order from this table again. The printed code stays the same.',
+      'tableBackInServiceKeepOff':
+          'Leave it off',
+      'tableBackInServiceSwitchOn':
+          'Switch it on',
+      'tableReservedNoteLabel':
+          'Reservation note',
+      'tableReservedNoteHint':
+          'Who and what time, e.g. Mona, 8 pm',
+      'tableZoneLabel':
+          'Zone',
+      'tableZoneHint':
+          'Window, Terrace, Upstairs',
+      'tableZoneHelper':
+          'Optional. Tables in one zone are grouped together on the floor.',
+      'tableDeleteHasOpenTab':
+          'This table has an open tab. Close or cancel it at the till, then delete the table.',
+      'tableDeleteCheckFailed':
+          'Could not check this table for an open tab, so it was not deleted.',
+      'tableCreatedShowCode':
+          'Show its code',
+      'cafeGuestExtrasFreeForNow':
+          'Extras are free for now. You pay the item\'s price.',
+      'posItemSignInBody':
+          'Your order is kept on your account. After signing in you come back to this table\'s menu.',
+      'cafeQrSaveOrShare':
+          'Download or share',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2352,7 +2454,7 @@ class AppLocalizations {
           'The number printed on the QR code and shown on every order that comes from this table.',
       'tableEditorPlacementSection': 'Where it sits',
       'tableEditorPlacementNote':
-          'For your floor staff. Guests never see either of these.',
+          'For your floor staff. Guests never see any of these.',
       'tableStatusLabel': 'Status',
       'tableStatusNote':
           'What the floor sees before anyone sits down. An open order marks a table occupied on its own.',
@@ -3165,7 +3267,7 @@ class AppLocalizations {
       'cafeExtraTabsNote':
           'يوجد {count} حسابات إضافية مفتوحة على طاولات لديها حساب بالفعل. أغلقها عند الكاشير.',
       'cafeRoundsNotOnBody':
-          'الجولات غير مفعّلة لهذا المقهى بعد، لذا يظهر الحساب كجولة واحدة.',
+          'تصل الجولات مع تحديث للخادم. حتى ذلك الحين يظهر الحساب كجولة واحدة.',
       'cafeTableCode':
           'رمز الطاولة',
       'cafeQrLive':
@@ -3465,6 +3567,108 @@ class AppLocalizations {
           'هذا الحساب مغلق',
       'posOrderTabClosedBody':
           'للطلب مرة أخرى، امسح الرمز الموجود على طاولتك. سيبدأ ذلك حسابًا جديدًا.',
+      'cafeTakePayment':
+          'تحصيل الحساب',
+      'cafePayDiscount':
+          'الخصم',
+      'cafePayDiscountTooBig':
+          'لا يمكن أن يزيد الخصم على المبلغ المستحق.',
+      'cafePayNet':
+          'المطلوب دفعه',
+      'cafePayHow':
+          'طريقة الدفع',
+      'cafePaySplit':
+          'قسّم على طريقتين',
+      'cafePayOneMethod':
+          'طريقة واحدة فقط',
+      'cafePayRest':
+          'بقية الحساب',
+      'cafePaySplitInvalid':
+          'يجب أن يكون لكل طريقة مبلغ أكبر من صفر وأقل من الحساب كله.',
+      'cafePaySameMethod':
+          'اختر طريقتين مختلفتين.',
+      'cafePayCashGiven':
+          'النقدية المستلمة',
+      'cafePayCashShort':
+          'هذا أقل من الجزء النقدي من الحساب.',
+      'cafePayExact':
+          'المبلغ بالضبط',
+      'cafePayChange':
+          'الباقي للعميل',
+      'cafePayConfirm':
+          'تأكيد الدفع',
+      'cafePayAmountChanged':
+          'تغيّر المبلغ المستحق. راجعه وأكّد مرة أخرى.',
+      'cafePayNotRecordedNote':
+          'الخصم والدفع بالبطاقة أو المحفظة يصلان مع تحديث للخادم. حتى ذلك الحين يُغلق الحساب على أنه مدفوع نقدًا، ولا تُسجَّل الدفعة نفسها.',
+      'cafePayPaidTitle':
+          'تم الدفع',
+      'cafePayAlreadyClosed':
+          'هذا الحساب مغلق بالفعل، ولم يتغيّر شيء.',
+      'cafePayTableStillOpen':
+          'ما زال على هذه الطاولة حساب آخر مفتوح، لذا تبقى مشغولة.',
+      'cafePayTabWasCancelled':
+          'تم إلغاء هذا الحساب، فلا يمكن تحصيله.',
+      'cafePayFailed':
+          'تعذّر تحصيل الحساب. لم يتغيّر شيء.',
+      'cafePayRetrySafe':
+          'لم يصل رد من الخادم. حاول مرة أخرى، ولن يُحصَّل الحساب مرتين.',
+      'cafeCancelReasonLabel':
+          'اذكر سبب الإلغاء',
+      'cafeCancelReasonWalkedOut':
+          'غادر دون الدفع',
+      'cafeCancelReasonMistake':
+          'أُدخل بالخطأ',
+      'cafeCancelReasonChangedMind':
+          'العميل غيّر رأيه',
+      'cafeCancelReasonHint':
+          'أو اكتب سببًا قصيرًا',
+      'cafeCancelReasonNotRecorded':
+          'تم إلغاء الحساب. لم يُسجَّل سببه بعد.',
+      'cafeCancelFailed':
+          'تعذّر إلغاء الحساب. لم يتغيّر شيء.',
+      'cafeTillOptionAdd':
+          'أضف إلى الجولة',
+      'cafeTillExtrasNotCharged':
+          'تُسجَّل الإضافات على الطلب لكنها لا تُحتسب بعد.',
+      'tableOutOfOrderReasonLabel':
+          'لماذا هي خارج الخدمة؟',
+      'tableOutOfOrderReasonHint':
+          'رِجل مهتزة، تُصلَح يوم الخميس',
+      'tableOutOfOrderReasonRequired':
+          'اكتب السبب ليعرفه طاقم الصالة.',
+      'tableOutOfOrderQrNote':
+          'الحفظ يوقف رمز هذه الطاولة، فلا يستطيع الضيوف الطلب منها.',
+      'tableBackInServiceTitle':
+          'إعادة تشغيل الرمز؟',
+      'tableBackInServiceBody':
+          'رمز هذه الطاولة متوقف. شغّله ليتمكن الضيوف من الطلب منها مرة أخرى. الرمز المطبوع يبقى كما هو.',
+      'tableBackInServiceKeepOff':
+          'اتركه متوقفًا',
+      'tableBackInServiceSwitchOn':
+          'شغّله',
+      'tableReservedNoteLabel':
+          'ملاحظة الحجز',
+      'tableReservedNoteHint':
+          'لمن وفي أي وقت، مثل: منى، 8 مساءً',
+      'tableZoneLabel':
+          'المنطقة',
+      'tableZoneHint':
+          'النافذة، التراس، الطابق العلوي',
+      'tableZoneHelper':
+          'اختياري. تُجمع طاولات المنطقة الواحدة معًا في الصالة.',
+      'tableDeleteHasOpenTab':
+          'على هذه الطاولة حساب مفتوح. أغلقه أو ألغِه من الكاشير، ثم احذف الطاولة.',
+      'tableDeleteCheckFailed':
+          'تعذّر التحقق من وجود حساب مفتوح على هذه الطاولة، لذلك لم تُحذف.',
+      'tableCreatedShowCode':
+          'اعرض رمزها',
+      'cafeGuestExtrasFreeForNow':
+          'الإضافات مجانية حاليًا. تدفع سعر الصنف فقط.',
+      'posItemSignInBody':
+          'يُحفظ طلبك في حسابك. بعد تسجيل الدخول تعود إلى قائمة هذه الطاولة.',
+      'cafeQrSaveOrShare':
+          'تنزيل أو مشاركة',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -4813,7 +5017,7 @@ class AppLocalizations {
       'tableEditorIdentityNote':
           'الرقم المطبوع على رمز QR والظاهر على كل طلب يأتي من هذه الطاولة.',
       'tableEditorPlacementSection': 'مكانها',
-      'tableEditorPlacementNote': 'لطاقم الصالة. لا يرى الضيوف أياً منهما.',
+      'tableEditorPlacementNote': 'لطاقم الصالة. لا يرى الضيوف أيًا منها.',
       'tableStatusLabel': 'الحالة',
       'tableStatusNote':
           'ما يراه طاقم الصالة قبل أن يجلس أحد. الطلب المفتوح يجعل الطاولة مشغولة من تلقاء نفسه.',
@@ -6256,6 +6460,57 @@ class AppLocalizations {
   String get cafeNoTableGroupBody => _translate('cafeNoTableGroupBody');
   String get posOrderTabClosedTitle => _translate('posOrderTabClosedTitle');
   String get posOrderTabClosedBody => _translate('posOrderTabClosedBody');
+  String get cafeTakePayment => _translate('cafeTakePayment');
+  String get cafePayDiscount => _translate('cafePayDiscount');
+  String get cafePayDiscountTooBig => _translate('cafePayDiscountTooBig');
+  String get cafePayNet => _translate('cafePayNet');
+  String get cafePayHow => _translate('cafePayHow');
+  String get cafePaySplit => _translate('cafePaySplit');
+  String get cafePayOneMethod => _translate('cafePayOneMethod');
+  String get cafePayRest => _translate('cafePayRest');
+  String get cafePaySplitInvalid => _translate('cafePaySplitInvalid');
+  String get cafePaySameMethod => _translate('cafePaySameMethod');
+  String get cafePayCashGiven => _translate('cafePayCashGiven');
+  String get cafePayCashShort => _translate('cafePayCashShort');
+  String get cafePayExact => _translate('cafePayExact');
+  String get cafePayChange => _translate('cafePayChange');
+  String get cafePayConfirm => _translate('cafePayConfirm');
+  String get cafePayAmountChanged => _translate('cafePayAmountChanged');
+  String get cafePayNotRecordedNote => _translate('cafePayNotRecordedNote');
+  String get cafePayPaidTitle => _translate('cafePayPaidTitle');
+  String get cafePayAlreadyClosed => _translate('cafePayAlreadyClosed');
+  String get cafePayTableStillOpen => _translate('cafePayTableStillOpen');
+  String get cafePayTabWasCancelled => _translate('cafePayTabWasCancelled');
+  String get cafePayFailed => _translate('cafePayFailed');
+  String get cafePayRetrySafe => _translate('cafePayRetrySafe');
+  String get cafeCancelReasonLabel => _translate('cafeCancelReasonLabel');
+  String get cafeCancelReasonWalkedOut => _translate('cafeCancelReasonWalkedOut');
+  String get cafeCancelReasonMistake => _translate('cafeCancelReasonMistake');
+  String get cafeCancelReasonChangedMind => _translate('cafeCancelReasonChangedMind');
+  String get cafeCancelReasonHint => _translate('cafeCancelReasonHint');
+  String get cafeCancelReasonNotRecorded => _translate('cafeCancelReasonNotRecorded');
+  String get cafeCancelFailed => _translate('cafeCancelFailed');
+  String get cafeTillOptionAdd => _translate('cafeTillOptionAdd');
+  String get cafeTillExtrasNotCharged => _translate('cafeTillExtrasNotCharged');
+  String get tableOutOfOrderReasonLabel => _translate('tableOutOfOrderReasonLabel');
+  String get tableOutOfOrderReasonHint => _translate('tableOutOfOrderReasonHint');
+  String get tableOutOfOrderReasonRequired => _translate('tableOutOfOrderReasonRequired');
+  String get tableOutOfOrderQrNote => _translate('tableOutOfOrderQrNote');
+  String get tableBackInServiceTitle => _translate('tableBackInServiceTitle');
+  String get tableBackInServiceBody => _translate('tableBackInServiceBody');
+  String get tableBackInServiceKeepOff => _translate('tableBackInServiceKeepOff');
+  String get tableBackInServiceSwitchOn => _translate('tableBackInServiceSwitchOn');
+  String get tableReservedNoteLabel => _translate('tableReservedNoteLabel');
+  String get tableReservedNoteHint => _translate('tableReservedNoteHint');
+  String get tableZoneLabel => _translate('tableZoneLabel');
+  String get tableZoneHint => _translate('tableZoneHint');
+  String get tableZoneHelper => _translate('tableZoneHelper');
+  String get tableDeleteHasOpenTab => _translate('tableDeleteHasOpenTab');
+  String get tableDeleteCheckFailed => _translate('tableDeleteCheckFailed');
+  String get tableCreatedShowCode => _translate('tableCreatedShowCode');
+  String get cafeGuestExtrasFreeForNow => _translate('cafeGuestExtrasFreeForNow');
+  String get posItemSignInBody => _translate('posItemSignInBody');
+  String get cafeQrSaveOrShare => _translate('cafeQrSaveOrShare');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');

@@ -1448,3 +1448,306 @@ before it verified or reported anything. Everything below was checked by the lea
   - A tab with no table reaches the floor feed: `_isInStoreRow` (`servicescoffee_shop_service.dart`) admits a row on `order_type == 'in_store'` OR `metadata.source == 'pos_in_store'` OR a table id, so a blank table id alone does not drop it; the floor and the wall read the same `getActiveOrdersStream`, which is why the wall shows the two live ones.
   - `cafeTabSlips` has no call site left in `lib/` (grep); `cafeNotBuiltYet` has two (`cafe_table_detail.dart`).
 - **Not verified:** **nothing was rendered, and `flutter analyze` was not run** (team rules), so type errors and RenderFlex overflow are unchecked — the phone till (`_PhoneTabPicker`'s Row of a title column beside "Open tabs · n" at 320–424 px, the pinned round strip, the 80 % tab sheet), the phone tab bar with four labels in Arabic, the till's 296 px column now carrying a status button and "No table" cards with three buttons in a `Wrap`, and the guest `_TabClosedNote`. The menu manager and Trade have never been opened below 900 px. Not tested against the live database: the status step's round trip through `pos_set_order_status`, the wall moving a ticket to Ready, the guest ladder moving, the reopen-to-pending write after a till send, and closing/cancelling the two live orphan tabs. `cafeTillOpener` flipping the shell from a closed side panel was reasoned, not run.
+
+## 2026-09-21 — Café pass 2A ("one ecosystem", batch 2A): take payment, cancel with a reason, options at the till, option prices only when charged
+- **Built:**
+  - **Take payment** (`lib/systems/cafe/cafe_till_pay.dart`, new; `lib/systems/cafe/cafe_till_core.dart`; `lib/systems/servicescoffee_shop_service.dart`). One pay sheet, `showCafePaySheet`, opened from the table detail ("Take payment", where "Close · cash" was), from every till tab card (new) and from every "No table" card. End to end: the sheet shows **Total due** (`CafeTab.totalDue`, or `Order.total` for a tab with no table), an optional **Discount** (amount), **To pay** (net), **How it was paid** (cash / card / wallet; one line for the whole net by default; "Split across two methods" adds a second line whose amount is the remainder, so Σ = net by construction), **Cash handed over** with quick chips (Exact, then the next 10 / 50 / 100 / 200) and the **Change** worked out as it is typed, then **Confirm payment** → `CoffeeShopService.closeTab` → `rpc('pos_close_tab', {p_order_id, p_payments, p_discount, p_tendered, p_idempotency_key})`, exactly per backend's contract. One UUID per attempt, kept only across a transport failure (a retry replays: "the tab will not be charged twice"), dropped on any envelope. On `payments_mismatch` / `payments_required` / `invalid_discount` the sheet reads the envelope's top-level `data.due` (`PosTabRejected`), re-prices, resets to one line, says "The amount due has changed. Check it and confirm again." and waits. It never falls back. On success with `settled: true` the sheet turns into the **summary**: discount, paid, each method and amount, cash handed over, change, and "Another tab is still open on this table" on `other_tab_open`. It is on screen only; nothing prints. The floor, the table, the tab and "Earlier today" are invalidated (`cafeRefreshAfterTabEnded`, through the container captured before the await). The arithmetic is `CafePayPlan`, in piastres (the server compares Σ = net exactly). `cafeParseCents` folds Arabic-Indic digits and `٫`.
+  - **Cancel tab with a reason** (`showCafeCancelTab`, same file). It is offered on **every** open tab in the table detail (batch 1 had it on no-table tabs only) and on the "No table" cards. Three presets (Walked out / Entered by mistake / Guest changed their mind) fill a free-text field (`maxLength` 200, the server's limit). The button stays disabled until the reason is 1–200 characters. → `CoffeeShopService.cancelTab` → `rpc('pos_cancel_tab', {p_order_id, p_reason})`.
+  - **Options at the till** (`lib/systems/cafe/cafe_till.dart` `_punchItem` / `_OptionPicker`; `lib/systems/cafe/cafe_till_providers.dart` `cafeTillOptionsProvider`, `cafeTillOptionFor`). Tapping a tile for an item with `product_options` rows opens a compact picker: one row per kind (size / milk / add-on), each kind's default preselected (the guest sheet's chosen → default → first rule), and "Add to the round". An item without options punches straight away. On the live database that is every item, because `product_options` is not applied. Options go on the punch as `{kind: name}` → `CartItem.customizations` → `posSubmitItemsPayload`, the guest path's shape. Different options are different lines (`cafePunchKey` already keyed on them), and `_PunchChip` prints them under the name. The store's options come from ONE read per store, watched by the grid, so a punch stays instant (a read per tap would put ~300 ms in front of every drink).
+  - **Option prices only when the server charges them** (`lib/systems/cafe/cafe_reads.dart`). `final cafeOptionPricesChargedProvider = FutureProvider<bool>(...)` calls `rpc('pos_set_round_state', {p_round_id: null, p_state: null})`. Read in `20260920_pos_submit_order_rounds.sql`: with no user it answers `unauthorized`, with a user `invalid_request`, and both return before the `SELECT … FOR UPDATE`, so the probe never writes. Both parameter NAMES are sent, because with no arguments PostgREST answers PGRST202 even on a migrated database. PGRST202 / 42883 (and PGRST203) → false; any envelope or other PostgREST error → true; a transport failure leaves the provider in error, which every reader treats as false. It is not `autoDispose`, so the answer is cached for the session. At the till, while it is false: options are still chosen and sent, no "+10" is drawn, nothing is added to the provisional figure, and "Extras are recorded on the order but not charged yet." shows when any option has a price. Agent 2B may use it in the guest sheet.
+  - A second probe of the same shape, `cafeCloseTabLiveProvider`, calls `pos_close_tab` with five null arguments (→ `unauthorized` / `order_missing` before the idempotency lookup). It decides what the pay sheet offers (see the fallback below).
+- **Fixed:**
+  - **"Close · cash" closed every tab on the table and recorded nothing about the money.** Cause: it was `clearTable` behind a bare confirm dialog. Now each sheet settles one tab; a second tab on the same table stays open and the detail shows it next. `_closeCash` and `cafeEndTabWithoutTable` are deleted. `clearTable` has no caller left (kept; listed as dead in the map).
+  - **Stale strings (item 5).**
+    - "Close · cash" is no longer drawn anywhere; `cafeTakePayment` replaces it on all three surfaces.
+    - `posFloorCleared` ("… in the history") is no longer used: there is no history surface, and the summary replaced that snackbar.
+    - `cafeRoundsNotOnBody` ("not switched on for this café") reads like a café setting the owner could turn on, when it is really a server update. It is drawn in files outside this brief (`cafe_floor_parts.dart`, `cafe_floor_phone.dart`, `cafe_floor_tablet.dart`), so I request a re-word of the existing key below rather than a new getter.
+    - Stale comments rewritten in `cafe_table_detail.dart`, `cafe_till_core.dart` and `cafe_till.dart`'s header, which still said the till offers no options and no payment control.
+  - **The fallback choice (item 1).** It applies on PGRST202 / PGRST203 / 42883 only. `closeTab` runs `updateOrderStatus(orderId, 'completed')` through `pos_set_order_status`; its side effects free the table when this was its last open tab, which is what `clearTable` did, per order. `cancelTab` runs `updateOrderStatus(orderId, 'cancelled')`. **I chose to write nothing extra**, even though `assignWaiter`'s direct `orders.metadata` write exists, for three reasons:
+    1. Backend asked pos not to PATCH order rows around a close. `updated_at` is the close day `cafe_trade_day_figures` reads, so a metadata write would move the tab to a different day.
+    2. `orders.metadata` is client-writable, so a "client-recorded" settlement could not be told from an audited one without teaching Trade a second rule.
+    3. Backend's contract says "in fallback, record and show no payment, discount, change or close time".
+
+    So while `cafeCloseTabLiveProvider` is false (the live database), the sheet shows only **Total due, one note** ("Discounts, card and wallet arrive with a server update. For now the tab closes as paid in cash, and the payment itself is not recorded.") **and Confirm**. There is no discount, method, split, cash handed over or change. After the close, a snackbar says "Tab closed." and no summary is shown. A fallback cancel says "Tab cancelled. Its reason is not recorded yet." An envelope with `success: false` never falls back, on either function. If the fallback's own status write is refused (`PosOrderStatusRejected`), the refusal is shown through `cafeTabStatusErrorMessage`.
+- **Planned:**
+  - Render the pay sheet, the cancel sheet and the option picker in both languages at 320–424 px and in the 296 px till column (see Not verified). If the till card's Wrap of status step + Take payment is too tall, also put Take payment on the phone picker line.
+  - Once `20260922_pos_close_tab.sql` is applied, run backend's signed-in checks a–h from the till: pay one of two tabs, a card + cash split with change, a full discount → `[]`, the re-price on a pre-v2 tab, and a cancel with a reason.
+  - Once rounds exist, the wall will still show rounds of a cancelled tab (backend asked pos to hide rounds whose tab is completed or cancelled). `pos/wall_display.dart` was not in this brief, so this goes to the next wall task.
+  - The till caches the options read while the grid is on screen, so an option added in the item panel appears at the till the next time the till is opened. If the counter needs it sooner, a refresh hook from the item panel is a small follow-up.
+- **Needs from the lead:**
+  - **Strings.** 32 new keys, also at `C:\Users\User\AppData\Local\Temp\cafe_pass2a_strings.json` with the same text. All are `get`, with no parameters.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `cafeTakePayment` | get | Take payment | تحصيل الحساب | `cafe/cafe_table_detail.dart` `_Actions`; `cafe/cafe_till.dart` `_TabCard`, `_StrayTabCard`; `cafe/cafe_till_pay.dart` |
+    | `cafePayDiscount` | get | Discount | الخصم | `cafe/cafe_till_pay.dart` |
+    | `cafePayDiscountTooBig` | get | The discount can’t be more than the amount due. | لا يمكن أن يزيد الخصم على المبلغ المستحق. | `cafe/cafe_till_pay.dart` |
+    | `cafePayNet` | get | To pay | المطلوب دفعه | `cafe/cafe_till_pay.dart` |
+    | `cafePayHow` | get | How it was paid | طريقة الدفع | `cafe/cafe_till_pay.dart` |
+    | `cafePaySplit` | get | Split across two methods | قسّم على طريقتين | `cafe/cafe_till_pay.dart` |
+    | `cafePayOneMethod` | get | One method only | طريقة واحدة فقط | `cafe/cafe_till_pay.dart` |
+    | `cafePayRest` | get | Rest of the bill | بقية الحساب | `cafe/cafe_till_pay.dart` |
+    | `cafePaySplitInvalid` | get | Each method needs an amount above zero, less than the whole bill. | يجب أن يكون لكل طريقة مبلغ أكبر من صفر وأقل من الحساب كله. | `cafe/cafe_till_pay.dart` |
+    | `cafePaySameMethod` | get | Choose two different methods. | اختر طريقتين مختلفتين. | `cafe/cafe_till_pay.dart` |
+    | `cafePayCashGiven` | get | Cash handed over | النقدية المستلمة | `cafe/cafe_till_pay.dart` |
+    | `cafePayCashShort` | get | That is less than the cash part of the bill. | هذا أقل من الجزء النقدي من الحساب. | `cafe/cafe_till_pay.dart` |
+    | `cafePayExact` | get | Exact | المبلغ بالضبط | `cafe/cafe_till_pay.dart` |
+    | `cafePayChange` | get | Change | الباقي للعميل | `cafe/cafe_till_pay.dart` |
+    | `cafePayConfirm` | get | Confirm payment | تأكيد الدفع | `cafe/cafe_till_pay.dart` |
+    | `cafePayAmountChanged` | get | The amount due has changed. Check it and confirm again. | تغيّر المبلغ المستحق. راجعه وأكّد مرة أخرى. | `cafe/cafe_till_pay.dart` |
+    | `cafePayNotRecordedNote` | get | Discounts, card and wallet arrive with a server update. For now the tab closes as paid in cash, and the payment itself is not recorded. | الخصم والدفع بالبطاقة أو المحفظة يصلان مع تحديث للخادم. حتى ذلك الحين يُغلق الحساب على أنه مدفوع نقدًا، ولا تُسجَّل الدفعة نفسها. | `cafe/cafe_till_pay.dart` |
+    | `cafePayPaidTitle` | get | Paid | تم الدفع | `cafe/cafe_till_pay.dart` |
+    | `cafePayAlreadyClosed` | get | This tab was already closed. Nothing was changed. | هذا الحساب مغلق بالفعل، ولم يتغيّر شيء. | `cafe/cafe_till_pay.dart` |
+    | `cafePayTableStillOpen` | get | Another tab is still open on this table, so it stays occupied. | ما زال على هذه الطاولة حساب آخر مفتوح، لذا تبقى مشغولة. | `cafe/cafe_till_pay.dart` |
+    | `cafePayTabWasCancelled` | get | This tab was cancelled, so it can’t be paid. | تم إلغاء هذا الحساب، فلا يمكن تحصيله. | `cafe/cafe_till_pay.dart` |
+    | `cafePayFailed` | get | Could not take the payment. Nothing was changed. | تعذّر تحصيل الحساب. لم يتغيّر شيء. | `cafe/cafe_till_pay.dart` |
+    | `cafePayRetrySafe` | get | No answer from the server. Try again — the tab will not be charged twice. | لم يصل رد من الخادم. حاول مرة أخرى، ولن يُحصَّل الحساب مرتين. | `cafe/cafe_till_pay.dart` |
+    | `cafeCancelReasonLabel` | get | Say why it is being cancelled | اذكر سبب الإلغاء | `cafe/cafe_till_pay.dart` |
+    | `cafeCancelReasonWalkedOut` | get | Walked out | غادر دون الدفع | `cafe/cafe_till_pay.dart` |
+    | `cafeCancelReasonMistake` | get | Entered by mistake | أُدخل بالخطأ | `cafe/cafe_till_pay.dart` |
+    | `cafeCancelReasonChangedMind` | get | Guest changed their mind | العميل غيّر رأيه | `cafe/cafe_till_pay.dart` |
+    | `cafeCancelReasonHint` | get | Or write a short reason | أو اكتب سببًا قصيرًا | `cafe/cafe_till_pay.dart` |
+    | `cafeCancelReasonNotRecorded` | get | Tab cancelled. Its reason is not recorded yet. | تم إلغاء الحساب. لم يُسجَّل سببه بعد. | `cafe/cafe_till_pay.dart` |
+    | `cafeCancelFailed` | get | Could not cancel the tab. Nothing was changed. | تعذّر إلغاء الحساب. لم يتغيّر شيء. | `cafe/cafe_till_pay.dart` |
+    | `cafeTillOptionAdd` | get | Add to the round | أضف إلى الجولة | `cafe/cafe_till.dart` `_OptionPicker` |
+    | `cafeTillExtrasNotCharged` | get | Extras are recorded on the order but not charged yet. | تُسجَّل الإضافات على الطلب لكنها لا تُحتسب بعد. | `cafe/cafe_till.dart` `_OptionPicker` |
+
+    The Arabic follows the glossary already in the file: الحساب for a tab, الجولة for a round, المستحق for due. Reused rather than new: `cash` / `card` / `wallet` (كاش / بطاقة / محفظة), `cafeTotalDue`, `cafeCancelTab`, `cafeCancelTabBody`, `cafeTabClosed`, `cafeTabCancelled`, `done`, `close`, `egp`, `posStatusErrorStoreOnly`, `posStatusErrorClosed`, and `cafeOptionSize/Milk/Extras` (through `cafeGuestOptionKindLabel`).
+  - **One re-word of an EXISTING key.** The gate cannot catch this one: `cafeRoundsNotOnBody` → en "Rounds arrive with a server update. Until then a tab is shown as one round." / ar "تصل الجولات مع تحديث للخادم. حتى ذلك الحين يظهر الحساب كجولة واحدة."
+  - **Orphaned by this pass** (no call site left in `lib/`): `cafeCloseCash`, `cafeCloseCashBody`, `posFloorCleared`, `posFloorClearFailed`, `posFloorClearPartial`. Remove them (en, ar, getter), or keep them for a whole-table close.
+  - **Run analyze after BOTH pos batches (2A and 2B) are in the tree.** This batch imports three symbols from 2B's `cafe/cafe_guest.dart` (see Needs from other teams). That is the one cross-batch coupling, and neither team's gate can see it.
+  - No token, route or OWNERS change. The new `lib/systems/cafe/cafe_till_pay.dart` is covered by the `lib/systems/` row (owners check: 421 total, ok).
+- **Needs from other teams:**
+  - **pos (2B)** → `cafe/cafe_till_providers.dart` and `cafe/cafe_till.dart` import `CafeGuestOption` (its `kind`, `name`, `priceOnTop`, `isDefault` and const constructor), `cafeGuestOptionKinds` and `cafeGuestOptionKindLabel` from `cafe/cafe_guest.dart`, read-only. Keep those three symbols' names and shapes, or tell the lead.
+  - **pos (2B)** → `cafeOptionPricesChargedProvider` is in `cafe/cafe_reads.dart` as briefed (`FutureProvider<bool>`). `.value == true` means charged; loading and error mean not charged.
+  - **backend** → nothing blocking. For information: when the pay sheet cannot tell whether `pos_close_tab` is live, it sends one cash line for the whole amount. It relies on `payments_mismatch` + `data.due` to re-price a pre-v2 tab, as the contract says.
+- **Needs from the CTO:**
+  - Apply `supabase/migrations/20260922_pos_close_tab.sql`. That switches on discount, card/wallet, split, cash handed over, change, the summary and the cancel reason. Until then every close goes through today's status path and records no settlement.
+  - Apply the v2 function file (`20260920_pos_submit_order_rounds.sql`, with `20260920_cafe_item_options.sql`) before option prices can show at the till. Options themselves appear at the till only once `product_options` exists.
+  - Ruling M-63 is not in the repo. The sheet reads "two lines" as any two DIFFERENT methods of the three, which is also what backend's file encodes. Say if it means cash plus one other method only.
+- **Files touched:**
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_till_pay.dart` (new)
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_till_core.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_till.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_till_providers.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_table_detail.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_reads.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\servicescoffee_shop_service.dart`: **additions only**. `git diff` shows two hunks, 307 insertions, 0 deletions: `closeTab` / `cancelTab` after `clearTable`, and `PosTabRejected` / `PosTabPayment` / `PosTabClosed` / `PosTabCancelled` / `posEnvelopeWarningCodes` / `posCloseTabFromResponse` / `posCancelTabFromResponse` before `posSubmitItemsPayload`. `createOrder`, `_mergeOrderLines` and the this-table-and-still-open guard are byte-identical to HEAD. The wall (with its owner-store fallback) and analytics were not touched.
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\teams\pos.md`
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\reports\pos.md` (this entry)
+  - `C:\Users\User\AppData\Local\Temp\cafe_pass2a_strings.json` (the strings, outside the repo)
+  - Not touched, because they are 2B's: `edit_table_v2.dart`, `servicestable_service.dart`, `optimize_widgets.dart`, `cafe_guest.dart` (not edited, but now IMPORTED by two of this batch's files for `CafeGuestOption`, `cafeGuestOptionKinds`, `cafeGuestOptionKindLabel`: a compile-time dependency on a file 2B is editing), `In_store_cart.dart`, `in_store_order_page.dart`, `pos/notification_panel.dart`. `cafe_slip.dart` and `cafe_trade*.dart` needed no change.
+- **Verified:**
+  - Gate: `bash tool/team_verify.sh --team pos` over the seven Dart files above. The result lines are below verbatim, except that the 32 FAIL lines (one per missing getter) are folded into one. They are exactly the 32 keys in the table and the JSON; nothing else fails.
+
+    ```
+    == 7 file(s) for pos
+    == lane
+      ok    every file is pos's
+    == parse
+      ok    7 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      FAIL  missing string getter `cafeCancelFailed` … `cafeTillOptionAdd` (32 lines, the 32 keys above)
+      ok    strings: 193 uses checked against 1810 AppLocalizations members, 32 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    421  total
+    FAIL
+    ```
+  - `cafe_till_core.dart` (with `cafe_floor_core.dart`) copied to a temp directory and run under `dart run`: **37 checks, ALL PASS**. They cover:
+    - parsing: 12.5, 12.34, 12.345 refused, Arabic-Indic digits with `٫`, blank, negative, `1,5`, `7.`
+    - piastres: `0.1 + 0.2` → 30
+    - one line = net after discount; change and tendered; cash short
+    - a card + cash split with change; the same method twice; a split line covering the whole bill
+    - discount above due; full discount → no lines; no cash → tendered null
+    - quick chips: 87 → 87/90/100/200, 100 → 100/200
+    - the options text order, the reason rule (blank, 201 characters), method from wire
+  - The close/cancel envelope parsers, extracted from the service to a temp file and run under `dart run`: **20 checks, ALL PASS**. They cover a recorded split with change and `other_tab_open`, `tab_closed_without_settlement` → not recorded + already closed, `payments_mismatch` carrying top-level `data` (due / net / paid read), a non-envelope → `StateError`, a cancel with `tab_already_cancelled`, and a cancel refusal with `data: null`.
+  - Read in the SQL: `pos_close_tab` and `pos_set_round_state` answer NULL arguments before any lock, read or write, so the probes are safe. A refusal's `data` sits beside `error`, and `pos_close_tab` stores the idempotent response only on success.
+- **Not verified:**
+  - **Nothing was rendered and `flutter analyze` was not run** (team rules), so type errors and RenderFlex overflow are unchecked. At risk:
+    - the pay sheet at phone width with the keyboard up
+    - the two-line split in Arabic, the quick-cash chips, the receipt rows
+    - the cancel sheet's three presets in Arabic
+    - the option picker
+    - the till `_TabCard`, which now carries a Wrap of the status step and Take payment inside ≤ 296 px
+    - `_PunchChip` with an options line
+  - `ProviderScope.containerOf(...).invalidate` and the `switch` expression in `_MethodChoice` were checked by reading against riverpod 2.6.1 / Dart 3, not compiled.
+  - Nothing was tested against the live database: the two probes' real answers (both expected false today), the fallback close and cancel through `pos_set_order_status`, and every `pos_close_tab` / `pos_cancel_tab` path (unapplied).
+  - A schema-cache race, where the probe says `pos_close_tab` is live but the call still answers PGRST202, falls back and records nothing typed. The sheet then says so (`cafePayNotRecordedNote`) instead of just "Tab closed.". This path is reasoned, not run.
+  - The bidi order of the "+10" label inside an Arabic chip is unrendered. It is only reachable once v2 is live.
+
+## 2026-09-21 — Café pass 2B ("one ecosystem", batch 2B): table setup (reason, zone, code off), guest option prices gated, guest sign-in prompt, café notification chips, menu manager at phone width
+- **Built:**
+  - **Table setup** (`lib/systems/edit_table_v2.dart`, `lib/systems/servicestable_service.dart`, `lib/systems/providerstable_providers.dart`). End to end:
+    - The status chips are Available · Reserved · Out of order. **The Occupied chip is gone**: occupancy is an open tab, read from the orders. A row whose column still says `occupied` opens as Available (`initializeFromTable`), so one chip is always lit.
+    - **Out of order** shows a required reason field (max 120, the migration's limit) with a helper saying the save switches the code off. Save refuses while the reason is blank (error under the field). The save sends `status: out_of_order`, `outOfOrderReason` and `qrDisabled: true` in **one** `TableService.updateTable`, which sets `metadata.qr.disabled = true` in the same row write (token, version and printed link kept, so the same code can come back).
+    - **Back into service**: when the last saved status was out of order and the code is off, Save first asks "Switch the code back on?" (Leave it off / Switch it on). "Switch it on" puts `qrDisabled: false` into the same update; a dismiss leaves it off. The reason is cleared (`''`) on any save that is not out of order, which mirrors what the migration's `guard_table_out_of_order` trigger will do.
+    - **Reserved** shows an optional note (who / what time, max 120). It is stored in `metadata.reserved_note` and cleared on any save that is not Reserved. There is no booking flow.
+    - **Zone**: a free-text field (max 40) at the top of Placement. The zones already in use show under it as one-tap chips (tap again to clear). They come from the owner's tables (both homes) and from `stores.table_zones` through `cafeShopSettingsProvider` once that column exists.
+    - **Where zone and reason are written.** `updateTable` first writes them to the columns `tables.zone` / `tables.out_of_order_reason`, and in that case removes the metadata copies. On PGRST204/42703 (`_isMissingColumn`; the live case, since file 4 is unapplied) it retries the same update without the columns and keeps them in `metadata.zone` / `metadata.out_of_order_reason`.
+    - The "missing" answer is remembered for the session (`_cafeColumnsMissing`), so later saves make one PATCH, not a failing one plus the retry. It resets when a fallback write fails. That covers the case where the migration lands mid-session and its CHECK refuses an out-of-order row whose reason is only in metadata: that one save shows "could not update", and the next save uses the columns.
+    - **Reads**: `TableService.tableFromOwnerRow` takes the column when it holds text, else the metadata copy. `getTablesStream` now maps rows through it, so the floor bands by zone (`cafeZoneBands`, unchanged) and the tile prints the reason (unchanged) from either source. The table detail's header reads the same `tablesProvider` rows.
+    - **Create** writes zone, reason, note and code-off in the follow-up `updateTable` it always made, then **goes back to the floor**. The new tile appears once `tablesProvider` re-reads. A 6-second success line carries a **"Show its code"** action, which re-reads the row (`TableService.getOwnerTable`) and pushes the editor on it, with the code plate first.
+    - **Delete** (`_confirmDelete`) first calls `CoffeeShopService.getActiveOrdersForTable(storeId, tableId)`. If any tab is open it refuses with "This table has an open tab. Close or cancel it at the till, then delete the table." If the check itself fails, it refuses with its own line and the reason.
+    - Opening a table also runs `_loadOwnerDetails` (`getOwnerTable`), which fills the reservation note, and any zone or reason the handed-in table lacked.
+  - **The QR "Print" rename is not mine to do.** The table editor's own buttons already say what they do ("Download", "Share"), and no real print path exists. The "Print" button is `cafeQrPrint` on `cafe/cafe_table_detail.dart`'s `_QrCard` (2A's file). All it does is open this editor. The same getter is also the slip's Print in `cafe_slip.dart`, where "Print" is correct, so the text cannot simply be changed. See Needs from the lead.
+  - **Guest option prices** (`lib/systems/cafe/cafe_guest.dart`, `lib/systems/optimize_widgets.dart`, `lib/systems/In_store_cart.dart`). End to end:
+    - `cafeGuestOptionPricesCharged(ref)` watches 2A's `cafeOptionPricesChargedProvider` (it is now in `cafe_reads.dart`). Loading and error both read as **false**.
+    - `cafeGuestUnitPrice(base, chosen, {charged})` returns the item price when not charged.
+    - **In the item sheet**, options stay choosable and are still written into `CartItem.customizations`, which `pos_submit_order` receives unchanged. The chips print no "+price", and `basePrice`/`total`, the Add bar and the headline price are the item price. When an option on offer has a price, one line says "Extras are free for now. You pay the item's price." (`CafeGuestFreeExtrasNote`).
+    - **The cart** needs no arithmetic change. Its lines are `cart_items.price`, which the sheet now writes without the options, so the cart and the confirm sheet already agree with the bill. Gating again there would double-count once the provider says true. The summary shows the same note when a line carries options and prices are not charged.
+    - Once the provider says true, the old behaviour returns exactly.
+  - **Guest sign-in from the item sheet** (`optimize_widgets.dart`, `menue_screens.dart`).
+    - A guest with no session who presses Add no longer gets a snackbar and a dead stop. The add bar becomes a prompt: "Sign in to add items to this table." (existing `posItemSignInRequired`) plus a new body and a **Sign in** button.
+    - The button pops the sheet and `go`es to `signInLocation(from: signInReturnTo)`. `signInReturnTo` is built by the menu (`MenuScreenV2._menuReturnUri`): `/cloudehub/menu?storeId&tableId[&orderId][&qr]`, with `qr` from `posResolveQrToken`. It is built there because the menu may have been opened through `extra`, which leaves nothing in the page URL. After sign-in the router's `from` path returns to the same table's menu with its code. The item is not kept, so the guest re-taps it.
+  - **Notification chips** (`lib/systems/pos/notification_panel.dart`). `_openTab` replaces the push to commerce's marketplace `OrderDetail`.
+    - Every chip is an in-store order (`getActiveOrdersStream` keeps only `_isInStoreRow`), so the branch is on the table.
+    - A table in `tablesProvider` → `showCafeTableDetail` with a `CafeFloorTable` built from the row. The panel reads its own tab.
+    - A blank or unknown table (deleted) → `cafeTillTargetProvider = null`, `cafeTillModeProvider = true`. The till lists these tabs under "No table".
+    - The unused `go_router` import was removed.
+  - **Menu manager at phone width** (`lib/systems/cafe/cafe_menu_manager.dart`). Below 480 px (`_isNarrow`):
+    - The On/Off pill is 112 wide instead of 150, with a 10 px gap. Its two halves keep the 44 px hit area.
+    - The off-strip's "Put them all back" sits under the names, end-aligned, instead of beside them.
+    - At every width, the row's price-and-group line is a `Wrap`: the `MoneyText` was unbounded inside a ~98 px column at 360.
+    - Arithmetic at 360: row 324; control 112 + 10; thumb 48 + 14; about 140 left for the name and price.
+    - The item panel (`cafe_item_panel.dart`) was read at 360. It opens at `min(width, 460)`, the stock row is 196 fixed, and the option row is `Expanded` + 84, so nothing needed changing.
+- **Fixed:**
+  - **Deleting a table with an open tab was NOT refused.** Nothing in the database refuses it either:
+    - `orders` names its table only in `metadata.table_id`, with no FK.
+    - `table_orders.table_id` is `ON DELETE CASCADE`.
+    - So a delete silently made a "No table" orphan, the kind batch 1 built the till group for. Now refused client-side, as above.
+  - Known issue 20 (the editor could not set out of order properly: no reason, code left on): fixed as above.
+  - Staff opening a chip landed on a marketplace order screen with no rounds, table or status step: fixed.
+  - A guest's option chips could show a price the live bill never carries: gated.
+- **Planned:**
+  - **Reserved note on the floor tile** (not done). The tile draws `SizedBox.shrink()` for reserved, with the comment "tables records neither". Drawing the note needs a `reservedNote` on `CoffeeShopTable` (`table_models.dart`, in neither agent's brief this batch) and on `CafeFloorTable` (`cafe_floor_core.dart`). A small follow-up once those are handed over.
+  - Render the editor (the three chips, reason/note fields, the zone chips) and the sheet's sign-in prompt at 360 in both languages.
+- **Needs from the lead:**
+  - **Strings**, 18 getters, all `get`, exactly the gate's 18 FAILs. The same text is at `C:\Users\User\AppData\Local\Temp\cafe_pass2b_strings.json`:
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `tableOutOfOrderReasonLabel` | get | Why is it out of order? | لماذا هي خارج الخدمة؟ | `edit_table_v2.dart` `_buildStatusChips` |
+    | `tableOutOfOrderReasonHint` | get | Wobbly leg, fixed on Thursday | رِجل مهتزة، تُصلَح يوم الخميس | same |
+    | `tableOutOfOrderReasonRequired` | get | Say why, so the floor staff know. | اكتب السبب ليعرفه طاقم الصالة. | same |
+    | `tableOutOfOrderQrNote` | get | Saving switches this table's code off, so guests cannot order from it. | الحفظ يوقف رمز هذه الطاولة، فلا يستطيع الضيوف الطلب منها. | same |
+    | `tableBackInServiceTitle` | get | Switch the code back on? | إعادة تشغيل الرمز؟ | `edit_table_v2.dart` `_askSwitchCodeBackOn` |
+    | `tableBackInServiceBody` | get | This table's code is off. Switch it on so guests can order from this table again. The printed code stays the same. | رمز هذه الطاولة متوقف. شغّله ليتمكن الضيوف من الطلب منها مرة أخرى. الرمز المطبوع يبقى كما هو. | same |
+    | `tableBackInServiceKeepOff` | get | Leave it off | اتركه متوقفًا | same |
+    | `tableBackInServiceSwitchOn` | get | Switch it on | شغّله | same |
+    | `tableReservedNoteLabel` | get | Reservation note | ملاحظة الحجز | `_buildStatusChips` |
+    | `tableReservedNoteHint` | get | Who and what time, e.g. Mona, 8 pm | لمن وفي أي وقت، مثل: منى، 8 مساءً | same |
+    | `tableZoneLabel` | get | Zone | المنطقة | `_buildZoneField` |
+    | `tableZoneHint` | get | Window, Terrace, Upstairs | النافذة، التراس، الطابق العلوي | same |
+    | `tableZoneHelper` | get | Optional. Tables in one zone are grouped together on the floor. | اختياري. تُجمع طاولات المنطقة الواحدة معًا في الصالة. | same |
+    | `tableDeleteHasOpenTab` | get | This table has an open tab. Close or cancel it at the till, then delete the table. | على هذه الطاولة حساب مفتوح. أغلقه أو ألغِه من الكاشير، ثم احذف الطاولة. | `_confirmDelete` |
+    | `tableDeleteCheckFailed` | get | Could not check this table for an open tab, so it was not deleted. | تعذّر التحقق من وجود حساب مفتوح على هذه الطاولة، لذلك لم تُحذف. | `_confirmDelete` |
+    | `tableCreatedShowCode` | get | Show its code | اعرض رمزها | `_landOnFloorAfterCreate` |
+    | `cafeGuestExtrasFreeForNow` | get | Extras are free for now. You pay the item's price. | الإضافات مجانية حاليًا. تدفع سعر الصنف فقط. | `cafe/cafe_guest.dart` `CafeGuestFreeExtrasNote` |
+    | `posItemSignInBody` | get | Your order is kept on your account. After signing in you come back to this table's menu. | يُحفظ طلبك في حسابك. بعد تسجيل الدخول تعود إلى قائمة هذه الطاولة. | `optimize_widgets.dart` `_signInPrompt` |
+
+  - **Text edit, existing key:** `tableEditorPlacementNote` says "Guests never see **either** of these", but the section now has three fields. Proposed: en "For your floor staff. Guests never see any of these." / ar "لطاقم الصالة. لا يرى الضيوف أيًا منها."
+  - **For 2A / the lead, the Print rename:** add `cafeQrSaveOrShare` (en "Download or share" / ar "تنزيل أو مشاركة") and use it for the table detail's `_QrCard` button in place of `cafeQrPrint`. Keep `cafeQrPrint` for the slip. Not in the JSON, because no file of mine uses it.
+  - Orphaned by this pass: nothing (`occupied` stays live elsewhere; `posItemSignInRequired` is reused).
+  - No token, route or OWNERS change.
+- **Needs from other teams:**
+  - **2A (pos, `cafe/cafe_trade.dart`)**, phone width, read at 360 (content 324 − card padding 32 = 292):
+    1. `_OrderToTable`: the baseline `Row` of the 34 px figure and `cafeTradeMinutesAndSeconds` has no `Flexible`. The Arabic label can overflow; wrap the label in `Flexible`.
+    2. `_ZoneRow`: two unbounded `_ZoneFigure` columns beside `Expanded(zone)`. With four-figure takings the name gets about 50 px. Below ~480, stack the two figures under the name, or wrap them in `Flexible` + `FittedBox`.
+    3. `_Bars`: 24 hourly labels in about 290 px are 12 px each, so "12 PM" clips to nothing. Below ~480, label every third hour.
+    - `_DayFigures` (a `Wrap`) and the header are fine.
+  - **backend:** nothing new. The pre-step below is SQL for the CTO, not a change to file 4.
+- **Needs from the CTO — where the fallbacks store reasons and zones, and the pre-step for file 4:**
+  - Before `20260920_cafe_shop_and_table_settings.sql` is applied, the app stores:
+    - the out-of-order reason at **`tables.metadata->>'out_of_order_reason'`** (a plain top-level string)
+    - the zone at **`tables.metadata->>'zone'`**
+    - the reservation note at `metadata->>'reserved_note'` (it stays there)
+  - File 4 aborts if any table is out of order with no reason in its COLUMN, so run this **just before** it. The file's own `ADD COLUMN IF NOT EXISTS` then no-ops on that column:
+    ```sql
+    ALTER TABLE public.tables ADD COLUMN IF NOT EXISTS out_of_order_reason TEXT;
+    UPDATE public.tables
+       SET out_of_order_reason = left(btrim(metadata->>'out_of_order_reason'), 120)
+     WHERE status = 'out_of_order'
+       AND btrim(COALESCE(out_of_order_reason, '')) = ''
+       AND btrim(COALESCE(metadata->>'out_of_order_reason', '')) <> '';
+    ```
+  - A table set out of order **before** this pass has no reason anywhere and will still abort the file. Check with `SELECT id, table_number FROM public.tables WHERE status = 'out_of_order' AND btrim(COALESCE(metadata->>'out_of_order_reason','')) = '';` and give each one a reason in the editor first.
+  - The zone copy goes **after** the file, because the file adds `zone` as `NOT NULL DEFAULT ''`:
+    ```sql
+    UPDATE public.tables SET zone = left(btrim(metadata->>'zone'), 40)
+     WHERE btrim(COALESCE(zone, '')) = '' AND btrim(COALESCE(metadata->>'zone', '')) <> '';
+    ```
+  - Until then the app reads both homes, so skipping the zone copy loses nothing. The copies are also written as comments above `TableService` in `servicestable_service.dart`.
+- **Files touched:**
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\edit_table_v2.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\servicestable_service.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\providerstable_providers.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\optimize_widgets.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_guest.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\In_store_cart.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\menue_screens.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\pos\notification_panel.dart`
+  - `D:\Fanterlin's Projects\MyAgora\lib\systems\cafe\cafe_menu_manager.dart`
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\teams\pos.md` (the pass 2B line at the top, the stamp, the notification-panel bullet in Flow 3, Data `tables`, two Rules bullets, known issues 15 and 20)
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\reports\pos.md` (this entry)
+  - Not touched: `servicescoffee_shop_service.dart` (so `createOrder`, `_mergeOrderLines` and the this-table-and-still-open guard are unchanged; only its `getActiveOrdersForTable` is called, read-only), `table_models.dart`, the wall, and every 2A file (`cafe_reads.dart` is imported, not edited). No new or deleted file.
+- **Verified:**
+  - Gate: `bash tool/team_verify.sh --team pos` over the nine Dart files above:
+
+    ```
+    == 9 file(s) for pos
+    == lane
+      ok    every file is pos's
+    == parse
+      ok    9 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 9/9 files add none
+      FAIL  missing string getter `cafeGuestExtrasFreeForNow`, used at lib/systems/cafe/cafe_guest.dart:427
+      FAIL  missing string getter `posItemSignInBody`, used at lib/systems/optimize_widgets.dart:503
+      FAIL  missing string getter `tableBackInServiceBody`, used at lib/systems/edit_table_v2.dart:458
+      FAIL  missing string getter `tableBackInServiceKeepOff`, used at lib/systems/edit_table_v2.dart:473
+      FAIL  missing string getter `tableBackInServiceSwitchOn`, used at lib/systems/edit_table_v2.dart:489
+      FAIL  missing string getter `tableBackInServiceTitle`, used at lib/systems/edit_table_v2.dart:452
+      FAIL  missing string getter `tableCreatedShowCode`, used at lib/systems/edit_table_v2.dart:515
+      FAIL  missing string getter `tableDeleteCheckFailed`, used at lib/systems/edit_table_v2.dart:1451
+      FAIL  missing string getter `tableDeleteHasOpenTab`, used at lib/systems/edit_table_v2.dart:1447
+      FAIL  missing string getter `tableOutOfOrderQrNote`, used at lib/systems/edit_table_v2.dart:1110
+      FAIL  missing string getter `tableOutOfOrderReasonHint`, used at lib/systems/edit_table_v2.dart:1109
+      FAIL  missing string getter `tableOutOfOrderReasonLabel`, used at lib/systems/edit_table_v2.dart:1108
+      FAIL  missing string getter `tableOutOfOrderReasonRequired`, used at lib/systems/edit_table_v2.dart:1116
+      FAIL  missing string getter `tableReservedNoteHint`, used at lib/systems/edit_table_v2.dart:1128
+      FAIL  missing string getter `tableReservedNoteLabel`, used at lib/systems/edit_table_v2.dart:1127
+      FAIL  missing string getter `tableZoneHelper`, used at lib/systems/edit_table_v2.dart:1178
+      FAIL  missing string getter `tableZoneHint`, used at lib/systems/edit_table_v2.dart:1177
+      FAIL  missing string getter `tableZoneLabel`, used at lib/systems/edit_table_v2.dart:1176
+      ok    strings: 234 uses checked against 1842 AppLocalizations members, 18 missing
+      ok    l10n: keys en 1834 -> 1866, ar 1878 -> 1910; Arabic characters 36825 -> 37576 (+751); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    421  total
+    FAIL
+    ```
+
+    (Final run, after the `_cafeColumnsMissing` change. The l10n line reflects strings another batch added to `app_localizations.dart` in the meantime; this batch did not touch that file.) The 18 FAILs are exactly the 18 keys in the table and the JSON (checked with `node`).
+  - `cafeOptionPricesChargedProvider` exists in 2A's `cafe_reads.dart` (grep, `FutureProvider<bool>`), so the import resolves.
+  - Read in `20260920_cafe_shop_and_table_settings.sql`:
+    - the pre-step's column type and limits (TEXT, zone ≤ 40, reason ≤ 120, matched client-side)
+    - the abort condition, which reads the column only
+    - `guard_table_out_of_order`, which also sets `qr.disabled`, so the client and trigger agree after the migration
+- **Not verified:**
+  - **Nothing was rendered, and `flutter analyze` was not run**, so type errors and overflow are unchecked. Specifically:
+    - `MerchantTextField.inputFormatters`' exact type was read, not compiled.
+    - The zone chips and the reason/note fields at 320–424 in Arabic.
+    - The sheet's sign-in prompt height inside the 90 % sheet.
+    - The narrowed On/Off pill with the Arabic "تشغيل/إيقاف".
+  - Not run against the database:
+    - the PGRST204 retry path, and the column path after migration
+    - "Show its code" after the editor has been disposed
+    - the delete refusal with a live open tab
+    - the sign-in round trip back to `/cloudehub/menu` with `qr`
+  - `getActiveOrdersForTable` reads through commerce's `getStoreOrders`, which sets no explicit limit. On a store with more orders than PostgREST's max rows, an old open tab could be missed. The open tabs are the newest rows, so this is unlikely.
+  - **The delete check can refuse a table with no real open tab.** `_activeStatus` runs `_normalizeStatus`, which maps an unknown status (`refunded`, `out_for_delivery`, `canceled`) to `pending`, which it treats as open forever. A table carrying such an order cannot be deleted, and the message sends the owner to the till for a tab that is not there. It errs safe, so the check is unchanged; the fix belongs in the normaliser (known issue under Rules, "Status normaliser").
+  - **A chip opens the TABLE, not the order.** If a table has more than one open tab (possible until file 4's one-open-tab index), the detail shows the newest, which need not be the order the chip was about.
+  - **After the pre-step, `metadata.out_of_order_reason` stays on the row**, deliberately. The SQL copies it and does not clear it, and the trigger clears only the column. It is harmless: the reader prefers the column when it has text, and the next editor save removes the copy.
+  - On a phone, the till opened from a no-table chip shows the "No table" group inside the "Open tabs" sheet, not on the first screen.

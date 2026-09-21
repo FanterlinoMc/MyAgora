@@ -900,6 +900,93 @@ class CoffeeShopService {
     return true;
   }
 
+  /// Takes payment for ONE tab and closes it (batch 2A, 2026-09-21).
+  ///
+  /// 1. `pos_close_tab` (backend's `20260922_pos_close_tab.sql`, NOT applied
+  ///    on the live database as of 2026-09-21): the server works out what is
+  ///    due, checks `Σ payments = due − discount` exactly, records the
+  ///    settlement, stamps `closed_at`, completes the order and frees the
+  ///    table when no other tab is open on it. A `success: false` envelope is
+  ///    [PosTabRejected] — carrying the envelope's `data` (due, discount,
+  ///    net, paid), so the sheet can re-price and ask again — and NEVER falls
+  ///    back: the function ran and wrote nothing.
+  /// 2. Not deployed (PGRST202 / PGRST203 / 42883, from the `rpc` call only):
+  ///    today's path, `updateOrderStatus(orderId, 'completed')` through
+  ///    `pos_set_order_status`, whose side effects free the table when this
+  ///    was its last open tab (what `clearTable` did, per order). NOTHING of
+  ///    the settlement is written anywhere on that path (see
+  ///    [PosTabClosed.recorded]): the only client-writable home would be
+  ///    `orders.metadata`, a direct PATCH that moves `updated_at` — the column
+  ///    `cafe_trade_day_figures` reads as the close day — and a record Trade
+  ///    could never tell from an audited one.
+  ///
+  /// [idempotencyKey] is one UUID per attempt, reused only to retry the SAME
+  /// attempt after a transport failure.
+  Future<PosTabClosed> closeTab({
+    required String orderId,
+    required List<Map<String, dynamic>> payments,
+    required double discount,
+    double? tendered,
+    required String idempotencyKey,
+  }) async {
+    dynamic response;
+    try {
+      response = await _db.rpc(
+        functionName: 'pos_close_tab',
+        params: <String, dynamic>{
+          'p_order_id': orderId.trim(),
+          'p_payments': payments,
+          'p_discount': discount,
+          'p_tendered': tendered,
+          'p_idempotency_key': idempotencyKey.trim(),
+        },
+      );
+    } catch (error) {
+      if (!_isMissingFunctionSignature(error)) rethrow;
+      debugPrint(
+        'pos_close_tab is not deployed (${(error as PostgrestException).code}); '
+        'completing the tab through pos_set_order_status. No settlement is '
+        'recorded until 20260922_pos_close_tab.sql is applied.',
+      );
+      await updateOrderStatus(orderId, 'completed');
+      return const PosTabClosed.unrecorded();
+    }
+    return posCloseTabFromResponse(response);
+  }
+
+  /// Cancels ONE open tab, with the reason the counter gave (batch 2A).
+  ///
+  /// `pos_cancel_tab(p_order_id, p_reason)` first; the server stores the
+  /// reason in `orders.metadata.cancel_reason` and frees the table when no
+  /// other tab is open on it. A refusal is [PosTabRejected], never a
+  /// fallback. Only PGRST202 / PGRST203 / 42883 fall back to
+  /// `updateOrderStatus(orderId, 'cancelled')`, which records NO reason (the
+  /// same no-direct-PATCH rule as [closeTab]); the result says so.
+  Future<PosTabCancelled> cancelTab({
+    required String orderId,
+    required String reason,
+  }) async {
+    dynamic response;
+    try {
+      response = await _db.rpc(
+        functionName: 'pos_cancel_tab',
+        params: <String, dynamic>{
+          'p_order_id': orderId.trim(),
+          'p_reason': reason.trim(),
+        },
+      );
+    } catch (error) {
+      if (!_isMissingFunctionSignature(error)) rethrow;
+      debugPrint(
+        'pos_cancel_tab is not deployed (${(error as PostgrestException).code}); '
+        'cancelling the tab through pos_set_order_status, without its reason.',
+      );
+      await updateOrderStatus(orderId, 'cancelled');
+      return const PosTabCancelled(reasonRecorded: false);
+    }
+    return posCancelTabFromResponse(response);
+  }
+
   Future<String?> reserveOrderForTable({
     required String storeId,
     required String tableId,
@@ -1644,6 +1731,226 @@ String? posSetOrderStatusFromResponse(dynamic response) {
   final stored =
       data is Map ? data['status']?.toString().trim().toLowerCase() ?? '' : '';
   return stored.isEmpty ? null : stored;
+}
+
+// ── Closing and cancelling a tab (batch 2A, 2026-09-21) ─────────────────────
+
+/// A `pos_close_tab` / `pos_cancel_tab` envelope with `success: false`.
+/// Nothing was written and the caller must not fall back. [due], [discount],
+/// [net] and [paid] come from the envelope's top-level `data` where the
+/// refusal carries it (`payments_mismatch`, `payments_required`,
+/// `invalid_discount`): on the first two, [net] is authoritative and the
+/// sheet re-prices from it.
+class PosTabRejected implements Exception {
+  const PosTabRejected({
+    required this.code,
+    this.message = '',
+    this.due,
+    this.discount,
+    this.net,
+    this.paid,
+  });
+
+  /// Close: `unauthorized`, `order_missing`, `idempotency_key_conflict`,
+  /// `store_only`, `not_cafe_order`, `order_finalized` (the tab was
+  /// cancelled), `tab_total_invalid`, `invalid_discount`, `invalid_payments`,
+  /// `invalid_payment_method`, `payments_required`, `payments_mismatch`,
+  /// `invalid_tendered`, `pos_close_tab_internal_failure`.
+  /// Cancel: `unauthorized`, `order_missing`, `reason_required`,
+  /// `invalid_reason`, `store_only`, `not_cafe_order`, `order_finalized`
+  /// (already completed), `pos_cancel_tab_internal_failure`.
+  final String code;
+  final String message;
+  final double? due;
+  final double? discount;
+  final double? net;
+  final double? paid;
+
+  @override
+  String toString() => 'PosTabRejected($code): $message';
+}
+
+/// One recorded payment line.
+class PosTabPayment {
+  const PosTabPayment({required this.method, required this.amount});
+
+  /// `cash`, `card` or `wallet`.
+  final String method;
+  final double amount;
+}
+
+/// What a close did.
+class PosTabClosed {
+  const PosTabClosed({
+    required this.recorded,
+    this.alreadyClosed = false,
+    this.due,
+    this.discount = 0,
+    this.paid,
+    this.payments = const <PosTabPayment>[],
+    this.tendered,
+    this.change = 0,
+    this.tableFreed,
+    this.tableReason,
+    this.warnings = const <String>[],
+  });
+
+  /// The fallback: the tab was completed through `pos_set_order_status` and
+  /// no settlement exists anywhere. Nothing may be shown as paid.
+  const PosTabClosed.unrecorded()
+      : recorded = false,
+        alreadyClosed = false,
+        due = null,
+        discount = 0,
+        paid = null,
+        payments = const <PosTabPayment>[],
+        tendered = null,
+        change = 0,
+        tableFreed = null,
+        tableReason = null,
+        warnings = const <String>[];
+
+  /// True when the server stored the settlement (`orders.paid_total`,
+  /// `payments`, …). False on the fallback, and for a tab the old path had
+  /// already closed (`tab_closed_without_settlement`).
+  final bool recorded;
+
+  /// The tab was closed before this attempt; nothing was changed.
+  final bool alreadyClosed;
+
+  final double? due;
+  final double discount;
+  final double? paid;
+  final List<PosTabPayment> payments;
+  final double? tendered;
+  final double change;
+
+  /// `data.table.freed`, or null when the response carried no table.
+  final bool? tableFreed;
+
+  /// `data.table.reason`: null when freed, else `no_table`, `table_missing`,
+  /// `other_tab_open` or `table_status_kept`.
+  final String? tableReason;
+
+  /// The warning CODES (the part before the colon).
+  final List<String> warnings;
+}
+
+/// What a cancel did.
+class PosTabCancelled {
+  const PosTabCancelled({
+    required this.reasonRecorded,
+    this.alreadyCancelled = false,
+    this.warnings = const <String>[],
+  });
+
+  /// False on the fallback: the tab was cancelled, its reason was not stored.
+  final bool reasonRecorded;
+  final bool alreadyCancelled;
+  final List<String> warnings;
+}
+
+/// Warning codes from an envelope: `'<code>: <sentence>'` → `<code>`.
+List<String> posEnvelopeWarningCodes(Map<String, dynamic> envelope) {
+  final warnings = envelope['warnings'];
+  if (warnings is! List) return const <String>[];
+  return <String>[
+    for (final warning in warnings)
+      if (warning != null)
+        warning.toString().split(':').first.trim().toLowerCase(),
+  ].where((code) => code.isNotEmpty).toList();
+}
+
+double? _posEnvelopeDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '');
+}
+
+PosTabRejected _posTabRejection(Map<String, dynamic> envelope) {
+  final error = envelope['error'] is Map
+      ? Map<String, dynamic>.from(envelope['error'] as Map)
+      : const <String, dynamic>{};
+  // `data` sits BESIDE `error` on a refusal, not inside it.
+  final data = envelope['data'] is Map
+      ? Map<String, dynamic>.from(envelope['data'] as Map)
+      : const <String, dynamic>{};
+  final code = error['code']?.toString().trim() ?? '';
+  return PosTabRejected(
+    code: code.isEmpty ? 'unknown_error' : code,
+    message: error['message']?.toString() ?? '',
+    due: _posEnvelopeDouble(data['due']),
+    discount: _posEnvelopeDouble(data['discount']),
+    net: _posEnvelopeDouble(data['net']),
+    paid: _posEnvelopeDouble(data['paid']),
+  );
+}
+
+/// A `pos_close_tab` response read into [PosTabClosed], or [PosTabRejected]
+/// for a refusal. Not an envelope: [StateError] (the close may have been
+/// stored, so the caller keeps its key and a retry replays it).
+PosTabClosed posCloseTabFromResponse(dynamic response) {
+  if (response is! Map) {
+    throw StateError('pos_close_tab returned ${response.runtimeType}');
+  }
+  final envelope = Map<String, dynamic>.from(response);
+  final warnings = posEnvelopeWarningCodes(envelope);
+  if (warnings.isNotEmpty) {
+    debugPrint('pos_close_tab warnings: ${envelope['warnings']}');
+  }
+  if (envelope['success'] != true) throw _posTabRejection(envelope);
+
+  final data = envelope['data'] is Map
+      ? Map<String, dynamic>.from(envelope['data'] as Map)
+      : const <String, dynamic>{};
+  final table = data['table'] is Map
+      ? Map<String, dynamic>.from(data['table'] as Map)
+      : null;
+  final payments = <PosTabPayment>[];
+  final rawPayments = data['payments'];
+  if (rawPayments is List) {
+    for (final raw in rawPayments) {
+      if (raw is! Map) continue;
+      final method = raw['method']?.toString().trim().toLowerCase() ?? '';
+      final amount = _posEnvelopeDouble(raw['amount']);
+      if (method.isEmpty || amount == null) continue;
+      payments.add(PosTabPayment(method: method, amount: amount));
+    }
+  }
+  final alreadyClosed = warnings.contains('tab_already_closed') ||
+      warnings.contains('tab_closed_without_settlement');
+  final tableReason = table?['reason']?.toString().trim() ?? '';
+  return PosTabClosed(
+    recorded: data['settled'] == true,
+    alreadyClosed: alreadyClosed,
+    due: _posEnvelopeDouble(data['due']),
+    discount: _posEnvelopeDouble(data['discount_total']) ?? 0,
+    paid: _posEnvelopeDouble(data['paid_total']),
+    payments: payments,
+    tendered: _posEnvelopeDouble(data['tendered_total']),
+    change: _posEnvelopeDouble(data['change_given']) ?? 0,
+    tableFreed: table == null ? null : table['freed'] == true,
+    tableReason: tableReason.isEmpty ? null : tableReason,
+    warnings: warnings,
+  );
+}
+
+/// A `pos_cancel_tab` response read into [PosTabCancelled], or
+/// [PosTabRejected] for a refusal.
+PosTabCancelled posCancelTabFromResponse(dynamic response) {
+  if (response is! Map) {
+    throw StateError('pos_cancel_tab returned ${response.runtimeType}');
+  }
+  final envelope = Map<String, dynamic>.from(response);
+  final warnings = posEnvelopeWarningCodes(envelope);
+  if (warnings.isNotEmpty) {
+    debugPrint('pos_cancel_tab warnings: ${envelope['warnings']}');
+  }
+  if (envelope['success'] != true) throw _posTabRejection(envelope);
+  return PosTabCancelled(
+    reasonRecorded: true,
+    alreadyCancelled: warnings.contains('tab_already_cancelled'),
+    warnings: warnings,
+  );
 }
 
 /// `p_items` for `pos_submit_order`: this round's lines in cart order, one

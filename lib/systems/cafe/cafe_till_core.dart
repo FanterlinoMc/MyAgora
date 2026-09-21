@@ -70,10 +70,30 @@ class CafePunch {
         imageUrl: imageUrl,
       );
 
-  /// Provisional line money: menu price × quantity. Options carry no price in
-  /// this build — `product_options` arrives with Phase 0's item migration —
-  /// so there is nothing to add on top yet.
+  /// Provisional line money: menu price × quantity. [menuPrice] includes the
+  /// options' price-on-top ONLY while the server charges them (batch 2A:
+  /// `cafeOptionPricesChargedProvider`); before `pos_submit_order` v2 is live
+  /// the options are recorded on the line and cost nothing, so none is added.
   double get provisionalTotal => menuPrice * quantity;
+}
+
+/// The options line under a punched item: `Large · Oat`, in the spec's kind
+/// order (size, milk, add-on), then any other key alphabetically.
+String cafePunchOptionsText(Map<String, String> options) {
+  const order = <String>['size', 'milk', 'addon'];
+  final keys = options.keys.toList()
+    ..sort((a, b) {
+      final ia = order.indexOf(a);
+      final ib = order.indexOf(b);
+      if (ia != ib) {
+        return (ia < 0 ? order.length : ia).compareTo(ib < 0 ? order.length : ib);
+      }
+      return a.compareTo(b);
+    });
+  return keys
+      .map((key) => options[key]!.trim())
+      .where((value) => value.isNotEmpty)
+      .join(' · ');
 }
 
 /// The key two punches must share to become one line.
@@ -201,9 +221,9 @@ CafeRound? cafeSlipRound(CafeTab tab, {String? roundId}) {
 /// is a ROUND fact (`cafe_rounds.served_at`, "Mark served"), which the café
 /// cannot record until the rounds migration is applied. Recording it on the
 /// order as well would give one state two homes. After ready, the next thing
-/// that happens to a tab is "Close · cash", which already exists and asks
-/// first — so this never offers `completed`, which would settle a tab without
-/// the cash confirmation.
+/// that happens to a tab is "Take payment" (batch 2A; it was "Close · cash"),
+/// which asks for the settlement first — so this never offers `completed`,
+/// which would close a tab without anyone taking its money.
 ///
 /// It never answers `confirmed` either: that is the marketplace ladder's step
 /// (commerce's `storeOrderNextStatus`), not the café's.
@@ -227,4 +247,233 @@ String? cafeTabNextStatus(String status) {
 bool cafeRoundReopensTab(String status) {
   final value = status.trim().toLowerCase();
   return value == 'preparing' || value == 'ready';
+}
+
+// ── Taking payment (batch 2A, 2026-09-21) ───────────────────────────────────
+//
+// The client half of backend's `pos_close_tab` rule
+// (`20260922_pos_close_tab.sql`, backend report 2026-09-21):
+//
+//   net        = due − discount            (0 ≤ discount ≤ due, to the piastre)
+//   Σ amount   = net EXACTLY               (0–2 lines, methods distinct, > 0)
+//   with cash:  tendered ≥ cash line,  change = tendered − cash line
+//   no cash:    tendered is null
+//
+// Every figure is held in PIASTRES (integers). The server compares
+// `Σ amount = net` exactly and refuses an amount with a third decimal, and
+// `12.34 - 0.1` in doubles is `12.239999999999998` — a guaranteed
+// `payments_mismatch`. Amounts leave as `cents / 100`, which is exact to two
+// decimals once JSON-encoded.
+
+/// The three payment methods the server accepts (`cash | card | wallet`).
+enum CafePayMethod { cash, card, wallet }
+
+/// The wire word for [method].
+String cafePayMethodWire(CafePayMethod method) => method.name;
+
+/// [method] from a wire word, or null for a word the server would refuse.
+CafePayMethod? cafePayMethodFrom(String? wire) {
+  switch ((wire ?? '').trim().toLowerCase()) {
+    case 'cash':
+      return CafePayMethod.cash;
+    case 'card':
+      return CafePayMethod.card;
+    case 'wallet':
+      return CafePayMethod.wallet;
+    default:
+      return null;
+  }
+}
+
+/// A money figure in piastres. Rounds half away from zero, so a double read
+/// off the database (`87.5`) lands on its exact piastre.
+int cafeCents(double value) => (value * 100).round();
+
+/// Piastres back to pounds, for the wire and for `MoneyText`.
+double cafeFromCents(int cents) => cents / 100;
+
+/// A typed amount, in piastres, or null when it is not a money figure.
+///
+/// Accepts Western and Arabic-Indic digits, `.` / `٫` / `,` as the decimal
+/// point, at most two decimals, and nothing negative. Blank is null: the
+/// caller decides whether blank means zero.
+int? cafeParseCents(String text) {
+  final buffer = StringBuffer();
+  for (final rune in text.trim().runes) {
+    if (rune >= 0x0660 && rune <= 0x0669) {
+      buffer.writeCharCode(0x30 + rune - 0x0660); // Arabic-Indic
+    } else if (rune >= 0x06F0 && rune <= 0x06F9) {
+      buffer.writeCharCode(0x30 + rune - 0x06F0); // Extended Arabic-Indic
+    } else if (rune == 0x066B || rune == 0x2C) {
+      buffer.write('.'); // Arabic decimal separator, comma
+    } else if (rune == 0x20 || rune == 0x066C) {
+      continue; // spaces and the Arabic thousands mark
+    } else {
+      buffer.writeCharCode(rune);
+    }
+  }
+  final folded = buffer.toString();
+  if (folded.isEmpty) return null;
+  final match = RegExp(r'^(\d+)(?:\.(\d{0,2}))?$').firstMatch(folded);
+  if (match == null) return null;
+  final whole = int.tryParse(match.group(1)!);
+  if (whole == null) return null;
+  final fraction = (match.group(2) ?? '').padRight(2, '0');
+  return whole * 100 + int.parse(fraction);
+}
+
+/// One payment line: a method and its amount in piastres.
+class CafePayLine {
+  const CafePayLine(this.method, this.cents);
+
+  final CafePayMethod method;
+  final int cents;
+
+  Map<String, dynamic> toPayload() => <String, dynamic>{
+        'method': cafePayMethodWire(method),
+        'amount': cafeFromCents(cents),
+      };
+}
+
+/// Why a settlement cannot be sent yet. Null in [CafePayPlan.problem] means
+/// it can.
+enum CafePayProblem {
+  /// The discount is above the amount due.
+  discountTooBig,
+
+  /// A line of a split is zero or covers the whole bill.
+  splitNotPositive,
+
+  /// Both lines of a split name the same method.
+  sameMethodTwice,
+
+  /// The cash handed over is less than the cash line.
+  cashShort,
+}
+
+/// One close attempt, as the sheet has it right now.
+class CafePayPlan {
+  const CafePayPlan({
+    required this.dueCents,
+    this.discountCents = 0,
+    this.firstMethod = CafePayMethod.cash,
+    this.secondMethod,
+    this.firstCents,
+    this.tenderedCents,
+  });
+
+  /// What the tab owes before any discount.
+  final int dueCents;
+  final int discountCents;
+  final CafePayMethod firstMethod;
+
+  /// Non-null when the bill is split across two methods.
+  final CafePayMethod? secondMethod;
+
+  /// The first line's amount when split; ignored otherwise (one line always
+  /// carries the whole net).
+  final int? firstCents;
+
+  /// The cash handed over, or null for "exactly the cash line".
+  final int? tenderedCents;
+
+  bool get isSplit => secondMethod != null;
+
+  int get netCents {
+    final net = dueCents - discountCents;
+    return net < 0 ? 0 : net;
+  }
+
+  /// The payment lines this plan would send: none when nothing is owed, one
+  /// line for the whole net, or two lines whose second is the remainder — so
+  /// Σ amount = net holds by construction.
+  List<CafePayLine> get lines {
+    final net = netCents;
+    if (net <= 0) return const <CafePayLine>[];
+    final second = secondMethod;
+    if (second == null) return <CafePayLine>[CafePayLine(firstMethod, net)];
+    final first = firstCents ?? 0;
+    return <CafePayLine>[
+      CafePayLine(firstMethod, first),
+      CafePayLine(second, net - first),
+    ];
+  }
+
+  /// The cash line's amount, 0 when no line is cash.
+  int get cashCents {
+    for (final line in lines) {
+      if (line.method == CafePayMethod.cash) return line.cents;
+    }
+    return 0;
+  }
+
+  bool get hasCash => lines.any((line) => line.method == CafePayMethod.cash);
+
+  /// The change to hand back: tendered − cash line, never below 0, and 0 when
+  /// nothing was typed (tendered then equals the cash line).
+  int get changeCents {
+    final tendered = tenderedCents;
+    if (!hasCash || tendered == null) return 0;
+    final change = tendered - cashCents;
+    return change < 0 ? 0 : change;
+  }
+
+  CafePayProblem? get problem {
+    if (discountCents < 0 || discountCents > dueCents) {
+      return CafePayProblem.discountTooBig;
+    }
+    final second = secondMethod;
+    if (second != null && netCents > 0) {
+      if (second == firstMethod) return CafePayProblem.sameMethodTwice;
+      final first = firstCents ?? 0;
+      if (first <= 0 || first >= netCents) {
+        return CafePayProblem.splitNotPositive;
+      }
+    }
+    final tendered = tenderedCents;
+    if (hasCash && tendered != null && tendered < cashCents) {
+      return CafePayProblem.cashShort;
+    }
+    return null;
+  }
+
+  /// `p_payments`.
+  List<Map<String, dynamic>> paymentsPayload() =>
+      lines.map((line) => line.toPayload()).toList();
+
+  /// `p_discount`.
+  double discountPayload() => cafeFromCents(discountCents);
+
+  /// `p_tendered`: the cash handed over, or null (no cash line, or nothing
+  /// typed — the server then takes the cash line as tendered). Extra cash
+  /// travels here, never in a larger cash line (backend's rule).
+  double? tenderedPayload() {
+    final tendered = tenderedCents;
+    if (!hasCash || tendered == null) return null;
+    return cafeFromCents(tendered);
+  }
+}
+
+/// The quick amounts for "cash handed over": the exact figure, then the next
+/// round 10, 50, 100 and 200 pounds above it, distinct and ascending, at most
+/// four. Empty when there is no cash to hand over.
+List<int> cafeQuickCashCents(int cashCents) {
+  if (cashCents <= 0) return const <int>[];
+  final out = <int>[cashCents];
+  for (final step in const <int>[1000, 5000, 10000, 20000]) {
+    final up = ((cashCents + step - 1) ~/ step) * step;
+    if (up > cashCents && !out.contains(up)) out.add(up);
+    if (out.length == 4) break;
+  }
+  out.sort();
+  return out;
+}
+
+/// A tab no-one is allowed to cancel without saying why: the reason is
+/// trimmed and 1–200 characters, the same rule `pos_cancel_tab` enforces.
+const int cafeCancelReasonMaxLength = 200;
+
+bool cafeCancelReasonOk(String reason) {
+  final trimmed = reason.trim();
+  return trimmed.isNotEmpty && trimmed.runes.length <= cafeCancelReasonMaxLength;
 }

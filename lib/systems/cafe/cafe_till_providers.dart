@@ -19,8 +19,12 @@
 // carries the menu price for the counter's eyes; `posSubmitItemsPayload` sends
 // product id, quantity and customisations, and the server prices the line.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'cafe_guest.dart' show CafeGuestOption, cafeGuestOptionKinds;
+import 'cafe_reads.dart' show cafeIsMissingColumn, cafeIsMissingRelation;
 import 'cafe_till_core.dart';
 
 // NOTE (café pass 1, 2026-09-21): the till is now drawn at every width. The
@@ -106,3 +110,82 @@ final cafeTillRoundProvider =
     NotifierProvider<CafeTillRound, Map<String, List<CafePunch>>>(
   CafeTillRound.new,
 );
+
+/// Every item's options for one café, product id → its options in
+/// `sort_order` (batch 2A, 2026-09-21).
+///
+/// ONE read per store, watched by the till's grid, so a tap knows at once
+/// whether the item has options: a punch stays instant, where a read per tap
+/// would put a round trip (~300 ms from Egypt) in front of every drink. It is
+/// the guest sheet's read (`cafeGuestOptionsProvider` in `cafe_guest.dart`)
+/// widened from one product to the store — same columns, same kinds, same
+/// [CafeGuestOption] — because `product_options` carries `store_id`.
+///
+/// `20260920_cafe_item_options.sql` is not applied, so today this answers
+/// PGRST205 / 42P01 and the map is empty: every item punches straight away,
+/// exactly as before. Any other failure also answers empty — a till that
+/// cannot read options still sells the drink.
+final cafeTillOptionsProvider = FutureProvider.autoDispose
+    .family<Map<String, List<CafeGuestOption>>, String>((ref, storeId) async {
+  final id = storeId.trim();
+  if (id.isEmpty) return const <String, List<CafeGuestOption>>{};
+
+  List<dynamic> rows;
+  try {
+    rows = await Supabase.instance.client
+        .from('product_options')
+        .select('product_id, kind, name, price_on_top, is_default, sort_order')
+        .eq('store_id', id)
+        .order('sort_order') as List<dynamic>;
+  } catch (error) {
+    if (!cafeIsMissingRelation(error) && !cafeIsMissingColumn(error)) {
+      debugPrint('cafe till: product options read failed: $error');
+    }
+    return const <String, List<CafeGuestOption>>{};
+  }
+
+  final out = <String, List<CafeGuestOption>>{};
+  for (final raw in rows) {
+    if (raw is! Map) continue;
+    final productId = raw['product_id']?.toString().trim() ?? '';
+    final kind = raw['kind']?.toString().trim().toLowerCase() ?? '';
+    final name = raw['name']?.toString().trim() ?? '';
+    if (productId.isEmpty ||
+        !cafeGuestOptionKinds.contains(kind) ||
+        name.isEmpty) {
+      continue;
+    }
+    final price = raw['price_on_top'];
+    out.putIfAbsent(productId, () => <CafeGuestOption>[]).add(
+          CafeGuestOption(
+            kind: kind,
+            name: name,
+            priceOnTop: price is num
+                ? price.toDouble()
+                : double.tryParse(price?.toString() ?? '') ?? 0,
+            isDefault: raw['is_default'] == true,
+          ),
+        );
+  }
+  return out;
+});
+
+/// The option a kind resolves to: the one chosen, else the kind's default,
+/// else its first — the guest sheet's rule (`_optionFor` in
+/// `optimize_widgets.dart`), so a till punch and a guest's line with no taps
+/// carry the same options.
+CafeGuestOption? cafeTillOptionFor(
+  List<CafeGuestOption> options,
+  String kind,
+  String? chosenName,
+) {
+  final ofKind = options.where((option) => option.kind == kind).toList();
+  if (ofKind.isEmpty) return null;
+  for (final option in ofKind) {
+    if (option.name == chosenName) return option;
+  }
+  for (final option in ofKind) {
+    if (option.isDefault) return option;
+  }
+  return ofKind.first;
+}

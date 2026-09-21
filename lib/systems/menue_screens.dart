@@ -433,7 +433,31 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
     context.push(cartUri.toString());
   }
 
+  /// This table's menu as a URL a sign-in can come back to: store, table, the
+  /// attached order and the table's `qr` code, which the router hands the
+  /// menu again. Built here because the menu may have been opened through
+  /// `extra`, leaving nothing in the page URL (café pass 2B).
+  String _menuReturnUri() {
+    final currentOrderId = ref.read(currentOrderProvider);
+    final qrToken = posResolveQrToken(
+      ref.read(posTableQrTokensProvider),
+      widget.tableId,
+      widget.qrToken,
+    );
+    return Uri(
+      path: '/cloudehub/menu',
+      queryParameters: <String, String>{
+        'storeId': widget.storeId,
+        'tableId': widget.tableId,
+        if (currentOrderId != null && currentOrderId.isNotEmpty)
+          'orderId': currentOrderId,
+        if (qrToken != null) 'qr': qrToken,
+      },
+    ).toString();
+  }
+
   void _showItemDetails(BuildContext context, MenuItem item) {
+    final signInReturnTo = _menuReturnUri();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -448,6 +472,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
         item: item,
         storeId: widget.storeId,
         tableId: widget.tableId,
+        signInReturnTo: signInReturnTo,
         onAddToCart: (cartItem) {
           ref.read(cartProvider.notifier).addItem(cartItem);
         },

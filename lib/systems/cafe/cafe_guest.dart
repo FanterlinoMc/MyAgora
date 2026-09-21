@@ -51,7 +51,11 @@ import '../pos/pos_table_number.dart';
 // from the staff parts, but §I's Arabic type rule is one rule for the whole
 // suite and a second copy of it here is how the two drift.
 import 'cafe_floor_parts.dart' show cafeFigured;
-import 'cafe_reads.dart' show cafeIsMissingColumn, cafeIsMissingRelation;
+import 'cafe_reads.dart'
+    show
+        cafeIsMissingColumn,
+        cafeIsMissingRelation,
+        cafeOptionPricesChargedProvider;
 
 // ── The surface ─────────────────────────────────────────────────────────────
 
@@ -373,12 +377,62 @@ final cafeGuestOptionsProvider = FutureProvider.autoDispose
 /// `unit charged = products.price + SUM(product_options.price_on_top)` — so
 /// the figure on the Add button is the figure the till will record. With no
 /// options (today) it reduces to the item price, unchanged.
-double cafeGuestUnitPrice(double basePrice, Iterable<CafeGuestOption> chosen) {
+///
+/// [charged] is [cafeGuestOptionPricesCharged]: while the live
+/// `pos_submit_order` ignores option prices, nothing is added, so the sheet,
+/// the cart and the confirm quote the figure the bill will actually carry.
+double cafeGuestUnitPrice(
+  double basePrice,
+  Iterable<CafeGuestOption> chosen, {
+  bool charged = true,
+}) {
+  if (!charged) return basePrice;
   var unit = basePrice;
   for (final option in chosen) {
     unit += option.priceOnTop;
   }
   return unit;
+}
+
+/// Whether the server charges `price_on_top` (café pass 2B).
+///
+/// The live `pos_submit_order` (v1) prices a line from `products.price` alone
+/// and ignores the options, so a guest sheet that added "+5" showed a total
+/// the bill would not match. `cafeOptionPricesChargedProvider` (in
+/// `cafe_reads.dart`) says whether the server that is deployed charges them;
+/// loading and error both read as **false** — the figure a guest sees must
+/// never be higher than the one they will be asked for. Watch it in `build`.
+bool cafeGuestOptionPricesCharged(WidgetRef ref) =>
+    ref.watch(cafeOptionPricesChargedProvider).asData?.value ?? false;
+
+/// "Extras are free for now" — the one line a guest sees while options are
+/// chosen and sent but not charged. Drawn only where an option is on offer.
+class CafeGuestFreeExtrasNote extends ConsumerWidget {
+  const CafeGuestFreeExtrasNote({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Icon(
+          Icons.info_outline_rounded,
+          size: AgoraTokens.icon19,
+          color: cafeGuestPalette.inkMuted,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            l10n.cafeGuestExtrasFreeForNow,
+            style: ref
+                .localizedStyle(AgoraTokens.label125)
+                .copyWith(color: cafeGuestPalette.inkMuted),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// The heading for one option kind.

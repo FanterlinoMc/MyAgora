@@ -49,6 +49,16 @@
 // screen below is byte-identical to the one above until the migration lands.
 // The paragraph below is the state before that.
 //
+// CAFÉ PASS 2B (2026-09-21). The LIVE `pos_submit_order` is v1, which ignores
+// option prices, so "+price" and the added money now wait for
+// `cafeOptionPricesChargedProvider` (via `cafeGuestOptionPricesCharged`; a
+// loading or failed answer counts as "not charged"). Until it says true the
+// options are still choosable and still sent in `customizations`, no price is
+// printed on a chip, the line is written at the item price, and one line says
+// extras are free for now. And a guest with no session who presses Add gets a
+// sign-in prompt in place of the add bar, returning to this table's menu with
+// its `qr` (`signInReturnTo`), not a snackbar and a dead stop.
+//
 // Only `size` and `milk` were recorded — that is the map the old code built and
 // it is preserved exactly — so only those two groups are drawn. A store that
 // configures any other modifier type would have had it silently dropped on
@@ -59,11 +69,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Widgets/design_tokens.dart';
 import '../helpers/localization_helper.dart';
+import '../helpers/router.dart' show signInLocation;
 import '../l10n/app_localizations.dart';
 import '../ui/Notification/commerce_ui.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
@@ -81,6 +93,12 @@ class ItemDetailsBottomSheet extends ConsumerStatefulWidget {
   final String tableId;
   final VoidCallback? onAddedToCart; // Navigation callback for coffee shops
 
+  /// Where a guest with no session comes back to after signing in: this
+  /// table's menu, built by the menu screen WITH the table's `qr` token (the
+  /// sheet is a modal route and cannot read the page's URL itself). Null
+  /// falls back to the plain sign-in page.
+  final String? signInReturnTo;
+
   const ItemDetailsBottomSheet({
     super.key,
     required this.item,
@@ -88,6 +106,7 @@ class ItemDetailsBottomSheet extends ConsumerStatefulWidget {
     required this.storeId,
     required this.tableId,
     this.onAddedToCart,
+    this.signInReturnTo,
   });
 
   @override
@@ -99,6 +118,10 @@ class _ItemDetailsBottomSheetState
     extends ConsumerState<ItemDetailsBottomSheet> {
   int _quantity = 1;
   bool _isAdding = false;
+
+  /// A guest with no session pressed Add: the bar becomes the sign-in prompt
+  /// (café pass 2B). It used to be a snackbar and a dead stop.
+  bool _needsSignIn = false;
 
   /// What the guest has tapped, by option kind. A kind with no entry falls
   /// back to that kind's `is_default` row — the schema guarantees exactly one
@@ -139,9 +162,16 @@ class _ItemDetailsBottomSheetState
         ref.watch(cafeGuestOptionsProvider(widget.item.id)).asData?.value ??
             const <CafeGuestOption>[];
     final chosen = _resolved(options);
+    // Whether the deployed server charges `price_on_top` (café pass 2B).
+    // False — also while loading or failed — means options stay choosable
+    // and are sent, but add nothing and print no "+price".
+    final charged = cafeGuestOptionPricesCharged(ref);
     // The same arithmetic `pos_submit_order` v2 does on the server:
     // unit = products.price + SUM(product_options.price_on_top).
-    final unitPrice = cafeGuestUnitPrice(widget.item.price, chosen);
+    final unitPrice =
+        cafeGuestUnitPrice(widget.item.price, chosen, charged: charged);
+    final showFreeExtras =
+        !charged && options.any((option) => option.priceOnTop > 0);
     final total = unitPrice * _quantity;
     final description = widget.item.description.trim();
 
@@ -207,7 +237,11 @@ class _ItemDetailsBottomSheetState
                                 .copyWith(color: cafeGuestPalette.inkMuted),
                           ),
                         ],
-                        ..._modifierGroups(options),
+                        ..._modifierGroups(options, charged: charged),
+                        if (showFreeExtras) ...<Widget>[
+                          const SizedBox(height: AgoraTokens.s14),
+                          const CafeGuestFreeExtrasNote(),
+                        ],
                         const SizedBox(height: AgoraTokens.s22),
                         _quantityRow(colorScheme, l10n),
                       ],
@@ -275,7 +309,13 @@ class _ItemDetailsBottomSheetState
   /// populates, so no group has ever rendered against real data. These come
   /// from `product_options`, which `pos_submit_order` v2 prices server-side, so
   /// a "+5.00" chip is money the till really takes.
-  List<Widget> _modifierGroups(List<CafeGuestOption> options) {
+  ///
+  /// Only while [charged]: until the server charges options, a "+5.00" chip
+  /// would promise money the bill does not carry, so no price is printed.
+  List<Widget> _modifierGroups(
+    List<CafeGuestOption> options, {
+    required bool charged,
+  }) {
     if (options.isEmpty) return const <Widget>[];
     final l10n = AppLocalizations.of(context)!;
 
@@ -301,7 +341,7 @@ class _ItemDetailsBottomSheetState
             for (final option in ofKind)
               _ModifierChip(
                 label: option.name,
-                priceOnTop: option.priceOnTop,
+                priceOnTop: charged ? option.priceOnTop : 0,
                 isSelected: selected?.name == option.name,
                 onSelected: () =>
                     setState(() => _chosen[kind] = option.name),
@@ -357,6 +397,9 @@ class _ItemDetailsBottomSheetState
     double unitPrice,
     List<CafeGuestOption> chosen,
   ) {
+    if (_needsSignIn && _userId == null) {
+      return _signInPrompt(context, l10n);
+    }
     return Container(
       decoration: BoxDecoration(
         color: cafeGuestPalette.card,
@@ -427,6 +470,72 @@ class _ItemDetailsBottomSheetState
     );
   }
 
+  /// What the add bar becomes when a guest with no session presses Add: why,
+  /// and one button to sign in that comes back to this table's menu with its
+  /// `qr` intact ([ItemDetailsBottomSheet.signInReturnTo]), the way the cart's
+  /// own sign-in does (`signInLocation(from:)`). The item is not kept: the
+  /// guest re-picks it on the menu they land on, which is one tap.
+  Widget _signInPrompt(BuildContext context, AppLocalizations l10n) {
+    final router = GoRouter.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: cafeGuestPalette.card,
+        border: BorderDirectional(
+          top: BorderSide(color: cafeGuestPalette.hairline()),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                l10n.posItemSignInRequired,
+                style: ref
+                    .localizedStyle(AgoraTokens.title15)
+                    .copyWith(color: cafeGuestPalette.ink),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.posItemSignInBody,
+                style: ref
+                    .localizedStyle(AgoraTokens.body125)
+                    .copyWith(color: cafeGuestPalette.inkMuted),
+              ),
+              const SizedBox(height: AgoraTokens.s14),
+              SizedBox(
+                height: AgoraTokens.primaryButtonMax,
+                child: FilledButton(
+                  onPressed: () {
+                    final back = widget.signInReturnTo;
+                    Navigator.of(context).pop();
+                    router.go(signInLocation(from: back));
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: cafeGuestPalette.accent,
+                    foregroundColor: cafeGuestPalette.card,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                    ),
+                  ),
+                  child: Text(
+                    l10n.signIn,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title135)
+                        .copyWith(color: cafeGuestPalette.card),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Unchanged write path — see the file header.
   Future<void> _add(double unitPrice, List<CafeGuestOption> chosen) async {
     final l10n = AppLocalizations.of(context)!;
@@ -435,9 +544,9 @@ class _ItemDetailsBottomSheetState
     final userId = _userId;
 
     if (userId == null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.posItemSignInRequired)),
-      );
+      // Not a snackbar: the guest needs a way forward, and it must bring them
+      // back to this table's menu with its code (see [_signInPrompt]).
+      setState(() => _needsSignIn = true);
       return;
     }
 

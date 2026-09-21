@@ -135,7 +135,14 @@ class EditTableFormNotifier extends Notifier<EditTableFormState> {
     state = EditTableFormState(
       tableNumber: table.tableNumber,
       capacity: table.capacity,
-      status: table.status,
+      // The editor offers no Occupied choice (café pass 2B): a table is
+      // occupied because it has an open tab, which the floor reads from the
+      // orders, never from this column. A row that still says `occupied`
+      // opens as Available, so one chip is always lit and a save writes a
+      // value the owner can see.
+      status: table.status.trim().toLowerCase() == 'occupied'
+          ? 'available'
+          : table.status,
       location: table.location,
       notes: table.notes,
       qrCodeUrl: table.qrCodeUrl,

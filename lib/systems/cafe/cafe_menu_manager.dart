@@ -80,6 +80,21 @@ import 'cafe_reads.dart';
 /// height is a MINIMUM in code (§10) and the hit area around it is 44 (§9).
 const double _controlWidth = 150;
 
+/// Phone width (café pass 2B). Below this the manager is on a phone — the
+/// phone tab bar's Menu pushes it since café pass 1 — and the 1194-wide
+/// composition is fitted, not redesigned: the On/Off pill narrows to
+/// [_controlWidthNarrow] (still two 44-tall halves), and the off-strip's
+/// "Put them all back" drops under the names instead of beside them.
+///
+/// At 360: the row is 360 − 2×18 = 324; the control and its gap take
+/// 112 + 10, the thumb and its gap 48 + 14, leaving ~140 for the name and
+/// price (the 150 pill left ~98, with the price row unbounded inside it).
+const double _narrowWidth = 480;
+const double _controlWidthNarrow = 112;
+
+bool _isNarrow(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < _narrowWidth;
+
 /// The four group slots a store has (`stores."productType0".."productType3"`).
 /// Spec §6: "Exactly four names, first required. No dynamic group creation."
 const int cafeMenuGroupSlots = 4;
@@ -939,6 +954,15 @@ class _OffStrip extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final off = list.offItems;
     final restorable = list.restorableItems;
+    final narrow = _isNarrow(context);
+
+    final putBack = CafeButton(
+      label: l10n.cafeMenuPutThemAllBack,
+      compact: true,
+      tone: CafeButtonTone.primary,
+      onPressed: restoring || restorable.isEmpty ? null : onRestoreAll,
+      disabledReason: restorable.isEmpty ? l10n.cafeMenuNeedsStock : null,
+    );
 
     return Container(
       constraints: const BoxConstraints(minHeight: CafeMetrics.minMenuOffStrip),
@@ -995,20 +1019,21 @@ class _OffStrip extends ConsumerWidget {
                               .copyWith(color: palette.inkDim),
                         ),
                       ],
+                      // On a phone the button sits under the names: beside
+                      // them it left the names about 130 px at 360.
+                      if (narrow) ...<Widget>[
+                        const SizedBox(height: AgoraTokens.s10),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: putBack,
+                        ),
+                      ],
                     ],
                   ),
           ),
-          if (off.isNotEmpty) ...<Widget>[
+          if (off.isNotEmpty && !narrow) ...<Widget>[
             const SizedBox(width: AgoraTokens.s14),
-            CafeButton(
-              label: l10n.cafeMenuPutThemAllBack,
-              compact: true,
-              tone: CafeButtonTone.primary,
-              onPressed:
-                  restoring || restorable.isEmpty ? null : onRestoreAll,
-              disabledReason:
-                  restorable.isEmpty ? l10n.cafeMenuNeedsStock : null,
-            ),
+            putBack,
           ],
         ],
       ),
@@ -1144,6 +1169,7 @@ class _ItemRow extends ConsumerWidget {
     final group = list.groupOf(item);
     final groupName =
         group == null ? null : (list.groupNames[group] ?? '').trim();
+    final narrow = _isNarrow(context);
 
     return Container(
       color: off ? palette.fill : palette.card,
@@ -1183,7 +1209,13 @@ class _ItemRow extends ConsumerWidget {
                       ),
                 ),
                 const SizedBox(height: 2),
-                Row(
+                // A `Wrap`, not a `Row` (café pass 2B): the price is not
+                // flexible, and on a phone the name column is ~140 wide, so
+                // the group name drops under the price instead of pushing it.
+                Wrap(
+                  spacing: AgoraTokens.s10,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
                     MoneyText(
                       amount: item.price,
@@ -1191,19 +1223,15 @@ class _ItemRow extends ConsumerWidget {
                       currencyStyle: AgoraTokens.label115,
                       color: palette.priceInk,
                     ),
-                    if (groupName != null && groupName.isNotEmpty) ...<Widget>[
-                      const SizedBox(width: AgoraTokens.s10),
-                      Flexible(
-                        child: Text(
-                          groupName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ref
-                              .localizedStyle(AgoraTokens.label125)
-                              .copyWith(color: palette.inkMuted),
-                        ),
+                    if (groupName != null && groupName.isNotEmpty)
+                      Text(
+                        groupName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ref
+                            .localizedStyle(AgoraTokens.label125)
+                            .copyWith(color: palette.inkMuted),
                       ),
-                    ],
                   ],
                 ),
                 if (off) _OffLine(item: item, list: list, onSayWhy: onSayWhy),
@@ -1215,10 +1243,11 @@ class _ItemRow extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(width: AgoraTokens.s14),
+          SizedBox(width: narrow ? AgoraTokens.s10 : AgoraTokens.s14),
           _OnOffControl(
             on: !off,
             busy: busy,
+            width: narrow ? _controlWidthNarrow : _controlWidth,
             // Stock 0 is the same state as Off (§6), and the stepper that
             // would fix it is the item panel's, not this screen's. Only once
             // the trigger is live, though: before then nothing enforces the
@@ -1363,7 +1392,11 @@ class _OnOffControl extends ConsumerWidget {
     required this.onSelect,
     this.onDisabledReason,
     this.busy = false,
+    this.width = _controlWidth,
   });
+
+  /// [_controlWidth] as drawn; [_controlWidthNarrow] on a phone.
+  final double width;
 
   final bool on;
   final void Function(bool on) onSelect;
@@ -1380,7 +1413,7 @@ class _OnOffControl extends ConsumerWidget {
     final canTurnOn = onDisabledReason == null && !busy;
 
     final pill = Container(
-      width: _controlWidth,
+      width: width,
       constraints: const BoxConstraints(
         minHeight: CafeMetrics.minAvailabilityControl,
       ),
@@ -1417,7 +1450,7 @@ class _OnOffControl extends ConsumerWidget {
     );
 
     return SizedBox(
-      width: _controlWidth,
+      width: width,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: CafeMetrics.minTapTarget),
         child: Stack(

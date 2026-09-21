@@ -351,6 +351,12 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     // `price × quantity`.
     final total = items.fold(0.0, (sum, item) => sum + item.total);
     final itemCount = items.fold(0, (sum, item) => sum + item.quantity);
+    // Café pass 2B: a line carries options, which the summary then says are
+    // free while the server does not charge them. The figures need no change:
+    // the sheet wrote each line's price without the options already.
+    final hasOptions = items.any(
+      (item) => item.customizations?.isNotEmpty ?? false,
+    );
     final inset =
         isWide ? AgoraTokens.webContentInset : AgoraTokens.mobilePageInset;
 
@@ -417,6 +423,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
             isPlacingOrder: _isPlacingOrder,
             onSubmit: () => _placeOrder(context, items, total),
             docked: true,
+            hasOptions: hasOptions,
           ),
         ],
       );
@@ -441,6 +448,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
               isPlacingOrder: _isPlacingOrder,
               onSubmit: () => _placeOrder(context, items, total),
               docked: false,
+              hasOptions: hasOptions,
             ),
           ),
         ),
@@ -976,7 +984,11 @@ class _SummaryBlock extends ConsumerWidget {
     required this.isPlacingOrder,
     required this.onSubmit,
     required this.docked,
+    this.hasOptions = false,
   });
+
+  /// Some line carries a chosen option (size, milk, extra).
+  final bool hasOptions;
 
   final double total;
   final int itemCount;
@@ -1050,6 +1062,12 @@ class _SummaryBlock extends ConsumerWidget {
               .localizedStyle(AgoraTokens.label115)
               .copyWith(color: cafeGuestPalette.inkMuted),
         ),
+        // Café pass 2B: options are sent but not charged until the server
+        // prices them (`cafeGuestOptionPricesCharged`; loading/error = not).
+        if (hasOptions && !cafeGuestOptionPricesCharged(ref)) ...<Widget>[
+          const SizedBox(height: AgoraTokens.s10),
+          const CafeGuestFreeExtrasNote(),
+        ],
         const SizedBox(height: AgoraTokens.s10),
         // Spec §2: money is cash at the counter, on every guest surface.
         const CafeGuestCashLine(),

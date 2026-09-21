@@ -98,8 +98,24 @@
 //   The QR panel's inner width is 664 / 352 / 248 at those three; the symbol is
 //   [AgoraTokens.qrSymbolSize] (200) and is additionally clamped to whatever
 //   the panel hands it, so it cannot overflow even at 320.
-//   The four status chips sit in a `Wrap`; the longest, "Out of Order", is
-//   about 102 painted, so 248 takes two per line and 664 takes all four.
+//   The three status chips sit in a `Wrap`; the longest, "Out of Order", is
+//   about 102 painted, so 248 takes two per line and 664 takes all three.
+//
+// CAFÉ PASS 2B (2026-09-21).
+//   * No Occupied chip: occupancy is an open tab, read from the orders. A row
+//     that says `occupied` opens as Available (`initializeFromTable`).
+//   * Out of order requires a reason and switches the code off in the SAME
+//     `updateTable` (`qrDisabled: true` into `metadata.qr.disabled`). Saving a
+//     table back into service while its code is off asks whether to switch it
+//     on, again inside the same update.
+//   * Reserved takes an optional note (`metadata.reserved_note`).
+//   * Zone: free text with the café's zones as one-tap suggestions.
+//   * `zone` / `out_of_order_reason` are columns once the café settings
+//     migration is applied, and `metadata` copies until then — the fallback,
+//     and the SQL that copies it across, are in `servicestable_service.dart`.
+//   * Create lands back on the floor; the success line's action reopens this
+//     editor on the new table. Delete is refused while the table has an open
+//     tab (`_confirmDelete`).
 //   The header row is a 38 back box, a 38 delete box and two 10 gaps — 96
 //   fixed — leaving 188 for the title at 320, where "Edit table" at 22/900
 //   measures about 110 and about 143 at a 1.3 text scale.
@@ -126,8 +142,17 @@ import '../helpers/localization_helper.dart';
 import '../helpers/snackbar_helper.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/language_provider.dart';
+import 'cafe/cafe_floor_providers.dart' show cafeShopSettingsProvider;
+// `show`, because providers.dart has its own dead `tablesProvider` family.
+import 'providers.dart' show coffeeShopServiceProvider;
 import 'providerstable_providers.dart';
 import 'table_models.dart';
+
+/// The column limits of `20260920_cafe_shop_and_table_settings.sql`, kept
+/// client-side too so a value typed today still fits once it is applied.
+const int _zoneMaxLength = 40;
+const int _outOfOrderReasonMaxLength = 120;
+const int _reservedNoteMaxLength = 120;
 
 class EditTableV2 extends ConsumerStatefulWidget {
   final CoffeeShopTable? existingTable;
@@ -146,6 +171,14 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   final _capacityController = TextEditingController();
   final _locationController = TextEditingController();
   final _notesController = TextEditingController();
+  // Café pass 2B: the zone, the out-of-order reason and the reservation note.
+  final _zoneController = TextEditingController();
+  final _reasonController = TextEditingController();
+  final _reservedNoteController = TextEditingController();
+
+  /// The status as last SAVED (the row's, on open). "Back in service" is a
+  /// change away from this, not from whichever chip is lit.
+  String? _savedStatus;
 
   final FocusNode _tableNumberFocus = FocusNode();
   final FocusNode _capacityFocus = FocusNode();
@@ -178,6 +211,9 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         // token gets one now, and the panel shows the live link and whether
         // the code is switched off.
         _prepareQr(widget.existingTable!.id);
+        // The reservation note lives only in `metadata`, and a table handed
+        // in from elsewhere may not carry the zone or reason fallbacks.
+        _loadOwnerDetails(widget.existingTable!.id);
       } else {
         // Clear form for new table
         ref.read(editTableFormProvider.notifier).reset();
@@ -190,6 +226,32 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
     _capacityController.text = table.capacity?.toString() ?? '';
     _locationController.text = table.location ?? '';
     _notesController.text = table.notes ?? '';
+    _zoneController.text = table.zone;
+    _reasonController.text = table.outOfOrderReason?.trim() ?? '';
+    _savedStatus = table.status.trim().toLowerCase();
+  }
+
+  /// Fills the reservation note (and a zone or reason the handed-in table did
+  /// not carry) from the owner's own read of the row. A failure leaves the
+  /// fields as they are: the save still writes what the owner sees.
+  Future<void> _loadOwnerDetails(String tableId) async {
+    try {
+      final details =
+          await ref.read(tableServiceProvider).getOwnerTable(tableId);
+      if (!mounted || details == null) return;
+      if (_reservedNoteController.text.trim().isEmpty) {
+        _reservedNoteController.text = details.reservedNote;
+      }
+      if (_zoneController.text.trim().isEmpty) {
+        _zoneController.text = details.table.zone;
+      }
+      if (_reasonController.text.trim().isEmpty) {
+        _reasonController.text = details.table.outOfOrderReason?.trim() ?? '';
+      }
+      setState(() {});
+    } catch (_) {
+      // Read-only extras; the editor works without them.
+    }
   }
 
   @override
@@ -198,6 +260,9 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
     _capacityController.dispose();
     _locationController.dispose();
     _notesController.dispose();
+    _zoneController.dispose();
+    _reasonController.dispose();
+    _reservedNoteController.dispose();
     _tableNumberFocus.dispose();
     _capacityFocus.dispose();
     _locationFocus.dispose();
@@ -234,6 +299,25 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
 
     final AppLocalizations l = _l10n;
 
+    // Café pass 2B. Out of order needs its reason (spec §7; the migration's
+    // CHECK will require it too), and switches the code off IN THE SAME
+    // update. Coming back from out of order offers to switch it on again.
+    final String status = ref.read(editTableFormProvider).status;
+    final bool goingOut = status == 'out_of_order';
+    final String reason = _reasonController.text.trim();
+    if (goingOut && reason.isEmpty) return;
+    bool? qrDisabled = goingOut ? true : null;
+    if (!goingOut &&
+        _savedStatus == 'out_of_order' &&
+        ref.read(editTableFormProvider).qrDisabled) {
+      final switchOn = await _askSwitchCodeBackOn(l);
+      if (!mounted) return;
+      if (switchOn == true) qrDisabled = false;
+    }
+    final String zone = _zoneController.text.trim();
+    final String reservedNote =
+        status == 'reserved' ? _reservedNoteController.text.trim() : '';
+
     // Update form state before saving
     _updateFormState();
     ref.read(editTableFormProvider.notifier).setLoading(true);
@@ -268,6 +352,10 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
           notes: formState.notes,
           clearNotes: (formState.notes ?? '').trim().isEmpty,
           qrCodeUrl: qrLink,
+          zone: zone,
+          outOfOrderReason: goingOut ? reason : '',
+          reservedNote: reservedNote,
+          qrDisabled: qrDisabled,
         );
 
         if (mounted) {
@@ -276,6 +364,12 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
             ref
                 .read(editTableFormProvider.notifier)
                 .setQRCode(qrLink ?? '', tableId);
+            if (qrDisabled != null) {
+              ref
+                  .read(editTableFormProvider.notifier)
+                  .setQrDisabled(qrDisabled);
+            }
+            _savedStatus = formState.status;
 
             _showSuccess(l.tableUpdatedSuccess);
 
@@ -309,16 +403,23 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
           location: formState.location,
           notes: formState.notes,
           qrCodeUrl: qrLink,
+          // Only what the owner filled in: a new row has nothing to clear.
+          zone: zone.isEmpty ? null : zone,
+          outOfOrderReason: goingOut ? reason : null,
+          reservedNote: reservedNote.isEmpty ? null : reservedNote,
+          qrDisabled: qrDisabled,
         );
 
         // Update provider state with new table and QR code
         ref.read(editTableFormProvider.notifier).setQRCode(qrLink, newTableId);
 
         if (mounted) {
-          _showSuccess(l.tableCreatedSuccess);
-
           // Refresh the tables list to show new table
-          ref.refresh(tablesProvider);
+          ref.invalidate(tablesProvider);
+          // Back to the floor, where the new tile now is, with its code one
+          // tap away on the message (café pass 2B). The editor used to stay
+          // open on the code, which left the owner to find the way back.
+          _landOnFloorAfterCreate(l, newTableId);
         }
       }
     } catch (e) {
@@ -332,6 +433,97 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   void _showSuccess(String message) {
     if (!mounted) return;
     SnackBarHelper.success(context, message);
+  }
+
+  /// "Switch the code back on?" when a table comes back into service. True
+  /// switches it on in the same save; false or a dismiss leaves it off, the
+  /// safe default for a code the owner turned off on purpose.
+  Future<bool?> _askSwitchCodeBackOn(AppLocalizations l) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    return showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AgoraTokens.r18),
+          ),
+          title: Text(
+            l.tableBackInServiceTitle,
+            style: ref
+                .localizedStyle(AgoraTokens.title17)
+                .copyWith(color: colorScheme.onSurface),
+          ),
+          content: Text(
+            l.tableBackInServiceBody,
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+          actionsPadding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.s16,
+            0,
+            AgoraTokens.s16,
+            AgoraTokens.s16,
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                l.tableBackInServiceKeepOff,
+                style: ref
+                    .localizedStyle(AgoraTokens.label125)
+                    .copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            ),
+            SizedBox(
+              height: AgoraTokens.secondaryButtonMax,
+              child: FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r11),
+                  ),
+                ),
+                child: Text(
+                  l.tableBackInServiceSwitchOn,
+                  style: ref.localizedStyle(AgoraTokens.title15),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// After a create: back to the floor (the new tile is there once
+  /// `tablesProvider` re-reads) with the success line, whose action reopens
+  /// this editor on the new table — the code plate is the first thing on it.
+  ///
+  /// The router and the service are captured BEFORE leaving: the action runs
+  /// after this State is gone. The table is re-read from `tables`, never built
+  /// by hand, so the editor opens on the row as saved.
+  void _landOnFloorAfterCreate(AppLocalizations l, String newTableId) {
+    final router = GoRouter.of(context);
+    final service = ref.read(tableServiceProvider);
+    SnackBarHelper.show(
+      context: context,
+      message: l.tableCreatedSuccess,
+      type: SnackBarType.success,
+      duration: const Duration(seconds: 6),
+      actionLabel: l.tableCreatedShowCode,
+      onAction: () async {
+        try {
+          final details = await service.getOwnerTable(newTableId);
+          if (details == null) return;
+          router.push('/CreateTables', extra: details.table);
+        } catch (_) {
+          // The tile on the floor still opens the same table.
+        }
+      },
+    );
+    _leave();
   }
 
   /// The table this editor's QR actions apply to, once one exists.
@@ -747,7 +939,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
           ? MerchantIconButton(
               icon: Icons.delete_outline_rounded,
               tooltip: l.delete,
-              onPressed: () => _showDeleteDialog(l),
+              onPressed: () => _confirmDelete(l),
             )
           : null,
       footer: MerchantPrimaryButton(
@@ -839,6 +1031,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
             title: l.tableEditorPlacementSection,
             note: l.tableEditorPlacementNote,
             children: <Widget>[
+              _buildZoneField(l),
               MerchantTextField(
                 controller: _locationController,
                 focusNode: _locationFocus,
@@ -865,34 +1058,149 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
     );
   }
 
-  /// The four states a table can be set to, as a single-select group.
+  /// The three states an owner sets, as a single-select group, and what each
+  /// one asks for.
   ///
   /// A `Wrap` and not a dropdown: on a counter tablet the owner is standing up
-  /// with one hand free, and four visible targets beat a menu that has to be
-  /// opened to learn what is in it. The values written are unchanged —
-  /// 'available', 'occupied', 'reserved', 'out_of_order'.
+  /// with one hand free, and visible targets beat a menu that has to be opened
+  /// to learn what is in it. **No Occupied chip** (café pass 2B): a table is
+  /// occupied because it has an open tab, which the floor reads from the
+  /// orders; a hand-set "occupied" was a second, disagreeing answer. The
+  /// values written are 'available', 'reserved' and 'out_of_order'.
+  ///
+  /// Out of order asks for its reason (required: the tile prints it, and the
+  /// migration's CHECK will refuse the state without one) and says that the
+  /// save switches the code off. Reserved takes an optional note — who and
+  /// what time — kept in `metadata.reserved_note`. There is no booking flow.
   Widget _buildStatusChips(AppLocalizations l, EditTableFormState formState) {
     final List<_TableStatusOption> options = <_TableStatusOption>[
       _TableStatusOption('available', l.available, Icons.check_circle_outline),
-      _TableStatusOption('occupied', l.occupied, Icons.person_outline_rounded),
       _TableStatusOption('reserved', l.reserved, Icons.event_available_rounded),
       _TableStatusOption(
           'out_of_order', l.outOfOrder, Icons.do_not_disturb_on_outlined),
     ];
+    final bool outOfOrder = formState.status == 'out_of_order';
+    final bool reserved = formState.status == 'reserved';
 
-    return Wrap(
-      spacing: kMerchantControlGap,
-      runSpacing: kMerchantControlGap,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        for (final _TableStatusOption option in options)
-          MerchantChoiceChip(
-            label: option.label,
-            icon: option.icon,
-            isSelected: formState.status == option.value,
-            onTap: () => ref
-                .read(editTableFormProvider.notifier)
-                .updateField(status: option.value),
+        Wrap(
+          spacing: kMerchantControlGap,
+          runSpacing: kMerchantControlGap,
+          children: <Widget>[
+            for (final _TableStatusOption option in options)
+              MerchantChoiceChip(
+                label: option.label,
+                icon: option.icon,
+                isSelected: formState.status == option.value,
+                onTap: () => ref
+                    .read(editTableFormProvider.notifier)
+                    .updateField(status: option.value),
+              ),
+          ],
+        ),
+        if (outOfOrder) ...<Widget>[
+          const SizedBox(height: AgoraTokens.s16),
+          MerchantTextField(
+            controller: _reasonController,
+            label: l.tableOutOfOrderReasonLabel,
+            hint: l.tableOutOfOrderReasonHint,
+            helper: l.tableOutOfOrderQrNote,
+            maxLines: 2,
+            inputFormatters: <TextInputFormatter>[
+              LengthLimitingTextInputFormatter(_outOfOrderReasonMaxLength),
+            ],
+            errorText: _submitted && _reasonController.text.trim().isEmpty
+                ? l.tableOutOfOrderReasonRequired
+                : null,
+            onChanged: (_) {
+              if (_submitted) setState(() {});
+            },
           ),
+        ],
+        if (reserved) ...<Widget>[
+          const SizedBox(height: AgoraTokens.s16),
+          MerchantTextField(
+            controller: _reservedNoteController,
+            label: l.tableReservedNoteLabel,
+            hint: l.tableReservedNoteHint,
+            helper: l.storeSetupOptional,
+            inputFormatters: <TextInputFormatter>[
+              LengthLimitingTextInputFormatter(_reservedNoteMaxLength),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The zone field and, under it, the zones this café already uses — one tap
+  /// fills the field, so "Terrace" is not typed three ways.
+  ///
+  /// Suggestions come from the owner's own tables (either home of the zone,
+  /// see `TableService.tableFromOwnerRow`) and `stores.table_zones` once the
+  /// café settings migration is applied. Free text either way: a new zone is
+  /// simply typed.
+  Widget _buildZoneField(AppLocalizations l) {
+    final List<CoffeeShopTable> tables =
+        ref.watch(tablesProvider).valueOrNull ?? const <CoffeeShopTable>[];
+    final String storeId = (widget.existingTable?.storeId ?? '').trim().isNotEmpty
+        ? widget.existingTable!.storeId.trim()
+        : (tables.isEmpty ? '' : tables.first.storeId.trim());
+    final List<String> listed = storeId.isEmpty
+        ? const <String>[]
+        : ref.watch(cafeShopSettingsProvider(storeId)).valueOrNull?.zones ??
+            const <String>[];
+
+    // Folded like the floor folds zones: trimmed, case-insensitive, first
+    // spelling kept. The café's own ordered list first.
+    final Map<String, String> byKey = <String, String>{};
+    for (final String name in <String>[
+      ...listed,
+      for (final CoffeeShopTable table in tables) table.zone,
+    ]) {
+      final String trimmed = name.trim();
+      if (trimmed.isEmpty) continue;
+      byKey.putIfAbsent(trimmed.toLowerCase(), () => trimmed);
+    }
+    final String current = _zoneController.text.trim().toLowerCase();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        MerchantTextField(
+          controller: _zoneController,
+          label: l.tableZoneLabel,
+          hint: l.tableZoneHint,
+          helper: l.tableZoneHelper,
+          textInputAction: TextInputAction.next,
+          inputFormatters: <TextInputFormatter>[
+            LengthLimitingTextInputFormatter(_zoneMaxLength),
+          ],
+          onSubmitted: (_) => _locationFocus.requestFocus(),
+          onChanged: (_) => setState(() {}),
+        ),
+        if (byKey.isNotEmpty) ...<Widget>[
+          const SizedBox(height: kMerchantControlGap),
+          Wrap(
+            spacing: kMerchantControlGap,
+            runSpacing: kMerchantControlGap,
+            children: <Widget>[
+              for (final MapEntry<String, String> zone in byKey.entries)
+                MerchantChoiceChip(
+                  label: zone.value,
+                  isSelected: current == zone.key,
+                  onTap: () => setState(() {
+                    _zoneController.text =
+                        current == zone.key ? '' : zone.value;
+                  }),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -1114,6 +1422,36 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         );
       },
     );
+  }
+
+  /// Delete is refused while the table has an open tab (café pass 2B).
+  ///
+  /// Nothing else refuses it: `orders` names its table only inside
+  /// `metadata.table_id` (no foreign key), and `table_orders.table_id` is
+  /// `ON DELETE CASCADE`, so deleting a table under an open tab used to leave
+  /// that tab in the till's "No table" group with no way to add a round. The
+  /// check is the service's own definition of open (`getActiveOrdersForTable`),
+  /// and a check that cannot run refuses too: an unknown answer is not "no".
+  Future<void> _confirmDelete(AppLocalizations l) async {
+    final table = widget.existingTable;
+    if (table == null) return;
+    try {
+      if (table.storeId.trim().isEmpty) {
+        throw StateError('The table names no store.');
+      }
+      final open = await ref
+          .read(coffeeShopServiceProvider)
+          .getActiveOrdersForTable(table.storeId, table.id);
+      if (!mounted) return;
+      if (open.isNotEmpty) {
+        _showError(l.tableDeleteHasOpenTab);
+        return;
+      }
+    } catch (e) {
+      _showErrorDetail(l.tableDeleteCheckFailed, e);
+      return;
+    }
+    _showDeleteDialog(l);
   }
 
   void _showDeleteDialog(AppLocalizations l) {

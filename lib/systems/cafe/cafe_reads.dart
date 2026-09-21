@@ -24,6 +24,7 @@
 // missing column, parameter or function and fall back — never assume.
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/supabase/database/db_service.dart';
@@ -51,6 +52,82 @@ bool cafeIsMissingFunction(Object error) {
   final code = error.code ?? '';
   return code == 'PGRST202' || code == 'PGRST203' || code == '42883';
 }
+
+// ── What the server is running (batch 2A, 2026-09-21) ───────────────────────
+//
+// Two session-long probes. Each calls a function with NULL arguments, which
+// both function bodies answer with a refusal envelope BEFORE any lock, read
+// or write — so a probe can never change anything:
+//
+//   pos_set_round_state(NULL, NULL)   (20260920_pos_submit_order_rounds.sql)
+//     no user → `unauthorized`; a user → `invalid_request` ("The round is
+//     missing."). Both return before the `SELECT ... FOR UPDATE`.
+//   pos_close_tab(NULL, NULL, NULL, NULL, NULL)   (20260922_pos_close_tab.sql)
+//     no user → `unauthorized`; a user → `order_missing`. Both return before
+//     the idempotency lookup.
+//
+// Every parameter NAME is sent (with a null value): PostgREST resolves a
+// function by its argument names, so calling with no arguments at all would
+// answer PGRST202 even on a migrated database and the probe would lie.
+//
+// Both are plain `FutureProvider`s — not `autoDispose` — so the answer is
+// cached for the session: the database does not change schema under a
+// running till, and a release that applies a migration is followed by a
+// reload anyway.
+
+/// Calls [function] with [params] and reports whether it exists.
+///
+/// PGRST202 / 42883 (and PGRST203, an overload PostgREST cannot resolve) mean
+/// "not there". Any envelope, and any other PostgREST error, means the
+/// function is there. A transport failure is rethrown, so the provider holds
+/// an error and every reader treats that as "not there" — the safe reading
+/// for both callers.
+Future<bool> _cafeFunctionIsLive(
+  String function,
+  Map<String, dynamic> params,
+) async {
+  try {
+    await Supabase.instance.client.rpc(function, params: params);
+    return true;
+  } catch (error) {
+    if (cafeIsMissingFunction(error)) return false;
+    if (error is PostgrestException) return true;
+    rethrow;
+  }
+}
+
+/// True only when `pos_submit_order` v2 — the version that charges
+/// `product_options.price_on_top` — is live. v1, which is what the live
+/// database runs, ignores option prices, so showing "+10" and adding it to a
+/// figure would be a wrong figure (house rule: render nothing you cannot
+/// source). v2 ships in ONE file with `pos_set_round_state`, so that
+/// function's presence is the signal. While this is false (or still loading,
+/// or failed), options are chosen and sent — they are recorded on the line —
+/// but no price-on-top is drawn or added anywhere.
+final cafeOptionPricesChargedProvider = FutureProvider<bool>((ref) async {
+  return _cafeFunctionIsLive(
+    'pos_set_round_state',
+    const <String, dynamic>{'p_round_id': null, 'p_state': null},
+  );
+});
+
+/// True when `pos_close_tab` is live, so the pay sheet may offer a discount,
+/// card and wallet, a split, and the cash-handed-over line: all of them are
+/// RECORDED by that function and by nothing else. While false the sheet shows
+/// the amount due and one Confirm, and the close runs today's path, which
+/// records no settlement (see `CoffeeShopService.closeTab`).
+final cafeCloseTabLiveProvider = FutureProvider<bool>((ref) async {
+  return _cafeFunctionIsLive(
+    'pos_close_tab',
+    const <String, dynamic>{
+      'p_order_id': null,
+      'p_payments': null,
+      'p_discount': null,
+      'p_tendered': null,
+      'p_idempotency_key': null,
+    },
+  );
+});
 
 /// The café's own settings (spec §6.1 `Shop`).
 @immutable

@@ -12,8 +12,8 @@
 //   body          "Earlier today" · the open tab GROUPED BY ROUND with a
 //                 timestamp per round · Total due
 //   actions       the status step (Start preparing / Mark ready) ·
-//                 Another round / Close · cash · Move tab / Split / Slip ·
-//                 the table's QR card
+//                 Another round / Take payment · Move tab / Split / Slip ·
+//                 Cancel tab · the table's QR card
 //
 // CAFÉ PASS 1 (2026-09-21). "Seat guests" and "Another round" open the TILL
 // with this table chosen (`cafeTillOpener`), never the guest menu, and the
@@ -32,10 +32,12 @@
 //   * take a table out of order — needs `tables.out_of_order_reason`, and the
 //     spec requires the reason and the QR switch-off in one action.
 //
-// PRESERVED BEHAVIOUR. "Close · cash" is `CoffeeShopService.clearTable`, the
-// same call the old "Clear table" made, with the same partial-failure message
-// (`PosOrderStatusBatchFailed`) and the same rule that the table is freed only
-// when every order closed. The server pill still writes `assignWaiter`.
+// ENDING A TAB (batch 2A, 2026-09-21). "Take payment" and "Cancel tab" open
+// the sheets in `cafe_till_pay.dart` for THIS tab — `pos_close_tab` /
+// `pos_cancel_tab`, or today's `pos_set_order_status` path while those are not
+// applied. "Close · cash" (`clearTable`: every tab on the table completed,
+// nothing about the money recorded) is gone; a second tab on the same table
+// stays open and is shown next. The server pill still writes `assignWaiter`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,6 +61,7 @@ import 'cafe_floor_parts.dart';
 import 'cafe_floor_providers.dart';
 import 'cafe_slip.dart';
 import 'cafe_till_core.dart' show cafeTabNextStatus;
+import 'cafe_till_pay.dart' show showCafeCancelTab, showCafePaySheet;
 import 'cafe_till_providers.dart' show cafeTillOpener;
 
 /// Open the table detail as a side panel on the trailing edge.
@@ -1089,7 +1092,7 @@ class _Actions extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         // The tab's one next step (café pass 1): placed → Preparing → Ready.
-        // Draws nothing once the tab is ready — "Close · cash" is next.
+        // Draws nothing once the tab is ready — "Take payment" is next.
         if (tab != null && cafeTabNextStatus(tab.status) != null) ...<Widget>[
           CafeTabStatusStep(
             orderId: tab.orderId,
@@ -1119,13 +1122,26 @@ class _Actions extends ConsumerWidget {
             ),
             const SizedBox(width: AgoraTokens.s10),
             Expanded(
+              // Batch 2A: the pay sheet (amount due, discount, one or two
+              // payment lines, cash handed over and change) for THIS tab —
+              // `pos_close_tab`, or today's status path while it is not
+              // applied. It replaced "Close · cash", which completed every
+              // tab on the table and recorded nothing about the money.
               child: CafeButton(
-                label: l10n.cafeCloseCash,
+                label: l10n.cafeTakePayment,
+                icon: Icons.payments_outlined,
                 tone: CafeButtonTone.primary,
                 expand: true,
                 onPressed: tab == null
                     ? null
-                    : () => _closeCash(context, ref, table),
+                    : () => showCafePaySheet(
+                          context,
+                          orderId: tab.orderId,
+                          storeId: table.storeId,
+                          tableId: table.id,
+                          title: cafeTableName(l10n, table),
+                          due: tab.totalDue,
+                        ),
                 disabledReason: l10n.cafeNoTabOpen,
               ),
             ),
@@ -1174,6 +1190,23 @@ class _Actions extends ConsumerWidget {
             ),
           ],
         ),
+        // Any open tab can be cancelled, with a reason (batch 2A). Batch 1
+        // offered this on tabs with no table only.
+        if (tab != null) ...<Widget>[
+          const SizedBox(height: AgoraTokens.s10),
+          CafeButton(
+            label: l10n.cafeCancelTab,
+            compact: true,
+            expand: true,
+            onPressed: () => showCafeCancelTab(
+              context,
+              orderId: tab.orderId,
+              storeId: table.storeId,
+              tableId: table.id,
+              title: cafeTableName(l10n, table),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1309,160 +1342,6 @@ class _CafeTabStatusStepState extends ConsumerState<CafeTabStatusStep> {
   }
 }
 
-/// Close or cancel a tab that names no table (the till's "No table" group).
-///
-/// `clearTable` is keyed by table, so these go through `updateOrderStatus`
-/// directly. Both ask first. Cancel exists here — and nowhere else in the
-/// suite — because a tab with no table is usually a stale one nobody paid,
-/// and closing it would book its money into today's takings.
-Future<void> cafeEndTabWithoutTable(
-  BuildContext context,
-  WidgetRef ref, {
-  required String orderId,
-  required String storeId,
-  required bool cancel,
-}) async {
-  final l10n = AppLocalizations.of(context)!;
-  final title = cancel ? l10n.cafeCancelTab : l10n.cafeCloseCash;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => CafeSurface(
-      child: Builder(
-        builder: (context) => AlertDialog(
-          backgroundColor: CafePalette.of(context).card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
-          ),
-          title: Text(title, style: ref.localizedStyle(AgoraTokens.title17)),
-          content: Text(
-            cancel ? l10n.cafeCancelTabBody : l10n.cafeCloseCashBody,
-            style: ref.localizedStyle(AgoraTokens.body135),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            CafeButton(
-              label: title,
-              tone: cancel ? CafeButtonTone.alarm : CafeButtonTone.primary,
-              compact: true,
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-  if (confirmed != true || !context.mounted) return;
-  await cafeSetTabStatus(
-    context,
-    ref,
-    orderId: orderId,
-    storeId: storeId,
-    tableId: '',
-    status: cancel ? 'cancelled' : 'completed',
-    doneMessage: cancel ? l10n.cafeTabCancelled : l10n.cafeTabClosed,
-  );
-}
-
-/// PRESERVED: "Close · cash" is `clearTable` — every open order on the table
-/// completed, and the table freed only when all of them closed. The partial
-/// failure still names how many closed and why the rest did not.
-Future<void> _closeCash(
-  BuildContext context,
-  WidgetRef ref,
-  CafeFloorTable table,
-) async {
-  final l10n = AppLocalizations.of(context)!;
-
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => CafeSurface(
-      child: Builder(
-        builder: (context) => AlertDialog(
-          backgroundColor: CafePalette.of(context).card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
-          ),
-          title: Text(
-            l10n.cafeCloseCash,
-            style: ref.localizedStyle(AgoraTokens.title17),
-          ),
-          content: Text(
-            l10n.cafeCloseCashBody,
-            style: ref.localizedStyle(AgoraTokens.body135),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            CafeButton(
-              label: l10n.cafeCloseCash,
-              tone: CafeButtonTone.primary,
-              compact: true,
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  if (confirmed != true) return;
-
-  final service = ref.read(coffeeShopServiceProvider);
-  try {
-    final ok = await service.clearTable(
-      storeId: table.storeId,
-      tableId: table.id,
-    );
-    ref.invalidate(tablesProvider);
-    ref.invalidate(cafeFloorProvider);
-    ref.invalidate(cafeTableTabProvider(
-      (storeId: table.storeId, tableId: table.id),
-    ));
-    ref.invalidate(cafeEarlierTodayProvider(
-      (storeId: table.storeId, tableId: table.id),
-    ));
-    if (!context.mounted) return;
-    cafeSay(
-      context,
-      ref,
-      ok ? l10n.posFloorCleared : l10n.posFloorClearFailed,
-      bad: !ok,
-    );
-    if (ok) Navigator.of(context).pop();
-  } catch (error) {
-    if (error is PosOrderStatusBatchFailed && error.succeeded > 0) {
-      ref.invalidate(tablesProvider);
-      ref.invalidate(cafeFloorProvider);
-      ref.invalidate(cafeTableTabProvider(
-        (storeId: table.storeId, tableId: table.id),
-      ));
-    }
-    if (!context.mounted) return;
-    final reason = posOrderStatusErrorMessage(
-      l10n,
-      error,
-      fallback: l10n.posFloorClearFailed,
-    );
-    cafeSay(
-      context,
-      ref,
-      error is PosOrderStatusBatchFailed && error.succeeded > 0
-          ? l10n.posFloorClearPartial(
-              latinInt(error.succeeded),
-              latinInt(error.total),
-              reason,
-            )
-          : reason,
-      bad: true,
-    );
-  }
-}
-
 // ── The table's QR card ─────────────────────────────────────────────────────
 
 /// Live / print / switch off / replace (spec §5B).
@@ -1536,7 +1415,7 @@ class _QrCard extends ConsumerWidget {
             runSpacing: 6,
             children: <Widget>[
               CafeButton(
-                label: l10n.cafeQrPrint,
+                label: l10n.cafeQrSaveOrShare,
                 compact: true,
                 onPressed: table == null
                     ? null
