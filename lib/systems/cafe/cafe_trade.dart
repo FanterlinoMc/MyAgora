@@ -1168,6 +1168,12 @@ class _Bars extends ConsumerWidget {
         if (barWidth > 40) barWidth = 40;
         if (barWidth < 3) barWidth = slot < 3 ? slot : 3;
         if (barWidth < 0) barWidth = 0;
+        // Whether a label fits is a function of the SLOT, not the card width:
+        // a café that only traded a handful of hours gets wide slots even in
+        // a 360 px card and every label still fits. 34 is roughly what an
+        // 11 px hour label ("15:00" / "3 PM") needs; below it labels start
+        // clipping against their neighbours, so only every third hour prints.
+        final narrow = slot < 34;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1197,13 +1203,18 @@ class _Bars extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             // The hour row is its own `Row` of the same flex, so a label can
-            // never push a bar sideways.
+            // never push a bar sideways. Below ~480 px, 24 labels at ~12 px
+            // each clip against one another, so only every third hour is
+            // printed; every slot still keeps its `Expanded` cell so the
+            // labels that do print stay lined up under their bar.
             Row(
               children: <Widget>[
                 for (final bar in bars)
                   Expanded(
                     child: Text(
-                      _hourLabel(context, bar.hour),
+                      (!narrow || bar.hour % 3 == 0)
+                          ? _hourLabel(context, bar.hour)
+                          : '',
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.clip,
@@ -1344,11 +1355,18 @@ class _OrderToTable extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
-                l10n.cafeTradeMinutesAndSeconds,
-                style: ref
-                    .localizedStyle(AgoraTokens.label115)
-                    .copyWith(color: palette.inkDim),
+              // Flexible + ellipsis: the large figure is fixed-width, so at
+              // 360 px the label beside it is the one that must give way
+              // rather than push the row wider than the card.
+              Flexible(
+                child: Text(
+                  l10n.cafeTradeMinutesAndSeconds,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: palette.inkDim),
+                ),
               ),
             ],
           ),
@@ -1452,25 +1470,53 @@ class _ZoneRow extends ConsumerWidget {
     final palette = CafePalette.of(context);
     final l10n = AppLocalizations.of(context)!;
 
+    final name = Text(
+      row.isUnzoned ? l10n.cafeZoneUnzoned : row.zone,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style:
+          ref.localizedStyle(AgoraTokens.title115).copyWith(color: palette.ink),
+    );
+    // `Wrap`, not a `Row`: this widget sits under an unbounded `Row` in the
+    // wide branch below (a non-flex child there gets infinite main-axis
+    // space, so a `Flexible`/`Expanded` child would assert) and under a
+    // bounded `Column` in the narrow branch. `Wrap` lays out identically to
+    // the old two-figure `Row` when there is room, and drops the second
+    // figure to its own line only when there is not.
+    final figures = Wrap(
+      spacing: AgoraTokens.s18,
+      runSpacing: 4,
+      children: <Widget>[
+        _ZoneFigure(label: l10n.cafeTradeZoneClosed, money: row.closedToday),
+        _ZoneFigure(label: l10n.cafeTradeZoneOpen, money: row.openNow),
+      ],
+    );
+
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: AgoraTokens.s10),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              row.isUnzoned ? l10n.cafeZoneUnzoned : row.zone,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.title115)
-                  .copyWith(color: palette.ink),
-            ),
-          ),
-          const SizedBox(width: AgoraTokens.s10),
-          _ZoneFigure(label: l10n.cafeTradeZoneClosed, money: row.closedToday),
-          const SizedBox(width: AgoraTokens.s18),
-          _ZoneFigure(label: l10n.cafeTradeZoneOpen, money: row.openNow),
-        ],
+      // The two money figures are unbounded width, and below ~480 px they
+      // leave the zone name too little room (~50 px) beside them: stack the
+      // figures under the name there instead of forcing them onto one line.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 480) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                name,
+                const SizedBox(height: 4),
+                figures,
+              ],
+            );
+          }
+          return Row(
+            children: <Widget>[
+              Expanded(child: name),
+              const SizedBox(width: AgoraTokens.s10),
+              figures,
+            ],
+          );
+        },
       ),
     );
   }

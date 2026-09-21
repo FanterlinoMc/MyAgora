@@ -1751,3 +1751,34 @@ before it verified or reported anything. Everything below was checked by the lea
   - **A chip opens the TABLE, not the order.** If a table has more than one open tab (possible until file 4's one-open-tab index), the detail shows the newest, which need not be the order the chip was about.
   - **After the pre-step, `metadata.out_of_order_reason` stays on the row**, deliberately. The SQL copies it and does not clear it, and the trigger clears only the column. It is harmless: the reader prefers the column when it has text, and the next editor save removes the copy.
   - On a phone, the till opened from a no-table chip shows the "No table" group inside the "Open tabs" sheet, not on the first screen.
+
+## 2026-09-21 — Trade fits 360 px
+- **Built:** none.
+- **Fixed:** three unbounded `Row`s in `lib/systems/cafe/cafe_trade.dart` (#trade, spec §5H) that overflow at a 360 px phone width, now reachable from the phone tab bar's Trade job. No redesign, no new strings, no behaviour change; the money LTR pin (`MoneyText`) and Western digits (`latinInt`/`latinDigits`) are untouched.
+  - `_OrderToTable`: the "minutes and seconds" label beside the 34 px figure is now `Flexible` with `maxLines: 1` and `TextOverflow.ellipsis`, instead of a bare `Text` in the `Row`.
+  - `_ZoneRow`: wrapped in a `LayoutBuilder`; below 480 px it stacks the two money figures (closed today / open now) under the zone name in a `Column` instead of squeezing them onto one line beside an `Expanded` name (which left the name ~50 px). The two figures moved from a `Row` to a `Wrap(spacing: s18)`, because that same widget also sits, unchanged, as a non-flex child of the wide branch's `Row` — a `Row` there receives unbounded width, so a `Flexible`/`Expanded` child would assert; `Wrap` lays out identically to the old `Row` when there is room and drops the second figure to its own line only when there is not.
+  - `_Bars`: the hour axis had 24 `Expanded` labels at ~11 px which clip against each other once their slot narrows. Each slot still keeps its `Expanded` cell (so bars and the labels that do print stay aligned), but the label text itself is blanked for two hours out of three once the slot is under 34 px (`final narrow = slot < 34`, not a width breakpoint): a café that only traded a handful of hours gets wide slots even in a narrow card, so every label still fits and none is dropped; hours are consecutive integers (`cafeTradeBars`), so any narrow run of 3+ bars always contains one multiple of 3 to keep — `bar.hour % 3 == 0`. Per-bar `Semantics(label: '$hourLabel · $moneyLabel')` on `_Bar` is unchanged, so the blanked labels stay in the accessibility tree.
+  - Swept the rest of the file for other `Row`s with unbounded children at 360 px: `_Header`'s title row and `_LegendEntry` already used `Expanded`/`Flexible` and needed no change; `_Bars`' bar row and the wide `_ZoneRow` row are `Expanded`/no-flex-child respectively and are unaffected. `CafeMetric` (`cafe_floor_parts.dart`, not ours) is a `Column`, not a `Row`, so the `Wrap`s that hold it in `_DayFigures`/`_ShapeLegend` were never at risk.
+- **Planned:** none — a narrow layout pass, not a new capability.
+- **Needs from the lead:** none.
+- **Needs from other teams:** none.
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - `lib/systems/cafe/cafe_trade.dart`
+  - `docs/engineering/teams/pos.md` (Trade's Entry-points row, and the verification stamp)
+- **Verified:**
+  ```
+  == 1 file(s) for pos
+  == lane
+    ok    every file is pos's
+  == parse
+    ok    1 Dart file(s) parse
+  == strings and invisible characters
+    ok    invisible characters: 1/1 files add none
+    ok    strings: 36 uses checked against 1861 AppLocalizations members, 0 missing
+    ok    l10n: app_localizations.dart unchanged from HEAD
+  == owners
+    ok    421  total
+  PASS
+  ```
+  **Not verified:** the fix was never rendered — `flutter run`/`flutter test` do not work in this checkout (CLAUDE.md), so no screenshot or device check confirms the 360 px layout visually, only that it parses and that the three `Row`s named in the brief are no longer unbounded by construction. §5H draws one composition for every width; whether the rest of the screen (the day-figures `Wrap`, `MoneyText` internals in `checkout/widgets/money_text.dart`, which pos does not own) also holds at 360 px was not re-checked beyond the sweep above.

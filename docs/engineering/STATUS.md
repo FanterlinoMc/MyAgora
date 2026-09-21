@@ -37,6 +37,44 @@ from the feature-pass tree. SQL is parsed with libpg-query, never run.
 (CTO, 2026-09-15). Everything else is unverified on screen, on a device and
 against the database.
 
+## 0. Café loop pass, 2026-09-21 (committed, not deployed)
+
+The CTO tested the suite: "good but not functional". The audit (pos report,
+2026-09-21) found the loop broken in four places. Fixed on the client, working on
+the live database as it is:
+
+- **Phones reach everything:** the till draws on a phone, and the phone tab bar is
+  Floor · Till · Menu · Trade (`06376a2b`).
+- **Staff no longer go through the guest cart:** Seat guests, New tab and Another
+  round open the till on that table (`06376a2b`).
+- **Status moves:** Start preparing → Mark ready on the table detail and the till.
+  The floor, the wall's Ready column and the guest ladder follow. A new round puts
+  the tab back to pending. There is no "served" until file 3 (`06376a2b`).
+- **Take payment:** one pay sheet with the due amount, discount, one or two methods
+  (cash, card or wallet), cash handed over and change. Cancel needs a reason.
+  - It records the payment only once `20260922_pos_close_tab.sql` (`572f7a51`,
+    **not applied**) is in.
+  - Until then the sheet shows the total and closes the tab as it did before (`8fd9d2f3`).
+- **Also:**
+  - options at the till
+  - option prices shown only when the server charges them (never, until file 3)
+  - out of order needs a reason and switches the QR off
+  - zones and a reserved note (in `tables.metadata` until file 4; copy SQL in the
+    pos report)
+  - deleting a table with an open tab is refused
+  - the guest sign-in prompt returns to the table
+  - notification chips open the table
+  - "tab closed" on the guest page
+  - a "No table" group for the two orphan tabs at La cafe
+
+**Not built, on purpose:** moving a tab, split by item, walk-in tabs with no table,
+real printing, a waiter's own login changing status (the status function is
+owner-only), and a café settings screen (late minutes, zones, zone money; file 4).
+
+**Unlocks, in order of value:** apply `20260922_pos_close_tab.sql` (payment record,
+close time, cancel reason) → paste file 3 (rounds, served, option prices) → file 4
+(run the pos report's reason-copy SQL first) → file 5.
+
 ## 1. Needs you
 
 1. ~~Push and deploy this release~~ **Done 2026-09-15** (`6ca6d2dd`, hash
