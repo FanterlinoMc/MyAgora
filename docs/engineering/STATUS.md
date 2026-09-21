@@ -37,7 +37,7 @@ from the feature-pass tree. SQL is parsed with libpg-query, never run.
 (CTO, 2026-09-15). Everything else is unverified on screen, on a device and
 against the database.
 
-## 0. Café loop pass, 2026-09-21 (committed, not deployed)
+## 0. Café loop pass, 2026-09-21 (deployed 2026-09-22 as `d3f40ab2`, 7,112,504 bytes, SHA-256 matches on both domains)
 
 The CTO tested the suite: "good but not functional". The audit (pos report,
 2026-09-21) found the loop broken in four places. Fixed on the client, working on

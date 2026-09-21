@@ -34,7 +34,7 @@ checklist). `AgoraTokens` wins where the two disagree.
 **Product scope for other departments:** `docs/PRODUCT_SCOPE.md` — what the app
 does today, what is deliberately not built, and what may be claimed publicly.
 
-**Deploy state:** the live build is from `3e831953` (2026-09-21, pushed to
+**Deploy state:** the live build is from `d3f40ab2` (2026-09-22, not yet pushed): the café loop pass (till on phones, status step, pay sheet, cancel with a reason, table setup) and the warm table editor, `main.dart.js` 7,112,504 bytes; its `20260922_pos_close_tab.sql` is not applied. Previous: `3e831953` (2026-09-21, pushed to
 `origin/building`): the café suite, all thirteen surfaces of
 `docs/design/CAFE_SUITE_SPEC.pdf` (plan and rulings in
 `docs/engineering/CAFE_BUILD_PLAN.md`), on the warm café palette
