@@ -27,6 +27,11 @@
 //     choice.
 //   · No signed-out branch: `/Settings` is absent from `isPublicAppPath`, so
 //     the router sends a signed-out visitor to sign-in before this builds.
+//   · Delete my account (2026-09-21, Google Play's requirement) is the last
+//     band on the page, separated by a gap, and it is the only control here
+//     that is offered conditionally: `DeleteAccountBand` renders nothing until
+//     `delete_my_account` answers, because a dead destructive button is worse
+//     than no button. It is not repeated on 2g or 4f — both reach this page.
 //
 // TWO BUGS THIS FIXES
 //   · The page set `automaticallyImplyLeading: false` and is reached only by
@@ -64,6 +69,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/onboarding_providers.dart';
 import '../../../providers/theme_provider.dart';
+import 'delete_account.dart';
 import 'you_data.dart';
 import 'you_sections.dart';
 
@@ -192,6 +198,13 @@ class _SettingsBody extends ConsumerWidget {
           onTap: () => _confirmSignOut(context, ref),
         ),
         const YouSettingsRule(),
+        // The account's one irreversible action, in its own band below a gap
+        // (`delete_account.dart`). It draws nothing at all until the
+        // `delete_my_account` probe answers, so an unmigrated database shows
+        // no trace of it. This page is the account's settings on both shells —
+        // 2g's gear reaches it on a phone, 4f's rail row on desktop — so it is
+        // the one place the entry point needs to be.
+        const DeleteAccountBand(),
       ],
     );
   }
