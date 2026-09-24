@@ -81,6 +81,66 @@ class NotificationModel {
         metadata['order_number'],
         metadata['orderNumber'],
       ]);
+  /// `orders.order_type` as the row's writer stored it — `'in_store'` for a
+  /// café tab. What tells a status notification which world it belongs to, and
+  /// therefore which page opening it should land on.
+  String? get orderType => _firstString([
+        routeParams['orderType'],
+        routeParams['order_type'],
+        metadata['order_type'],
+        metadata['orderType'],
+      ]);
+
+  /// The café table the order sits at. Only a table order has one.
+  String? get tableId => _firstString([
+        routeParams['tableId'],
+        routeParams['table_id'],
+        metadata['table_id'],
+        metadata['tableId'],
+      ]);
+
+  /// The table's code from its QR link, when the writer carried it.
+  ///
+  /// Nothing writes it today and a guest's page falls back to the token it
+  /// remembered for that table, so this is a pass-through, not a requirement.
+  String? get tableQrToken => _firstString([
+        routeParams['qr'],
+        routeParams['qrToken'],
+        routeParams['qr_token'],
+        metadata['qr'],
+        metadata['qr_token'],
+        metadata['qrToken'],
+      ]);
+
+  /// Who made the change this row is about, when the writer recorded it.
+  ///
+  /// Backend's `notify_customer_on_order_status` trigger writes it
+  /// (`data.changed_by`); a cron run or a hand fix leaves it absent, and so does
+  /// every row written before that trigger. Only ever compared with the
+  /// recipient — "the actor is me" — never printed.
+  String? get changedBy => _firstString([
+        routeParams['changedBy'],
+        routeParams['changed_by'],
+        metadata['changed_by'],
+        metadata['changedBy'],
+      ]);
+
+  /// Other rows in `notifications` that say the same thing as this one.
+  ///
+  /// Written by `NotificationCenterController` when it collapses two writers'
+  /// rows for one status change (the client's own write and the server-side
+  /// trigger). Reading, deleting or marking this row has to cover them, or the
+  /// twin comes back on the next refresh.
+  List<String> get duplicateIds {
+    final dynamic raw = metadata['duplicate_notification_ids'];
+    if (raw is! List) return const <String>[];
+    return <String>[
+      for (final value in raw)
+        if (value != null && value.toString().trim().isNotEmpty)
+          value.toString().trim(),
+    ];
+  }
+
   String? get messageId => _firstString([
         routeParams['messageId'],
         routeParams['message_id'],

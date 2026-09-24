@@ -433,12 +433,28 @@ class NotificationRepository {
   ///
   /// The route is the shopper's own order history, `/UserOrders`, never the
   /// store-side `/OrderDetail`.
+  /// [storeName], [orderType] and [tableId] are optional because the store's
+  /// fulfilment ladder does not have them all to hand. They are what lets the
+  /// shopper's row name the store and, for a café tab (`order_type` =
+  /// `'in_store'`), what lets tapping it open that tab instead of the
+  /// marketplace list. A row without them still reads correctly — the store
+  /// line is simply left off — so nothing here is required and no caller
+  /// breaks.
   Future<void> sendOrderStatusUpdateNotification({
     required String customerId,
     required String orderNumber,
     required String status,
     required String orderId,
+    String? storeId,
+    String? storeName,
+    String? orderType,
+    String? tableId,
   }) async {
+    String? trimmed(String? value) {
+      final String text = value?.trim() ?? '';
+      return text.isEmpty ? null : text;
+    }
+
     await createNotification(
       notificationId: '${orderId}_$status',
       userId: customerId,
@@ -451,6 +467,11 @@ class NotificationRepository {
         'order_id': orderId,
         'order_number': orderNumber,
         'status': status,
+        if (trimmed(storeId) != null) 'store_id': trimmed(storeId),
+        if (trimmed(storeName) != null) 'store_name': trimmed(storeName),
+        if (trimmed(orderType) != null)
+          'order_type': trimmed(orderType)!.toLowerCase(),
+        if (trimmed(tableId) != null) 'table_id': trimmed(tableId),
       },
     );
   }

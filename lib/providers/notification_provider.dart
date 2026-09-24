@@ -18,7 +18,12 @@ import '../services/event_bus/app_event_bus.dart'
     show NotificationReceivedEvent, eventBusProvider;
 import '../services/supabase/database/repositories/notification_repository.dart';
 import '../ui/pages/chat_sections.dart'
-    show notificationBodyOf, notificationTitleOf, OpenConversationRegistry;
+    show
+        notificationBodyOf,
+        notificationIsCafeTab,
+        notificationIsOrderCustomerCopy,
+        notificationTitleOf,
+        OpenConversationRegistry;
 import 'auth_provider.dart';
 import 'language_provider.dart' show currentLanguageProvider;
 import 'repository_providers.dart';
@@ -159,6 +164,16 @@ class NotificationCenterController
 
   /// Conversations with a [markConversationRead] write running.
   final Set<String> _conversationMarksInFlight = <String>{};
+
+  /// Order-status changes this device has already announced, keyed by
+  /// [_statusChangeKey] rather than by notification id.
+  ///
+  /// One status change can arrive as two rows with two ids — the store's own
+  /// client write and backend's `notify_customer_on_order_status` trigger — and
+  /// [_collapseStatusDuplicates] keeps whichever is newer, so the surviving
+  /// row's id can change between emissions. An id-keyed guard (the one inside
+  /// `LocalNotificationService`) cannot see that; this one can.
+  final Set<String> _announcedStatusChanges = <String>{};
 
   NotificationCenterController(
     this._ref,
@@ -346,6 +361,14 @@ class NotificationCenterController
       lastUpdatedAt: DateTime.now().toUtc(),
     );
 
+    // Rows collapsed into this one are not in `state`, so nothing shows them,
+    // but they are still unread in the table and still counted by anything
+    // that asks the server. Best effort: the row the shopper saw is already
+    // read locally and the collapse keeps it read whatever the twin says.
+    for (final duplicate in previous[index].duplicateIds) {
+      unawaited(_markCollapsedRowRead(duplicate));
+    }
+
     try {
       await _repository.markAsRead(notificationId);
     } catch (error, stackTrace) {
@@ -362,6 +385,31 @@ class NotificationCenterController
         notifications: previous,
         errorMessage: 'Could not update the notification.',
         lastUpdatedAt: DateTime.now().toUtc(),
+      );
+    }
+  }
+
+  /// Marks a row that [_collapseStatusDuplicates] hid, swallowing any failure:
+  /// it is bookkeeping on a row nothing renders, and it must not turn into an
+  /// error on the row the shopper did tap.
+  Future<void> _markCollapsedRowRead(String notificationId) async {
+    try {
+      await _repository.markAsRead(notificationId);
+    } catch (error) {
+      AppLogger.warning(
+        'Collapsed notification $notificationId stayed unread: $error',
+      );
+    }
+  }
+
+  /// The same, for the swipe that deleted the row it was collapsed into.
+  /// Without it the twin returns on the next refresh and the row reappears.
+  Future<void> _deleteCollapsedRow(String notificationId) async {
+    try {
+      await _repository.deleteNotification(notificationId);
+    } catch (error) {
+      AppLogger.warning(
+        'Collapsed notification $notificationId was not deleted: $error',
       );
     }
   }
@@ -533,6 +581,12 @@ class NotificationCenterController
       return;
     }
 
+    // Whatever this row swallowed goes with it: a swipe that left the twin in
+    // the table would be undone by the next refresh.
+    final List<String> collapsed = previous
+        .firstWhere((notification) => notification.id == notificationId)
+        .duplicateIds;
+
     state = state.copyWith(
       status: updated.isEmpty
           ? NotificationCenterStatus.empty
@@ -541,6 +595,10 @@ class NotificationCenterController
       clearError: true,
       lastUpdatedAt: DateTime.now().toUtc(),
     );
+
+    for (final duplicate in collapsed) {
+      unawaited(_deleteCollapsedRow(duplicate));
+    }
 
     try {
       await _repository.deleteNotification(notificationId);
@@ -592,13 +650,29 @@ class NotificationCenterController
 
     if (!_hasCompletedInitialSync) {
       _hasCompletedInitialSync = true;
+      // Everything already in the table has had whatever announcement it was
+      // going to get, so the twin of any of these rows must not raise one.
+      for (final notification in merged) {
+        final String? key = _statusChangeKey(notification);
+        if (key != null) {
+          _announcedStatusChanges.add(key);
+        }
+      }
       return;
     }
 
     for (final notification in merged) {
-      if (!notification.isRead && !previousIds.contains(notification.id)) {
-        unawaited(_showLocalNotification(notification));
+      final String? key = _statusChangeKey(notification);
+      // Recorded for every status row, read or not: a change the shopper has
+      // already seen must not be announced again by the other writer's row.
+      final bool firstOfItsChange =
+          key == null || _announcedStatusChanges.add(key);
+      if (notification.isRead ||
+          previousIds.contains(notification.id) ||
+          !firstOfItsChange) {
+        continue;
       }
+      unawaited(_showLocalNotification(notification));
     }
   }
 
@@ -665,9 +739,93 @@ class NotificationCenterController
       );
     }
 
-    final values = byId.values.toList(growable: false);
+    final values = byId.values.toList();
     values.sort((left, right) => right.createdAt.compareTo(left.createdAt));
-    return values;
+    return _collapseStatusDuplicates(values);
+  }
+
+  /// One change, one row.
+  ///
+  /// The store's screen writes an `orderstatusupdate` row itself
+  /// (`order_fulfilment.dart`), and backend's
+  /// `notify_customer_on_order_status` trigger writes one for every status
+  /// change including the café till's. The trigger dedupes its own writes
+  /// within two minutes, but it cannot see the client's row: the two ids
+  /// differ (`<orderId>_<status>` as a UUID v5, against the trigger's own), so
+  /// [_mergeNotifications]'s id map keeps both and the shopper would read the
+  /// same change twice.
+  ///
+  /// The newest row survives (the list arrives sorted newest first), it counts
+  /// as read when either row was read — the same rule the id merge above uses —
+  /// and it carries the ids it swallowed so marking or deleting it covers them.
+  List<NotificationModel> _collapseStatusDuplicates(
+    List<NotificationModel> notifications,
+  ) {
+    final result = <NotificationModel>[];
+    final indexByKey = <String, int>{};
+
+    for (final notification in notifications) {
+      final String? key = _statusChangeKey(notification);
+      if (key == null) {
+        result.add(notification);
+        continue;
+      }
+
+      final int? keptIndex = indexByKey[key];
+      if (keptIndex == null) {
+        indexByKey[key] = result.length;
+        result.add(notification);
+        continue;
+      }
+
+      final NotificationModel kept = result[keptIndex];
+      final List<String> swallowed = <String>{
+        ...kept.duplicateIds,
+        ...notification.duplicateIds,
+        notification.id.trim(),
+      }.where((id) => id.isNotEmpty && id != kept.id.trim()).toList();
+      result[keptIndex] = kept.copyWith(
+        isRead: kept.isRead || notification.isRead,
+        // The kept row wins every field it has; the dropped row can still fill
+        // a gap — one writer may carry `store_name` or `table_id` and the
+        // other not.
+        metadata: <String, dynamic>{
+          ...notification.metadata,
+          ...kept.metadata,
+          'duplicate_notification_ids': swallowed,
+        },
+      );
+    }
+
+    return result;
+  }
+
+  /// The change a row is about, independent of which writer created it, or
+  /// `null` when the row is not an order-status change or cannot say which one.
+  static String? _statusChangeKey(NotificationModel notification) {
+    final String order = notification.orderId?.trim() ?? '';
+    if (order.isEmpty) {
+      return null;
+    }
+
+    if (notification.type == NotificationType.orderStatusUpdate) {
+      final String status =
+          (notification.metadata['status']?.toString().trim() ?? '')
+              .toLowerCase();
+      return status.isEmpty ? null : 'orderstatus:$order:$status';
+    }
+
+    // A cancellation addressed to the customer is the same fact as a status
+    // change to `cancelled`, and a store cancelling an order produces both: the
+    // store's screen writes the status row, the trigger writes the cancellation
+    // one. Same key, so the shopper is told once. The store's own copy (the
+    // shopper's cancel action) is not a customer copy and never collapses.
+    if (notification.type == NotificationType.orderCancelled &&
+        notificationIsOrderCustomerCopy(notification)) {
+      return 'orderstatus:$order:cancelled';
+    }
+
+    return null;
   }
 
   @override
@@ -1216,6 +1374,24 @@ class NotificationNavigationCoordinator {
     // route on purpose: rows written before 2026-09-14 carry `/OrderDetail`,
     // which is the store-side page.
     if (notification.type == NotificationType.orderStatusUpdate) {
+      final _NotificationRouteResolution? tab = _cafeTabTarget(notification);
+      if (tab != null) {
+        return tab;
+      }
+      return const _NotificationRouteResolution.named(
+        routeKey: 'orders:customer',
+        namedRoute: 'UserOrders',
+      );
+    }
+
+    // A cancellation addressed to the shopper is read on their own pages, not
+    // on the `/OrderDetail` the row may have stored: that is the store's.
+    if (notification.type == NotificationType.orderCancelled &&
+        notificationIsOrderCustomerCopy(notification)) {
+      final _NotificationRouteResolution? tab = _cafeTabTarget(notification);
+      if (tab != null) {
+        return tab;
+      }
       return const _NotificationRouteResolution.named(
         routeKey: 'orders:customer',
         namedRoute: 'UserOrders',
@@ -1255,6 +1431,44 @@ class NotificationNavigationCoordinator {
     return _fallbackTarget(notification);
   }
 
+  /// A café tab's own page, or `null` when this row is not a tab or cannot say
+  /// which one.
+  ///
+  /// An `in_store` order is a table's tab, not a line in the marketplace
+  /// history: it is read on `InStoreOrderPage`, with its rounds, its table and
+  /// its slip. `cloudehub_order` takes all four handles as query parameters, so
+  /// nothing in the router changes; `qr` is passed on only when the row carries
+  /// it, and the page otherwise falls back to the token remembered for that
+  /// table.
+  ///
+  /// With any handle missing the page would render "order information is
+  /// missing", so the shopper's own order list — which does list in-store
+  /// orders — stays the fallback.
+  _NotificationRouteResolution? _cafeTabTarget(NotificationModel notification) {
+    if (!notificationIsCafeTab(notification)) {
+      return null;
+    }
+
+    final String orderId = notification.orderId?.trim() ?? '';
+    final String storeId = notification.storeId?.trim() ?? '';
+    final String tableId = notification.tableId?.trim() ?? '';
+    if (orderId.isEmpty || storeId.isEmpty || tableId.isEmpty) {
+      return null;
+    }
+
+    final String qrToken = notification.tableQrToken?.trim() ?? '';
+    return _NotificationRouteResolution.named(
+      routeKey: 'cafe:tab:$orderId',
+      namedRoute: 'cloudehub_order',
+      queryParameters: <String, String>{
+        'orderId': orderId,
+        'storeId': storeId,
+        'tableId': tableId,
+        if (qrToken.isNotEmpty) 'qr': qrToken,
+      },
+    );
+  }
+
   _NotificationRouteResolution _fallbackTarget(NotificationModel notification) {
     switch (notification.type) {
       case NotificationType.newMessage:
@@ -1283,10 +1497,18 @@ class NotificationNavigationCoordinator {
           routeKey: 'orders:customer',
           namedRoute: 'UserOrders',
         );
-      // Always the store owner's: the RPC only sends it to the owner of the
-      // order's store. `_resolveTarget` normally lands on `OrderDetail` first,
-      // through the stored `/OrderDetail` route and the order id.
+      // The shopper's own cancel action sends this to the store owner, and
+      // `_resolveTarget` normally lands on `OrderDetail` first, through the
+      // stored `/OrderDetail` route and the order id. Since the status trigger
+      // (2026-09-24) a cancellation can also be addressed to the CUSTOMER, and
+      // that copy belongs on their own history.
       case NotificationType.orderCancelled:
+        if (notificationIsOrderCustomerCopy(notification)) {
+          return const _NotificationRouteResolution.named(
+            routeKey: 'orders:customer',
+            namedRoute: 'UserOrders',
+          );
+        }
         return const _NotificationRouteResolution.named(
           routeKey: 'orders:store',
           namedRoute: 'OrderPage',
@@ -1568,17 +1790,29 @@ class NotificationActions {
     );
   }
 
+  /// The four optional handles are pass-through: see
+  /// `NotificationRepository.sendOrderStatusUpdateNotification`. A caller that
+  /// knows the store or the table should pass them, so the shopper's row can
+  /// name the store and a café tab can be opened from it.
   Future<void> sendOrderStatusUpdateNotification({
     required String customerId,
     required String orderNumber,
     required String status,
     required String orderId,
+    String? storeId,
+    String? storeName,
+    String? orderType,
+    String? tableId,
   }) {
     return _repository.sendOrderStatusUpdateNotification(
       customerId: customerId,
       orderNumber: orderNumber,
       status: status,
       orderId: orderId,
+      storeId: storeId,
+      storeName: storeName,
+      orderType: orderType,
+      tableId: tableId,
     );
   }
 

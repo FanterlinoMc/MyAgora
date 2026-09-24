@@ -242,6 +242,47 @@ class StoreOrderTarget {
 /// there must not be reported as a failed status change or leave the queue
 /// showing the old word.
 ///
+/// WHY THIS CLIENT-SIDE WRITE IS STILL HERE (2026-09-24).
+/// `20260924_notify_customer_on_order_status.sql` (written, **not applied**)
+/// adds an AFTER UPDATE trigger on `orders` that writes the same notification
+/// inside the status change itself, for every writer — this screen, the café
+/// till's `pos_set_order_status`, `pos_close_tab` / `pos_cancel_tab`, the
+/// dashboard, a hand fix. Once it is applied, both writers run and the shopper
+/// sees **two** rows for one change: the trigger fires inside the UPDATE, so it
+/// always writes first, and its random id cannot collide with the id this path
+/// derives from `<orderId>_<status>`, so its own 2-minute dedupe window (which
+/// only covers the opposite ordering) cannot suppress the second row.
+///
+/// That double is not fixed here, because this session cannot honestly tell
+/// whether the trigger exists:
+///   · **Reading the trigger's row is impossible.** `notifications` carries
+///     `notifications_own`, `FOR ALL USING (auth.uid() = user_id)`
+///     (20260314_init_schema.sql:584). The owner standing at this screen is not
+///     the order's customer, so a probe for a row with
+///     `data.source = 'orders_status_trigger'` returns nothing whether or not
+///     the trigger wrote one — it would answer "not applied" forever, making
+///     the double permanent instead of preserving today's behaviour.
+///   · **Probing the function is not honest either.** `EXECUTE` on
+///     `notify_customer_on_order_status()` is revoked from `authenticated` and
+///     it returns `trigger`, so what PostgREST answers for it is a guess.
+///   · **A hand-flipped "the trigger is applied" constant was rejected.** It
+///     fails to *no* notification at all whenever a build ships before the
+///     migration is applied, and silence is invisible; a double is not. The
+///     rule for this path is that the failure mode may be two notifications,
+///     never none.
+///   · **Writing before the status change was rejected too.** It would fit the
+///     trigger's dedupe window, but it tells the shopper about a change that
+///     may then fail to commit, and RLS leaves no way to take it back.
+///
+/// So the collapse has to happen in the database or on the reader's side, and
+/// this block may be deleted only once one of those is live (reports/commerce.md
+/// and reports/backend.md, 2026-09-24): backend's proposed dedupe arm inside
+/// `marketplace_create_notification`, which would return the trigger's row
+/// instead of inserting a near-duplicate, or messaging deduping the shopper's
+/// list on (type family, `data.order_id`, `data.status`) — `_dedupeRaw` /
+/// `_dedupeModels` key on `id` alone today, so they collapse nothing. Either
+/// one also covers app builds already in the field, which no edit here can.
+///
 /// Returns true when the status was written.
 Future<bool> applyStoreOrderStatus({
   required BuildContext context,
@@ -294,6 +335,11 @@ Future<bool> applyStoreOrderStatus({
     SnackBar(content: Text(l10n.storeOrderStatusUpdated)),
   );
 
+  // The customer's notification. Today this is the only writer; once
+  // 20260924_notify_customer_on_order_status.sql is applied it is the second of
+  // two, and deleting it needs the database- or read-side collapse the doc
+  // comment above names. It stays until then, because the alternative failure
+  // mode is no notification at all.
   if (target.customerId.isNotEmpty) {
     try {
       await ref
@@ -307,6 +353,11 @@ Future<bool> applyStoreOrderStatus({
                 target.reference.isNotEmpty ? target.reference : target.orderId,
             status: status,
             orderId: target.orderId,
+            // `data.store_id` is what messaging routes and groups on. The
+            // repository does NOT resolve a name from it, so a client-written
+            // row still carries no `store_name` and its body degrades to the
+            // order reference alone; the trigger's row carries both.
+            storeId: target.storeId,
           );
     } catch (_) {
       // The status is already written and already on screen. A notification

@@ -1582,6 +1582,30 @@ class AppLocalizations {
           'Your order is kept on your account. After signing in you come back to this table\'s menu.',
       'cafeQrSaveOrShare':
           'Download or share',
+      'notificationOrderStatusPlaced':
+          'Your order was placed.',
+      'notificationOrderStatusConfirmed':
+          'Your order is confirmed.',
+      'notificationOrderStatusPreparing':
+          'Your order is being prepared.',
+      'notificationOrderStatusReady':
+          'Your order is ready.',
+      'notificationOrderStatusOnTheWay':
+          'Your order is on the way.',
+      'notificationOrderStatusDelivered':
+          'Your order was delivered.',
+      'notificationOrderStatusCompleted':
+          'Your order is complete.',
+      'notificationOrderStatusTabClosed':
+          'Your tab is closed.',
+      'notificationOrderStatusCancelled':
+          'Your order was cancelled.',
+      'notificationOrderCancelledByStore':
+          'The store cancelled this order.',
+      'notificationOrderCancelledByYou':
+          'You cancelled this order.',
+      'notificationOrderStatusRef':
+          'Order {order}',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3669,6 +3693,30 @@ class AppLocalizations {
           'يُحفظ طلبك في حسابك. بعد تسجيل الدخول تعود إلى قائمة هذه الطاولة.',
       'cafeQrSaveOrShare':
           'تنزيل أو مشاركة',
+      'notificationOrderStatusPlaced':
+          'تم تسجيل طلبك.',
+      'notificationOrderStatusConfirmed':
+          'تم تأكيد طلبك.',
+      'notificationOrderStatusPreparing':
+          'جارٍ تحضير طلبك.',
+      'notificationOrderStatusReady':
+          'طلبك جاهز.',
+      'notificationOrderStatusOnTheWay':
+          'طلبك في الطريق.',
+      'notificationOrderStatusDelivered':
+          'تم تسليم طلبك.',
+      'notificationOrderStatusCompleted':
+          'تم إكمال طلبك.',
+      'notificationOrderStatusTabClosed':
+          'تم إغلاق حسابك.',
+      'notificationOrderStatusCancelled':
+          'تم إلغاء طلبك.',
+      'notificationOrderCancelledByStore':
+          'ألغى المتجر هذا الطلب.',
+      'notificationOrderCancelledByYou':
+          'لقد ألغيت هذا الطلب.',
+      'notificationOrderStatusRef':
+          'الطلب {order}',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -6511,6 +6559,19 @@ class AppLocalizations {
   String get cafeGuestExtrasFreeForNow => _translate('cafeGuestExtrasFreeForNow');
   String get posItemSignInBody => _translate('posItemSignInBody');
   String get cafeQrSaveOrShare => _translate('cafeQrSaveOrShare');
+  String get notificationOrderStatusPlaced => _translate('notificationOrderStatusPlaced');
+  String get notificationOrderStatusConfirmed => _translate('notificationOrderStatusConfirmed');
+  String get notificationOrderStatusPreparing => _translate('notificationOrderStatusPreparing');
+  String get notificationOrderStatusReady => _translate('notificationOrderStatusReady');
+  String get notificationOrderStatusOnTheWay => _translate('notificationOrderStatusOnTheWay');
+  String get notificationOrderStatusDelivered => _translate('notificationOrderStatusDelivered');
+  String get notificationOrderStatusCompleted => _translate('notificationOrderStatusCompleted');
+  String get notificationOrderStatusTabClosed => _translate('notificationOrderStatusTabClosed');
+  String get notificationOrderStatusCancelled => _translate('notificationOrderStatusCancelled');
+  String get notificationOrderCancelledByStore => _translate('notificationOrderCancelledByStore');
+  String get notificationOrderCancelledByYou => _translate('notificationOrderCancelledByYou');
+  String notificationOrderStatusRef(String order) =>
+      _translate('notificationOrderStatusRef').replaceAll('{order}', order);
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');

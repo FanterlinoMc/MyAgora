@@ -286,3 +286,97 @@ Append-only. Newest entry at the bottom.
   - Visual rendering (standing caveat, README/map): nothing here was checked on a device or a build.
   - Whether "Cancelled" (reused, general-purpose word) reads well as a filter label versus a more specific "Cancellations" — a judgement call, not a defect; flagging in case the CTO or a later design pass wants a dedicated string.
   - Any device/behavioural test of `orderCancelled` notifications actually arriving, which still depends on backend's migration (unrelated to this change).
+
+## 2026-09-24 — Order status, on the shopper's side: their own words, their own page, once
+- **Built:**
+  - **A sentence a shopper reads at a glance.** `orderStatusShopperSentence` (`lib/ui/pages/chat_sections.dart`) turns `data.status` into the title of a status notification — placed, confirmed, being prepared, ready, on the way, delivered, complete, cancelled — and the body becomes `<store name> · Order <reference>`, either half omitted when `data` lacks it. Both the inbox and the OS/browser banner already went through `notificationTitleOf` / `notificationBodyOf`, so one change covers both and they cannot disagree. Nothing says where the order is or when it will arrive (M-16). Western digits throughout: the reference is printed as stored and no new numeral formatting was introduced.
+  - **Café tabs get café words and a café page.** `notificationIsCafeTab` (`data.order_type = 'in_store'`, or a `table_id`; `'pickup'` deliberately excluded) makes `completed` read "Your tab is closed" instead of the marketplace's "Delivered" — `orderStatusLabel` maps both `delivered` and `completed` to `l10n.delivered`, the mistake `in_store_order_page.dart` documents fixing on its own screen. Tapping such a row opens `cloudehub_order` (the guest's `InStoreOrderPage`) with `orderId` / `storeId` / `tableId` / `qr` as query parameters — `_cafeTabTarget` in `notification_provider.dart`; **no router change was needed**, that route already reads all four. The glyph is `local_cafe_outlined`, not the delivery van (`_TypeGlyph.icon`). A tab missing any handle falls back to `/UserOrders`, which does list in-store orders.
+  - **A cancellation now knows which side it is on** (the apply gate for backend's trigger). `notificationIsOrderCustomerCopy` decides whether an order row was addressed to the customer or to the store, and `orderCancelled` branches on it: the store keeps "The shopper cancelled this order." exactly as today; the shopper reads "Your order was cancelled." with "The store cancelled this order." or "You cancelled this order." beneath it, and a reference-only body when the row records no actor. The shopper's copy also stops landing on the store's `/OrderDetail`: `_resolveTarget` and `_fallbackTarget` send it to `/UserOrders` or to the café tab.
+  - **One change, one row, one banner** — ahead of `20260924_notify_customer_on_order_status.sql`. `NotificationCenterController` collapses rows by `_statusChangeKey` = `orderstatus:<order_id>:<status>`, and a customer copy of `orderCancelled` keys as `…:cancelled`, because a store cancelling an order writes **both** a status row (its own screen) and a cancellation row (the trigger) to the same shopper. The newest row survives, it is read when either row was read, `data` is merged (kept row wins, so the other can still supply `store_name` / `table_id`), and the swallowed ids go into `data.duplicate_notification_ids` (`NotificationModel.duplicateIds`) so `markAsRead` and `deleteNotification` cover them too — otherwise a swiped row returns on the next refresh. Banners are guarded by the change, not by the id (`_announcedStatusChanges`), because the surviving row's id changes between emissions and `LocalNotificationService`'s id guard cannot see that; keys for everything already in the table are recorded on the first sync, so a twin arriving later announces nothing.
+  - **Handles for the writers.** `sendOrderStatusUpdateNotification` (repository and the `NotificationActions` wrapper) gained four optional parameters — `storeId`, `storeName`, `orderType`, `tableId` — written into `data` as `store_id` / `store_name` / `order_type` / `table_id` when given. Optional, so commerce's existing call compiles unchanged.
+  - New model getters `orderType`, `tableId`, `tableQrToken`, `changedBy`, `duplicateIds` (`lib/Models/notification_model.dart`).
+- **Fixed:**
+  - A closed café tab told the shopper their order was "Delivered", and a café status row carried the delivery van.
+  - Known issue 2 (a shopper's status notification landing on a page that is not theirs) is closed for a café tab and for a customer's cancellation; it was already `/UserOrders` for a marketplace status change. It still lands on a *list*, not on that order — see **Needs from the lead**.
+  - Known issue 5 was already stale: the banner has been composed in the reader's language since `_showLocalNotification` started passing `notificationTitleOf` / `notificationBodyOf` into `showModelNotification`. Verified in code; the map said otherwise and is corrected.
+  - A status change reaching the device twice once both writers are live — fixed before it can happen, in the list, in the badge (which counts the collapsed list) and in the banner.
+  - Store-facing cancellation copy about to be shown to the shopper it was about, once the trigger lands.
+- **How reader-versus-actor was decided:** the reader is always the **recipient** — `notifications` is own-rows-only under RLS and the inbox renders nothing else — so the only question is which side the recipient is on. `orderStatusUpdate` is the customer's by construction (the RPC enforces `orders.user_id = p_user_id`; the trigger writes to `NEW.user_id`). For `orderCancelled` there are two writers: the shopper's own cancel action writes to the **store owner** with route `/OrderDetail` and no `changed_by`, and the trigger writes to the **customer** and records the actor in `data.changed_by`. So (1) an actor recorded on the row proves the customer's copy; (2) with no actor — a cron run or a hand fix, and every row on the live database today — the stored route decides, `/UserOrders` being the shopper's own history and `/OrderDetail` the store's page; (3) a café tab's handles only ever reach a guest, so they count as the customer's too. Who acted is then `changed_by == recipientUserId`, and it is only ever compared, never printed. The claim "the store cancelled it" is made **only** when an actor is recorded and is not the reader; with no actor the body names the order and says nothing about who, because the row cannot support it.
+- **Planned:** nothing further on this path until the trigger and its `data` keys land; then re-check the collapse against real trigger ids and the actor comparison against a real `changed_by`. Deleting the 13 dead notification files is still requested (earlier entries) and was not touched here.
+- **Needs from the lead:**
+  - Twelve new strings. The gate's twelve FAILs are exactly these, and `C:\Users\User\AppData\Local\Temp\order_notif_strings.json` holds the same twelve.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `notificationOrderStatusPlaced` | get | Your order was placed. | تم تسجيل طلبك. | chat_sections.dart `orderStatusShopperSentence` |
+    | `notificationOrderStatusConfirmed` | get | Your order is confirmed. | تم تأكيد طلبك. | same |
+    | `notificationOrderStatusPreparing` | get | Your order is being prepared. | جارٍ تحضير طلبك. | same |
+    | `notificationOrderStatusReady` | get | Your order is ready. | طلبك جاهز. | same |
+    | `notificationOrderStatusOnTheWay` | get | Your order is on the way. | طلبك في الطريق. | same (`out_for_delivery`, legacy `shipped`) |
+    | `notificationOrderStatusDelivered` | get | Your order was delivered. | تم تسليم طلبك. | same |
+    | `notificationOrderStatusCompleted` | get | Your order is complete. | تم إكمال طلبك. | same (marketplace `completed`) |
+    | `notificationOrderStatusTabClosed` | get | Your tab is closed. | تم إغلاق حسابك. | same (café `completed`) |
+    | `notificationOrderStatusCancelled` | get | Your order was cancelled. | تم إلغاء طلبك. | same, and the shopper's `orderCancelled` title |
+    | `notificationOrderCancelledByStore` | get | The store cancelled this order. | ألغى المتجر هذا الطلب. | chat_sections.dart `notificationBodyOf`, shopper's copy, actor ≠ reader |
+    | `notificationOrderCancelledByYou` | get | You cancelled this order. | لقد ألغيت هذا الطلب. | same, actor = reader |
+    | `notificationOrderStatusRef` | (order) | Order {order} | الطلب {order} | chat_sections.dart `notificationBodyOf` |
+  - **A route change we did not make, for the shopper's order detail.** Tapping a marketplace status notification lands on `/UserOrders`, the list; the shopper's detail is a bottom sheet (`showOrderDetailsSheet`, commerce's `orders_sections.dart`), not a route, so it cannot be opened from a notification today. To close it: give `/UserOrders` an optional `orderId` query parameter in `router.dart` and pass it to `UserOrders`, then commerce opens the sheet for that order once the list has loaded. We will send `queryParameters: {'orderId': …}` from `_resolveTarget` as soon as the parameter exists. No café change is needed — `cloudehub_order` already takes everything.
+- **Needs from other teams:**
+  - **backend → `20260924_notify_customer_on_order_status.sql`:** these keys in the row's `data` are what the customer's device reads — `order_id` (required: without it a row cannot be collapsed or routed), `order_number`, `status` (the raw token: `pending`, `confirmed`, `preparing`, `ready`, `out_for_delivery`, `delivered`, `completed`, `cancelled`), `store_id`, `store_name` (`stores.business_name`), `order_type` (`orders.order_type`, so `'in_store'` for a tab), `table_id` for a café tab, and `changed_by` (already planned). Please also store `route_name = '/UserOrders'` on every customer-addressed row, including a cancellation: it is the second signal for "this copy is the customer's" when no actor was recorded, and without it a cron-driven cancellation would read and route store-side. A `qr` token is accepted but not wanted — the guest's page falls back to the token it remembered for that table. The stored `title` / `body` may stay English; no reader prints them when `data` can say what happened.
+    **The `type` column decides whether any of this runs.** `NotificationModel.parseType` lowercases and strips every non-letter, then matches a fixed list, so it must be `orderstatusupdate` for a status change (`orderStatusUpdate`, `order_status_update`, `orderUpdated` all reduce correctly) and `ordercancelled` / `ordercanceled` for a cancellation (`order_cancelled` is fine). **Any other word falls through to `general`**, which by design prints the stored English verbatim, skips `orderStatusShopperSentence` and the collapse entirely, draws the bell glyph and routes to `/NotificationsPage`. No test on an unmigrated database can catch that, because there is no trigger row yet to mis-parse.
+  - **commerce → `lib/ui/store/components/order_fulfilment.dart` (`applyStoreOrderStatus`):** pass the handles it already holds — `storeId: target.storeId`, plus `orderType` / `tableId` where the row has them — to `sendOrderStatusUpdateNotification`. Without them a client-written row cannot name the store, and a café tab written by the client cannot be opened from its notification.
+  - **commerce → `orderStatusLabel`:** unchanged and still the fallback for an unknown token. If a new status word starts being written it needs a case there *and* in `orderStatusShopperSentence`.
+- **Needs from the CTO:** apply `20260924_notify_customer_on_order_status.sql` once backend has it (with the `data` keys above), so a café till's Preparing / Ready and a closed or cancelled tab reach the shopper at all — today only the marketplace store's own screen writes these rows. Nothing here needs a migration to be safe: with the trigger unapplied the collapse never finds a twin, `changed_by` is absent, and every reader falls back as before.
+- **Files touched:**
+  - `lib/ui/pages/chat_sections.dart`
+  - `lib/ui/pages/notifications_page.dart`
+  - `lib/providers/notification_provider.dart`
+  - `lib/Models/notification_model.dart`
+  - `lib/services/supabase/database/repositories/notification_repository.dart`
+  - `docs/engineering/teams/messaging.md`
+  - `docs/engineering/reports/messaging.md`
+  - `C:\Users\User\AppData\Local\Temp\order_notif_strings.json` (the strings request, outside the repo)
+
+  Deleted: none.
+- **Verified:**
+  - `bash tool/team_verify.sh --team messaging lib/ui/pages/chat_sections.dart lib/ui/pages/notifications_page.dart lib/providers/notification_provider.dart lib/Models/notification_model.dart lib/services/supabase/database/repositories/notification_repository.dart`:
+    ```
+    == 5 file(s) for messaging
+    == lane
+      ok    every file is messaging's
+    == parse
+      ok    5 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 5/5 files add none
+      FAIL  missing string getter `notificationOrderCancelledByStore`, used at lib/ui/pages/chat_sections.dart:1117
+      FAIL  missing string getter `notificationOrderCancelledByYou`, used at lib/ui/pages/chat_sections.dart:1116
+      FAIL  missing string getter `notificationOrderStatusCancelled`, used at lib/ui/pages/chat_sections.dart:1019, lib/ui/pages/chat_sections.dart:1209
+      FAIL  missing string getter `notificationOrderStatusCompleted`, used at lib/ui/pages/chat_sections.dart:1206
+      FAIL  missing string getter `notificationOrderStatusConfirmed`, used at lib/ui/pages/chat_sections.dart:1193
+      FAIL  missing string getter `notificationOrderStatusDelivered`, used at lib/ui/pages/chat_sections.dart:1202
+      FAIL  missing string getter `notificationOrderStatusOnTheWay`, used at lib/ui/pages/chat_sections.dart:1200
+      FAIL  missing string getter `notificationOrderStatusPlaced`, used at lib/ui/pages/chat_sections.dart:1191
+      FAIL  missing string getter `notificationOrderStatusPreparing`, used at lib/ui/pages/chat_sections.dart:1195
+      FAIL  missing string getter `notificationOrderStatusReady`, used at lib/ui/pages/chat_sections.dart:1197
+      FAIL  missing string getter `notificationOrderStatusRef`, used at lib/ui/pages/chat_sections.dart:1086, lib/ui/pages/chat_sections.dart:1107
+      FAIL  missing string getter `notificationOrderStatusTabClosed`, used at lib/ui/pages/chat_sections.dart:1205
+      ok    strings: 59 uses checked against 1861 AppLocalizations members, 12 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    422  total
+    FAIL
+    ```
+    The twelve FAILs are exactly the twelve strings requested above and nothing else: no other key is referenced, and no requested key is unused.
+  - **Works on the live (unmigrated) database.** With the trigger unapplied there is one writer, so `_collapseStatusDuplicates` finds nothing to collapse and the path is what it was. Today's `data` has no `store_name` / `order_type` / `table_id` / `changed_by`, so `notificationIsCafeTab` is false, `_cafeTabTarget` returns null, and a status row reads "Your order is being prepared" over "Order 1043" and opens `/UserOrders` exactly as before. A store's `orderCancelled` row has no actor and route `/OrderDetail`, so `notificationIsOrderCustomerCopy` is false and its copy and target are byte-for-byte unchanged. No new RPC, no new column, no new parameter on an existing RPC.
+  - **Every status the app writes is covered**, checked against `orderStatusLabel` (commerce) and `_statusText` / `_stageIndex` (`in_store_order_page.dart`, the till's six words): `pending`, `confirmed`, `preparing`, `ready`, `out_for_delivery` (+ legacy `shipped`), `delivered`, `completed` (café: tab closed), `cancelled` (+ `canceled`). `refunded` / `returned` are deliberately given no sentence — the app writes neither as a status change — so they fall back to "Your order is now Refunded / Returned" through `orderStatusLabel`.
+  - **Contract kept:** the four new parameters on `sendOrderStatusUpdateNotification` are optional, so commerce's existing call site compiles unchanged; `notificationUnreadCountProvider` / `unreadNotificationsCountProvider`, `ChatPageArgs`, `MessagesPro.saveRoom` and `GlobalEventOverlay` were not touched. The badge counts the collapsed list, so list and badge cannot disagree.
+  - **No tracking copy:** every new sentence names the status and nothing else — no ETA, no courier, no position (M-16, README rule 7).
+  - **Local notifications already work for a status row** and were not rewired: `_applyNotifications` → `_showLocalNotification` → `showModelNotification` raises one on Android (channel `order_notifications`) and on web (a browser `Notification`), in the reader's language. No package added, no server key needed.
+- **Not verified:**
+  - Visual rendering (standing caveat): nothing was built or shown. The row's title and body are the same two `Text` widgets as before, so the 3:2 split and its ellipsising are unchanged, but the new sentences are longer than "Order 1043 update" and were not measured on screen.
+  - **Web browser notifications may never appear:** permission is requested on arrival, outside a user gesture (known issue 11), and browsers ignore or deny that. We did not invent a prompt, as briefed — asking at a gesture (on the notifications page, or right after sign-in) is a decision for the lead and the CTO, not something to fix quietly inside our lane. On web the inbox and the badge are the reliable path.
+  - Nothing was tested signed in. Whether a status change writes a row *today* still depends on the `marketplace_create_notification` TEXT-vs-UUID bug for the two order kinds (known issue 1, backend's): if that is still live, the store's own screen writes nothing and the trigger becomes the only writer — which makes applying it the whole feature.
+  - The café branch and the actor branch are unexercised until a writer stores `order_type` / `table_id` / `store_id` / `changed_by`. The route, its parameter names and the guest page's own fallbacks were read, not run.
+  - A guest with no account receives none of this: `notifications` rows are keyed to an auth user. A tab opened by an anonymous guest is told nothing, which is a gap to close in the trigger's scope, not on the device.
+  - **Cross-type collapse makes one row's filter and glyph depend on which writer was newer.** When a store cancels, the `orderStatusUpdate` row and the customer's `orderCancelled` row collapse into one, and the survivor's type decides whether `showOrderStatusUpdates` or `showOrderCancelled` governs it, and whether the glyph is the van or the cross. Filters default to all-true and reset every launch, so it only shows for a shopper who toggled one in that session; the collapse is still the right call (one change, one row), but the nondeterminism is worth knowing before anyone next touches `filteredNotificationsProvider`.
+  - A shopper who cancels their own order will get one banner for their own tap once the trigger is live. It reads "You cancelled this order." when the trigger records them as the actor, which is at least truthful; suppressing it would need the device to know it was the actor before the row arrives.

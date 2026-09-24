@@ -80,6 +80,13 @@
 //   carries: rows written before then still say `/OrderDetail`, the STORE's
 //   order page, and `_resolveTarget` checks the type before the stored route.
 //   A `newOrder` goes to the store owner and still opens `/OrderDetail`.
+//   SINCE 2026-09-24 one status row goes somewhere else: a café tab
+//   (`data.order_type` = `'in_store'`, or a `table_id`) carrying its order,
+//   store and table opens `cloudehub_order`, the guest's own in-store order
+//   page, because a tab is read with its rounds and its table rather than as a
+//   line in the marketplace history. Its glyph is the cup, not the delivery
+//   van. A tab missing any of those three handles still falls back to
+//   `/UserOrders`, which does list in-store orders.
 //
 // WIDTHS THIS WAS BUILT AGAINST
 //   ≥900: filter rail 264 + a 1px rule + the pane, with the list centred at
@@ -557,6 +564,11 @@ class _NotificationRow extends ConsumerWidget {
                     _TypeGlyph(
                       type: notification.type,
                       isUnread: isUnread,
+                      icon: notification.type ==
+                                  NotificationType.orderStatusUpdate &&
+                              notificationIsCafeTab(notification)
+                          ? Icons.local_cafe_outlined
+                          : null,
                     ),
                     const SizedBox(width: AgoraTokens.s14),
                     Expanded(
@@ -643,7 +655,12 @@ class _TypeGlyph extends StatelessWidget {
   final NotificationType type;
   final bool isUnread;
 
-  const _TypeGlyph({required this.type, required this.isUnread});
+  /// Overrides the glyph the type would pick. Used for a café tab, whose
+  /// status row must not carry the delivery van: nothing is being driven
+  /// anywhere, the order is at a table.
+  final IconData? icon;
+
+  const _TypeGlyph({required this.type, required this.isUnread, this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -662,7 +679,11 @@ class _TypeGlyph extends StatelessWidget {
             : theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(AgoraTokens.r13),
       ),
-      child: Icon(_iconFor(type), size: AgoraTokens.icon19, color: foreground),
+      child: Icon(
+        icon ?? _iconFor(type),
+        size: AgoraTokens.icon19,
+        color: foreground,
+      ),
     );
 
     if (!isUnread) return box;

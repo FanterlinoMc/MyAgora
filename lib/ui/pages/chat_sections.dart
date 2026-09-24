@@ -994,6 +994,16 @@ String notificationTitleOf(
       final String? order = _notificationTrimmed(notification.orderNumber);
       return order == null ? stored : l10n.notificationNewOrderTitle(order);
     case NotificationType.orderStatusUpdate:
+      // The sentence the shopper can read at a glance — "Your order is being
+      // prepared" — is the title, because the banner and the row both lead
+      // with it. Which status it was is the only thing the row must say; the
+      // store and the reference go in the body.
+      final String? sentence = orderStatusShopperSentence(
+        l10n,
+        _notificationTrimmed(notification.metadata['status']),
+        isCafeTab: notificationIsCafeTab(notification),
+      );
+      if (sentence != null) return sentence;
       // A distinct name: the cases of one switch share a scope in Dart, so a
       // second `order` here would not compile.
       final String? updated = _notificationTrimmed(notification.orderNumber);
@@ -1001,6 +1011,13 @@ String notificationTitleOf(
           ? stored
           : l10n.notificationOrderStatusTitle(updated);
     case NotificationType.orderCancelled:
+      // The shopper's copy of a cancellation is the same sentence their status
+      // notification for `cancelled` carries, because it is the same fact. The
+      // store's copy keeps naming the order, which is what an owner scanning a
+      // queue needs.
+      if (notificationIsOrderCustomerCopy(notification)) {
+        return l10n.notificationOrderStatusCancelled;
+      }
       final String? cancelled = _notificationTrimmed(notification.orderNumber);
       return cancelled == null
           ? stored
@@ -1045,12 +1062,62 @@ String notificationBodyOf(
       // since 2026-09-14; older rows still say "Your order is now <token>.".
       // Both are only the fallback for a row with no status in its data.
       if (status == null) return stored;
-      // The same vocabulary 2f and 4f print. An unrecognised status comes back
-      // verbatim from `orderStatusLabel`, which is what that function is for.
-      return l10n.notificationOrderStatusBody(orderStatusLabel(l10n, status));
+      final String? sentence = orderStatusShopperSentence(
+        l10n,
+        status,
+        isCafeTab: notificationIsCafeTab(notification),
+      );
+      if (sentence == null) {
+        // A status token this app has never heard of: the sentence itself is
+        // the only thing there is to say. The same vocabulary 2f and 4f print;
+        // an unrecognised status comes back verbatim from `orderStatusLabel`,
+        // which is what that function is for.
+        return l10n.notificationOrderStatusBody(orderStatusLabel(l10n, status));
+      }
+      // The title carried the sentence, so the body is which order it was.
+      // Both halves are optional: a row written before the store id reached
+      // `data` has no store name, and a legacy row may have no reference.
+      final String? store = _notificationTrimmed(notification.storeName);
+      final String? reference = _notificationTrimmed(notification.orderNumber);
+      if (reference == null) {
+        return store ??
+            l10n.notificationOrderStatusBody(orderStatusLabel(l10n, status));
+      }
+      final String referenceLine = l10n.notificationOrderStatusRef(reference);
+      return store == null ? referenceLine : '$store · $referenceLine';
     case NotificationType.orderCancelled:
-      // The type alone says everything the body needs; no data is required.
-      return l10n.notificationOrderCancelledBody;
+      if (!notificationIsOrderCustomerCopy(notification)) {
+        // The store's copy: the type alone says everything, and "the shopper
+        // cancelled this order" is true of every row a store receives — the
+        // only writer of one is the shopper's own cancel action.
+        return l10n.notificationOrderCancelledBody;
+      }
+      // The shopper's copy. Who cancelled is the useful half, and it is only
+      // claimed when the row recorded an actor (`data.changed_by`): a cron run
+      // or a hand fix records none, and inventing "the store cancelled it"
+      // there would be a claim the row cannot support.
+      // Distinct names: the cases of one switch share a scope in Dart, so
+      // these cannot reuse the names the status case above already took.
+      final String? actor = _notificationTrimmed(notification.changedBy);
+      final String? cancelStore = _notificationTrimmed(notification.storeName);
+      final String? cancelReference =
+          _notificationTrimmed(notification.orderNumber);
+      final String? cancelReferenceLine = cancelReference == null
+          ? null
+          : l10n.notificationOrderStatusRef(cancelReference);
+      if (actor == null) {
+        // Nothing honest to say about who, so the body is which order it was.
+        if (cancelReferenceLine == null) return cancelStore ?? stored;
+        return cancelStore == null
+            ? cancelReferenceLine
+            : '$cancelStore · $cancelReferenceLine';
+      }
+      final String actorLine = actor == notification.recipientUserId.trim()
+          ? l10n.notificationOrderCancelledByYou
+          : l10n.notificationOrderCancelledByStore;
+      return cancelReferenceLine == null
+          ? actorLine
+          : '$actorLine · $cancelReferenceLine';
     case NotificationType.newMessage:
       return l10n.notificationNewMessageBody;
     case NotificationType.test:
@@ -1058,6 +1125,90 @@ String notificationBodyOf(
     case NotificationType.dailySummary:
     case NotificationType.general:
       return stored;
+  }
+}
+
+/// True when this row is about a café tab rather than a marketplace order.
+///
+/// `order_type` is the only honest signal: `'in_store'` is what both writers
+/// store for a table order (`orders_data.dart`). A table id is accepted as the
+/// same evidence, because only a café order has one. `'pickup'` is deliberately
+/// **not** café: `orders_data.dart` folds it into `isPickup` for the track it
+/// draws, but a pickup marketplace order is not a tab.
+bool notificationIsCafeTab(NotificationModel notification) {
+  final String type = notification.orderType?.toLowerCase() ?? '';
+  if (type == 'in_store') return true;
+  return (notification.tableId?.isNotEmpty ?? false);
+}
+
+/// True when this order row was addressed to the order's **customer** rather
+/// than to the store.
+///
+/// The reader is always the recipient — `notifications` is own-rows-only — so
+/// the question is only which side the recipient is on, and that has to be
+/// decided from the row.
+///
+/// - `orderStatusUpdate` is the shopper's by construction: the RPC enforces
+///   `orders.user_id = p_user_id`, and backend's
+///   `notify_customer_on_order_status` trigger writes to `NEW.user_id`.
+/// - `orderCancelled` has two writers. The shopper's own cancel action writes
+///   to the **store owner** (`sendOrderCancelledByShopperNotification`, route
+///   `/OrderDetail`, no `changed_by`) — that is the only kind of row on the
+///   live database today, and it keeps reading exactly as it did. The trigger
+///   writes to the **customer** and records who acted in `data.changed_by`, so
+///   an actor on the row is proof of the customer's copy. A cron run or a hand
+///   fix records no actor, so the route the row stored is the second signal:
+///   `/UserOrders` is the shopper's own history, `/OrderDetail` the store's
+///   page. A café tab's handles only ever reach a guest.
+/// - Anything else is neither.
+bool notificationIsOrderCustomerCopy(NotificationModel notification) {
+  if (notification.type == NotificationType.orderStatusUpdate) return true;
+  if (notification.type != NotificationType.orderCancelled) return false;
+  if ((notification.changedBy?.isNotEmpty ?? false)) return true;
+  final String route = notification.routeName?.trim().toLowerCase() ?? '';
+  if (route == '/userorders' || route == 'userorders') return true;
+  return notificationIsCafeTab(notification);
+}
+
+/// What actually happened to the order, addressed to the shopper.
+///
+/// Returns `null` for a status this app does not write, so the caller can fall
+/// back to the neutral "Your order is now <label>" sentence rather than invent
+/// a claim. `isCafeTab` changes exactly the words that differ at a table:
+/// `completed` closes a tab, it does not deliver anything — the mistake
+/// `in_store_order_page.dart` already documents fixing on its own screen,
+/// where `orderStatusLabel` maps `completed` to "Delivered".
+///
+/// Nothing here says where the order is or when it will arrive (founder ruling
+/// M-16): the status is the whole sentence.
+String? orderStatusShopperSentence(
+  AppLocalizations l10n,
+  String? status, {
+  required bool isCafeTab,
+}) {
+  switch (status?.trim().toLowerCase() ?? '') {
+    case 'pending':
+      return l10n.notificationOrderStatusPlaced;
+    case 'confirmed':
+      return l10n.notificationOrderStatusConfirmed;
+    case 'preparing':
+      return l10n.notificationOrderStatusPreparing;
+    case 'ready':
+      return l10n.notificationOrderStatusReady;
+    case 'out_for_delivery':
+    case 'shipped':
+      return l10n.notificationOrderStatusOnTheWay;
+    case 'delivered':
+      return l10n.notificationOrderStatusDelivered;
+    case 'completed':
+      return isCafeTab
+          ? l10n.notificationOrderStatusTabClosed
+          : l10n.notificationOrderStatusCompleted;
+    case 'cancelled':
+    case 'canceled':
+      return l10n.notificationOrderStatusCancelled;
+    default:
+      return null;
   }
 }
 
