@@ -238,6 +238,43 @@ class NotificationRepository {
     }
   }
 
+  /// Deletes every new-message notification of one conversation, in one
+  /// DELETE filtered by user, type and the conversation id in `data`.
+  ///
+  /// The mirror of [markConversationNotificationsAsRead], for the swipe that
+  /// removes a conversation's collapsed row from the inbox: without it the
+  /// messages folded into that row come back as their own rows on the next
+  /// refresh. The same three filters, for the same reasons — `data->>
+  /// conversation_id` is the key the writer stores, `type` is matched with
+  /// `ilike` because the RPC stores `p_type` verbatim, and RLS
+  /// (`notifications_own`, FOR ALL on `auth.uid() = user_id`) allows the owner
+  /// to delete their own rows. It uses only columns from
+  /// `20260314_init_schema.sql`, so it works on any database.
+  Future<void> deleteConversationNotifications({
+    required String userId,
+    required String conversationId,
+  }) async {
+    final String user = userId.trim();
+    final String conversation = conversationId.trim();
+    if (user.isEmpty || conversation.isEmpty) {
+      return;
+    }
+
+    try {
+      await _dbService.client
+          .from(_notificationsTable)
+          .delete()
+          .eq('user_id', user)
+          .ilike('type', NotificationType.newMessage.name)
+          .eq('data->>conversation_id', conversation);
+    } catch (e) {
+      AppLogger.error(
+        'Failed to delete conversation notifications: $e',
+      );
+      rethrow;
+    }
+  }
+
   Future<void> deleteNotification(String notificationId) async {
     try {
       AppLogger.info('Deleting notification: $notificationId');

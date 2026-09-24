@@ -230,7 +230,11 @@ bool isPublicAppPath(String path) {
       path == '/Ranked' ||
       path == '/Privacy' ||
       path == '/DetaliPage' ||
-      path == '/NotificationTest' ||
+      // `/NotificationTest` was public. That page writes REAL notification
+      // rows, so anyone who typed the URL could post to their own inbox, and
+      // a signed-out visitor reached a diagnostics screen. It now needs an
+      // account like any other internal page, and the route itself is debug
+      // only (see its GoRoute).
       path == '/DetailPage' ||
       path == '/ProfileView' ||
       path == '/cloudehub/menu' ||
@@ -1124,9 +1128,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/UserOrders',
         name: 'UserOrders',
         pageBuilder: (context, state) {
+          // `?orderId=` comes from a status notification: the shopper tapped a
+          // change to one order, so the list opens that order's sheet rather
+          // than making them find it. An unknown id is ignored by the page.
+          final orderId = state.uri.queryParameters['orderId']?.trim();
           return CustomTransitionPage(
             key: state.pageKey,
-            child: const UserOrders(),
+            child: UserOrders(
+              focusOrderId:
+                  orderId == null || orderId.isEmpty ? null : orderId,
+            ),
             transitionsBuilder: _buildOptimizedTransition,
           );
         },
@@ -1178,6 +1189,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/NotificationTest',
         name: 'NotificationTest',
+        // Debug builds only: the page writes real rows to the signed-in
+        // account's inbox. In a release build the URL goes home instead.
+        redirect: (context, state) => kDebugMode ? null : '/',
         pageBuilder: (context, state) {
           return CustomTransitionPage(
             key: state.pageKey,

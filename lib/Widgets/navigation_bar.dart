@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:myagoraz/ui/pages/shopping_feed.dart';
 
 import '../helpers/localization_helper.dart';
+import '../providers/notification_provider.dart';
 import '../providers/onboarding_providers.dart';
 import '../ui/pages/User/owner_storefront_page.dart';
 import '../ui/pages/explore/discover_page.dart';
@@ -165,6 +166,14 @@ class _AgoraBottomNav extends ConsumerWidget {
     final bool isStoreOwner = ref.watch(onboardingStateProvider) ==
         AppOnboardingStep.completedStoreOwner;
 
+    // The unread count rides the fourth tab, as it already does on the web
+    // shell (`tab.dart`). Without it a phone's only unread signal was a dot in
+    // the Feed header, which an owner watching their orders never looks at.
+    // `valueOrNull ?? 0` keeps a failed or pending read silent rather than
+    // drawing a number nobody can trust.
+    final int unread =
+        ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
+
     final items = <_NavItem>[
       _NavItem(Icons.leaderboard_rounded, ref.l((l) => l.navRanked)),
       _NavItem(Icons.dynamic_feed_rounded, ref.l((l) => l.navFeed)),
@@ -172,6 +181,7 @@ class _AgoraBottomNav extends ConsumerWidget {
       _NavItem(
         isStoreOwner ? Icons.store_rounded : Icons.person_rounded,
         isStoreOwner ? ref.l((l) => l.navBusiness) : ref.l((l) => l.navYou),
+        badgeCount: unread > 0 ? unread : null,
       ),
     ];
 
@@ -210,7 +220,12 @@ class _AgoraBottomNav extends ConsumerWidget {
 class _NavItem {
   final IconData icon;
   final String label;
-  const _NavItem(this.icon, this.label);
+
+  /// Unread notifications, or null for no badge. Only the fourth tab carries
+  /// one; a zero is null, never a badge reading 0.
+  final int? badgeCount;
+
+  const _NavItem(this.icon, this.label, {this.badgeCount});
 }
 
 class _NavButton extends StatelessWidget {
@@ -237,6 +252,10 @@ class _NavButton extends StatelessWidget {
         ? selectedColor
         : theme.colorScheme.onSurface.withOpacity(0.55);
 
+    final int? badge = item.badgeCount;
+    final Widget icon =
+        Icon(item.icon, size: AgoraTokens.bottomNavIcon, color: color);
+
     return Semantics(
       button: true,
       selected: selected,
@@ -246,7 +265,20 @@ class _NavButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Icon(item.icon, size: AgoraTokens.bottomNavIcon, color: color),
+            if (badge == null || badge <= 0)
+              icon
+            else
+              Badge(
+                // Western digits in both languages, like the web shell's
+                // badge; navy on the accent is the pair that passes contrast.
+                label: Text(
+                  '$badge',
+                  style: AgoraTokens.numerals(AgoraTokens.label115),
+                ),
+                backgroundColor: AgoraTokens.accent,
+                textColor: AgoraTokens.onAccent,
+                child: icon,
+              ),
             const SizedBox(height: 3),
             Text(
               item.label,

@@ -21,6 +21,7 @@ import '../ui/pages/chat_sections.dart'
     show
         notificationBodyOf,
         notificationIsCafeTab,
+        notificationIsCafeTabEvent,
         notificationIsOrderCustomerCopy,
         notificationTitleOf,
         OpenConversationRegistry;
@@ -174,6 +175,16 @@ class NotificationCenterController
   /// row's id can change between emissions. An id-keyed guard (the one inside
   /// `LocalNotificationService`) cannot see that; this one can.
   final Set<String> _announcedStatusChanges = <String>{};
+
+  /// Conversations this device has already raised a banner for, keyed by
+  /// [_threadAnnounceKey].
+  ///
+  /// A thread is one banner, not one per message: the collapsed row's id
+  /// changes with every message that lands in it, so an id guard would ring
+  /// twenty times for one conversation. The key is dropped again as soon as
+  /// the thread has no unread row left ([_applyNotifications]), so the next
+  /// message after the reader catches up rings once more.
+  final Set<String> _announcedThreads = <String>{};
 
   NotificationCenterController(
     this._ref,
@@ -365,8 +376,20 @@ class NotificationCenterController
     // but they are still unread in the table and still counted by anything
     // that asks the server. Best effort: the row the shopper saw is already
     // read locally and the collapse keeps it read whatever the twin says.
-    for (final duplicate in previous[index].duplicateIds) {
-      unawaited(_markCollapsedRowRead(duplicate));
+    //
+    // A collapsed conversation is marked in one UPDATE instead of one per
+    // message — a twenty-message thread would otherwise be twenty requests for
+    // one tap — through the same filtered write `markConversationRead` uses.
+    final NotificationModel tapped = previous[index];
+    final String thread = tapped.type == NotificationType.newMessage
+        ? (tapped.conversationId?.trim() ?? '')
+        : '';
+    if (thread.isNotEmpty && tapped.duplicateIds.isNotEmpty) {
+      unawaited(_markCollapsedThreadRead(thread));
+    } else {
+      for (final duplicate in tapped.duplicateIds) {
+        unawaited(_markCollapsedRowRead(duplicate));
+      }
     }
 
     try {
@@ -402,6 +425,24 @@ class NotificationCenterController
     }
   }
 
+  /// The rest of a collapsed conversation, in one UPDATE. Swallows its own
+  /// failure for [_markCollapsedRowRead]'s reason; the next open of the chat
+  /// tries again.
+  Future<void> _markCollapsedThreadRead(String conversationId) async {
+    final String userId = _userId?.trim() ?? '';
+    if (userId.isEmpty) return;
+    try {
+      await _repository.markConversationNotificationsAsRead(
+        userId: userId,
+        conversationId: conversationId,
+      );
+    } catch (error) {
+      AppLogger.warning(
+        'Collapsed conversation $conversationId stayed unread: $error',
+      );
+    }
+  }
+
   /// The same, for the swipe that deleted the row it was collapsed into.
   /// Without it the twin returns on the next refresh and the row reappears.
   Future<void> _deleteCollapsedRow(String notificationId) async {
@@ -410,6 +451,25 @@ class NotificationCenterController
     } catch (error) {
       AppLogger.warning(
         'Collapsed notification $notificationId was not deleted: $error',
+      );
+    }
+  }
+
+  /// The rest of a collapsed conversation, in one DELETE. The row the reader
+  /// swiped is deleted by [deleteNotification] itself; this clears the
+  /// messages folded into it, which would otherwise come back as their own
+  /// rows on the next refresh.
+  Future<void> _deleteCollapsedThread(String conversationId) async {
+    final String userId = _userId?.trim() ?? '';
+    if (userId.isEmpty) return;
+    try {
+      await _repository.deleteConversationNotifications(
+        userId: userId,
+        conversationId: conversationId,
+      );
+    } catch (error) {
+      AppLogger.warning(
+        'Collapsed conversation $conversationId was not deleted: $error',
       );
     }
   }
@@ -582,10 +642,15 @@ class NotificationCenterController
     }
 
     // Whatever this row swallowed goes with it: a swipe that left the twin in
-    // the table would be undone by the next refresh.
-    final List<String> collapsed = previous
-        .firstWhere((notification) => notification.id == notificationId)
-        .duplicateIds;
+    // the table would be undone by the next refresh. A swiped conversation row
+    // takes that thread's whole notification history with it, in one DELETE —
+    // which is what "one row per thread" means for a swipe.
+    final NotificationModel swiped = previous
+        .firstWhere((notification) => notification.id == notificationId);
+    final List<String> collapsed = swiped.duplicateIds;
+    final String swipedThread = swiped.type == NotificationType.newMessage
+        ? (swiped.conversationId?.trim() ?? '')
+        : '';
 
     state = state.copyWith(
       status: updated.isEmpty
@@ -596,8 +661,12 @@ class NotificationCenterController
       lastUpdatedAt: DateTime.now().toUtc(),
     );
 
-    for (final duplicate in collapsed) {
-      unawaited(_deleteCollapsedRow(duplicate));
+    if (swipedThread.isNotEmpty && collapsed.isNotEmpty) {
+      unawaited(_deleteCollapsedThread(swipedThread));
+    } else {
+      for (final duplicate in collapsed) {
+        unawaited(_deleteCollapsedRow(duplicate));
+      }
     }
 
     try {
@@ -648,6 +717,17 @@ class NotificationCenterController
     // before the inbox loaded) still clears its notifications.
     _markOpenConversationsRead(merged);
 
+    // A thread whose rows are all read — here, or on another device — re-arms:
+    // its next message is worth one banner again. Keys for a conversation that
+    // has left the list entirely go the same way.
+    final Set<String> unreadThreads = <String>{};
+    for (final notification in merged) {
+      if (notification.isRead) continue;
+      final String? thread = _threadAnnounceKey(notification);
+      if (thread != null) unreadThreads.add(thread);
+    }
+    _announcedThreads.retainWhere(unreadThreads.contains);
+
     if (!_hasCompletedInitialSync) {
       _hasCompletedInitialSync = true;
       // Everything already in the table has had whatever announcement it was
@@ -658,6 +738,7 @@ class NotificationCenterController
           _announcedStatusChanges.add(key);
         }
       }
+      _announcedThreads.addAll(unreadThreads);
       return;
     }
 
@@ -667,9 +748,16 @@ class NotificationCenterController
       // already seen must not be announced again by the other writer's row.
       final bool firstOfItsChange =
           key == null || _announcedStatusChanges.add(key);
+      // Only an unread row records its thread: recording a read one would
+      // suppress the banner for the next message to arrive in it.
+      final String? thread =
+          notification.isRead ? null : _threadAnnounceKey(notification);
+      final bool firstOfItsThread =
+          thread == null || _announcedThreads.add(thread);
       if (notification.isRead ||
           previousIds.contains(notification.id) ||
-          !firstOfItsChange) {
+          !firstOfItsChange ||
+          !firstOfItsThread) {
         continue;
       }
       unawaited(_showLocalNotification(notification));
@@ -741,7 +829,113 @@ class NotificationCenterController
 
     final values = byId.values.toList();
     values.sort((left, right) => right.createdAt.compareTo(left.createdAt));
-    return _collapseStatusDuplicates(values);
+    return _collapseMessageThreads(_collapseStatusDuplicates(values));
+  }
+
+  /// One conversation, one row.
+  ///
+  /// `sendNewMessageNotification` writes a row per message (its id *is* the
+  /// message id), so a twenty-message thread was twenty rows in the inbox,
+  /// twenty on the badge and twenty banners. They are folded here, on read,
+  /// rather than at the writer: the sender's device cannot count the
+  /// recipient's unread rows (RLS — `notifications_own` is own-rows-only), and
+  /// an app already installed in the field keeps writing a row per message
+  /// whatever a new writer would do. A reader-side fold covers both, and needs
+  /// no migration.
+  ///
+  /// The newest row survives (the list arrives sorted newest first) and carries
+  /// the whole thread: `collapsed_unread_count` is how many of the folded rows
+  /// are unread — what the copy turns into "N new messages" — and the ids it
+  /// swallowed go into `duplicate_notification_ids`, so marking or deleting it
+  /// covers the rest. It is read only when **every** row is, which is what
+  /// keeps the badge honest.
+  ///
+  /// A row whose `data` carries no `conversation_id` is left alone: it cannot
+  /// be attributed to a thread, and folding it by sender would merge two
+  /// conversations with one store.
+  List<NotificationModel> _collapseMessageThreads(
+    List<NotificationModel> notifications,
+  ) {
+    final result = <NotificationModel>[];
+    final indexByConversation = <String, int>{};
+    final unreadByConversation = <String, int>{};
+    final swallowedByConversation = <String, Set<String>>{};
+
+    for (final notification in notifications) {
+      final String conversation =
+          notification.type == NotificationType.newMessage
+              ? (notification.conversationId?.trim() ?? '')
+              : '';
+      if (conversation.isEmpty) {
+        result.add(notification);
+        continue;
+      }
+
+      // A row that is itself the result of an earlier fold — which is what
+      // `insertNotification` hands back in, since it merges against the
+      // collapsed state rather than the table — already stands for several
+      // messages. Counting it as one would lose them.
+      final int carried = notification.isRead
+          ? 0
+          : (notification.unreadInThread > 1 ? notification.unreadInThread : 1);
+
+      final int? keptIndex = indexByConversation[conversation];
+      if (keptIndex == null) {
+        indexByConversation[conversation] = result.length;
+        unreadByConversation[conversation] = carried;
+        swallowedByConversation[conversation] = <String>{
+          ...notification.duplicateIds,
+        };
+        result.add(notification);
+        continue;
+      }
+
+      if (carried > 0) {
+        unreadByConversation[conversation] =
+            (unreadByConversation[conversation] ?? 0) + carried;
+      }
+      swallowedByConversation[conversation]!
+        ..addAll(notification.duplicateIds)
+        ..add(notification.id.trim());
+
+      final NotificationModel kept = result[keptIndex];
+      result[keptIndex] = kept.copyWith(
+        // A thread with one unread message in it is an unread thread.
+        isRead: kept.isRead && notification.isRead,
+        // The kept row wins every key it has; an older row can still fill a
+        // gap, the way the status collapse lets one writer supply what the
+        // other left out.
+        metadata: <String, dynamic>{
+          ...notification.metadata,
+          ...kept.metadata,
+        },
+      );
+    }
+
+    for (final entry in indexByConversation.entries) {
+      final NotificationModel kept = result[entry.value];
+      final String keptId = kept.id.trim();
+      final List<String> swallowed = swallowedByConversation[entry.key]!
+          .where((id) => id.isNotEmpty && id != keptId)
+          .toList();
+      result[entry.value] = kept.copyWith(
+        metadata: <String, dynamic>{
+          ...kept.metadata,
+          'collapsed_unread_count': unreadByConversation[entry.key] ?? 0,
+          if (swallowed.isNotEmpty) 'duplicate_notification_ids': swallowed,
+        },
+      );
+    }
+
+    return result;
+  }
+
+  /// The thread a banner would be about, or `null` for anything that is not a
+  /// new-message row with a conversation to name.
+  static String? _threadAnnounceKey(NotificationModel notification) {
+    if (notification.type != NotificationType.newMessage) return null;
+    final String conversation = notification.conversationId?.trim() ?? '';
+    return conversation.isEmpty ? null : 'chat:$conversation';
   }
 
   /// One change, one row.
@@ -882,6 +1076,11 @@ final filteredNotificationsProvider =
 
       switch (notification.type) {
         case NotificationType.newOrder:
+        // A tab opened and a round sent are new orders arriving at the
+        // counter, so the "New orders" row governs them rather than a seventh
+        // filter nobody asked for.
+        case NotificationType.cafeTabOpened:
+        case NotificationType.cafeRound:
           return filters.showNewOrders;
         case NotificationType.newMessage:
           return filters.showNewMessages;
@@ -1369,6 +1568,17 @@ class NotificationNavigationCoordinator {
       );
     }
 
+    // A tab opened at a table, or another round on one, is read at the
+    // counter. The table detail is a panel inside the floor rather than a
+    // route (pos's map), so the floor — `/ManageTables`, which is also the
+    // till and the wall in their modes — is as close as a tap can land.
+    if (notificationIsCafeTabEvent(notification)) {
+      return const _NotificationRouteResolution.named(
+        routeKey: 'cafe:floor',
+        namedRoute: 'ManageTables',
+      );
+    }
+
     // A status update is addressed to the SHOPPER who placed the order, so it
     // lands on their own order history. The type is checked before the stored
     // route on purpose: rows written before 2026-09-14 carry `/OrderDetail`,
@@ -1378,9 +1588,15 @@ class NotificationNavigationCoordinator {
       if (tab != null) {
         return tab;
       }
-      return const _NotificationRouteResolution.named(
-        routeKey: 'orders:customer',
+      // `?orderId=` opens that order's sheet on arrival (lead, 2026-09-24):
+      // the route takes it, and an id the list does not hold is ignored, so
+      // the shopper still lands on their orders either way.
+      return _NotificationRouteResolution.named(
+        routeKey: orderId.isEmpty ? 'orders:customer' : 'orders:$orderId',
         namedRoute: 'UserOrders',
+        queryParameters: orderId.isEmpty
+            ? const <String, String>{}
+            : <String, String>{'orderId': orderId},
       );
     }
 
@@ -1392,9 +1608,12 @@ class NotificationNavigationCoordinator {
       if (tab != null) {
         return tab;
       }
-      return const _NotificationRouteResolution.named(
-        routeKey: 'orders:customer',
+      return _NotificationRouteResolution.named(
+        routeKey: orderId.isEmpty ? 'orders:customer' : 'orders:$orderId',
         namedRoute: 'UserOrders',
+        queryParameters: orderId.isEmpty
+            ? const <String, String>{}
+            : <String, String>{'orderId': orderId},
       );
     }
 
@@ -1512,6 +1731,14 @@ class NotificationNavigationCoordinator {
         return const _NotificationRouteResolution.named(
           routeKey: 'orders:store',
           namedRoute: 'OrderPage',
+        );
+      // The counter's own two. `_resolveTarget` already sends them to the
+      // floor; this is the path for a row that cannot say which tab it is.
+      case NotificationType.cafeTabOpened:
+      case NotificationType.cafeRound:
+        return const _NotificationRouteResolution.named(
+          routeKey: 'cafe:floor',
+          namedRoute: 'ManageTables',
         );
       case NotificationType.dailySummary:
       case NotificationType.general:

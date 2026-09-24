@@ -41,6 +41,18 @@
 //                            conversation.
 //     · test               — `testNotification`, a developer affordance that
 //                            does write a real row.
+//     · cafeTabOpened /    — the counter's pair, written by backend's
+//       cafeRound            `20260924_notify_store_on_new_order.sql` trigger
+//                            (NOT applied, and no client writes them), when a
+//                            QR guest opens a tab or sends another round.
+//                            Drawn with the café glyph and governed by the
+//                            "New orders" filter row: they are new orders
+//                            arriving at a counter. A row whose `type` the
+//                            parser does not recognise is still drawn as one
+//                            when its `data` says `order_type = 'in_store'` —
+//                            `notificationIsCafeTabEvent` — so a spelling the
+//                            trigger picks that this app has not heard of
+//                            cannot degrade to a bare `general` bell.
 //   `general` is the parser's fallback for a type it does not recognise, so it
 //   is drawn but never claimed as a category. `dailySummary` has NO sender
 //   anywhere in `lib/` and `20260321_add_notification_rpc.sql` would refuse a
@@ -726,6 +738,11 @@ class _TypeGlyph extends StatelessWidget {
         return Icons.local_shipping_outlined;
       case NotificationType.orderCancelled:
         return Icons.cancel_outlined;
+      // The café glyph the status rows already use for a tab (`_TypeGlyph`'s
+      // `icon` override), now the type's own.
+      case NotificationType.cafeTabOpened:
+      case NotificationType.cafeRound:
+        return Icons.local_cafe_outlined;
       case NotificationType.dailySummary:
         return Icons.insights_outlined;
       case NotificationType.general:

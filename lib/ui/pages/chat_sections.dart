@@ -62,7 +62,7 @@ import '../../helpers/media_url_resolver.dart';
 import '../../helpers/streams_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/unified_favorites_provider.dart';
-import 'User/orders_data.dart' show orderPriceNumerals;
+import 'User/orders_data.dart' show orderLocaleInt, orderPriceNumerals;
 import 'User/orders_sections.dart' show orderStatusLabel;
 
 /// Everything the conversation route needs, as the router hands it over.
@@ -989,10 +989,26 @@ String notificationTitleOf(
 ) {
   final String stored = notification.title.trim();
 
+  // Before the switch, because a café tab event can arrive as any of three
+  // types — the two the trigger is expected to use, `newOrder` if it reuses
+  // that one, or `general` if its spelling misses `parseType` entirely — and
+  // the words are the same in all three cases.
+  if (notificationIsCafeTabEvent(notification)) {
+    return notificationIsCafeRound(notification)
+        ? l10n.notificationCafeRoundTitle
+        : l10n.notificationCafeTabOpenedTitle;
+  }
+
   switch (notification.type) {
     case NotificationType.newOrder:
       final String? order = _notificationTrimmed(notification.orderNumber);
-      return order == null ? stored : l10n.notificationNewOrderTitle(order);
+      if (order != null) return l10n.notificationNewOrderTitle(order);
+      // No reference in `data`, but the type itself says what happened, so the
+      // English the writer stored is not the best there is. It is only used
+      // for a row that carries no facts at all — then it is all there is.
+      return _notificationHasFacts(notification)
+          ? l10n.notificationNewOrderTitlePlain
+          : stored;
     case NotificationType.orderStatusUpdate:
       // The sentence the shopper can read at a glance — "Your order is being
       // prepared" — is the title, because the banner and the row both lead
@@ -1007,9 +1023,13 @@ String notificationTitleOf(
       // A distinct name: the cases of one switch share a scope in Dart, so a
       // second `order` here would not compile.
       final String? updated = _notificationTrimmed(notification.orderNumber);
-      return updated == null
-          ? stored
-          : l10n.notificationOrderStatusTitle(updated);
+      if (updated != null) return l10n.notificationOrderStatusTitle(updated);
+      // Neither a status nor a reference: "something about your order changed"
+      // is the whole of what the row can support, and it is still better than
+      // the writer's English.
+      return _notificationHasFacts(notification)
+          ? l10n.notificationOrderUpdateTitlePlain
+          : stored;
     case NotificationType.orderCancelled:
       // The shopper's copy of a cancellation is the same sentence their status
       // notification for `cancelled` carries, because it is the same fact. The
@@ -1019,17 +1039,39 @@ String notificationTitleOf(
         return l10n.notificationOrderStatusCancelled;
       }
       final String? cancelled = _notificationTrimmed(notification.orderNumber);
-      return cancelled == null
-          ? stored
-          : l10n.notificationOrderCancelledTitle(cancelled);
+      if (cancelled != null) {
+        return l10n.notificationOrderCancelledTitle(cancelled);
+      }
+      return _notificationHasFacts(notification)
+          ? l10n.notificationOrderCancelledTitlePlain
+          : stored;
     case NotificationType.newMessage:
       final String? sender = _notificationTrimmed(notification.senderName) ??
           _notificationTrimmed(notification.storeName);
+      // A thread the reader has not opened is one row carrying every unread
+      // message in it. Two or more of them is a count; one is the message
+      // itself, which is what this row has always said.
+      final int unread =
+          notification.isRead ? 0 : notification.unreadInThread;
+      if (unread > 1) {
+        return l10n.notificationNewMessagesCount(
+          unread,
+          orderLocaleInt(l10n.deviceLanguage, unread),
+        );
+      }
       return sender == null
           ? l10n.notificationNewMessageTitle
           : l10n.notificationNewMessageFrom(sender);
     case NotificationType.test:
       return l10n.testNotification;
+    case NotificationType.cafeTabOpened:
+    case NotificationType.cafeRound:
+      // Unreachable: the café branch above takes every row of these two types.
+      // Dart still wants the arm, and a silent `general` fallback here would
+      // be the bare-bell bug this pass exists to close.
+      return notificationIsCafeRound(notification)
+          ? l10n.notificationCafeRoundTitle
+          : l10n.notificationCafeTabOpenedTitle;
     case NotificationType.dailySummary:
     case NotificationType.general:
       // No structured data exists for these, so the stored sentence is the
@@ -1045,23 +1087,45 @@ String notificationBodyOf(
 ) {
   final String stored = notification.body.trim();
 
+  if (notificationIsCafeTabEvent(notification)) {
+    return _cafeTabEventBody(l10n, notification) ?? stored;
+  }
+
   switch (notification.type) {
     case NotificationType.newOrder:
       final String? customer = _notificationTrimmed(notification.customerName);
       final double? amount =
           _notificationAmount(notification.metadata['total_amount']);
-      if (customer == null || amount == null) return stored;
-      return l10n.notificationNewOrderBody(
-        customer,
-        orderPriceNumerals(amount),
-      );
+      // Both halves, then either half, then which order it was. Falling
+      // straight to the stored English because one key is missing was the
+      // leak: an Arabic-reading owner whose row carried no `customer_name`
+      // read "Ahmed placed an order worth 240.00 EGP." in English.
+      if (customer != null && amount != null) {
+        return l10n.notificationNewOrderBody(
+          customer,
+          orderPriceNumerals(amount),
+        );
+      }
+      if (customer != null) return l10n.notificationNewOrderBodyFrom(customer);
+      if (amount != null) {
+        return l10n.notificationNewOrderBodyTotal(orderPriceNumerals(amount));
+      }
+      final String? newOrderReference =
+          _notificationTrimmed(notification.orderNumber);
+      return newOrderReference == null
+          ? stored
+          : l10n.notificationOrderStatusRef(newOrderReference);
     case NotificationType.orderStatusUpdate:
       final String? status =
           _notificationTrimmed(notification.metadata['status']);
       // The stored body is deliberately neutral ("Your order status changed.")
       // since 2026-09-14; older rows still say "Your order is now <token>.".
-      // Both are only the fallback for a row with no status in its data.
-      if (status == null) return stored;
+      // Both are only the fallback for a row with no status in its data — and
+      // even then, naming the store and the order is better than English
+      // prose, so it is tried first.
+      if (status == null) {
+        return _storeAndReferenceLine(l10n, notification) ?? stored;
+      }
       final String? sentence = orderStatusShopperSentence(
         l10n,
         status,
@@ -1119,14 +1183,141 @@ String notificationBodyOf(
           ? actorLine
           : '$actorLine · $cancelReferenceLine';
     case NotificationType.newMessage:
+      // The title carried the count, so the body names who it is from. With
+      // one message the title already named them and the body stays the
+      // sentence it has always been.
+      final String? from = _notificationTrimmed(notification.senderName) ??
+          _notificationTrimmed(notification.storeName);
+      if (notification.unreadInThread > 1 && from != null) {
+        return l10n.notificationNewMessagesFrom(from);
+      }
       return l10n.notificationNewMessageBody;
     case NotificationType.test:
       return l10n.notificationTestBody;
+    case NotificationType.cafeTabOpened:
+    case NotificationType.cafeRound:
+      // Unreachable, as in [notificationTitleOf].
+      return _cafeTabEventBody(l10n, notification) ?? stored;
     case NotificationType.dailySummary:
     case NotificationType.general:
       return stored;
   }
 }
+
+/// The body of a café tab event: which table it is, and which round, as far as
+/// the row can say. `null` when it can say neither, so the caller keeps
+/// whatever the writer stored.
+///
+/// The table's **number** is what a barista reads off the floor; [tableId] is
+/// a uuid and is never printed (pos known issue 23). With no number the order
+/// reference is the next best handle, and with neither there is nothing to
+/// name.
+String? _cafeTabEventBody(
+  AppLocalizations l10n,
+  NotificationModel notification,
+) {
+  final List<String> parts = <String>[];
+  final String? table = _notificationTrimmed(notification.tableNumber);
+  final String? reference = _notificationTrimmed(notification.orderNumber);
+  if (table != null) {
+    parts.add(l10n.tableWithNumber(table));
+  } else if (reference != null) {
+    parts.add(l10n.notificationOrderStatusRef(reference));
+  }
+
+  final int? round = notification.roundNumber;
+  if (round != null && round > 1) {
+    parts.add(l10n.cafeRoundNumber(orderLocaleInt(l10n.deviceLanguage, round)));
+  }
+
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+/// `<store> · Order <reference>`, either half dropped when the row lacks it,
+/// and `null` when it has neither.
+String? _storeAndReferenceLine(
+  AppLocalizations l10n,
+  NotificationModel notification,
+) {
+  final String? store = _notificationTrimmed(notification.storeName);
+  final String? reference = _notificationTrimmed(notification.orderNumber);
+  final String? referenceLine =
+      reference == null ? null : l10n.notificationOrderStatusRef(reference);
+  if (referenceLine == null) return store;
+  return store == null ? referenceLine : '$store · $referenceLine';
+}
+
+/// True when a row is a café **tab event** for the counter — a guest opened a
+/// tab, or a table sent another round — rather than a marketplace order or a
+/// shopper's own status row.
+///
+/// The row's `data` decides, not its `type`: backend's
+/// `20260924_notify_store_on_new_order.sql` was being written when this
+/// landed, so its type strings are an assumption ([NotificationModel.parseType]
+/// folds several). `order_type = 'in_store'` — or a table id — is the same
+/// evidence every other café reader in the app uses, and it makes the copy
+/// right even if the trigger reuses `newOrder` or picks a word `parseType` has
+/// never heard of, which would otherwise land as a bare `general` bell.
+///
+/// A shopper's own `orderStatusUpdate` / `orderCancelled` for a tab is
+/// deliberately excluded: that is the guest's copy, and it already reads as a
+/// status sentence and opens the guest's page.
+bool notificationIsCafeTabEvent(NotificationModel notification) {
+  switch (notification.type) {
+    case NotificationType.cafeTabOpened:
+    case NotificationType.cafeRound:
+      return true;
+    case NotificationType.newOrder:
+    case NotificationType.general:
+      return notificationIsCafeTab(notification);
+    case NotificationType.newMessage:
+    case NotificationType.orderStatusUpdate:
+    case NotificationType.orderCancelled:
+    case NotificationType.dailySummary:
+    case NotificationType.test:
+      return false;
+  }
+}
+
+/// True when a café tab event is a later round rather than the tab opening.
+///
+/// The type says it when backend's spelling matched; otherwise the round
+/// number does — round 1 *is* the opening. A row with neither is read as the
+/// opening, which is the safer half: "another round" about a tab nobody opened
+/// would be a claim the row cannot support.
+bool notificationIsCafeRound(NotificationModel notification) {
+  if (notification.type == NotificationType.cafeRound) return true;
+  if (notification.type == NotificationType.cafeTabOpened) return false;
+  final int? round = notification.roundNumber;
+  return round != null && round > 1;
+}
+
+/// True when the row carries anything that says what happened.
+///
+/// Keys that only say how a row should be handled do not count, and neither
+/// does an empty value: a row with nothing else has no fact to re-compose from,
+/// and the sentence its writer stored — English, whoever reads it — is the
+/// only thing left to print.
+bool _notificationHasFacts(NotificationModel notification) {
+  bool holdsFacts(Map<String, dynamic> map) => map.entries.any(
+        (entry) =>
+            !_notificationBookkeepingKeys.contains(entry.key) &&
+            (entry.value?.toString().trim().isNotEmpty ?? false),
+      );
+  return holdsFacts(notification.metadata) ||
+      holdsFacts(notification.routeParams);
+}
+
+const Set<String> _notificationBookkeepingKeys = <String>{
+  'type',
+  'source',
+  'route_name',
+  'routeName',
+  'route_params',
+  'routeParams',
+  'duplicate_notification_ids',
+  'collapsed_unread_count',
+};
 
 /// True when this row is about a café tab rather than a marketplace order.
 ///

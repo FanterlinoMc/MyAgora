@@ -1606,6 +1606,32 @@ class AppLocalizations {
           'You cancelled this order.',
       'notificationOrderStatusRef':
           'Order {order}',
+      'notificationNewOrderTitlePlain':
+          'New order',
+      'notificationNewOrderBodyFrom':
+          '{customer} placed an order.',
+      'notificationNewOrderBodyTotal':
+          'A new order worth {amount} EGP.',
+      'notificationOrderUpdateTitlePlain':
+          'Order update',
+      'notificationOrderCancelledTitlePlain':
+          'Order cancelled',
+      'notificationNewMessagesFrom':
+          'From {name}',
+      'notificationCafeTabOpenedTitle':
+          'A guest opened a tab',
+      'notificationCafeRoundTitle':
+          'Another round was sent',
+      'notificationNewMessagesOne':
+          '1 new message',
+      'notificationNewMessagesTwo':
+          '{count} new messages',
+      'notificationNewMessagesFew':
+          '{count} new messages',
+      'notificationNewMessagesMany':
+          '{count} new messages',
+      'notificationNewMessagesOther':
+          '{count} new messages',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3717,6 +3743,32 @@ class AppLocalizations {
           'لقد ألغيت هذا الطلب.',
       'notificationOrderStatusRef':
           'الطلب {order}',
+      'notificationNewOrderTitlePlain':
+          'طلب جديد',
+      'notificationNewOrderBodyFrom':
+          'قدّم {customer} طلباً.',
+      'notificationNewOrderBodyTotal':
+          'طلب جديد بقيمة {amount} ج.م.',
+      'notificationOrderUpdateTitlePlain':
+          'تحديث الطلب',
+      'notificationOrderCancelledTitlePlain':
+          'تم إلغاء الطلب',
+      'notificationNewMessagesFrom':
+          'من {name}',
+      'notificationCafeTabOpenedTitle':
+          'فتح ضيف حساباً',
+      'notificationCafeRoundTitle':
+          'أُرسلت جولة أخرى',
+      'notificationNewMessagesOne':
+          'رسالة جديدة واحدة',
+      'notificationNewMessagesTwo':
+          'رسالتان جديدتان',
+      'notificationNewMessagesFew':
+          '{count} رسائل جديدة',
+      'notificationNewMessagesMany':
+          '{count} رسالة جديدة',
+      'notificationNewMessagesOther':
+          '{count} رسالة جديدة',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -6572,6 +6624,19 @@ class AppLocalizations {
   String get notificationOrderCancelledByYou => _translate('notificationOrderCancelledByYou');
   String notificationOrderStatusRef(String order) =>
       _translate('notificationOrderStatusRef').replaceAll('{order}', order);
+  String get notificationNewOrderTitlePlain => _translate('notificationNewOrderTitlePlain');
+  String notificationNewOrderBodyFrom(String customer) =>
+      _translate('notificationNewOrderBodyFrom').replaceAll('{customer}', customer);
+  String notificationNewOrderBodyTotal(String amount) =>
+      _translate('notificationNewOrderBodyTotal').replaceAll('{amount}', amount);
+  String get notificationOrderUpdateTitlePlain => _translate('notificationOrderUpdateTitlePlain');
+  String get notificationOrderCancelledTitlePlain => _translate('notificationOrderCancelledTitlePlain');
+  String notificationNewMessagesFrom(String name) =>
+      _translate('notificationNewMessagesFrom').replaceAll('{name}', name);
+  String get notificationCafeTabOpenedTitle => _translate('notificationCafeTabOpenedTitle');
+  String get notificationCafeRoundTitle => _translate('notificationCafeRoundTitle');
+  String notificationNewMessagesCount(int count, String formattedCount) =>
+      _countPhrase('notificationNewMessages', count, formattedCount);
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');

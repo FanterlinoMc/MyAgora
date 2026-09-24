@@ -47,7 +47,15 @@ const double _tabTrayPad = AgoraTokens.segmentedTrayPad;
 
 /// Screen 2f — Orders. Reached from the You tab's Orders tile, `/UserOrders`.
 class UserOrders extends ConsumerStatefulWidget {
-  const UserOrders({super.key});
+  const UserOrders({super.key, this.focusOrderId});
+
+  /// `/UserOrders?orderId=…` — the order a notification was about. The list
+  /// opens that order's sheet once, as soon as the snapshot holds it, so a
+  /// status notification lands on the order rather than on the list. An id the
+  /// snapshot does not hold (another account's, or a deleted row) leaves the
+  /// list exactly as it was: the shopper is never shown an error for a tap
+  /// that was meant to be a shortcut.
+  final String? focusOrderId;
 
   @override
   ConsumerState<UserOrders> createState() => _UserOrdersState();
@@ -55,6 +63,43 @@ class UserOrders extends ConsumerStatefulWidget {
 
 class _UserOrdersState extends ConsumerState<UserOrders> {
   OrdersTab _tab = OrdersTab.active;
+
+  /// The sheet opens once per page, never on every rebuild the stream causes.
+  bool _focusHandled = false;
+
+  /// Opens [UserOrders.focusOrderId]'s sheet after this frame, and switches to
+  /// the tab that holds it so the list behind the sheet shows the same order.
+  void _openFocusedOrder(OrdersPartition partition) {
+    if (_focusHandled) return;
+    final String id = widget.focusOrderId?.trim() ?? '';
+    if (id.isEmpty) return;
+
+    ShopperOrder? match;
+    OrdersTab? tab;
+    for (final entry in <MapEntry<OrdersTab, List<ShopperOrder>>>[
+      MapEntry(OrdersTab.active, partition.active),
+      MapEntry(OrdersTab.completed, partition.completed),
+    ]) {
+      for (final order in entry.value) {
+        if (order.id == id) {
+          match = order;
+          tab = entry.key;
+          break;
+        }
+      }
+      if (match != null) break;
+    }
+    if (match == null || tab == null) return;
+
+    _focusHandled = true;
+    final ShopperOrder order = match;
+    final OrdersTab holder = tab;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_tab != holder) setState(() => _tab = holder);
+      showOrderDetailsSheet(context: context, order: order);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,13 +154,17 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
                       actionLabel: ref.l((l) => l.tryAgain),
                       onAction: () => ref.invalidate(getUserOrders),
                     ),
-                    data: (snapshot) => _OrdersBody(
-                      partition: OrdersPartition.of(
+                    data: (snapshot) {
+                      final partition = OrdersPartition.of(
                         snapshot.docs.map((doc) => doc.data()),
-                      ),
-                      tab: _tab,
-                      onTabChanged: (tab) => setState(() => _tab = tab),
-                    ),
+                      );
+                      _openFocusedOrder(partition);
+                      return _OrdersBody(
+                        partition: partition,
+                        tab: _tab,
+                        onTabChanged: (tab) => setState(() => _tab = tab),
+                      );
+                    },
                   ),
                 ),
               ],

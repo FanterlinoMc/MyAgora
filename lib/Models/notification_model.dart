@@ -7,6 +7,19 @@ enum NotificationType {
 
   /// To the store owner, when the shopper cancelled their own order.
   orderCancelled,
+
+  /// To the counter, when a QR guest opens a tab at a table.
+  ///
+  /// Written by backend's `notify_store_on_new_order` trigger
+  /// (`20260924_notify_store_on_new_order.sql`), not by any client. **The type
+  /// strings are an assumption** until backend's report lands — see
+  /// [NotificationModel.parseType], which folds every spelling the migration
+  /// might use, and `notificationIsCafeTabEvent` (`chat_sections.dart`), which
+  /// recognises the row from its `data` whatever the type says.
+  cafeTabOpened,
+
+  /// To the counter, when a table sends another round onto an open tab.
+  cafeRound,
   dailySummary,
   general,
   test,
@@ -72,7 +85,9 @@ class NotificationModel {
         metadata['orderId'],
         if (type == NotificationType.newOrder ||
             type == NotificationType.orderStatusUpdate ||
-            type == NotificationType.orderCancelled)
+            type == NotificationType.orderCancelled ||
+            type == NotificationType.cafeTabOpened ||
+            type == NotificationType.cafeRound)
           relatedEntityId,
       ]);
   String? get orderNumber => _firstString([
@@ -98,6 +113,46 @@ class NotificationModel {
         metadata['table_id'],
         metadata['tableId'],
       ]);
+
+  /// The number printed on the table, as a guest reads it — never the uuid.
+  ///
+  /// `tables.table_number`, which only a writer that joined the table row can
+  /// supply. Absent on every row written before backend's café trigger, and
+  /// absent whenever the tab has no table; the copy then names the order
+  /// instead of inventing a number. Never [tableId]: pos proved a uuid printed
+  /// as a table number reads as "Table 3fa85f64 5717 …" (pos known issue 23).
+  String? get tableNumber => _firstString([
+        routeParams['tableNumber'],
+        routeParams['table_number'],
+        metadata['table_number'],
+        metadata['tableNumber'],
+      ]);
+
+  /// Which round of a café tab this row is about: 1 is the tab opening, 2 and
+  /// up are the rounds sent after it. `null` when the writer did not say.
+  int? get roundNumber {
+    final dynamic raw = metadata['round_number'] ??
+        metadata['roundNumber'] ??
+        routeParams['roundNumber'] ??
+        routeParams['round_number'] ??
+        metadata['round'];
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString().trim() ?? '');
+  }
+
+  /// How many unread rows `NotificationCenterController` folded into this one
+  /// when it collapsed a conversation's new-message rows, this row included.
+  ///
+  /// 0 when nothing is unread, 1 for a single message — the copy then reads as
+  /// it always has. Written into `data` by the collapse, never by a writer.
+  int get unreadInThread {
+    final dynamic raw = metadata['collapsed_unread_count'];
+    if (raw is int) return raw < 0 ? 0 : raw;
+    if (raw is num) return raw < 0 ? 0 : raw.toInt();
+    final int parsed = int.tryParse(raw?.toString().trim() ?? '') ?? 0;
+    return parsed < 0 ? 0 : parsed;
+  }
 
   /// The table's code from its QR link, when the writer carried it.
   ///
@@ -294,7 +349,9 @@ class NotificationModel {
       mergedMetadata['order_id'],
       if (resolvedType == NotificationType.newOrder ||
           resolvedType == NotificationType.orderStatusUpdate ||
-          resolvedType == NotificationType.orderCancelled)
+          resolvedType == NotificationType.orderCancelled ||
+          resolvedType == NotificationType.cafeTabOpened ||
+          resolvedType == NotificationType.cafeRound)
         relatedEntityId,
     ]);
     final normalizedStoreId = _firstString([
@@ -495,6 +552,31 @@ class NotificationModel {
       case 'ordercancelled':
       case 'ordercanceled':
         return NotificationType.orderCancelled;
+      // The café pair, written only by backend's `notify_store_on_new_order`
+      // trigger. Its exact type strings were not published when this was
+      // written, so every spelling the migration could plausibly use is folded
+      // here rather than one guess. A spelling that still misses falls through
+      // to `general`, where `notificationTitleOf` / `notificationBodyOf` pick
+      // the row up from its `data` instead — the type is a convenience, not the
+      // load-bearing path.
+      case 'cafetabopened':
+      case 'cafenewtab':
+      case 'tabopened':
+      case 'newtab':
+      case 'cafetab':
+        return NotificationType.cafeTabOpened;
+      // `caferoundsent` is the spelling the trigger actually writes
+      // (`20260924_notify_store_on_new_order.sql`); the rest are spellings a
+      // future writer might reasonably choose. Lead, 2026-09-24: reconciled
+      // against backend's contract after both batches landed.
+      case 'caferoundsent':
+      case 'caferound':
+      case 'cafenewround':
+      case 'newround':
+      case 'roundadded':
+      case 'anotherround':
+      case 'orderround':
+        return NotificationType.cafeRound;
       case 'dailysummary':
         return NotificationType.dailySummary;
       case 'test':
@@ -586,6 +668,11 @@ class NotificationModel {
       // A shopper's cancel goes to the store owner, whose order page it is.
       case NotificationType.orderCancelled:
         return '/OrderDetail';
+      // A tab or a round is read at the counter. The table detail is a panel
+      // inside the floor, not a route, so the floor is where a tap can land.
+      case NotificationType.cafeTabOpened:
+      case NotificationType.cafeRound:
+        return '/ManageTables';
       case NotificationType.newMessage:
         return '/ChatList';
       case NotificationType.dailySummary:

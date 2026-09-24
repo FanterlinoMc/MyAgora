@@ -380,3 +380,106 @@ Append-only. Newest entry at the bottom.
   - A guest with no account receives none of this: `notifications` rows are keyed to an auth user. A tab opened by an anonymous guest is told nothing, which is a gap to close in the trigger's scope, not on the device.
   - **Cross-type collapse makes one row's filter and glyph depend on which writer was newer.** When a store cancels, the `orderStatusUpdate` row and the customer's `orderCancelled` row collapse into one, and the survivor's type decides whether `showOrderStatusUpdates` or `showOrderCancelled` governs it, and whether the glyph is the van or the cross. Filters default to all-true and reset every launch, so it only shows for a shopper who toggled one in that session; the collapse is still the right call (one change, one row), but the nondeterminism is worth knowing before anyone next touches `filteredNotificationsProvider`.
   - A shopper who cancels their own order will get one banner for their own tap once the trigger is live. It reads "You cancelled this order." when the trigger records them as the actor, which is at least truthful; suppressing it would need the device to know it was the actor before the row arrives.
+
+## 2026-09-24 — Notification fix batch: no English to an Arabic reader, one row per thread, and a café tab the bell can name
+- **Built:**
+  - **One conversation, one row** (`_collapseMessageThreads`, `lib/providers/notification_provider.dart`). Every `newMessage` row of one `conversation_id` is folded into the newest, after the status collapse and inside the same `_mergeNotifications`, so the inbox, the badge (`unreadCount` counts the collapsed list) and the banner all see one thread instead of twenty messages. The fold carries `data.collapsed_unread_count` (how many unread rows it stands for — `NotificationModel.unreadInThread`) and the swallowed ids in `duplicate_notification_ids`; it is read only when **every** row is.
+  - **One banner per thread, not per message.** `_announcedThreads` (keyed `chat:<conversationId>`) is seeded on the first sync — so nothing already in the table rings at launch — and is **dropped again as soon as the thread has no unread row left**, here or on another device, so the next message after the reader catches up rings once more. Keying by id could not work: the surviving row's id changes with every message that lands in the thread.
+  - **One request per gesture.** A tap on a collapsed thread marks it with one `markConversationNotificationsAsRead`, and a swipe deletes it with one new `NotificationRepository.deleteConversationNotifications` (its mirror: `user_id` + `type ilike 'newMessage'` + `data->>conversation_id`, columns from `20260314_init_schema.sql` only, allowed by the `notifications_own` policy). The per-id loop stays for a status pair, which is two rows, not twenty.
+  - **The café pair the counter is about to be sent.** `NotificationType.cafeTabOpened` / `cafeRound`, folded by `parseType` from several spellings each, with `/ManageTables` as the default route, the `local_cafe_outlined` glyph, a `cafe_notifications` Android channel ("Table Service"), the **New orders** filter row, copy in the reader's language ("A guest opened a tab" / "Another round was sent", over `Table <number> · Round <n>`), and a tap that opens the owner's floor. New model getters `tableNumber`, `roundNumber`, `unreadInThread`.
+- **Fixed:**
+  - **P0 #3 — a notification printing English to an Arabic reader whenever one `data` key was missing.** `notificationBodyOf`'s `newOrder` arm returned the stored English sentence when *either* `customer_name` or `total_amount` was absent; the stored text is now the **last** resort of every arm, not the first missing key's. A `newOrder` body walks customer + amount → customer → amount → `Order <ref>`; its title falls to "New order"; a status title with neither status nor reference falls to "Order update"; a status body with no status names the store and the order; a store's cancellation with no reference falls to "Order cancelled". The plain titles are gated by `_notificationHasFacts`, which ignores bookkeeping keys (`type`, `source`, `route_name`, the two collapse keys), so "the row really says nothing" is decided, not assumed.
+  - **P1 #6 — a 20-message thread wrote 20 rows, 20 badge counts and 20 banners.** Closed on the reader's side (above). The reader sees one row: "3 new messages" over "From Cairo Roastery", or the message it has always shown when one is unread.
+  - **A café row arriving as a bare `general` bell.** Three guards, because backend's type strings are not published yet (below): the folded spellings in `parseType`; `notificationIsCafeTabEvent`, which recognises the row from its `data` (`order_type = 'in_store'`, or a table id) for `newOrder` and `general` too, and which **every** reader goes through — title, body, glyph, filter, tap; and a round/opening split that falls back to `round_number > 1` and reads an unmarked row as the opening, because "another round" is the claim a row cannot support.
+- **What a reader now sees, case by case:**
+
+  | row | before | now |
+  |---|---|---|
+  | `newOrder`, `data` has `order_number` but no `customer_name` | the stored English body | title "New order 1043", body "Order 1043" |
+  | `newOrder`, customer but no amount | the stored English body | "قدّم أحمد طلباً." |
+  | `newOrder`, amount but no customer | the stored English body | "طلب جديد بقيمة 240.00 ج.م." |
+  | `newOrder`, no `order_number` | the stored English title | "طلب جديد" |
+  | `orderStatusUpdate`, no `status` in `data` | the stored English body | "Cairo Roastery · Order 1043" |
+  | `orderStatusUpdate`, no `status` and no reference | the stored English title | "تحديث الطلب" |
+  | store's `orderCancelled`, no reference | the stored English title | "تم إلغاء الطلب" |
+  | 3 unread messages in one thread | 3 rows, badge 3, 3 banners, each "New message" | 1 row, badge 1, 1 banner: "3 رسائل جديدة" over "من Cairo Roastery" |
+  | 1 unread message | — | unchanged: "New message from X" / "You have a new message." |
+  | a QR guest opens a tab at table 4 | nothing today; a bare bell once the trigger lands | "A guest opened a tab" over "Table 4", café glyph, tap → the floor |
+  | another round on that tab | as above | "Another round was sent" over "Table 4 · Round 3" |
+- **The collapse decision — reader, not writer, and why.** A stable id per conversation with an upsert at `sendNewMessageNotification` was rejected on four grounds. (1) It cannot produce the count: the **sender** writes the row, and the sender may not read the recipient's notifications (`notifications_own` is own-rows-only), so "N new messages" is not computable there. (2) It cannot tell "thread read, new message" from "thread unread, another message" without the RPC resetting `is_read` on conflict — and `marketplace_create_notification` must not be touched: `20260916_notify_store_on_shopper_cancel.sql` is an unapplied `CREATE OR REPLACE` of that same body, and a second unapplied replace is the ordering trap backend already documented. (3) It would not cover **an app already in the field**, which keeps writing one row per message; those rows still have to collapse for anyone to benefit. (4) Rows already in the table would stay uncollapsed for ever. The reader-side fold covers all four, needs no migration, and is the shape `_collapseStatusDuplicates` already proved. The cost is honest and in the map: the table still grows by one row per message, and a swipe now deletes a thread's whole notification history.
+- **Planned:** nothing further until backend publishes `20260924_notify_store_on_new_order.sql` — then re-check the type strings and the `data` keys assumed below against the real ones and fix the parse case, which is a two-line change. Known issue 3 (the send glyph flipped by hand in `chat_screen.dart:691-707`) is the next thing this team should fix; it is ours and untouched here.
+- **Needs from the lead:**
+  - **Thirteen keys, nine getters.** `C:\Users\User\AppData\Local\Temp\notif_fixes_strings.json` holds the same thirteen as `[{key,en,ar,params}]`; the five plural keys there are the `_countPhrase` forms of one getter.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `notificationNewOrderTitlePlain` | get | New order | طلب جديد | chat_sections.dart `notificationTitleOf`, `newOrder` with no reference |
+    | `notificationNewOrderBodyFrom` | (customer) | {customer} placed an order. | قدّم {customer} طلباً. | `notificationBodyOf`, customer but no amount |
+    | `notificationNewOrderBodyTotal` | (amount) | A new order worth {amount} EGP. | طلب جديد بقيمة {amount} ج.م. | same, amount but no customer |
+    | `notificationOrderUpdateTitlePlain` | get | Order update | تحديث الطلب | `notificationTitleOf`, status row with neither status nor reference |
+    | `notificationOrderCancelledTitlePlain` | get | Order cancelled | تم إلغاء الطلب | same, store's cancellation with no reference |
+    | `notificationNewMessagesCount` | plural, base `notificationNewMessages`, signature `(int count, String formattedCount)` → `_countPhrase('notificationNewMessages', count, formattedCount)` | One: 1 new message · Two/Few/Many/Other: {count} new messages | One: رسالة جديدة واحدة · Two: رسالتان جديدتان · Few: {count} رسائل جديدة · Many and Other: {count} رسالة جديدة | `notificationTitleOf`, a thread with 2+ unread |
+    | `notificationNewMessagesFrom` | (name) | From {name} | من {name} | `notificationBodyOf`, same row |
+    | `notificationCafeTabOpenedTitle` | get | A guest opened a tab | فتح ضيف حساباً | `notificationTitleOf`, café tab event |
+    | `notificationCafeRoundTitle` | get | Another round was sent | أُرسلت جولة أخرى | same, a later round |
+
+    Reused rather than added: `tableWithNumber`, `cafeRoundNumber`, `notificationOrderStatusRef`, `notificationNewOrderBody`, `notificationNewMessageFrom`.
+  - **The phone shell's unread badge (`lib/Widgets/navigation_bar.dart`).** `tab.dart:707` (the web shell, ≥900) already draws one from `unreadNotificationsCountProvider`; `NaviBar`'s four tabs draw none, so a phone — the majority case — shows an unread count nowhere outside the feed's bell and the inbox itself. Ask: watch `unreadNotificationsCountProvider` (`lib/providers/notification_provider.dart`, `AsyncValue<int>`, 0 while loading or on error) in `NaviBar` and draw the same dot/count the web shell draws, on the tab that reaches notifications. It now counts **threads and changes**, not rows, so the number is small and true. No change of ours is needed for it.
+  - **`/UserOrders` needs an optional `orderId` (re-requested, unchanged from the 2026-09-24 order-status entry).** In `router.dart`, add an optional `orderId` query parameter to the `UserOrders` route and pass it to `UserOrders`; commerce then opens `showOrderDetailsSheet` for that order once the list has loaded. We will send `queryParameters: {'orderId': …}` from `_resolveTarget` the moment the parameter exists — one line, nothing else moves. Until then a status notification lands on the list.
+  - **Gate `/NotificationTest`.** `router.dart:233` has its path in the public / auth-bypass list, so anyone who types the URL reaches a page that writes real rows. Ask: remove that path from the public list (and, if the CTO prefers, drop the two routes at `router.dart:1094-1103` entirely). Gating is the cheap half of known issue 13; the page itself is also wrong in three ways we have not fixed — "Test new order" passes a user id as `storeId` so nothing is sent while success is shown, the status test routes to `order123`, and the raw `$e` is printed — and it is ours to delete once it is no longer reachable.
+- **Needs from other teams:**
+  - **backend → `20260924_notify_store_on_new_order.sql` — the following are ASSUMPTIONS, because the report entry was not there when this was written. Please reconcile, or tell us the real spellings and we will change the parse case.** Assumed `type`: `cafeTabOpened` for the opening and `cafeRound` for a later round (`parseType` also folds `cafe_tab_opened`, `tab_opened`, `new_tab`, `cafe_tab`; and `cafe_round`, `new_round`, `round_added`, `another_round`, `order_round`). Assumed `data` keys: `order_id` (required — without it nothing can route), `order_number`, `store_id`, `table_id`, **`table_number`** (the number printed on the table, from `tables.table_number`; a uuid must never be printed — pos known issue 23 — so with no `table_number` the copy names the order instead), `order_type = 'in_store'`, `round_number` (1 = the tab opening, 2+ = a round), and optionally `qr`. Recipient `stores.owner_id`. Nothing in `lib/` writes these rows and nothing should.
+  - **backend (same file), one request:** please write `order_type = 'in_store'` on every row even when the type string is unambiguous. It is the client's second signal and the one that survives a spelling this build has never seen.
+  - **pos / lead → the café table detail has no route.** A tap on a tab notification lands on `/ManageTables` (the floor/till/wall shell). Landing on the table itself would need the floor to accept a table id — a route parameter on `/ManageTables`, or a named route for the detail panel. We did not invent one. (Map: known issue 20.)
+- **Needs from the CTO:** nothing new. The two migrations this touches — `20260924_notify_customer_on_order_status.sql` and the unwritten `20260924_notify_store_on_new_order.sql` — are backend's asks, and everything here runs correctly with both unapplied.
+- **Files touched:**
+  - `lib/ui/pages/chat_sections.dart`
+  - `lib/providers/notification_provider.dart`
+  - `lib/Models/notification_model.dart`
+  - `lib/ui/pages/notifications_page.dart`
+  - `lib/Data/local_notification_service.dart`
+  - `lib/services/supabase/database/repositories/notification_repository.dart`
+  - `docs/engineering/teams/messaging.md`
+  - `docs/engineering/reports/messaging.md` (this entry)
+  - `C:\Users\User\AppData\Local\Temp\notif_fixes_strings.json` (the strings request, outside the repo)
+
+  Deleted: none. (The 13 dead files the map still listed were already gone; the map now says so.)
+- **Verified:**
+  - `bash tool/team_verify.sh --team messaging lib/ui/pages/chat_sections.dart lib/providers/notification_provider.dart lib/Models/notification_model.dart lib/ui/pages/notifications_page.dart lib/Data/local_notification_service.dart lib/services/supabase/database/repositories/notification_repository.dart`:
+
+    ```
+    == 6 file(s) for messaging
+    == lane
+      ok    every file is messaging's
+    == parse
+      ok    6 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 6/6 files add none
+      FAIL  missing string getter `notificationCafeRoundTitle`, used at lib/ui/pages/chat_sections.dart:998, lib/ui/pages/chat_sections.dart:1073
+      FAIL  missing string getter `notificationCafeTabOpenedTitle`, used at lib/ui/pages/chat_sections.dart:999, lib/ui/pages/chat_sections.dart:1074
+      FAIL  missing string getter `notificationNewMessagesCount`, used at lib/ui/pages/chat_sections.dart:1057
+      FAIL  missing string getter `notificationNewMessagesFrom`, used at lib/ui/pages/chat_sections.dart:1192
+      FAIL  missing string getter `notificationNewOrderBodyFrom`, used at lib/ui/pages/chat_sections.dart:1109
+      FAIL  missing string getter `notificationNewOrderBodyTotal`, used at lib/ui/pages/chat_sections.dart:1111
+      FAIL  missing string getter `notificationNewOrderTitlePlain`, used at lib/ui/pages/chat_sections.dart:1010
+      FAIL  missing string getter `notificationOrderCancelledTitlePlain`, used at lib/ui/pages/chat_sections.dart:1046
+      FAIL  missing string getter `notificationOrderUpdateTitlePlain`, used at lib/ui/pages/chat_sections.dart:1031
+      ok    strings: 77 uses checked against 1873 AppLocalizations members, 9 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    423  total
+    FAIL
+    ```
+
+    The nine FAILs are exactly the nine getters requested above — the five plural keys are one of them — and nothing else. No requested getter is unused.
+  - **Works on the live (unmigrated) database.** No new column, table, RPC or parameter. `deleteConversationNotifications` uses only `user_id`, `type`, `data->>conversation_id` and the `notifications_own` policy, all from `20260314_init_schema.sql`, and it is best-effort: its failure is a warning about rows the reader has already seen leave the inbox. The café types cannot arrive at all until the trigger exists, and `notificationIsCafeTabEvent` is false for every row any live writer produces (nothing writes `order_type` on a `newOrder` row — `sendNewOrderNotification` is called only from marketplace checkout and the test page), so today's inbox is what it was apart from the fallbacks and the thread fold.
+  - **The exhaustive switches were re-walked.** Five in our files (`parseType`/`_defaultRouteNameForType`, `notificationTitleOf`/`notificationBodyOf`/`notificationIsCafeTabEvent`, `filteredNotificationsProvider`/`_fallbackTarget`, `_iconFor`, `_channelForType`) all got the two new arms; nothing outside our lane switches on this enum (the `NotificationType` in `global_event_overlay.dart` is the event-bus enum of the same name).
+  - **The fold's arithmetic was reasoned through every path it has.** A row is counted once; a row that is *itself* a previous fold — which is what `insertNotification` merges against, since it merges the new row into the collapsed state rather than into the table — contributes its own `collapsed_unread_count`, not 1, so the count cannot shrink on that path. The kept row's id is what `_pendingReadIds`, `markConversationRead` and `_isUnreadMessageOf` already work on, and the server-side filter they use is unchanged, so the local flip and the UPDATE still agree. A read row never shows a count ("N new messages" is gated on `!isRead`).
+  - **No tracking copy and no claim the data cannot support** (M-16, README rule 7): the café copy names the table and the round and nothing else, and an unmarked round is read as the opening rather than asserted to be a round.
+- **Not verified:**
+  - Visual rendering (standing caveat): nothing was built or shown. "3 new messages" and "A guest opened a tab" are longer than the strings they replace and were not measured in the row's 3:2 title/body split.
+  - **Everything about the café pair is unexercised**, and its type strings and `data` keys are an assumption, not a contract — backend's entry was not written when this landed. If the real type is something else *and* the row carries no `order_type`, it still lands as `general` and prints the trigger's English. That is the one case the three guards cannot cover, and it is why `order_type` is requested above.
+  - The banner guard's re-arm was reasoned from the code, not run: a thread read on another device re-arms on the next emission that carries the read rows, so a message arriving in the same emission as that read state is the one ordering we could not test.
+  - Nothing was tested signed in, nothing was run against a database, and `flutter analyze` was not run (a team does not run it). Whether a `newOrder` row lands at all still depends on known issue 1 (the RPC's TEXT-vs-UUID comparison), which is backend's.
+  - `deleteConversationNotifications` has never been executed. If PostgREST refuses the `data->>conversation_id` filter on a DELETE, the swipe still removes the row the reader saw (that delete is a separate call) and the folded rows return on the next refresh, logged as a warning.
+  - Two English fallbacks remain reachable only in theory and were left: a `newOrder` row with no customer, no amount **and** no reference, and the customer's `orderCancelled` with no actor, no store **and** no reference. Every live writer supplies at least one of those keys.

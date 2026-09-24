@@ -387,6 +387,17 @@ class LocalNotificationService {
           name: 'Order Notifications',
           description: 'Alerts about new and updated orders',
         );
+      // The counter's own channel, so a barista can leave table service on
+      // and silence the marketplace (or the other way round) from the Android
+      // settings. Channel names are the OS's own list and are not localised —
+      // the plugin registers them once, before any locale is known.
+      case NotificationType.cafeTabOpened:
+      case NotificationType.cafeRound:
+        return const _NotificationChannel(
+          id: 'cafe_notifications',
+          name: 'Table Service',
+          description: 'Tabs opened and rounds sent at your tables',
+        );
       case NotificationType.newMessage:
         return const _NotificationChannel(
           id: 'message_notifications',
