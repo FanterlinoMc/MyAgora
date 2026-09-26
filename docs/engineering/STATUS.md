@@ -52,9 +52,16 @@ the live database as it is:
   the tab back to pending. There is no "served" until file 3 (`06376a2b`).
 - **Take payment:** one pay sheet with the due amount, discount, one or two methods
   (cash, card or wallet), cash handed over and change. Cancel needs a reason.
-  - It records the payment only once `20260922_pos_close_tab.sql` (`572f7a51`,
-    **not applied**) is in.
-  - Until then the sheet shows the total and closes the tab as it did before (`8fd9d2f3`).
+  - `20260922_pos_close_tab.sql` (`572f7a51`) is **APPLIED, 2026-09-26** (the CTO
+    approved all three files in one sitting): `orders.closed_at`, `paid_total`,
+    `discount_total`, `tendered_total`, `change_given` and `payments` exist, no
+    client role can write them (`orders_guard_settlement`), and
+    `pos_close_tab(uuid, jsonb, numeric, numeric, text)` /
+    `pos_cancel_tab(uuid, text)` are SECURITY DEFINER owned by postgres and
+    granted to `authenticated` only. Verified by reading the catalogue back.
+  - **The app that calls them is not deployed** (`8fd9d2f3` / `67ef2fcf`): live is
+    still `d3f40ab2`, so a counter today still gets the fallback close. Deploying
+    is what switches the recording on.
 - **Also:**
   - options at the till
   - option prices shown only when the server charges them (never, until file 3)
@@ -71,9 +78,40 @@ the live database as it is:
 real printing, a waiter's own login changing status (the status function is
 owner-only), and a café settings screen (late minutes, zones, zone money; file 4).
 
-**Unlocks, in order of value:** apply `20260922_pos_close_tab.sql` (payment record,
-close time, cancel reason) → paste file 3 (rounds, served, option prices) → file 4
-(run the pos report's reason-copy SQL first) → file 5.
+**Unlocks, in order of value:** ~~apply `20260922_pos_close_tab.sql`~~ **done
+2026-09-26** → paste file 3 (rounds, served, option prices) → file 4 (run the pos
+report's reason-copy SQL first) → file 5.
+
+## 0b. Order notifications, 2026-09-24/26 (committed, NOT deployed; both triggers APPLIED)
+
+Two passes, `fcf51d69` and `67ef2fcf`, plus two migrations **applied 2026-09-26**:
+
+- `20260924_notify_customer_on_order_status.sql` — AFTER UPDATE on `orders`: the
+  customer's notification is written inside the status change, so the café till's
+  Preparing / Ready, `pos_close_tab`, `pos_cancel_tab`, the dashboard and a hand fix
+  all reach the shopper, and the store's app dying between two calls cannot lose it.
+  It skips a change the customer made themselves.
+- `20260924_notify_store_on_new_order.sql` — AFTER INSERT on `orders` (the store is
+  told the instant an order exists, not when the buyer's phone finishes one more
+  RPC) and AFTER INSERT on `cafe_rounds` (a QR tab and every extra round notify the
+  owner at all, for the first time; type `cafeRoundSent`). An owner ordering from
+  their own shop is no longer told about it. Both halves verified, `cafe_rounds`
+  included.
+- **App side, not deployed:** the reader's own language for every status, a café tab
+  that reads as a tab and not "delivered", a cancellation that tells each side its
+  own truth, one row per chat thread instead of one per message, the phone shell's
+  unread badge, a notification that opens its own order, and the collapse that turns
+  the trigger's row plus the client's row into one.
+
+⚠ **Until `67ef2fcf` is deployed, the live build (`d3f40ab2`) has none of that
+collapse**, so a shopper or owner on the live site can see **two rows for one
+change** (the client writes one, the trigger writes the other; their ids cannot
+collide, so nothing server-side can merge them), and a café round row reads as a
+plain English bell row. Nothing is wrong, only doubled. Deploying is the fix.
+
+**Still not built:** real push to a closed app (needs a Firebase server key, a
+token store and a sender — the device half is in progress), and notification
+settings with quiet hours (in progress).
 
 ## 1. Needs you
 
