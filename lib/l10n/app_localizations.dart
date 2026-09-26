@@ -1632,6 +1632,40 @@ class AppLocalizations {
           '{count} new messages',
       'notificationNewMessagesOther':
           '{count} new messages',
+      'notificationAlertsIntro':
+          'Choose what may interrupt you. Everything still arrives in your inbox.',
+      'notificationAlertsTitle':
+          'What we tell you about',
+      'notificationAlertsMyOrders':
+          'My orders',
+      'notificationAlertsMyOrdersNote':
+          'When a store confirms, prepares, sends or cancels an order of yours.',
+      'notificationAlertsStoreOrders':
+          'Orders at my store',
+      'notificationAlertsStoreOrdersNote':
+          'When a customer places an order, or cancels one.',
+      'notificationAlertsMessages':
+          'Messages',
+      'notificationAlertsMessagesNote':
+          'When someone writes to you in a chat.',
+      'notificationAlertsTables':
+          'My tables',
+      'notificationAlertsTablesNote':
+          'When guests open a tab or send another round.',
+      'notificationAlertsEverythingElse':
+          'Everything else',
+      'notificationAlertsEverythingElseNote':
+          'Notices that are not an order, a message or a table.',
+      'notificationQuietHours':
+          'Quiet hours',
+      'notificationQuietHoursNote':
+          'Between these times nothing pops up on your screen. Cairo time.',
+      'notificationQuietHoursKeptNote':
+          'A notification that arrives in quiet hours still waits in your inbox and still counts on the bell.',
+      'notificationQuietFrom':
+          'From',
+      'notificationQuietTo':
+          'Until',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3769,6 +3803,40 @@ class AppLocalizations {
           '{count} رسالة جديدة',
       'notificationNewMessagesOther':
           '{count} رسالة جديدة',
+      'notificationAlertsIntro':
+          'اختر ما يمكنه مقاطعتك. كل شيء يبقى واصلاً إلى صندوق الإشعارات.',
+      'notificationAlertsTitle':
+          'ما نُنبّهك إليه',
+      'notificationAlertsMyOrders':
+          'طلباتي',
+      'notificationAlertsMyOrdersNote':
+          'عندما يؤكد متجر طلبك أو يجهزه أو يرسله أو يلغيه.',
+      'notificationAlertsStoreOrders':
+          'طلبات متجري',
+      'notificationAlertsStoreOrdersNote':
+          'عندما يضع عميل طلباً أو يلغيه.',
+      'notificationAlertsMessages':
+          'الرسائل',
+      'notificationAlertsMessagesNote':
+          'عندما يكتب إليك أحد في محادثة.',
+      'notificationAlertsTables':
+          'طاولاتي',
+      'notificationAlertsTablesNote':
+          'عندما يفتح الضيوف حساباً أو يطلبون جولة أخرى.',
+      'notificationAlertsEverythingElse':
+          'كل ما عدا ذلك',
+      'notificationAlertsEverythingElseNote':
+          'الإشعارات التي ليست طلباً ولا رسالة ولا طاولة.',
+      'notificationQuietHours':
+          'ساعات الهدوء',
+      'notificationQuietHoursNote':
+          'بين هذين الوقتين لا يظهر شيء على شاشتك. بتوقيت القاهرة.',
+      'notificationQuietHoursKeptNote':
+          'الإشعار الذي يصل في ساعات الهدوء يبقى في صندوق الإشعارات ويُحسب على الجرس.',
+      'notificationQuietFrom':
+          'من',
+      'notificationQuietTo':
+          'إلى',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -6637,6 +6705,23 @@ class AppLocalizations {
   String get notificationCafeRoundTitle => _translate('notificationCafeRoundTitle');
   String notificationNewMessagesCount(int count, String formattedCount) =>
       _countPhrase('notificationNewMessages', count, formattedCount);
+  String get notificationAlertsIntro => _translate('notificationAlertsIntro');
+  String get notificationAlertsTitle => _translate('notificationAlertsTitle');
+  String get notificationAlertsMyOrders => _translate('notificationAlertsMyOrders');
+  String get notificationAlertsMyOrdersNote => _translate('notificationAlertsMyOrdersNote');
+  String get notificationAlertsStoreOrders => _translate('notificationAlertsStoreOrders');
+  String get notificationAlertsStoreOrdersNote => _translate('notificationAlertsStoreOrdersNote');
+  String get notificationAlertsMessages => _translate('notificationAlertsMessages');
+  String get notificationAlertsMessagesNote => _translate('notificationAlertsMessagesNote');
+  String get notificationAlertsTables => _translate('notificationAlertsTables');
+  String get notificationAlertsTablesNote => _translate('notificationAlertsTablesNote');
+  String get notificationAlertsEverythingElse => _translate('notificationAlertsEverythingElse');
+  String get notificationAlertsEverythingElseNote => _translate('notificationAlertsEverythingElseNote');
+  String get notificationQuietHours => _translate('notificationQuietHours');
+  String get notificationQuietHoursNote => _translate('notificationQuietHoursNote');
+  String get notificationQuietHoursKeptNote => _translate('notificationQuietHoursKeptNote');
+  String get notificationQuietFrom => _translate('notificationQuietFrom');
+  String get notificationQuietTo => _translate('notificationQuietTo');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');

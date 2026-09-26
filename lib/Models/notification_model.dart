@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'opening_hours.dart' show cairoUtcOffset;
+
 enum NotificationType {
   newOrder,
   newMessage,
@@ -714,87 +716,241 @@ class NotificationModel {
   }
 }
 
-class NotificationSettings {
-  final String userId;
-  final bool newOrderNotifications;
-  final bool newMessageNotifications;
-  final bool orderStatusNotifications;
-  final bool dailySummaryNotifications;
-  final bool soundEnabled;
-  final bool vibrationEnabled;
+// ── What the reader is TOLD ABOUT ───────────────────────────────────────────
+//
+// Two different questions live in this system and they must never be confused:
+//
+//   · `NotificationFilters` (notification_provider.dart) is **what I am shown
+//     now** — a view filter over the inbox list, in memory, reset every launch.
+//   · [NotificationAlertPreferences] is **what I am told about** — whether a
+//     kind of notification may raise an OS/browser BANNER at all. It is stored
+//     on the device and survives a restart.
+//
+// Nothing here ever drops a row. A switched-off kind, and anything that arrives
+// inside quiet hours, still lands in `notifications`, still appears in the
+// inbox and still counts in the badge: silently dropping a row would lose it.
+//
+// Replaced the dead `NotificationSettings` (2026-09-26), which was an in-memory
+// model with per-type bools plus sound and vibration that nothing read. Sound
+// and vibration are deliberately NOT carried over: on Android those belong to
+// the channel, which `_channelForType` registers once at first use and which
+// the OS — not this app — lets the reader change afterwards, so a switch here
+// would gate nothing. That was the reason the old screen was deleted.
 
-  const NotificationSettings({
-    required this.userId,
-    this.newOrderNotifications = true,
-    this.newMessageNotifications = true,
-    this.orderStatusNotifications = true,
-    this.dailySummaryNotifications = false,
-    this.soundEnabled = true,
-    this.vibrationEnabled = true,
+/// Which switch on the preferences screen governs a notification's banner.
+///
+/// One kind per thing a reader recognises, not one per [NotificationType]: a
+/// shopper thinks "my orders", an owner thinks "orders at my store", and the
+/// two order types plus both halves of `orderCancelled` divide along that line
+/// rather than along the enum's.
+enum NotificationAlertKind {
+  /// An order arriving at a store the reader owns, or a shopper cancelling one.
+  storeOrders,
+
+  /// The reader's own order moving: confirmed, being prepared, on the way,
+  /// delivered, cancelled.
+  orderUpdates,
+
+  /// A reply in a conversation.
+  messages,
+
+  /// A tab opened, or another round sent, at the reader's own tables.
+  cafeEvents,
+
+  /// Everything else a row can be — a general notice, or the developer test.
+  other,
+}
+
+/// Per-kind banner switches and quiet hours, as stored on this device.
+///
+/// Defaults: every kind on, quiet hours off. A reader who never opens the
+/// preferences screen sees exactly the behaviour that shipped before it.
+class NotificationAlertPreferences {
+  /// 22:00 Cairo — the default a reader sees when they first switch quiet
+  /// hours on. It is not applied until they do.
+  static const int defaultQuietFromMinute = 22 * 60;
+
+  /// 07:00 Cairo.
+  static const int defaultQuietToMinute = 7 * 60;
+
+  static const int minutesPerDay = 24 * 60;
+
+  final bool storeOrders;
+  final bool orderUpdates;
+  final bool messages;
+  final bool cafeEvents;
+  final bool other;
+
+  final bool quietHoursEnabled;
+
+  /// Minutes since Cairo midnight, 0 … 1439. Cairo, not the device zone: the
+  /// rest of the app states opening hours, order times and the till's day in
+  /// Cairo time, and a reader who sets 22:00 means 22:00 at home.
+  final int quietFromMinute;
+  final int quietToMinute;
+
+  const NotificationAlertPreferences({
+    this.storeOrders = true,
+    this.orderUpdates = true,
+    this.messages = true,
+    this.cafeEvents = true,
+    this.other = true,
+    this.quietHoursEnabled = false,
+    this.quietFromMinute = defaultQuietFromMinute,
+    this.quietToMinute = defaultQuietToMinute,
   });
 
+  /// May this kind raise a banner at all?
+  bool allows(NotificationAlertKind kind) {
+    switch (kind) {
+      case NotificationAlertKind.storeOrders:
+        return storeOrders;
+      case NotificationAlertKind.orderUpdates:
+        return orderUpdates;
+      case NotificationAlertKind.messages:
+        return messages;
+      case NotificationAlertKind.cafeEvents:
+        return cafeEvents;
+      case NotificationAlertKind.other:
+        return other;
+    }
+  }
+
+  NotificationAlertPreferences withKind(
+    NotificationAlertKind kind,
+    bool value,
+  ) {
+    switch (kind) {
+      case NotificationAlertKind.storeOrders:
+        return copyWith(storeOrders: value);
+      case NotificationAlertKind.orderUpdates:
+        return copyWith(orderUpdates: value);
+      case NotificationAlertKind.messages:
+        return copyWith(messages: value);
+      case NotificationAlertKind.cafeEvents:
+        return copyWith(cafeEvents: value);
+      case NotificationAlertKind.other:
+        return copyWith(other: value);
+    }
+  }
+
+  /// True when [instant] falls inside the quiet window, so a banner is held
+  /// back. The row itself is never held back — see the note above this class.
+  ///
+  /// False whenever the answer is not certain: quiet hours off, or Cairo's UTC
+  /// offset unknown for that instant ([cairoUtcOffset] answers only from 2023).
+  /// Silence is the thing a reader did not ask for, so an unknown never buys
+  /// it.
+  bool holdsBannerAt(DateTime instant) {
+    if (!quietHoursEnabled) return false;
+    final Duration? offset = cairoUtcOffset(instant);
+    if (offset == null) return false;
+    final DateTime cairo = instant.toUtc().add(offset);
+    return quietWindowHolds(
+      cairo.hour * 60 + cairo.minute,
+      quietFromMinute,
+      quietToMinute,
+    );
+  }
+
+  /// Is Cairo [minute] inside the window `[from, to)`?
+  ///
+  /// `from` later than `to` wraps midnight, which is the ordinary case for a
+  /// night: 22:00 → 07:00 holds 23:30 and 06:00 and releases 08:00. `from`
+  /// equal to `to` is no window at all rather than a whole silent day — the
+  /// preferences screen cannot produce it (each picker excludes the other
+  /// endpoint), and a stored blob that says it must not silence the app.
+  static bool quietWindowHolds(int minute, int from, int to) {
+    if (from == to) return false;
+    if (from < to) return minute >= from && minute < to;
+    return minute >= from || minute < to;
+  }
+
+  // A minute is drawn with `formatOpeningMinute` (`opening_hours.dart`), the
+  // same `22:00` the store's opening hours print — Western digits, zero-padded,
+  // never the device locale's. Pin `TextDirection.ltr` wherever it is drawn: a
+  // clock built from two numbers and a colon reverses under RTL layout if it is
+  // allowed to.
+
   Map<String, dynamic> toMap() {
-    return {
-      'userId': userId,
-      'newOrderNotifications': newOrderNotifications,
-      'newMessageNotifications': newMessageNotifications,
-      'orderStatusNotifications': orderStatusNotifications,
-      'dailySummaryNotifications': dailySummaryNotifications,
-      'soundEnabled': soundEnabled,
-      'vibrationEnabled': vibrationEnabled,
+    return <String, dynamic>{
+      'storeOrders': storeOrders,
+      'orderUpdates': orderUpdates,
+      'messages': messages,
+      'cafeEvents': cafeEvents,
+      'other': other,
+      'quietHoursEnabled': quietHoursEnabled,
+      'quietFromMinute': quietFromMinute,
+      'quietToMinute': quietToMinute,
     };
   }
 
-  factory NotificationSettings.fromMap(Map<String, dynamic> map) {
-    return NotificationSettings(
-      userId: map['userId']?.toString() ?? '',
-      newOrderNotifications:
-          map['newOrderNotifications'] == false ? false : true,
-      newMessageNotifications:
-          map['newMessageNotifications'] == false ? false : true,
-      orderStatusNotifications:
-          map['orderStatusNotifications'] == false ? false : true,
-      dailySummaryNotifications:
-          map['dailySummaryNotifications'] == true ? true : false,
-      soundEnabled: map['soundEnabled'] == false ? false : true,
-      vibrationEnabled: map['vibrationEnabled'] == false ? false : true,
+  /// A key that is missing, or holds anything but `false`, reads as ON, and a
+  /// bad minute reads as its default. So a blob written by an older build — or
+  /// one that predates a kind added later — still means "tell me everything",
+  /// which is this screen's default and the behaviour before it existed.
+  factory NotificationAlertPreferences.fromMap(Map<String, dynamic> map) {
+    bool on(String key) => map[key] != false;
+    int minute(String key, int fallback) {
+      final dynamic raw = map[key];
+      final int? parsed =
+          raw is int ? raw : int.tryParse(raw?.toString().trim() ?? '');
+      if (parsed == null || parsed < 0 || parsed >= minutesPerDay) {
+        return fallback;
+      }
+      return parsed;
+    }
+
+    return NotificationAlertPreferences(
+      storeOrders: on('storeOrders'),
+      orderUpdates: on('orderUpdates'),
+      messages: on('messages'),
+      cafeEvents: on('cafeEvents'),
+      other: on('other'),
+      // The one field whose default is OFF, so it is read the other way round.
+      quietHoursEnabled: map['quietHoursEnabled'] == true,
+      quietFromMinute: minute('quietFromMinute', defaultQuietFromMinute),
+      quietToMinute: minute('quietToMinute', defaultQuietToMinute),
     );
   }
 
   String toJson() => json.encode(toMap());
 
-  factory NotificationSettings.fromJson(String source) {
-    final decoded = json.decode(source);
-    if (decoded is Map<String, dynamic>) {
-      return NotificationSettings.fromMap(decoded);
-    }
-    if (decoded is Map) {
-      return NotificationSettings.fromMap(Map<String, dynamic>.from(decoded));
-    }
-    return const NotificationSettings(userId: '');
+  /// Anything unreadable is the defaults: everything on, quiet hours off.
+  factory NotificationAlertPreferences.fromJson(String source) {
+    try {
+      final dynamic decoded = json.decode(source);
+      if (decoded is Map<String, dynamic>) {
+        return NotificationAlertPreferences.fromMap(decoded);
+      }
+      if (decoded is Map) {
+        return NotificationAlertPreferences.fromMap(
+          decoded.map((key, value) => MapEntry(key.toString(), value)),
+        );
+      }
+    } catch (_) {}
+    return const NotificationAlertPreferences();
   }
 
-  NotificationSettings copyWith({
-    String? userId,
-    bool? newOrderNotifications,
-    bool? newMessageNotifications,
-    bool? orderStatusNotifications,
-    bool? dailySummaryNotifications,
-    bool? soundEnabled,
-    bool? vibrationEnabled,
+  NotificationAlertPreferences copyWith({
+    bool? storeOrders,
+    bool? orderUpdates,
+    bool? messages,
+    bool? cafeEvents,
+    bool? other,
+    bool? quietHoursEnabled,
+    int? quietFromMinute,
+    int? quietToMinute,
   }) {
-    return NotificationSettings(
-      userId: userId ?? this.userId,
-      newOrderNotifications:
-          newOrderNotifications ?? this.newOrderNotifications,
-      newMessageNotifications:
-          newMessageNotifications ?? this.newMessageNotifications,
-      orderStatusNotifications:
-          orderStatusNotifications ?? this.orderStatusNotifications,
-      dailySummaryNotifications:
-          dailySummaryNotifications ?? this.dailySummaryNotifications,
-      soundEnabled: soundEnabled ?? this.soundEnabled,
-      vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
+    return NotificationAlertPreferences(
+      storeOrders: storeOrders ?? this.storeOrders,
+      orderUpdates: orderUpdates ?? this.orderUpdates,
+      messages: messages ?? this.messages,
+      cafeEvents: cafeEvents ?? this.cafeEvents,
+      other: other ?? this.other,
+      quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+      quietFromMinute: quietFromMinute ?? this.quietFromMinute,
+      quietToMinute: quietToMinute ?? this.quietToMinute,
     );
   }
 }

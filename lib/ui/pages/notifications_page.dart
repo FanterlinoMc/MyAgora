@@ -59,12 +59,22 @@
 //   cross-user one, so the filter row for it is gone: a control that filters a
 //   category nothing produces is furniture. Nothing is hidden by its removal —
 //   the provider's default for it is `true`.
-//   THE NOTIFICATION SETTINGS PAGE IS GONE for the same reason and it is the
-//   larger deletion: `NotificationSettingsNotifier` is an in-memory
-//   `StateNotifier` that persists nothing, resets on every launch, and is read
-//   by `NotificationPreferencesAdapter`, which has no readers at all. Six
-//   switches that gate nothing are a promise the app does not keep. The FILTERS
-//   stay, because `filteredNotificationsProvider` really does apply them.
+//   THE NOTIFICATION SETTINGS PAGE IS BACK (2026-09-26), and for the same
+//   reason it was deleted. What was deleted was six switches that gated
+//   nothing: an in-memory `NotificationSettingsNotifier` that persisted
+//   nothing, reset every launch, and was read only by an adapter with no
+//   readers. What is here now gates something — `NotificationAlertPreferences`
+//   is stored on the device and is read by
+//   `NotificationCenterController._showLocalNotification`, which is the one
+//   place in the app that decides whether a banner appears. Sound and vibration
+//   did NOT come back: on Android they belong to the channel, which the OS owns
+//   once it is registered.
+//   TWO CONTROLS, TWO QUESTIONS, and the header carries both: the funnel is the
+//   FILTERS — what this list is showing right now, in memory, reset every launch
+//   (`filteredNotificationsProvider` really does apply them) — and the slider is
+//   the PREFERENCES, `/NotificationSettings`, what the reader is told about at
+//   all. A kind switched off there still arrives here and still counts on the
+//   bell; nothing in this app deletes a notification the reader has not swiped.
 //
 // HONESTY — THE ENGLISH THIS SCREEN CANNOT BE SENT
 //   `notification_repository.dart` composes every title and body in English —
@@ -284,6 +294,16 @@ class _PageHeader extends ConsumerWidget {
                     ? () =>
                         ref.read(notificationActionsProvider).markAllAsRead()
                     : null,
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              // What the reader is TOLD ABOUT, as opposed to the filters beside
+              // it, which are what the list is SHOWING. Two different questions,
+              // two different controls, and the screen behind this one says
+              // which is which.
+              MessagingIconButton(
+                icon: Icons.tune_rounded,
+                tooltip: l10n.notificationSettings,
+                onTap: () => context.pushNamed('NotificationSettings'),
               ),
               if (showFilterButton) ...<Widget>[
                 const SizedBox(width: AgoraTokens.s10),

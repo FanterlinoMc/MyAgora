@@ -131,10 +131,26 @@
             </intent-filter>
         </service>
 
-        <!-- FCM Default Channel -->
+        <!-- FCM Default Channel.
+             The channel a notification the FCM SDK renders itself lands in
+             (a message that carries a `notification` block, arriving while the
+             app is dead). It must be a channel the app actually creates, or
+             Android drops it into the SDK's own fallback channel at default
+             importance, under a name the reader has never seen.
+
+             `high_importance_channel` was such a name: nothing in lib/ ever
+             created it. `general_notifications` is the default channel of
+             LocalNotificationService.showNotification (messaging's
+             lib/Data/local_notification_service.dart), created at
+             Importance.max, and PushTokenService creates it eagerly when it
+             registers a token, so it exists before the first push. Foreground
+             and closed-app notifications therefore share one channel: one row
+             in Android's notification settings, one importance.
+
+             Change this only together with those two files. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="high_importance_channel" />
+            android:value="general_notifications" />
 
         <!-- FCM Default Icon -->
         <meta-data

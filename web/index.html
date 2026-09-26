@@ -41,6 +41,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#66b6d2" />
 
+  <!--
+    Web push (FCM): the PUBLIC half of the Firebase project's Web Push
+    certificate, the "VAPID key" in Firebase console → Project settings → Cloud
+    Messaging → Web configuration. It is public by design — every browser
+    receives it — but it is a per-project value, so it is left as a placeholder
+    here and filled in when the CTO creates the certificate. It is NOT the
+    server key and NOT the certificate's private key; neither of those may ever
+    be written into this file or anywhere else in the repo.
+
+    While the content below is the placeholder, the app asks for no web push
+    token at all and every push path stays silent (see
+    lib/services/push/push_config.dart, which rejects this exact string). A
+    build-time override is --dart-define=AGORA_FCM_VAPID_KEY=<key>; editing this
+    tag needs only a deploy, which is why it is the normal slot.
+  -->
+  <meta name="agora-fcm-vapid-key" content="REPLACE_WITH_VAPID_PUBLIC_KEY" />
+
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://myagoraz.com/" />
@@ -141,6 +158,35 @@
 
     // Initialize Firebase
     firebase.initializeApp(firebaseConfig);
+  </script>
+
+  <!--
+    Firebase Cloud Messaging service worker (firebase-messaging-sw.js), the half
+    of web push that runs with no tab open.
+
+    Scope matters. Flutter's own service worker owns "/", and registering a
+    different script at the same scope would replace it. The scope below,
+    /firebase-cloud-messaging-push-scope, is the one the Firebase JS SDK uses
+    itself when getToken() has to register the worker, so this registration is
+    idempotent with the SDK's and cannot collide with Flutter's. Registering
+    early only installs the worker: it asks the reader for nothing. The
+    permission prompt happens later, and only inside a real tap
+    (PushTokenService.enableFromUserGesture).
+  -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker
+          .register('firebase-messaging-sw.js', {
+            scope: '/firebase-cloud-messaging-push-scope',
+          })
+          .catch(function (error) {
+            // No push on this browser, or the file did not deploy. Everything
+            // else on the page works; say so once and carry on.
+            console.warn('Push service worker not registered:', error);
+          });
+      });
+    }
   </script>
 
   <script src="flutter_bootstrap.js" async></script>

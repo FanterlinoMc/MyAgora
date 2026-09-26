@@ -43,6 +43,7 @@ import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/explore/discover_page.dart';
+import '../ui/Notification/notification_preferences_page.dart';
 import '../ui/pages/notification_test_page.dart';
 import '../ui/pages/notifications_page.dart';
 import '../features/roles/role_selection_screen.dart';
@@ -1182,6 +1183,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           return CustomTransitionPage(
             key: state.pageKey,
             child: NotificationsPage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        // What the reader is told about: per-kind switches and quiet hours.
+        // Signed-in only, so it is deliberately absent from isPublicAppPath.
+        path: '/NotificationSettings',
+        name: 'NotificationSettings',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const NotificationPreferencesPage(),
             transitionsBuilder: _buildOptimizedTransition,
           );
         },

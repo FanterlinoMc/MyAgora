@@ -483,3 +483,97 @@ Append-only. Newest entry at the bottom.
   - Nothing was tested signed in, nothing was run against a database, and `flutter analyze` was not run (a team does not run it). Whether a `newOrder` row lands at all still depends on known issue 1 (the RPC's TEXT-vs-UUID comparison), which is backend's.
   - `deleteConversationNotifications` has never been executed. If PostgREST refuses the `data->>conversation_id` filter on a DELETE, the swipe still removes the row the reader saw (that delete is a separate call) and the folded rows return on the next refresh, logged as a warning.
   - Two English fallbacks remain reachable only in theory and were left: a `newOrder` row with no customer, no amount **and** no reference, and the customer's `orderCancelled` with no actor, no store **and** no reference. Every live writer supplies at least one of those keys.
+
+## 2026-09-26 — a notification the reader can turn off: five switches, quiet hours in Cairo time, and the banner gate
+- **Built:** the settings gap this team's own audit reported (2026-09-24, question 6) is closed. A user can now decide what may interrupt them, the choice survives a restart, and it decides something.
+  - **The screen**, `lib/ui/Notification/notification_preferences_page.dart` (new; `lib/ui/Notification/` is already messaging's in `OWNERS`, so no ownership change was needed). `AgoraTokens` throughout, the 424 mobile frame below 900 and `webReadingColumnMax` (720) centred above it — `settings_page.dart`'s arrangement, because a preferences list is prose and never spreads. Full RTL: `EdgeInsetsDirectional` everywhere, no hand-flipped arrows (`Icons.chevron_right_rounded` mirrors itself), text through `ref.localizedStyle`. It carries a DIRECTION CONTRACT header in the house voice.
+  - **Five switches**, worded for the person reading them rather than by type name: *My orders* (`orderStatusUpdate`, and the customer's half of `orderCancelled`), *Orders at my store* (`newOrder`, and the store's half of `orderCancelled`), *Messages* (`newMessage`), *My tables* (`cafeTabOpened`/`cafeRound` and anything `notificationIsCafeTabEvent` recognises), *Everything else* (`general`, `test`, `dailySummary`). The mapping is `notificationAlertKindOf` in `notification_provider.dart`: the café recogniser first (backend's trigger may write a type string this build has never heard of, and every other café reader already goes through `data`, so the switch governs the row the reader can actually see), then an exhaustive `switch` with **no `default`**, so a `NotificationType` added later will not compile until somebody places it.
+  - **Quiet hours**, in Cairo time like the rest of the app: a master switch, a From and an Until, half-hour steps picked from a sheet this file draws. `holdsBannerAt` reads Cairo's offset from storefront's `cairoUtcOffset`; `from` later than `to` wraps midnight; each picker excludes the other endpoint so `from == to` cannot be produced, and a stored blob that says it is treated as *no* window rather than a silent day. **It holds back the banner only** — one line on screen says the notification still waits in the inbox and still counts on the bell — and that is the truth: the row is already in the controller's state before the gate runs, so the inbox, the badge and every tap target are untouched.
+  - Each time row writes the picked minute through **its own** `ref`, and only while its own context is still mounted: the picker sheet can outlive the build that opened it, so a callback closing over the parent's `ref` across that `await` would be a question worth not asking.
+  - **Times are Western digits**, drawn with storefront's `formatOpeningMinute` (the same `22:00` the opening-hours form prints) and pinned `TextDirection.ltr` so the colon cannot flip. `showTimePicker` is deliberately not used: its dial prints Arabic-Indic digits under `ar`.
+  - **Where the choice lives: on the device**, one `SharedPreferences` key `notification_alert_preferences_v1` (`NotificationAlertPreferencesNotifier` in `notification_provider.dart`). Chosen because it works against the live database exactly as it is — no migration, no table, no RLS, nothing to fail offline — and because the answer has to be available before the first realtime insert of a session, which a network read could not promise. **Plainly: it does not follow the reader to another device or to the web, and every account that signs in on this device shares it.** A per-account row is the upgrade and is requested below as a proposal, not built.
+  - **Wired where it decides something**: `NotificationCenterController._showLocalNotification`. It awaits `NotificationAlertPreferencesNotifier.ready` before deciding — the first banner of a cold session is usually what *creates* the provider, so reading the state unawaited would answer with the defaults and ring once for a kind the reader had switched off — then returns quietly when the kind is off or the clock is inside the window. Neither arm is an error and neither touches the row; both log at `debug`.
+  - **The two questions are now named in the code.** `NotificationFilters` carries a comment saying it is *what I am shown now* (in memory, reset every launch, inbox list only); `NotificationAlertPreferences` says it is *what I am told about* (on the device, banner only). The inbox's existing filter behaviour is unchanged, and the notifications header now carries both controls side by side: the funnel for the list, a `tune_rounded` slider for the preferences.
+  - **Defaults: everything on, quiet hours off**, and `fromMap` treats every *missing* key as on, so a blob written before a kind existed still means "tell me everything". A reader who never opens the screen sees no change.
+- **Fixed:** the dead weight this replaces is gone, per rule 11. Deleted `NotificationSettingsNotifier`, `notificationSettingsProvider`, `notificationPreferencesProvider`, `NotificationPreferencesAdapter` and `currentUserProvider` from `notification_provider.dart` (with the `supabase_flutter` import they were the only users of), and `NotificationSettings` from `notification_model.dart`. Sound and vibration were **not** carried over: on Android those belong to the channel `_channelForType` registers once at first use, which the OS — not this app — lets the reader change afterwards, so a switch here would gate nothing, which is exactly why the old screen was deleted. `notifications_page.dart`'s contract header, which argued at length that the settings page was gone because its switches gated nothing, now says why it is back and which control answers which question.
+- **Planned:** a per-account server row for these preferences, so the choice follows the reader between their phone and the web — **proposed — needs CTO approval**, and it needs backend (one table plus own-rows RLS, read at sign-in, with the device store as the offline fallback). Also proposed: honouring the same switches on the FCM path once push is live, which is the same gate in `NotificationForegroundBridge`.
+- **Needs from the lead:**
+  - **A route.** Path `/NotificationSettings`, name `NotificationSettings`, builder `NotificationPreferencesPage` from `lib/ui/Notification/notification_preferences_page.dart`. Signed-in only (do **not** add it to `isPublicAppPath`). It is pushed from our `notifications_page.dart` header (`context.pushNamed('NotificationSettings')`, already written) and, once accounts adds its row, from `/Settings`. Until the route exists that header button throws — it is the only line in this batch that depends on the lead.
+  - **Strings**, seventeen, all `get`, all used in `lib/ui/Notification/notification_preferences_page.dart`. Also in `C:\Users\User\AppData\Local\Temp\notif_settings_strings.json` as `[{key,en,ar}]`.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `notificationAlertsIntro` | get | Choose what may interrupt you. Everything still arrives in your inbox. | اختر ما يمكنه مقاطعتك. كل شيء يبقى واصلاً إلى صندوق الإشعارات. | the masthead's second line |
+    | `notificationAlertsTitle` | get | What we tell you about | ما نُنبّهك إليه | the first band's title |
+    | `notificationAlertsMyOrders` | get | My orders | طلباتي | switch 1 |
+    | `notificationAlertsMyOrdersNote` | get | When a store confirms, prepares, sends or cancels an order of yours. | عندما يؤكد متجر طلبك أو يجهزه أو يرسله أو يلغيه. | switch 1's note |
+    | `notificationAlertsStoreOrders` | get | Orders at my store | طلبات متجري | switch 2 |
+    | `notificationAlertsStoreOrdersNote` | get | When a customer places an order, or cancels one. | عندما يضع عميل طلباً أو يلغيه. | switch 2's note |
+    | `notificationAlertsMessages` | get | Messages | الرسائل | switch 3 |
+    | `notificationAlertsMessagesNote` | get | When someone writes to you in a chat. | عندما يكتب إليك أحد في محادثة. | switch 3's note |
+    | `notificationAlertsTables` | get | My tables | طاولاتي | switch 4 |
+    | `notificationAlertsTablesNote` | get | When guests open a tab or send another round. | عندما يفتح الضيوف حساباً أو يطلبون جولة أخرى. | switch 4's note |
+    | `notificationAlertsEverythingElse` | get | Everything else | كل ما عدا ذلك | switch 5 |
+    | `notificationAlertsEverythingElseNote` | get | Notices that are not an order, a message or a table. | الإشعارات التي ليست طلباً ولا رسالة ولا طاولة. | switch 5's note |
+    | `notificationQuietHours` | get | Quiet hours | ساعات الهدوء | the second band's title and its switch |
+    | `notificationQuietHoursNote` | get | Between these times nothing pops up on your screen. Cairo time. | بين هذين الوقتين لا يظهر شيء على شاشتك. بتوقيت القاهرة. | the quiet-hours switch's note |
+    | `notificationQuietHoursKeptNote` | get | A notification that arrives in quiet hours still waits in your inbox and still counts on the bell. | الإشعار الذي يصل في ساعات الهدوء يبقى في صندوق الإشعارات ويُحسب على الجرس. | the honest line under the band |
+    | `notificationQuietFrom` | get | From | من | the From row and its sheet title |
+    | `notificationQuietTo` | get | Until | إلى | the second time row and its sheet title. The getter is `…To` and the word is "Until" on purpose, not a typo: `From … To` reads like a date range, `From 22:00 … Until 07:00` reads like a night. Rename the getter to `…Until` if you prefer them to match |
+
+    Existing keys were reused where one fitted and no new one was needed: `notificationSettings` (page title and the header tooltip), `back`. The old screen's `notificationTypes`, `notificationPreferences`, `newOrdersSubtitle`, `newMessagesSubtitle`, `orderStatusUpdatesSubtitle`, `sound*` and `vibration*` were **not** reused — they are type-named or owner-only, and two of them describe controls that no longer exist. They are now unread by any live file; deleting them is the lead's call, not ours.
+  - **`OWNERS`:** nothing. The new file is under `lib/ui/Notification/`, which the directory entry already gives messaging; the checker lists 14 messaging files.
+- **Needs from other teams:**
+  - **accounts** → `lib/ui/pages/User/settings_page.dart`: the shopper's settings entry belongs to you, so we did not touch it. One row after the Theme row and before the `canOpenStore` block, using the existing `notificationSettings` string:
+
+    ```dart
+        const YouSettingsRule(),
+        YouSettingsRow(
+          icon: Icons.notifications_none_rounded,
+          label: l10n.notificationSettings,
+          onTap: () => context.push('/NotificationSettings'),
+        ),
+    ```
+
+    Nothing else in that file changes, and the row needs no new string.
+- **Needs from the CTO:** a decision on the proposal above — device-local preferences (shipped) versus a per-account row that follows the reader to another device (one migration, backend's). Nothing in this batch needs a migration, a key or an applied SQL file.
+- **Files touched:**
+  - `lib/ui/Notification/notification_preferences_page.dart` (new)
+  - `lib/Models/notification_model.dart`
+  - `lib/providers/notification_provider.dart`
+  - `lib/ui/pages/notifications_page.dart`
+  - `docs/engineering/teams/messaging.md`, `docs/engineering/reports/messaging.md`
+  - Outside the repo: `C:\Users\User\AppData\Local\Temp\notif_settings_strings.json` (the strings for the lead), and two standalone checks under `C:\Users\User\AppData\Local\Temp\quiet_hours_check\`
+- **Verified:**
+  - `bash tool/team_verify.sh --team messaging lib/Models/notification_model.dart lib/providers/notification_provider.dart lib/ui/Notification/notification_preferences_page.dart lib/ui/pages/notifications_page.dart`
+
+    ```
+    == 4 file(s) for messaging
+    == lane
+      ok    every file is messaging's
+    == parse
+      ok    4 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 4/4 files add none
+      [17 FAIL lines: the seventeen getters requested above, and nothing else]
+      ok    strings: 43 uses checked against 1882 AppLocalizations members, 17 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    427  total
+    FAIL
+    ```
+
+    The seventeen FAILs are exactly the seventeen rows of the table above. No requested getter is unused, and no other check fails.
+  - **The quiet-hours logic was run**, standalone (`flutter test` cannot load a test in this checkout): `cairoUtcOffset` and `holdsBannerAt`/`quietWindowHolds` copied verbatim to a temp dir and `dart run`, **29 assertions, all pass** — a cross-midnight window (22:00 holds, 23:30, 00:00 and 06:00 hold, 07:00 and 08:00 and 21:59 do not), a same-day window (13:00–15:00), equal endpoints holding nothing, Cairo versus the device zone in both winter (UTC+2) and summer (UTC+3) including the two UTC instants that would flip if the offset were read wrong, one minute either side of the April and October switches for 2026, and an instant before 2023 where the offset is unknown → banner shown, never silence.
+  - **The defaults were run** the same way, **17 assertions, all pass**: an empty blob is every kind on with quiet hours off; a blob missing a kind reads that kind as on; an explicit `false` is honoured; a nonsense value reads as on; quiet hours need an explicit `true`; an out-of-range or negative minute falls back; a numeric string minute is read; midnight is legal; unreadable JSON, an empty string and a JSON list all give the defaults; and a full round trip through `toJson`/`fromJson` keeps every field.
+  - **Works on the live (unmigrated) database.** No column, table, RPC, parameter or policy is touched. The preferences never leave the device; the only new package call is `SharedPreferences`, already a dependency and already used by the language, theme, video-cache and retry-queue paths.
+  - **Nothing can lose a notification.** The gate sits inside `_showLocalNotification`, which runs *after* `_applyNotifications` has put the row into state; `unreadCount`, `filteredNotificationsProvider`, the two badge providers and every tap path are untouched. Both suppression arms `return` without throwing, so the `catch` that logs "Failed to dispatch local notification" cannot fire for them.
+  - **The dead symbols were proven dead before deletion**, by path not basename: `NotificationSettings`, `notificationSettingsProvider`, `notificationPreferencesProvider`, `NotificationPreferencesAdapter` and `currentUserProvider` had no reader anywhere in `lib/` or `test/` (only two prose mentions in `notifications_page.dart`'s contract header, rewritten in this batch), and after the deletion no use of `authStateStraem` or of any `supabase_flutter` type remains in `notification_provider.dart`, so removing that import is safe.
+  - `bash tool/check_team_ownership.sh messaging` lists 14 files, the new one among them, and the owners check passes.
+- **Not verified:**
+  - **Visual rendering** (standing caveat): nothing was built or rendered. The switch rows and the 48-row time sheet were sized by arithmetic only (mobile column 388, label column 322 after a 52 switch and a 14 gap; 284 and 218 at 320), and Arabic notes are the long side. RenderFlex overflow is the likeliest defect and the only flexible child in every row is the label column, which wraps.
+  - **`flutter analyze` was not run** (a team does not run it). The gate does not catch type errors, wrong arguments or bad imports; the new file's uses of `WidgetStateProperty`, `theme.colorScheme.surfaceContainerHighest`, `AgoraTokens.label125` and `AgoraTokens.numerals` were checked against existing callers in the tree by grep, not by the analyzer.
+  - **The banner gate was not exercised on a device.** Nothing was run signed in, no banner was raised, and the `ready` await was reasoned from the code rather than observed: the ordering it protects (a realtime insert arriving before the disk read completes on a cold start) is exactly the one that cannot be produced without a device.
+  - **The route does not exist yet**, so the header's slider button throws until the lead adds it. Deliberate: a try/catch around `pushNamed` with a second push path was considered and rejected.
+  - **Android and web behaviour of a withheld banner** is unobserved. This is **not** a fix for known issue 11: the web permission prompt is asked inside `_showWebNotification`, on arrival and outside a user gesture, and every kind left on — which is all of them by default — still reaches it exactly as before. What the call chain establishes, by reading and not by measuring, is only that a kind the reader has switched off never reaches that path, so it cannot raise a prompt of its own.
+  - The café switch governs rows nothing writes yet (backend's `20260924_notify_store_on_new_order.sql` is not applied), so that arm has never had a real row pass through it.

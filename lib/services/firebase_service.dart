@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../firebase_options.dart';
+import 'push/push_token_service.dart';
 
 class FirebaseService {
   static bool _isInitialized = false;
@@ -59,6 +60,15 @@ class FirebaseService {
       }
     } finally {
       _isInitializing = false;
+      if (_isInitialized) {
+        // FCM needs Firebase, so this is the first moment a device can ask for
+        // its push token. Started here rather than from `main.dart` (the lead's
+        // file) because every path that leaves Firebase initialised runs this
+        // `finally`, including the "already initialised" and "duplicate-app"
+        // ones. `start()` is idempotent, never throws, and returns at once in
+        // the FCM background isolate, where Supabase does not exist.
+        PushTokenService.instance.start();
+      }
     }
   }
 

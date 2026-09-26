@@ -5,7 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart'
     show FirebaseMessaging, RemoteMessage;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../Data/local_notification_service.dart';
 import '../Models/notification_model.dart';
@@ -29,6 +29,17 @@ import 'auth_provider.dart';
 import 'language_provider.dart' show currentLanguageProvider;
 import 'repository_providers.dart';
 
+/// **What I am shown now**: a view filter over the inbox list, held in memory
+/// and reset every launch. It hides rows from the list on `/NotificationsPage`
+/// and nothing else — it has never decided whether a banner may appear.
+///
+/// The other question, **what I am told about**, is
+/// [NotificationAlertPreferences] (`notification_model.dart`), read here by
+/// [notificationAlertPreferencesProvider] and applied in
+/// `NotificationCenterController._showLocalNotification`. That one is stored on
+/// the device and survives a restart. Keep the two apart: a reader who hides
+/// read notifications for a minute has not asked to stop being told about
+/// anything.
 class NotificationFilters {
   final bool showNewOrders;
   final bool showNewMessages;
@@ -95,6 +106,146 @@ class NotificationFiltersNotifier extends StateNotifier<NotificationFilters> {
 final notificationFiltersProvider =
     StateNotifierProvider<NotificationFiltersNotifier, NotificationFilters>(
   (ref) => NotificationFiltersNotifier(),
+);
+
+// ── What the reader is TOLD ABOUT ───────────────────────────────────────────
+
+/// Where the choice lives: one key on this device, not a row per account.
+///
+/// A local store works on the live database exactly as it is — no migration, no
+/// table, no RLS, nothing to fail when the network is down, and the answer is
+/// available before the first realtime insert arrives. The cost is stated in the
+/// team report and is real: the choice does not follow the reader to another
+/// device, and every account that signs in on this device shares it. A
+/// per-account row is the upgrade, and it needs backend.
+const String kNotificationAlertPreferencesKey =
+    'notification_alert_preferences_v1';
+
+/// Which switch on the preferences screen governs this row's banner.
+///
+/// The café pair is asked first, and by the row's `data` rather than by its
+/// type: backend's trigger may write a type string this build has never heard
+/// of, and every other café reader (`notificationTitleOf`, the cup glyph, the
+/// tap target) already takes the row from `notificationIsCafeTabEvent`. The
+/// switch a reader flips therefore governs the row they can see, not a type
+/// string they cannot. `notificationIsCafeTabEvent` excludes a guest's own
+/// status row by construction, so a shopper's order updates can never be
+/// silenced by the counter's switch.
+NotificationAlertKind notificationAlertKindOf(NotificationModel notification) {
+  if (notificationIsCafeTabEvent(notification)) {
+    return NotificationAlertKind.cafeEvents;
+  }
+
+  switch (notification.type) {
+    case NotificationType.newOrder:
+      return NotificationAlertKind.storeOrders;
+    // Two writers, two recipients: the shopper's cancel action writes to the
+    // store owner, backend's trigger writes to the customer. Each half belongs
+    // with the orders that reader thinks of as theirs.
+    case NotificationType.orderCancelled:
+      return notificationIsOrderCustomerCopy(notification)
+          ? NotificationAlertKind.orderUpdates
+          : NotificationAlertKind.storeOrders;
+    case NotificationType.orderStatusUpdate:
+      return NotificationAlertKind.orderUpdates;
+    case NotificationType.newMessage:
+      return NotificationAlertKind.messages;
+    // Reached only when the recogniser above did not fire, which it always does
+    // for these two. Written out because this switch has no `default`: a type
+    // added later must be placed by hand rather than land somewhere silently.
+    case NotificationType.cafeTabOpened:
+    case NotificationType.cafeRound:
+      return NotificationAlertKind.cafeEvents;
+    case NotificationType.dailySummary:
+    case NotificationType.general:
+    case NotificationType.test:
+      return NotificationAlertKind.other;
+  }
+}
+
+/// Reads the stored preferences once, then writes every change straight back.
+class NotificationAlertPreferencesNotifier
+    extends StateNotifier<NotificationAlertPreferences> {
+  NotificationAlertPreferencesNotifier()
+      : super(const NotificationAlertPreferences()) {
+    _ready = _load();
+  }
+
+  late final Future<void> _ready;
+  bool _changedBeforeLoad = false;
+
+  /// Completes when the stored choice has been read from the device.
+  ///
+  /// `_showLocalNotification` awaits this before it decides. The first banner
+  /// of a cold session is usually what creates this provider, so reading the
+  /// state without waiting would answer with the defaults — every kind on —
+  /// and the reader's first switched-off notification of the day would ring.
+  Future<void> get ready => _ready;
+
+  Future<void> _load() async {
+    try {
+      final SharedPreferences store = await SharedPreferences.getInstance();
+      final String? stored = store.getString(kNotificationAlertPreferencesKey);
+      if (stored == null || stored.trim().isEmpty) {
+        return;
+      }
+      // A change made while the disk read was in flight is the newer truth.
+      if (!mounted || _changedBeforeLoad) {
+        return;
+      }
+      state = NotificationAlertPreferences.fromJson(stored);
+    } catch (error, stackTrace) {
+      // Nothing to recover: the defaults are already in state, and the defaults
+      // are "tell me everything", which is the safe half.
+      AppLogger.warning(
+        'Failed to read notification alert preferences: $error',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  Future<void> setKind(NotificationAlertKind kind, bool value) =>
+      _write(state.withKind(kind, value));
+
+  Future<void> setQuietHoursEnabled(bool value) =>
+      _write(state.copyWith(quietHoursEnabled: value));
+
+  Future<void> setQuietFromMinute(int minute) =>
+      _write(state.copyWith(quietFromMinute: minute));
+
+  Future<void> setQuietToMinute(int minute) =>
+      _write(state.copyWith(quietToMinute: minute));
+
+  Future<void> _write(NotificationAlertPreferences next) async {
+    if (!mounted) {
+      return;
+    }
+    _changedBeforeLoad = true;
+    // On screen first: a switch that waits for a disk write to animate reads as
+    // a broken switch. A failed write is reported below, and the worst it costs
+    // is that this one choice does not survive the next restart.
+    state = next;
+    try {
+      final SharedPreferences store = await SharedPreferences.getInstance();
+      await store.setString(kNotificationAlertPreferencesKey, next.toJson());
+    } catch (error, stackTrace) {
+      AppLogger.warning(
+        'Failed to store notification alert preferences: $error',
+        error,
+        stackTrace,
+      );
+    }
+  }
+}
+
+/// **What I am told about** — see [NotificationFilters] for the other half.
+///
+/// Not `autoDispose`: the choice is read from the banner path, which runs while
+/// no screen is watching it.
+final notificationAlertPreferencesProvider = StateNotifierProvider<
+    NotificationAlertPreferencesNotifier, NotificationAlertPreferences>(
+  (ref) => NotificationAlertPreferencesNotifier(),
 );
 
 enum NotificationCenterStatus {
@@ -776,6 +927,36 @@ class NotificationCenterController
     }
 
     try {
+      // What the reader agreed to be TOLD ABOUT. Neither arm below is an error
+      // and neither touches the row: it is already in `state`, so it is in the
+      // inbox and in the badge either way. Only the banner is withheld.
+      //
+      // `ready` is awaited rather than the state read, because the first banner
+      // of a cold session is usually what creates this provider — see
+      // `NotificationAlertPreferencesNotifier.ready`.
+      final NotificationAlertPreferencesNotifier alerts =
+          _ref.read(notificationAlertPreferencesProvider.notifier);
+      await alerts.ready;
+      final NotificationAlertPreferences preferences = alerts.state;
+      final NotificationAlertKind kind = notificationAlertKindOf(notification);
+      if (!preferences.allows(kind)) {
+        AppLogger.debug(
+          'Banner withheld: ${kind.name} is switched off in notification '
+          'preferences (the row is still in the inbox).',
+        );
+        return;
+      }
+      // Held, not queued: the row's announcement keys are recorded by
+      // `_applyNotifications` before this runs, so nothing fires later when the
+      // window ends. The inbox is where a reader catches up, which is what the
+      // screen says.
+      if (preferences.holdsBannerAt(DateTime.now())) {
+        AppLogger.debug(
+          'Banner withheld: quiet hours (the row is still in the inbox).',
+        );
+        return;
+      }
+
       // The stored title and body are English whatever the reader's language,
       // so the banner is composed from the row's data exactly as the inbox is.
       final AppLocalizations l10n =
@@ -1120,90 +1301,6 @@ final unreadNotificationsCountProvider =
         StackTrace.current,
       );
   }
-});
-
-class NotificationSettingsNotifier
-    extends StateNotifier<NotificationSettings?> {
-  NotificationSettingsNotifier() : super(null);
-
-  void setSettings(NotificationSettings settings) => state = settings;
-
-  void resetToDefaults() {
-    if (state == null) {
-      return;
-    }
-    state = NotificationSettings(userId: state!.userId);
-  }
-
-  void toggleNotificationType(String type, bool value) {
-    if (state == null) {
-      return;
-    }
-    switch (type) {
-      case 'newOrder':
-        state = state!.copyWith(newOrderNotifications: value);
-        break;
-      case 'newMessage':
-        state = state!.copyWith(newMessageNotifications: value);
-        break;
-      case 'orderStatus':
-        state = state!.copyWith(orderStatusNotifications: value);
-        break;
-      case 'dailySummary':
-        state = state!.copyWith(dailySummaryNotifications: value);
-        break;
-    }
-  }
-
-  void toggleSound(bool value) {
-    if (state == null) {
-      return;
-    }
-    state = state!.copyWith(soundEnabled: value);
-  }
-
-  void toggleVibration(bool value) {
-    if (state == null) {
-      return;
-    }
-    state = state!.copyWith(vibrationEnabled: value);
-  }
-}
-
-final notificationSettingsProvider =
-    StateNotifierProvider<NotificationSettingsNotifier, NotificationSettings?>(
-  (ref) {
-    final notifier = NotificationSettingsNotifier();
-    final user = ref.watch(authStateStraem).value;
-    if (user != null) {
-      notifier.setSettings(NotificationSettings(userId: user.id));
-    }
-    return notifier;
-  },
-);
-
-final notificationPreferencesProvider = Provider.autoDispose((ref) {
-  final settings = ref.watch(notificationSettingsProvider);
-  return NotificationPreferencesAdapter(settings);
-});
-
-class NotificationPreferencesAdapter {
-  final NotificationSettings? _settings;
-  NotificationPreferencesAdapter(this._settings);
-
-  bool get hasNewOrderNotifications => _settings?.newOrderNotifications ?? true;
-  bool get hasNewMessageNotifications =>
-      _settings?.newMessageNotifications ?? true;
-  bool get hasOrderStatusNotifications =>
-      _settings?.orderStatusNotifications ?? true;
-  bool get hasDailySummaryNotifications =>
-      _settings?.dailySummaryNotifications ?? false;
-  bool get hasSoundEnabled => _settings?.soundEnabled ?? true;
-  bool get hasVibrationEnabled => _settings?.vibrationEnabled ?? true;
-}
-
-final currentUserProvider = Provider.autoDispose<AsyncValue<User?>>((ref) {
-  return ref.watch(authStateStraem);
 });
 
 class _NotificationRouteResolution {

@@ -180,6 +180,15 @@ class _SettingsBody extends ConsumerWidget {
           onTap: () => _pickTheme(context, ref, themeMode),
         ),
         const YouSettingsRule(),
+        // What we tell you about: per-kind switches and quiet hours
+        // (messaging's `/NotificationSettings`). The inbox itself stays on the
+        // bell; this row is only the choice of what may interrupt.
+        YouSettingsRow(
+          icon: Icons.notifications_none_rounded,
+          label: l10n.notificationSettings,
+          onTap: () => context.push('/NotificationSettings'),
+        ),
+        const YouSettingsRule(),
         // 2g's row, for the same account: a completed shopper with no store.
         if (canOpenStore) ...<Widget>[
           YouSettingsRow(
