@@ -57,3 +57,6 @@ build/
 **/build/
 tmp/
 .devswarm-temp/
+
+# Scratch from the local impeccable tooling: questions, answers, surface notes.
+.impeccable/
