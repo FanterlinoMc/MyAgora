@@ -927,13 +927,27 @@ BEGIN
   END IF;
 
   -- The function must never take a user id.
+  --
+  -- FIXED 2026-10-03 (lead): this guard used
+  -- `pg_get_function_identity_arguments(p.oid) <> 'boolean, boolean'`, which
+  -- **always** fired and made the whole file impossible to apply — the CTO hit
+  -- it in the SQL editor and the transaction rolled back, so nothing was ever
+  -- created. That function returns the argument list WITH the parameter names
+  -- ('p_confirm boolean, p_close_stores boolean' here), not the bare types, so
+  -- the comparison could never be equal. `oidvectortypes(proargtypes)` is the
+  -- one that yields 'boolean, boolean', and it is what this file's sibling
+  -- 20260922_pos_close_tab.sql already uses for the same kind of assertion.
+  -- The intent is unchanged: refuse any signature that could name a victim.
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname = 'delete_my_account'
-      AND pg_get_function_identity_arguments(p.oid) <> 'boolean, boolean'
+      AND oidvectortypes(p.proargtypes) <> 'boolean, boolean'
   ) THEN
-    RAISE EXCEPTION 'delete_my_account aborted: the signature must be (boolean, boolean); a user-id parameter would make this a delete-anybody endpoint.';
+    RAISE EXCEPTION 'delete_my_account aborted: the signature must be (boolean, boolean), found (%); a user-id parameter would make this a delete-anybody endpoint.',
+      (SELECT oidvectortypes(p.proargtypes) FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public' AND p.proname = 'delete_my_account' LIMIT 1);
   END IF;
 
   -- anon must not be able to call it.
