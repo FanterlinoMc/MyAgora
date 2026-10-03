@@ -1,90 +1,299 @@
-import 'package:myagoraz/Widgets/adaptive_appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:myagoraz/Widgets/adaptive_appbar.dart';
 
+import '../l10n/app_localizations.dart';
+
+/// The privacy policy, at `/Privacy` — a public route, because Google Play's
+/// listing links to it and a reader must reach it without an account.
+///
+/// REWRITTEN 2026-10-03. What was here before was a Termly template dated
+/// **September 2022**: it described a company called "myagoraz" in the
+/// abstract, still carried the generator's own placeholders, named data this
+/// app never touches, and was English-only, black-on-white, in Arial. Google
+/// Play compares this page with the Data Safety form, and the form is filled
+/// from `docs/PLAY_DATA_SAFETY.md`, so this text is written from that same
+/// inventory — every sentence below traces to a column, a bucket or a call
+/// that document proves.
+///
+/// The two things the old template could not say, and this one does:
+///
+/// * **Photos are published, not merely stored.** Six of the seven storage
+///   buckets are public (verified live, 2026-10-03), so a profile, review,
+///   product or store photo is readable by anyone holding its URL, with no
+///   sign-in. A reader is entitled to know that before uploading a face.
+/// * **An order outlives the account.** Deleting an account removes the person
+///   from it and leaves the sale with the shop, because the shop's books need
+///   it. `delete_my_account` is written to do exactly that.
+///
+/// TWO THINGS THE CTO MUST CONFIRM BEFORE THE PLAY LISTING GOES OUT:
+///  1. The contact address below is `privacy@myagoraz.com`. It must exist and
+///     be read by someone. No personal mailbox is published here.
+///  2. Where the hosting provider keeps the data. The text says "servers our
+///     providers operate" rather than naming a country, because nothing in
+///     this repo proves the region. Name it once you have checked the Supabase
+///     project's region, or leave it as it is — vague and true beats precise
+///     and wrong.
+///
+/// Mechanics worth keeping if this file is edited again: the body colour comes
+/// from the theme, so the page is readable in dark mode (the old one was
+/// `#000000 !important` on a surface that can be near-black); Arabic is a
+/// separate document rather than a translation layer, and carries
+/// `dir="rtl"`; and the heading sizes follow the app's own scale rather than
+/// Arial at 26px.
 class Privacy extends StatelessWidget {
   const Privacy({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isArabic = AppLocalizations.of(context)?.deviceLanguage == 'ar';
+    final onSurface = theme.colorScheme.onSurface;
+    final muted = onSurface.withValues(alpha: 0.72);
+
+    String hex(Color c) =>
+        '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+    final style = '''
+<style>
+  body { margin: 0; }
+  h1 { font-size: 24px; margin: 0 0 4px 0; color: ${hex(onSurface)}; }
+  .updated { font-size: 13px; color: ${hex(muted)}; margin: 0 0 20px 0; }
+  h2 { font-size: 17px; margin: 24px 0 6px 0; color: ${hex(onSurface)}; }
+  p, li { font-size: 14px; line-height: 1.6; color: ${hex(muted)}; }
+  ul { padding-inline-start: 20px; margin: 6px 0; }
+  strong { color: ${hex(onSurface)}; }
+  a { color: ${hex(theme.colorScheme.primary)}; word-break: break-word; }
+</style>
+''';
+
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: theme.colorScheme.surface,
       extendBodyBehindAppBar: true,
-      appBar: const AdaptiveAppBar(
-        backgroundColor: Colors.white,
+      appBar: AdaptiveAppBar(
+        backgroundColor: theme.colorScheme.surface,
         elevation: 0,
       ),
       body: Padding(
         padding: const EdgeInsets.all(20.0),
-        child: ListView(children: const [
-          HtmlWidget(
-            // the first parameter (`html`) is required
-            '''
-
-
-
-<style>
-  [data-custom-class='body'], [data-custom-class='body'] * {
-            background: transparent !important;
-          }
-[data-custom-class='title'], [data-custom-class='title'] * {
-            font-family: Arial !important;
-font-size: 26px !important;
-color: #000000 !important;
-          }
-[data-custom-class='subtitle'], [data-custom-class='subtitle'] * {
-            font-family: Arial !important;
-color: #595959 !important;
-font-size: 14px !important;
-          }
-[data-custom-class='heading_1'], [data-custom-class='heading_1'] * {
-            font-family: Arial !important;
-font-size: 19px !important;
-color: #000000 !important;
-          }
-[data-custom-class='heading_2'], [data-custom-class='heading_2'] * {
-            font-family: Arial !important;
-font-size: 17px !important;
-color: #000000 !important;
-          }
-[data-custom-class='body_text'], [data-custom-class='body_text'] * {
-            color: #595959 !important;
-font-size: 14px !important;
-font-family: Arial !important;
-          }
-[data-custom-class='link'], [data-custom-class='link'] * {
-            color: #3030F1 !important;
-font-size: 14px !important;
-font-family: Arial !important;
-word-break: break-word !important;
-          }
-</style>
-
-        <div data-custom-class='body'>
-        <div><strong><span style='font-size: 26px;'><span data-custom-class='title'>PRIVACY NOTICE</span></span></strong></div><div><br></div><div><span style='color: rgb(127, 127, 127);'><strong><span style='font-size: 15px;'><span data-custom-class='subtitle'>Last updated <bdt class='question'>September 07, 2022</bdt></span></span></strong></span></div><div><br></div><div><br></div><div><br></div><div style='line-height: 1.5;'><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89); font-size: 15px;'><span data-custom-class='body_text'>This privacy notice for <bdt class='question'>myagoraz</bdt><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span> (<bdt class='block-component'></bdt>'<bdt class='block-component'></bdt><strong>Company</strong><bdt class='statement-end-if-in-editor'></bdt>,' '<strong>we</strong>,' '<strong>us</strong>,' or '<strong>our</strong>'<bdt class='statement-end-if-in-editor'></bdt></span><span data-custom-class='body_text'>), describes how and why we might collect, store, use, and/or share (<bdt class='block-component'></bdt>'<strong>process</strong>'<bdt class='statement-end-if-in-editor'></bdt>) your information when you use our services (<bdt class='block-component'></bdt>'<strong>Services</strong>'<bdt class='statement-end-if-in-editor'></bdt>), such as when you:</span></span></span><span style='font-size: 15px;'><span style='color: rgb(127, 127, 127);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'>Visit our website<bdt class='block-component'></bdt> at <bdt class='question'>ClowdSore.com</bdt><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><bdt class='statement-end-if-in-editor'>, or any website of ours that links to this privacy notice</bdt></span></span></span></span></span></span></span></span></li></ul><div><bdt class='block-component'><span style='font-size: 15px;'><span style='font-size: 15px;'><span style='color: rgb(127, 127, 127);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span></span></bdt></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'>Download and use<bdt class='block-component'></bdt> our mobile application<bdt class='block-component'></bdt> (<bdt class='question'>myagoraz)<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><bdt class='statement-end-if-in-editor'>,</bdt></span></span></span></span></span></span></span></span></bdt></span><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><bdt class='statement-end-if-in-editor'><bdt class='block-component'> or any other application of ours that links to this privacy notice</bdt></bdt></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(127, 127, 127);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'>Engage with us in other related ways, including any sales, marketing, or events<span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(127, 127, 127);'><span data-custom-class='body_text'><strong>Questions or concerns? </strong>Reading this privacy notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <bdt class='question'>fanterlino101@gmail.com</bdt>.</span></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><strong><span style='font-size: 15px;'><span data-custom-class='heading_1'>SUMMARY OF KEY POINTS</span></span></strong></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong><em>This summary provides key points from our privacy notice, but you can find out more details about any of these topics by clicking the link following each key point or by using our table of contents below to find the section you are looking for. You can also click </em></strong></span></span><a data-custom-class='link' href='#toc'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong><em>here</em></strong></span></span></a><span style='font-size: 15px;'><span data-custom-class='body_text'><strong><em> to go directly to our table of contents.</em></strong></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>What personal information do we process?</strong> When you visit, use, or navigate our Services, we may process personal information depending on how you interact with <bdt class='block-component'></bdt><bdt class='question'>myagoraz</bdt><bdt class='statement-end-if-in-editor'></bdt> and the Services, the choices you make, and the products and features you use. Click </span></span><a data-custom-class='link' href='#personalinfo'><span style='font-size: 15px;'><span data-custom-class='body_text'>here</span></span></a><span style='font-size: 15px;'><span data-custom-class='body_text'> to learn more.</span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>Do we process any sensitive personal information?</strong> <bdt class='block-component'></bdt>We do not process sensitive personal information.<bdt class='else-block'></bdt></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>Do we receive any information from third parties?</strong> <bdt class='block-component'></bdt>We do not receive any information from third parties.<bdt class='else-block'></bdt></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>How do we process your information?</strong> We process your information to provide, improve, and administer our Services, communicate with you, for security and fraud prevention, and to comply with law. We may also process your information for other purposes with your consent. We process your information only when we have a valid legal reason to do so. Click </span></span><a data-custom-class='link' href='#infouse'><span style='font-size: 15px;'><span data-custom-class='body_text'>here</span></span></a><span style='font-size: 15px;'><span data-custom-class='body_text'> to learn more.</span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>In what situations and with which <bdt class='block-component'></bdt>parties do we share personal information?</strong> We may share information in specific situations and with specific <bdt class='block-component'></bdt>third parties. Click </span></span><a data-custom-class='link' href='#whoshare'><span style='font-size: 15px;'><span data-custom-class='body_text'>here</span></span></a><span style='font-size: 15px;'><span data-custom-class='body_text'> to learn more.<bdt class='block-component'></bdt></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>How do we keep your information safe?</strong> We have <bdt class='block-component'></bdt>organizational<bdt class='statement-end-if-in-editor'></bdt> and technical processes and procedures in place to protect your personal information. However, no electronic transmission over the internet or information storage technology can be guaranteed to be 100% secure, so we cannot promise or guarantee that hackers, cybercriminals, or other <bdt class='block-component'></bdt>unauthorized<bdt class='statement-end-if-in-editor'></bdt> third parties will not be able to defeat our security and improperly collect, access, steal, or modify your information. Click </span></span><a data-custom-class='link' href='#infosafe'><span style='font-size: 15px;'><span data-custom-class='body_text'>here</span></span></a><span style='font-size: 15px;'><span data-custom-class='body_text'> to learn more.<bdt class='statement-end-if-in-editor'></bdt></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>What are your rights?</strong> Depending on where you are located geographically, the applicable privacy law may mean you have certain rights regarding your personal information. Click </span></span><a data-custom-class='link' href='#privacyrights'><span style='font-size: 15px;'><span data-custom-class='body_text'>here</span></span></a><span style='font-size: 15px;'><span data-custom-class='body_text'> to learn more.</span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>How do you exercise your rights?</strong> The easiest way to exercise your rights is by filling out our data subject request form available <bdt class='block-component'></bdt></span></span><a data-custom-class='link' href='https://app.termly.io/notify/1db069ca-0f25-48b3-8776-82b5b64ab12d' rel='noopener noreferrer' target='_blank'><span style='font-size: 15px;'><span data-custom-class='body_text'>here</span></span></a><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='block-component'></bdt>, or by contacting us. We will consider and act upon any request in accordance with applicable data protection laws.</span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'>Want to learn more about what <bdt class='block-component'></bdt><bdt class='question'>myagoraz</bdt><bdt class='statement-end-if-in-editor'></bdt> does with any information we collect? Click </span></span><a data-custom-class='link' href='#toc'><span style='font-size: 15px;'><span data-custom-class='body_text'>here</span></span></a><span style='font-size: 15px;'><span data-custom-class='body_text'> to review the notice in full.</span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><br></div><div id='toc' style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(127, 127, 127);'><span style='color: rgb(0, 0, 0);'><strong><span data-custom-class='heading_1'>TABLE OF CONTENTS</span></strong></span></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#infocollect'><span style='color: rgb(89, 89, 89);'>1. WHAT INFORMATION DO WE COLLECT?</span></a></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#infouse'><span style='color: rgb(89, 89, 89);'>2. HOW DO WE PROCESS YOUR INFORMATION?<bdt class='block-component'></bdt></span></a></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><a data-custom-class='link' href='#whoshare'>3. WHEN AND WITH WHOM DO WE SHARE YOUR PERSONAL INFORMATION?</a></span><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></a><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><bdt class='block-component'></bdt></span></span></span></span></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#cookies'><span style='color: rgb(89, 89, 89);'>4. DO WE USE COOKIES AND OTHER TRACKING TECHNOLOGIES?</span></a><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><bdt class='statement-end-if-in-editor'></bdt></span></span><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><bdt class='block-component'></bdt></span></span></span></span></span></span></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#sociallogins'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'>5. HOW DO WE HANDLE YOUR SOCIAL LOGINS?</span></span></span></a><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><bdt class='statement-end-if-in-editor'></bdt></span></span><bdt class='block-component'></bdt></span></span></span></span></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#inforetain'><span style='color: rgb(89, 89, 89);'>6. HOW LONG DO WE KEEP YOUR INFORMATION?</span></a><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><bdt class='block-component'></bdt></span></span></span></span></span></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#infosafe'><span style='color: rgb(89, 89, 89);'>7. HOW DO WE KEEP YOUR INFORMATION SAFE?</span></a><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><bdt class='statement-end-if-in-editor'></bdt><bdt class='block-component'></bdt></span></span></span></span></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><a data-custom-class='link' href='#privacyrights'>8. WHAT ARE YOUR PRIVACY RIGHTS?</a></span></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#DNT'><span style='color: rgb(89, 89, 89);'>9. CONTROLS FOR DO-NOT-TRACK FEATURES</span></a></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#caresidents'><span style='color: rgb(89, 89, 89);'>10. DO CALIFORNIA RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</span></a></span></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><a data-custom-class='link' href='#policyupdates'><span style='color: rgb(89, 89, 89);'>11. DO WE MAKE UPDATES TO THIS NOTICE?</span></a></span></div><div style='line-height: 1.5;'><a data-custom-class='link' href='#contact'><span style='color: rgb(89, 89, 89); font-size: 15px;'>12. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</span></a></div><div style='line-height: 1.5;'><a data-custom-class='link' href='#request'><span style='color: rgb(89, 89, 89);'>13. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</span></a></div><div style='line-height: 1.5;'><br></div><div id='infocollect' style='line-height: 1.5;'><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89); font-size: 15px;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span id='control' style='color: rgb(0, 0, 0);'><strong><span data-custom-class='heading_1'>1. WHAT INFORMATION DO WE COLLECT?</span></strong></span></span></span></span></span></div><div style='line-height: 1.5;'><br></div><div id='personalinfo' style='line-height: 1.5;'><span data-custom-class='heading_2' style='color: rgb(0, 0, 0);'><span style='font-size: 15px;'><strong>Personal information you disclose to us</strong></span></span></div><div><div><br></div><div style='line-height: 1.5;'><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89); font-size: 15px;'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong><em>In Short:</em></strong></span></span></span></span><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong><em> </em></strong><em>We collect personal information that you provide to us.</em></span></span></span></span></span></span></div></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'>We collect personal information that you voluntarily provide to us when you <span style='font-size: 15px;'><bdt class='block-component'></bdt></span>register on the Services, </span><span style='font-size: 15px;'><span data-custom-class='body_text'><span style='font-size: 15px;'><bdt class='statement-end-if-in-editor'></bdt></span></span><span data-custom-class='body_text'>express an interest in obtaining information about us or our products and Services, when you participate in activities on the Services, or otherwise when you contact us.</span></span></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><bdt class='block-component'></bdt></span></span></span></span></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>Personal Information Provided by You.</strong> The personal information that we collect depends on the context of your interactions with us and the Services, the choices you make, and the products and features you use. The personal information we collect may include the following:<span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>names</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>phone numbers</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>email addresses</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>usernames</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>passwords</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>billing addresses</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>contact or authentication data</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>mailing addresses</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>job titles</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='question'>contact preferences</bdt></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></div><div id='sensitiveinfo' style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><strong>Sensitive Information.</strong> <bdt class='block-component'></bdt>We do not process sensitive information.</span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='else-block'></bdt></span></span><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>Payment Data.</strong> We may collect data necessary to process your payment if you make purchases, such as your payment instrument number (such as a credit card number), and the security code associated with your payment instrument. All payment data is stored by<bdt class='forloop-component'></bdt><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span> <bdt class='question'>__________</bdt><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></span></span></span></span></span></span>. You may find their privacy notice link(s) here:<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span></span></span></span> <bdt class='question'>__________</bdt><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span></span></span></span><bdt class='forloop-component'></bdt><span style='font-size: 15px;'><span data-custom-class='body_text'>.</span></span></span></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>Social Media Login Data. </strong>We may provide you with the option to register with us using your existing social media account details, like your Facebook, Twitter, or other social media account. If you choose to register in this way, we will collect the information described in the section called <bdt class='block-component'></bdt>'<bdt class='statement-end-if-in-editor'></bdt><span style='font-size: 15px;'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><a data-custom-class='link' href='#sociallogins'>HOW DO WE HANDLE YOUR SOCIAL LOGINS?</a></span></span></span></span><bdt class='block-component'></bdt>'<bdt class='statement-end-if-in-editor'></bdt> below.</span></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>Application Data.</strong> If you use our application(s), we also may collect the following information if you choose to provide us with access or permission:<bdt class='block-component'></bdt></span></span></div><ul><li style='line-height: 1.5;'><span data-custom-class='body_text'><span style='font-size: 15px;'><em>Geolocation Information.</em> We may request access or permission to track location-based information from your mobile device, either continuously or while you are using our mobile application(s), to provide certain location-based services. If you wish to change our access or permissions, you may do so in your device's settings.<bdt class='statement-end-if-in-editor'></bdt></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'><span data-custom-class='body_text'></span></span></bdt></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><em>Mobile Device Access.</em> We may request access or permission to certain features from your mobile device, including your mobile device's <bdt class='forloop-component'></bdt><bdt class='question'>camera</bdt>, <bdt class='forloop-component'></bdt><bdt class='question'>social media accounts</bdt>, <bdt class='forloop-component'></bdt><bdt class='question'>sms messages</bdt>, <bdt class='forloop-component'></bdt>and other features. If you wish to change our access or permissions, you may do so in your device's settings.<bdt class='statement-end-if-in-editor'></bdt></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'><span data-custom-class='body_text'></span></span></bdt></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><em>Mobile Device Data.</em> We automatically collect device information (such as your mobile device ID, model, and manufacturer), operating system, version information and system configuration information, device and application identification numbers, browser type and version, hardware model Internet service provider and/or mobile carrier, and Internet Protocol (IP) address (or proxy server). If you are using our application(s), we may also collect information about the phone network associated with your mobile device, your mobile device’s operating system or platform, the type of mobile device you use, your mobile device’s unique device ID, and information about the features of our application(s) you accessed.<bdt class='statement-end-if-in-editor'></bdt></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'><span data-custom-class='body_text'></span></span></bdt></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'><em>Push Notifications.</em> We may request to send you push notifications regarding your account or certain features of the application(s). If you wish to opt out from receiving these types of communications, you may turn them off in your device's settings.<bdt class='statement-end-if-in-editor'></bdt></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px;'><span data-custom-class='body_text'>This information is primarily needed to maintain the security and operation of our application(s), for troubleshooting, and for our internal analytics and reporting purposes.</span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><bdt class='statement-end-if-in-editor'><span style='font-size: 15px;'><span data-custom-class='body_text'></span></span></bdt></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'>All personal information that you provide to us must be true, complete, and accurate, and you must notify us of any changes to such personal information.</span></span></span></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></bdt></span><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89); font-size: 15px;'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89); font-size: 15px;'><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'><bdt class='block-component'></bdt></bdt></span></span></span></span></bdt></span></span></span></span></span></span></span></span><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></div><div id='infouse' style='line-height: 1.5;'><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89); font-size: 15px;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span id='control' style='color: rgb(0, 0, 0);'><strong><span data-custom-class='heading_1'>2. HOW DO WE PROCESS YOUR INFORMATION?</span></strong></span></span></span></span></span></div><div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='color: rgb(127, 127, 127);'><span style='color: rgb(89, 89, 89); font-size: 15px;'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong><em>In Short: </em></strong><em>We process your information to provide, improve, and administer our Services, communicate with you, for security and fraud prevention, and to comply with law. We may also process your information for other purposes with your consent.</em></span></span></span></span></span></span></div></div><div style='line-height: 1.5;'><br></div><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>We process your personal information for a variety of reasons, depending on how you interact with our Services, including:</strong><bdt class='block-component'></bdt></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To facilitate account creation and authentication and otherwise manage user accounts. </strong>We may process your information so you can create and log in to your account, as well as keep your account in working order.<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To deliver and facilitate delivery of services to the user. </strong>We may process your information to provide you with the requested service.<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'><span data-custom-class='body_text'></span></span></bdt></li></ul><p style='font-size: 15px; line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></span></bdt></p><ul><li style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To enable user-to-user communications. </strong>We may process your information if you choose to use any of our offerings that allow for communication with another user.<span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><p style='font-size: 15px; line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></span></bdt></span></span></span></span></span></span></span></span></span></span></li></ul><p style='font-size: 15px; line-height: 1.5;'><bdt class='block-component'></bdt></p><ul><li style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To request feedback. </strong>We may process your information when necessary to request feedback and to contact you about your use of our Services.<span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><p style='font-size: 15px; line-height: 1.5;'><bdt class='block-component'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></span></bdt></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To send you marketing and promotional communications. </strong>We may process the personal information you send to us for our marketing purposes, if this is in accordance with your marketing preferences. You can opt out of our marketing emails at any time. For more information, see <bdt class='block-component'></bdt>'<bdt class='statement-end-if-in-editor'></bdt> below).<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'>WHAT ARE YOUR PRIVACY RIGHTS?</span></span></span><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt>'<bdt class='statement-end-if-in-editor'></bdt> below).<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></bdt></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></bdt></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></bdt></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></bdt></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></span></bdt></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To <bdt class='block-component'></bdt>fulfill<bdt class='statement-end-if-in-editor'></bdt> and manage your orders. </strong>We may process your information to <bdt class='block-component'></bdt>fulfill<bdt class='statement-end-if-in-editor'></bdt> and manage your orders, payments, returns, and exchanges made through the Services.<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'><span data-custom-class='body_text'></span></span></bdt></li></ul><p style='font-size: 15px; line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></span></bdt></p><ul><li style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To enable user-to-user communications. </strong>We may process your information if you choose to use any of our offerings that allow for communication with another user.<span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><p style='font-size: 15px; line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></span></bdt></span></span></span></span></span></span></span></span></span></span></li></ul><p style='font-size: 15px; line-height: 1.5;'><bdt class='block-component'></bdt></p><ul><li style='line-height: 1.5;'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To request feedback. </strong>We may process your information when necessary to request feedback and to contact you about your use of our Services.<span style='color: rgb(89, 89, 89);'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='statement-end-if-in-editor'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><p style='font-size: 15px; line-height: 1.5;'><bdt class='block-component'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></span></bdt></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To send you marketing and promotional communications. </strong>We may process the personal information you send to us for our marketing purposes, if this is in accordance with your marketing preferences. You can opt out of our marketing emails at any time. For more information, see <bdt class='block-component'></bdt>'<bdt class='statement-end-if-in-editor'></bdt> below).<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'>WHAT ARE YOUR PRIVACY RIGHTS?</span></span></span><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><bdt class='block-component'></bdt>'<bdt class='statement-end-if-in-editor'></bdt> below).<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px;'><span style='color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='color: rgb(89, 89, 89);'><span style='font-size: 15px;'><span data-custom-class='body_text'><bdt class='forloop-component'></bdt></span></span></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></bdt></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></bdt></span></span></span></span></span></span></span></span></span></li></ul><div style='line-height: 1.5;'><bdt class='block-component'><span style='font-size: 15px;'></span></bdt></div><ul><li style='line-height: 1.5;'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><strong>To <bdt class='block-component'></bdt>fulfill<bdt class='statement-end-if-in-editor'></bdt> and manage your orders. </strong>We may process your information to <bdt class='block-component'></bdt>fulfill<bdt class='statement-end-if-in-editor'></bdt> and manage your orders, payments, returns, and exchanges made through the Services.<span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span style='font-size: 15px; color: rgb(89, 89, 89);'><span data-custom-class='body_text'><span style='font-size: 15px; color: rgb(89, 89,
-          list-style-type: square;
-        }
-        ul > li > ul {
-          list-style-type: circle;
-        }
-        ul > li > ul > li > ul {
-          list-style-type: square;
-        }
-        ol li {
-          font-family: Arial ;
-        }
-    </style>
-        </div>
-        <div style='color: #595959;font-size: 14px;font-family: Arial;padding-top:16px;'>
-        This privacy policy was created using Termly's <a style='color: rgb(48, 48, 241) !important;' href='https://termly.io/products/privacy-policy-generator/">Privacy Policy Generator</a>.
-        </div>
-</body>
-</html>
-
-  ''',
-          ),
-        ]),
+        child: ListView(
+          children: [
+            HtmlWidget(style + (isArabic ? _arabic : _english)),
+          ],
+        ),
       ),
     );
   }
 }
+
+const String _english = '''
+<h1>Privacy policy</h1>
+<p class="updated">Last updated 3 October 2026 · Agora, by MyAgoraz · Egypt</p>
+
+<p>Agora is a marketplace for local Egyptian brands. This page says what we
+collect, why, who else sees it, and how to get rid of it. It describes the app
+as it actually works today, not as we hope it will work.</p>
+
+<h2>What we collect</h2>
+<ul>
+  <li><strong>Your account.</strong> You sign in with Google, which gives us
+  your name, your email address and your Google profile photo. We do not
+  receive or keep your Google password, and we do not store a Google access
+  token.</li>
+  <li><strong>What you add yourself.</strong> A display name and photo, and —
+  if you open a shop — its name, description, category, phone number, email,
+  address and location.</li>
+  <li><strong>Orders.</strong> What you ordered, the prices, the shop, the
+  status, and for delivery the address and the coordinates used to price it.
+  The name and phone number on the order go to the shop, because that is how
+  they reach you.</li>
+  <li><strong>What you write.</strong> Reviews and their star ratings, chat
+  messages between you and a shop, and the photos you attach.</li>
+  <li><strong>What you keep.</strong> Your cart, your favourites and the shops
+  you follow.</li>
+  <li><strong>Notifications.</strong> The notifications we send you, and — if
+  you turn them on — a token that identifies this device to the notification
+  service so a message can reach it. It is not an advertising identifier and we
+  do not use it to profile you.</li>
+  <li><strong>Crash reports, on Android.</strong> If the app crashes we may
+  receive the technical details of the crash, which include device model and
+  app version.</li>
+</ul>
+
+<h2>Location</h2>
+<p>We use your location for two things: to show shops near you, and to price
+delivery by distance. Precise location is used only when you ask for it, by
+tapping "use my location" or by allowing it for the map. You can refuse, and
+the app still works: you type an address instead. We do not track you in the
+background, and there is no live tracking of a delivery.</p>
+
+<h2>Photos are public</h2>
+<p><strong>Read this before you upload a photo of yourself.</strong> Profile
+photos, review photos, product photos and shop photos are stored so that
+anyone with the link can open them, without signing in — the same way an image
+on a public website can be opened by anyone who has its address. We do not
+publish a directory of those links, but we cannot promise a link stays private
+once it exists. If that is not what you want, do not upload the photo.</p>
+
+<h2>Who else sees your data</h2>
+<ul>
+  <li><strong>The shop you order from</strong> sees your order, and the name,
+  phone number and address on it.</li>
+  <li><strong>Other people in the app</strong> see what you publish: your
+  display name and photo, your reviews, and your posts if you run a shop.</li>
+  <li><strong>Our service providers,</strong> who process data on our behalf
+  and not for their own purposes: Supabase (database, sign-in, file storage and
+  live updates) and Google Firebase (crash reports and notifications), on
+  servers our providers operate.</li>
+  <li><strong>Google Maps Platform</strong> receives the coordinates or the
+  address you ask us to look up, so it can draw the map and resolve the place.
+  That is Google's service, under Google's own terms.</li>
+  <li><strong>Nobody else.</strong> We do not sell your data, we do not share
+  it with advertisers, and there is no advertising network in this app.</li>
+</ul>
+
+<h2>How long we keep it</h2>
+<p>Your account and everything attached to it stays until you delete it. Orders
+are different: a completed order stays with the shop as its sales record, which
+a business needs for its own books. When you delete your account we take your
+name, phone number and address out of those orders, so the sale remains and the
+person does not.</p>
+
+<h2>Deleting your account</h2>
+<p>In the app, open Settings and choose <strong>Delete my account</strong>. It
+removes your profile, your reviews and the votes on them, your favourites, your
+cart, your chats and your notifications, and it takes your details out of past
+orders as described above. If you run a shop, deleting your account closes the
+shop for good, and the app will ask you to confirm that first. A shop with
+orders still in progress has to finish or cancel them first, so that nobody is
+left waiting. Deletion cannot be undone, by you or by us.</p>
+
+<h2>Your choices</h2>
+<ul>
+  <li><strong>Notifications:</strong> Settings → Notifications lets you switch
+  off any kind, and set quiet hours when nothing pops up on your screen.</li>
+  <li><strong>Location:</strong> refuse it, or withdraw it in your phone's
+  settings. Delivery pricing then needs an address you type.</li>
+  <li><strong>Language:</strong> English or Arabic, in Settings.</li>
+</ul>
+
+<h2>Keeping it safe</h2>
+<p>Everything travels over an encrypted connection (HTTPS). The database
+enforces, row by row, that you can read and change only your own data — your
+cart, your chats, your orders — and a shop's own records are reachable only by
+its owner.</p>
+
+<h2>Children</h2>
+<p>Agora is not meant for children under 13, and we do not knowingly collect
+their data. If you believe a child has an account, write to us and we will
+remove it.</p>
+
+<h2>Changes</h2>
+<p>If we change what we collect, we change this page and the date at the top of
+it. If the change is significant, we will say so in the app rather than hope
+you notice.</p>
+
+<h2>Contact</h2>
+<p>Questions, or a request about your data:
+<a href="mailto:privacy@myagoraz.com">privacy@myagoraz.com</a>.</p>
+''';
+
+const String _arabic = '''
+<div dir="rtl" lang="ar">
+<h1>سياسة الخصوصية</h1>
+<p class="updated">آخر تحديث 3 أكتوبر 2026 · أجورا من MyAgoraz · مصر</p>
+
+<p>أجورا سوق للبراندات المصرية المحلية. توضح هذه الصفحة ما نجمعه ولماذا، ومن
+يراه غيرنا، وكيف تحذفه. وهي تصف التطبيق كما يعمل اليوم فعلًا، لا كما نتمنى أن
+يعمل.</p>
+
+<h2>ما نجمعه</h2>
+<ul>
+  <li><strong>حسابك.</strong> تسجّل الدخول بحساب Google، فيصل إلينا اسمك
+  وبريدك الإلكتروني وصورة ملفك في Google. لا نستلم كلمة مرورك ولا نحفظها، ولا
+  نخزّن رمز وصول خاصًا بـ Google.</li>
+  <li><strong>ما تضيفه بنفسك.</strong> اسم للعرض وصورة، وإذا فتحت متجرًا فاسمه
+  ووصفه وتصنيفه ورقم هاتفه وبريده وعنوانه وموقعه.</li>
+  <li><strong>الطلبات.</strong> ما طلبته وأسعاره والمتجر وحالة الطلب، وفي
+  التوصيل العنوان والإحداثيات المستخدمة في حساب السعر. ويصل الاسم ورقم الهاتف
+  المدوّنان على الطلب إلى المتجر، فبهما يتواصل معك.</li>
+  <li><strong>ما تكتبه.</strong> المراجعات وتقييماتها بالنجوم، والمحادثات بينك
+  وبين المتجر، والصور التي ترفقها.</li>
+  <li><strong>ما تحفظه.</strong> سلتك ومفضلاتك والمتاجر التي تتابعها.</li>
+  <li><strong>الإشعارات.</strong> الإشعارات التي نرسلها إليك، وإذا شغّلتها
+  رمزًا يعرّف هذا الجهاز لخدمة الإشعارات حتى تصل الرسالة إليه. وهو ليس معرّفًا
+  إعلانيًا ولا نستخدمه لتحليل سلوكك.</li>
+  <li><strong>تقارير الأعطال على أندرويد.</strong> إذا توقف التطبيق قد تصلنا
+  تفاصيل العطل التقنية، ومنها طراز الجهاز وإصدار التطبيق.</li>
+</ul>
+
+<h2>الموقع</h2>
+<p>نستخدم موقعك لأمرين: إظهار المتاجر القريبة منك، وحساب سعر التوصيل بالمسافة.
+ولا يُستخدم الموقع الدقيق إلا عندما تطلب ذلك، بالضغط على «استخدم موقعي» أو
+بالسماح به للخريطة. ويمكنك الرفض، ويبقى التطبيق يعمل: تكتب العنوان بنفسك. لا
+نتتبعك في الخلفية، ولا يوجد تتبّع مباشر لرحلة التوصيل.</p>
+
+<h2>الصور علنية</h2>
+<p><strong>اقرأ هذا قبل أن ترفع صورة لنفسك.</strong> تُخزَّن صور الملف
+والمراجعات والمنتجات والمتاجر بحيث يستطيع أي شخص لديه الرابط أن يفتحها دون
+تسجيل دخول، كما تُفتح أي صورة على موقع علني يعرف أحدٌ عنوانها. نحن لا ننشر
+قائمة بهذه الروابط، لكننا لا نضمن بقاء الرابط سرًا بعد وجوده. وإذا لم يكن هذا
+ما تريده، فلا ترفع الصورة.</p>
+
+<h2>من يرى بياناتك غيرنا</h2>
+<ul>
+  <li><strong>المتجر الذي تطلب منه</strong> يرى طلبك والاسم ورقم الهاتف
+  والعنوان المدوّنة عليه.</li>
+  <li><strong>بقية مستخدمي التطبيق</strong> يرون ما تنشره: اسم العرض وصورتك
+  ومراجعاتك، ومنشوراتك إن كنت تدير متجرًا.</li>
+  <li><strong>مقدّمو الخدمة لدينا،</strong> ويعالجون البيانات بالنيابة عنا لا
+  لأغراضهم: Supabase (قاعدة البيانات وتسجيل الدخول وتخزين الملفات والتحديث
+  الفوري) و Google Firebase (تقارير الأعطال والإشعارات)، على خوادم يشغّلها هؤلاء
+  المقدّمون.</li>
+  <li><strong>خدمة خرائط Google</strong> تستلم الإحداثيات أو العنوان الذي
+  تطلب منا البحث عنه، لترسم الخريطة وتحدّد المكان. وهذه خدمة Google وتخضع
+  لشروطها.</li>
+  <li><strong>ولا أحد غير ذلك.</strong> لا نبيع بياناتك، ولا نشاركها مع
+  المعلنين، ولا توجد في التطبيق أي شبكة إعلانات.</li>
+</ul>
+
+<h2>مدة الاحتفاظ</h2>
+<p>يبقى حسابك وكل ما يتصل به حتى تحذفه. أما الطلبات فمختلفة: يبقى الطلب المكتمل
+لدى المتجر كسجل مبيعات له، وهو ما يحتاجه أي عمل لدفاتره. وعند حذف حسابك نُزيل
+اسمك ورقم هاتفك وعنوانك من تلك الطلبات، فتبقى البيعة ويختفي الشخص.</p>
+
+<h2>حذف حسابك</h2>
+<p>من التطبيق، افتح الإعدادات واختر <strong>حذف حسابي</strong>. يُحذف ملفك
+ومراجعاتك والتصويتات عليها ومفضلاتك وسلتك ومحادثاتك وإشعاراتك، وتُزال بياناتك
+من الطلبات السابقة كما ورد أعلاه. وإذا كنت تدير متجرًا فإن حذف حسابك يغلق
+المتجر نهائيًا، وسيطلب التطبيق تأكيد ذلك أولًا. والمتجر الذي لديه طلبات قائمة
+عليه إنهاؤها أو إلغاؤها أولًا حتى لا يبقى أحد في الانتظار. ولا يمكن التراجع عن
+الحذف، لا منك ولا منا.</p>
+
+<h2>خياراتك</h2>
+<ul>
+  <li><strong>الإشعارات:</strong> الإعدادات ← الإشعارات، لإيقاف أي نوع منها
+  وتحديد ساعات هدوء لا يظهر فيها شيء على شاشتك.</li>
+  <li><strong>الموقع:</strong> ارفضه، أو اسحب الإذن من إعدادات هاتفك. وسيحتاج
+  حساب التوصيل بعدها إلى عنوان تكتبه.</li>
+  <li><strong>اللغة:</strong> العربية أو الإنجليزية، من الإعدادات.</li>
+</ul>
+
+<h2>كيف نحميها</h2>
+<p>كل شيء يمر عبر اتصال مشفّر (HTTPS). وتفرض قاعدة البيانات، صفًا بصف، ألا
+تقرأ أو تعدّل إلا بياناتك أنت — سلتك ومحادثاتك وطلباتك — وسجلات كل متجر لا
+يصل إليها إلا صاحبه.</p>
+
+<h2>الأطفال</h2>
+<p>أجورا غير موجّه للأطفال دون الثالثة عشرة، ولا نجمع بياناتهم عن علم. وإذا
+كنت تعتقد أن طفلًا يملك حسابًا فاكتب إلينا وسنحذفه.</p>
+
+<h2>التغييرات</h2>
+<p>إذا تغيّر ما نجمعه، نغيّر هذه الصفحة والتاريخ في أعلاها. وإذا كان التغيير
+جوهريًا فسنقوله داخل التطبيق بدلًا من انتظار أن تلاحظه.</p>
+
+<h2>للتواصل</h2>
+<p>للأسئلة أو لطلب يخص بياناتك:
+<a href="mailto:privacy@myagoraz.com">privacy@myagoraz.com</a>.</p>
+</div>
+''';
