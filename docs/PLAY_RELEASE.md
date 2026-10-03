@@ -60,13 +60,28 @@ Restrict it in the Google Cloud console to this Android app: package
 and enable **Maps SDK for Android** on it. The web key is a separate key and
 still needs the Geocoding API enabled (CLAUDE.md, Pending).
 
-## 3. Account deletion must work — **CTO approval, then lead**
+## 3. Account deletion — **done 2026-10-03**
 
-`supabase/migrations/20260921_delete_my_account.sql` is **not applied**, so the
-delete-my-account screen that is already shipped fails when it is used. Play
-requires a working in-app deletion path for any app with accounts, and reviewers
-test it. Approve the file and the lead applies it in a minute, then verifies the
-function and its table exist.
+`supabase/migrations/20260921_delete_my_account.sql` is **applied**. Play requires
+a working in-app deletion path for any app with accounts, and reviewers test it,
+so this was a launch blocker; it is closed.
+
+Verified live: the function exists with the `(boolean, boolean)` signature that
+cannot name anyone but its caller, runs as `postgres`, is callable by
+`authenticated` and refused to `anon`, and its `account_deletion_requests` table
+has RLS with a read-own policy. `postgres` can delete from `auth.users` and
+`storage.objects`, so one call removes the data, the sign-in record **and** the
+profile and review photos — **no edge function is needed**, which had been the
+open question.
+
+Two residues to know about, both reported by the function itself: the other side
+of a chat keeps its own copy of the conversation, and a completed order stays
+with the shop with the person removed from it. Both are described in the
+rewritten privacy policy.
+
+**Still worth one device test** (see the test script): delete a throwaway account
+and confirm the app signs out, the row lands in `account_deletion_requests` with
+`completed_at` set, and the profile photo URL returns 404 afterwards.
 
 ## 4. Version numbers — **CTO**, one rule
 

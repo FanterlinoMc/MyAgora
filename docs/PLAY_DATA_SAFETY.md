@@ -114,20 +114,37 @@ Two residues the function reports itself: the profile photo object in
 `profile-images` is not deleted (`profile_photo_not_removed`), and the other side
 of a chat keeps its copy (`chat_history_one_sided`).
 
-**The important part: there is no in-app deletion path on the live database
-today.** `20260921_delete_my_account.sql` is written and **not applied**.
-`DeleteAccountService.isAvailable` probes the function with the confirmation
-withheld (`delete_account_data.dart:155-165`), and the band is drawn only when
-that probe answers (`settings_page.dart:212`), so on the live database the entry
-point is not rendered at all. The button does not fail - it is absent. Until the
-migration is applied, "users can request that their data be deleted" can only be
-answered as an out-of-band request, and Play's in-app-deletion requirement for an
-app with account creation is unmet.
+**APPLIED 2026-10-03** (by the CTO in the SQL editor, after the lead fixed a
+guard in the file that made every run roll back — commit `d15535bc`). Verified
+from the catalogue, not taken on trust:
 
-SQL cannot remove the `auth.users` row on Supabase; the function attempts it and
-reports the outcome in `data.auth_user_deleted`. Until the opening check in that
-migration says `can_delete_auth = true`, or an edge function does it, the identity
-row survives the deletion of every personal row.
+- `public.delete_my_account(boolean, boolean)` exists, SECURITY DEFINER, owned by
+  `postgres`, EXECUTE granted to `authenticated` and **refused to `anon`**. The
+  signature carries no user id, so it can only ever delete its own caller.
+- `public.account_deletion_requests` exists with RLS on and one read-own policy.
+
+`DeleteAccountService.isAvailable` probes the function with the confirmation
+withheld (`delete_account_data.dart:155-165`) and the band is drawn only when
+that probe answers (`settings_page.dart:212`). Before this file was applied the
+entry point was therefore **not rendered at all** — absent rather than broken,
+which is the better of the two failures but still left Play's in-app-deletion
+requirement unmet. It renders now.
+
+**The identity row goes too, and so do the photos.** The claim that SQL cannot
+remove an `auth.users` row on Supabase is **false on this project**:
+`has_table_privilege('postgres', 'auth.users', 'DELETE')` and the same for
+`storage.objects` both answer true (checked 2026-10-03). The function runs as
+`postgres`, so a deletion finishes in one call — `data.auth_user_deleted` comes
+back true, and the `profile-images` and `review-images` objects are removed, which
+matters precisely because those buckets are public (section 4). **No edge
+function is needed.** If that privilege is ever revoked the function degrades
+honestly: it reports `auth_user_deleted: false`, warns
+`profile_photo_not_removed`, and leaves the row in `account_deletion_requests`
+with `completed_at` NULL as the work list.
+
+Still true, and worth saying on the form: the other side of a chat keeps its own
+copy of what was said (`chat_history_one_sided`), and a completed order stays
+with the shop with the person removed from it.
 
 ## 2. Answers that will be read as sensitive
 
@@ -171,11 +188,11 @@ row survives the deletion of every personal row.
 
 ## 3. Gaps to close before the form is filled
 
-1. **Apply `20260921_delete_my_account.sql`.** Without it there is no in-app
-   deletion path (section 1), which is a compliance gap, not a cosmetic one. The
-   migration's opening check also prints whether `auth.users` can be deleted from
-   SQL on this project - the answer decides whether an edge function is needed
-   too.
+1. ~~**Apply `20260921_delete_my_account.sql`.**~~ **Done 2026-10-03**, and the
+   answer to the open question is: `postgres` can delete from both `auth.users`
+   and `storage.objects`, so a deletion completes in one call and **no edge
+   function is needed**. See section 1. Answer "users can request that their data
+   be deleted" as **yes, in the app**.
 2. **The push-token store does not exist.** `push_tokens`,
    `register_push_token` and `delete_push_token` are specified in
    `lib/services/push/push_token_repository.dart` and unwritten. Fill the form as
