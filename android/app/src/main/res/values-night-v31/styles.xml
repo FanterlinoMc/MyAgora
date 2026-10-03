@@ -6,6 +6,14 @@
         <item name="android:windowFullscreen">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <!-- Added 2026-09-27, same reason as values-v31/styles.xml: from API 31
+             the system draws the starting window, and without this it used the
+             platform default (black here) instead of the navy that API 24-30
+             shows through drawable-v21/launch_background.xml. #082032 is the
+             colour that file's 1x1 bitmap paints. This folder wins over
+             values-v31 on a dark-mode device, because the night qualifier
+             ranks above the version qualifier. -->
+        <item name="android:windowSplashScreenBackground">@color/colorPrimary</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your

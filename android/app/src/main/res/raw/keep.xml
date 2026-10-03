@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resource-shrinker keeps. Read by AGP because isShrinkResources = true in
+  app/build.gradle.kts; the file itself is never loaded at run time.
+
+  Why it exists: the notification icon is chosen in Dart, by name.
+  lib/Data/local_notification_service.dart passes the strings
+  'ic_notification' (AndroidNotificationDetails.icon) and '@mipmap/ic_launcher'
+  (AndroidInitializationSettings) to flutter_local_notifications, which resolves
+  them with Resources.getIdentifier at run time. The resource shrinker cannot
+  see a name that only exists inside libapp.so. The plugin's README warns about
+  exactly this: if the icon is shrunk away, notifications "might be broken. In
+  the worst case they will never show, instead silently failing when the system
+  looks for a resource that has been removed."
+
+  Both resources happen to be reachable from the merged manifest today
+  (default_notification_icon and application android:icon), and the 2026-09-15
+  release build confirms it - build/outputs/mapping/release/resources.txt says
+  "drawable/ic_notification : reachable=true". These keeps make that
+  independent of the manifest, so moving or renaming a meta-data entry cannot
+  silently kill notifications in a release build.
+
+  tools:shrinkMode is deliberately NOT set: the default "safe" mode keeps
+  resources that look like they might be resolved by name, and "strict" would
+  turn that off for every resource in the app.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification,@mipmap/ic_launcher*" />

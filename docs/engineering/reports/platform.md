@@ -1129,3 +1129,70 @@ Append-only. Newest entry at the bottom.
   3. **Android:** nothing to configure — `google-services.json` and `firebase_options.dart` are already in place. iOS would additionally need an APNs auth key uploaded to the same page, and iOS has never been built here (Known issue 15).
   4. **Approve the token table:** backend's `push_tokens` migration, to the shape above. Until it is applied, no device keeps a token, so nothing can be sent to anyone.
   5. **Decide who writes the sender.** It has no owner. `supabase/` is backend's lane, the payload contract is messaging's (it decides the `data` keys the device reads), and platform owns neither. Until someone is given it, this batch changes nothing a reader can see: a closed app still receives nothing, on Android or web. The device is simply ready.
+
+## 2026-10-03 — Play release hardening: the pass's work, finished and verified by the lead
+
+The platform agent running this pass died mid-flight on an API rate limit, after
+writing its code but before its report. The lead reviewed every change it left,
+verified the claims that could be verified without a build, and committed them.
+This entry is the lead's, not the agent's.
+
+- **Kept, after checking the reasoning:**
+  - `android/app/proguard-rules.pro` rewritten with justified keeps. The rules
+    that survive are Crashlytics' `SourceFile,LineNumberTable` plus custom
+    exception classes, `Signature`/`*Annotation*`, `kotlin.Metadata`,
+    `com.google.firebase.**`, `com.google.android.gms.tasks.**`, the FCM
+    `onMessageReceived`/`onNewToken` members, `@androidx.annotation.Keep`, and
+    `R$*` int fields. **`-keepclassmembers class com.example.** { *; }` looks
+    like a template leftover and is not:** `video_compress` 3.1.4 (pubspec:87)
+    really publishes `com.example.video_compress.*`. Verified the package is
+    still a dependency. Delete the rule only with the package.
+  - `android/app/src/main/res/raw/keep.xml` (new): resource-shrinker keeps for
+    `ic_notification` and `ic_launcher*`, which Dart resolves **by name** at run
+    time (`local_notification_service.dart`), so the shrinker cannot see them.
+    Both are reachable from the merged manifest today; this makes that
+    independent of a meta-data entry nobody would think to check.
+  - **Android 12+ splash fix**, `values-v31/styles.xml` and
+    `values-night-v31/styles.xml`: from API 31 the system draws the starting
+    window and only honours `windowBackground` when it is a flat colour. Ours is
+    a layer-list over a 1×1 navy bitmap, so on API 31+ — most phones in the
+    field — the splash fell back to the platform default: a white flash in light
+    mode, black in dark. Both files now set
+    `windowSplashScreenBackground` to `@color/colorPrimary` (#082032, verified in
+    `values/colors.xml`), which is the colour that bitmap already paints. No new
+    colour decision.
+  - `android/build.gradle.kts`: `google-services` 4.4.0 → 4.4.2, to agree with
+    `settings.gradle.kts`, where the same plugin is declared at 4.4.2. While they
+    disagreed, which jar loaded depended on classloader order.
+  - `tool/check_so_alignment.mjs` (new): checks the 16 KB page alignment Android
+    15 needs, by parsing each `.so`'s PT_LOAD `p_align` — the check Play itself
+    runs — and, for an APK, that the entries are STORED at 16 KB offsets. **Its
+    `--self-check` passes here (6 assertions).** Run it on the bundle after the
+    build.
+- **Not reached by the pass; done by the lead instead:**
+  - **Debug surfaces:** `/NotificationTest` is behind `kDebugMode` and out of
+    `isPublicAppPath` (2026-09-24). `AppConfig.isDevelopment` / `enableCrashlytics`
+    read `kDebugMode` the right way round, and the `kDebugMode` blocks in
+    `error_handler.dart` / `error_mapper.dart` only *add* detail in debug. No
+    inverted guard found.
+  - **Seven raw `print(` calls remain** in release code —
+    `services/optimized_video_player.dart:120`, `services/video_cache_service.dart`
+    (×5), `ui/categroise/views/enhanced_feed.dart:165`. All are catch-arm
+    diagnostics printing an exception, no personal data and no token, so they are
+    noise in logcat rather than a leak. They should become `AppLogger` calls;
+    filed here rather than fixed, because they are feed's and platform's files
+    and this pass had no mandate in feed.
+  - **Maps with no key:** `GoogleMap(` appears only in `near_me_page.dart`, which
+    already carries an error-and-retry path (`ErrorRetryWidget`, `onRetry`). With
+    no key the tiles are blank rather than a crash. Whether a blank map says
+    anything to the reader is unproven until it is seen on a device.
+  - **versionCode:** documented in `docs/PLAY_RELEASE.md` §4 — bump pubspec's
+    build number per upload; Play rejects a reused one and an uploaded number
+    cannot be freed.
+- **Still open from the pass's brief:** the merged-manifest permission list can
+  only be read from a real build, so it is step 4 of `docs/PLAY_RELEASE.md` §5.
+- **Verified:** `bash tool/team_verify.sh` over the changed files: lane, parse,
+  invisible characters, strings and owners all ok, l10n unchanged. The alignment
+  tool's own self-check passes. **Not verified:** nothing was built, so the R8
+  rules have not been exercised by a real minified build, the splash has not been
+  seen on an API 31+ device, and the alignment check has not run on an artifact.
