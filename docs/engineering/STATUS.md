@@ -311,6 +311,27 @@ as 31180; the true count after it was 31222.
 
 ## 3. Open issues (not fixed)
 
+**Read the top block first; the struck-through rows below it are history.**
+Everything with `~~strikethrough~~` was fixed between 2026-09-15 and 2026-09-21
+and is live as of `d3f40ab2` — the rows are kept because each names the device
+check that would prove it. The genuinely open issues, as of 2026-10-06:
+
+| Open issue | Team | Note |
+|---|---|---|
+| **Six of seven storage buckets are public, with no size or MIME limit** | backend | A profile or review photo opens for anyone with the URL; any account can upload any file of any size. Needs a CTO decision, then a migration. `docs/PLAY_DATA_SAFETY.md` §4 |
+| **`total_price` and `delivery_fee` are not guarded against client writes** | backend | The settlement columns got a guard on 2026-09-26; these did not |
+| **Nothing sends push** | platform + messaging | The device keeps a token; no sender exists and it has no owner. A closed app receives nothing |
+| **Notification preferences live on the device only** | messaging | They do not follow a reader to another phone or the web |
+| **No screen has been drawn on a device** | all | `docs/DEVICE_TEST_SCRIPT.md` is the fix. RenderFlex overflow in Arabic is the likeliest defect |
+| **Duplicate notification rows on the live web build** | — | The triggers are applied; the build that collapses them is not deployed |
+| Seven raw `print(` calls in release code | feed + platform | Catch-arm diagnostics, no personal data; should be `AppLogger` |
+| PWA icons are still Flutter placeholders | platform | — |
+| iPhone: no Podfile, deployment target below Firebase's iOS 15, no dSYM upload | platform | iOS has never been built here |
+| The cart's unfiltered DELETE channel is untested on a device | commerce | Device test |
+| Which filter the CTO saw doing nothing is unconfirmed | CTO | Re-test after the next deploy |
+
+### Fixed earlier, kept for the device checks they name
+
 | Issue | Team |
 |---|---|
 | ~~The video preload path hands out an already-disposed controller~~ fixed 2026-09-17 (fix pass C, not deployed): proven from the code, it happened every time (feed cards too); device test in §1 item 5 | feed |
@@ -339,16 +360,20 @@ as 31180; the true count after it was 31222.
 
 ## 4. Teams
 
+Refreshed 2026-10-06. The previous version still named September blockers that
+are long closed (migrations 1–12, the APK proof, the café QR chips). Where a row
+reads "—" the team genuinely has nothing queued, not that nobody looked.
+
 | Team | Last shipped | Next planned | Blocked on |
 |---|---|---|---|
-| backend | `915f657b` three migrations | Guard derived columns; optional search and posts indexes | You applying 1–12 |
-| ranking | `23f08a5f` live trigger | Arabic lexicon fix, then the wording weight | Your weight decision |
-| discovery | `4aee209a` paged Search, Open now | Distinct-cities source; server facet counts | — |
-| commerce | `37dc232f` checkout fee and address | Buy now block; `shipped` ladder | Migration 11 after deploy |
-| storefront | `ea9c153c` search API, hours, description, `/Profile` | Key post rows by id; error-swallowing searches | Deletes (item 8) |
-| merchant | `ca0ad4c5` description, form, hours editor | Remaining English errors | Migration 10 |
-| accounts | `dc88414d` open a store, edit labels | Sign-in copy | Your copy approval |
-| platform | `433c81fc` Crashlytics; `9b902506` resize | APK build proof; web crash reporter (proposed) | Console, signing key, GA ID |
-| feed | `569bf83f` owner post actions | Preload controller bug | A device check |
-| messaging | `6be7863a` cancel notification | Push notifications (5) | Firebase service-account key |
-| pos | `70d35049` café orders with QR | Table number in chips | Migrations 7, 8; cart decision |
+| pos | `d3f40ab2` warm table editor; `8fd9d2f3` pay sheet | Move a tab, split by item, walk-in tabs, a café settings screen | Café files 3 and 4 (the CTO pastes 3) |
+| messaging | `79bf215d` settings and quiet hours | New review / follower / post / low-stock notifications; preferences that follow the account | A sender for push; the CTO's call on both |
+| platform | `dd05d7b6` Play hardening; `79bf215d` the push device half | The push sender (no owner yet); PWA icons; a web crash reporter; iOS has no Podfile | The CTO's keystore, Maps key and service-account key |
+| backend | `3a893b09` deletion applied; both 0924 triggers | Guard `total_price` / `delivery_fee`; a `push_tokens` table; lock the public buckets | The CTO's decision on buckets and push |
+| commerce | `8fd9d2f3` pay-sheet callers | Retire the client-side new-order and status writes, now the triggers are live | The release that carries it being deployed |
+| ranking | `23f08a5f` live trigger | Lift the review-wording weight above 0 | The CTO's weight decision, then a re-score |
+| discovery | `4aee209a` paged Search, Open now | A distinct-cities source for Near me | — |
+| feed | `569bf83f` owner post actions | Replace seven raw `print(` calls with `AppLogger` | — |
+| accounts | `7cd1da44` delete my account | — | — |
+| storefront | `ea9c153c` search API, hours, description | — | — |
+| merchant | `ca0ad4c5` description, form, hours editor | — | — |
