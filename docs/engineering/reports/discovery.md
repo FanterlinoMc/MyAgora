@@ -573,3 +573,24 @@ Append-only. The newest entry is at the bottom.
     The l10n line comes from the lead's uncommitted strings, not from this change.
   - Same behaviour, checked by reading: the repository method builds `foldedMatchPattern(query)` and `location == 'All' ? null : foldedEqualsPattern(location)`, the same arguments the deleted function received. It sends the same four params, uses the same row mapping, and rethrows with no try/catch. A grep finds no `Supabase`, `foldedMatchPattern` call or `_fetchSearchProductCategoryCounts` left in the file, only doc-comment mentions.
 - **Not verified:** `flutter analyze` was not run, so an unused-import or type problem would only show there. The RPC has not been called, because the migration is not applied. Nothing was rendered on screen.
+
+## 2026-11-22 — Category page (lead)
+
+- **Built:**
+  - `lib/ui/pages/explore/category_page.dart`, at route `/Category/:category`. The route is public, like `/Ranked`.
+  - The page lists every store in one category, in place order, with unranked stores last.
+  - Open now uses structured hours only. A store without them shows its free-text `working_hours` verbatim.
+  - Sort by Place, Nearest (only with a location) or Rating.
+  - Compare two opens as a sheet on phones and a dialog on desktop. A third pick is refused.
+  - With one category picked, the phone and desktop boards show `CategoryPageLink` in place of the "Every store" grid. The phone filter icon opens the category page, and the desktop sort and service controls hide. "All" is unchanged.
+  - 22 `categoryPage*` strings, in English and Arabic.
+- **Not built:** the prototype's sub-type chips and area filter, because `stores` has no field for either.
+- **Verified:**
+  - team_verify passed: Arabic characters 38791 → 39260 (+469), parity unchanged.
+  - `flutter analyze` on the 4 files found no issues.
+  - Rendered from the release build at 390 (English) and 1440 (Arabic). Checked: the list, the compare tray, the third-pick refusal, the side-by-side sheet, and the board link under Fashion.
+  - Deployed 2026-11-22; Firebase reports the live channel released at 06:38. The live byte check couldn't be run, because this machine's network resets Firebase Hosting connections.
+- **Known gaps:**
+  - The compare row labelled "Open now" shows free-text hours when a store has no structured hours. All three Fashion stores are like that today.
+  - Free-text hours such as "10 : 00am to 12 : 00am" get reordered in RTL, as they do elsewhere in the app.
+- **Commits:** `ff380dbb`, `20f69091`.

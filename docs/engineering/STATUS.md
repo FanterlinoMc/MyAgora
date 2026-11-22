@@ -3,7 +3,7 @@
 > One page, rewritten by the team lead after every batch. The detail behind
 > every line is in `reports/<team>.md`.
 >
-> **As of 2026-09-22** · **live: `d3f40ab2`** (the café loop pass and the warm table editor, §0) · previous: `3e831953` (the café suite: all thirteen surfaces of
+> **As of 2026-11-22** · **live: `20f69091`** (the category page, `/Category/:category`: every store in one category with Open now, sort by place / nearest / rating, and compare two. The Ranked board links there instead of repeating its grid when a category is picked. This release also ships the undeployed order-notification, notification-settings and privacy-policy commits. `main.dart.js` 7,186,642 bytes, SHA-256 `7c9aacfe…82cb`. Firebase reports the live channel released 2026-11-22 06:38. **The byte check on the live domains could not be run:** this machine's network resets every Firebase Hosting connection, flutter.dev included. Built without the uncommitted `web/` "MyAgora" rename, which stays in the working copy) · previous: `d3f40ab2` (the café loop pass and the warm table editor, §0) · previous: `3e831953` (the café suite: all thirteen surfaces of
 > CAFE_SUITE_SPEC — floor plan on tablet and owner phone, table detail, till 1b, bar slip,
 > menu manager, item panel, the two-column wall, the three guest QR screens, Trade — plus
 > the warm palette and the Arabic pass; its five migrations are NOT applied, so the suite
