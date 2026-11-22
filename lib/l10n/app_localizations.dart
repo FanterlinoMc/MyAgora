@@ -15,7 +15,7 @@ class AppLocalizations {
 
   static final _localizedValues = {
     'en': {
-      'welcomeTitle': 'Welcome to Agora',
+      'welcomeTitle': 'Welcome to MyAgora',
       'welcomeSubtitle1': 'Discover. Compare. Order smarter.',
       'welcomeSubtitle2':
           'Find useful products faster, explore nearby stores, and shop with less friction.',
@@ -25,7 +25,7 @@ class AppLocalizations {
       'signInFeatureSave': 'Save what matters',
       'signInFeatureCheckout': 'Checkout with less friction',
       'signInFooter':
-          'One sign-in gives you your profile, orders, and personalized discovery across Agora.',
+          'One sign-in gives you your profile, orders, and personalized discovery across MyAgora.',
       // Sign-in, rebuilt on the shared onboarding frame (no spec screen; it
       // extends 2i/4h). Authentication is Google OAuth and nothing else, so
       // nothing here offers or implies a second way in. Each line names a
@@ -52,7 +52,7 @@ class AppLocalizations {
       'storeOwnerDesc':
           'List products, manage orders, and reach more customers.',
       'choose': 'Choose',
-      'welcomeSignUp': 'Welcome to Agora',
+      'welcomeSignUp': 'Welcome to MyAgora',
       'loginAsCustomer': 'Logging in as customer...',
       'loginAsStore': 'Logging in as store owner...',
       'customerButton': 'Customer',
@@ -131,7 +131,7 @@ class AppLocalizations {
       'continueWithGoogle': 'Continue with Google',
       'defineYourJourney': 'Define Your Journey',
       'selectRoleDescription':
-          'Select the role that best describes your goals in Agora',
+          'Select the role that best describes your goals in MyAgora',
       'becomeAShopper': 'Become a Shopper',
       'igniteYourBusiness': 'Ignite Your Business',
       'shopperDescription':
@@ -160,7 +160,7 @@ class AppLocalizations {
       'searchHint': 'Search for products, brands, categories...',
       // near_me page specific
       'searchStoresHint': 'Search stores, categories, locations',
-      'discoverStores': 'Agora Explore',
+      'discoverStores': 'MyAgora Explore',
       'storesAvailableCount': '{count} stores available',
       'loadingStores': 'Loading stores...',
       'errorLoadingStores': 'Error loading stores',
@@ -341,7 +341,7 @@ class AppLocalizations {
       'orderStatus': 'Order Status',
       'newMessage': 'New Message',
       'dailySummary': 'Daily Summary',
-      'welcomeToAgroa': 'Welcome to Agora',
+      'welcomeToAgroa': 'Welcome to MyAgora',
       'shopWorldsBestBrands': 'Shop the world\'s best brands',
       'searchForProductsBrandsCategories':
           'Search for products, brands, categories...',
@@ -477,7 +477,7 @@ class AppLocalizations {
       'noPostsYet': "There's no post yet",
       'tryAgain': 'Try Again',
       //'remove': 'Remove',
-      'shoppingFeed': 'Agora',
+      'shoppingFeed': 'MyAgora',
       // Was written when the feed was global and unfiltered. Following is real
       // as of 2026-09-08 (`store_follows`), but the *default* tab is still the
       // global feed, so the wording still describes what "For you" shows.
@@ -568,7 +568,7 @@ class AppLocalizations {
       'likePost': 'Like',
       'unlikePost': 'Unlike',
       'sharePost': 'Share',
-      'checkOutThisPost': 'Check out this store on Agora',
+      'checkOutThisPost': 'Check out this store on MyAgora',
       'monthlyMovers': 'Monthly movers',
       'monthlyMoversSubtitle': 'Biggest rank changes since last month',
       // Shown for the first month after launch, and whenever a category has
@@ -818,7 +818,7 @@ class AppLocalizations {
       'checkThisProduct': 'Check this product',
       'enableNotifications': 'Enable Notifications',
       'notificationPermissionPrompt':
-          'To receive important updates about your orders and messages, please enable notifications for Agora.',
+          'To receive important updates about your orders and messages, please enable notifications for MyAgora.',
       'notNow': 'Not Now',
       'enable': 'Enable',
       'notificationPermissions': 'Notification Permissions',
@@ -833,7 +833,7 @@ class AppLocalizations {
       'browseCuratedPicksNearby': 'Browse curated picks nearby',
       'recommendationForYou': 'Recommendation for you',
       'noRankingsAvailable': 'No rankings available',
-      'agoraRatings': 'Agora Ratings',
+      'agoraRatings': 'MyAgora Ratings',
       'viewAll': 'View All',
       'errorLoadingProfile': 'Error loading profile',
       'noStoresAvailable': 'No stores available',
@@ -1429,7 +1429,7 @@ class AppLocalizations {
       'deleteAccountStaysBody':
           'Orders you already placed stay with the store as its sales record, because the shop\'s books need them. Your name, phone number and address are taken out of them, so they no longer point at you.',
       'deleteAccountStoreNote':
-          'You have a shop on Agora. A shop cannot be handed to anyone else, so deleting your account closes it for good. If it is still open you will be asked to confirm that before anything is deleted.',
+          'You have a shop on MyAgora. A shop cannot be handed to anyone else, so deleting your account closes it for good. If it is still open you will be asked to confirm that before anything is deleted.',
       'deleteAccountUnderstand':
           'I understand my account and its data are deleted for good.',
       'deleteAccountWorking':
@@ -2824,7 +2824,7 @@ class AppLocalizations {
           '4. Each notification is saved to your inbox, so it stays after a restart',
     },
     'ar': {
-      'welcomeTitle': 'أهلاً بك في Agora',
+      'welcomeTitle': 'أهلاً بك في MyAgora',
       'welcomeSubtitle1': 'اكتشف. قارن. اطلب بذكاء أكبر.',
       'welcomeSubtitle2':
           'اعثر على المنتجات المفيدة بسرعة، واستكشف المتاجر القريبة، وتسوق بسهولة أكبر.',
@@ -2834,7 +2834,7 @@ class AppLocalizations {
       'signInFeatureSave': 'احفظ ما يهمك',
       'signInFeatureCheckout': 'ادفع بسهولة أكبر',
       'signInFooter':
-          'تسجيل دخول واحد يمنحك ملفك الشخصي وطلباتك وتجربة اكتشاف مخصصة داخل Agora.',
+          'تسجيل دخول واحد يمنحك ملفك الشخصي وطلباتك وتجربة اكتشاف مخصصة داخل MyAgora.',
       'signInWhyBody':
           'سجّل الدخول لتطلب من المتاجر وتكتب مراجعات.',
       'signInCanOrder': 'اطلب ما تريد وتابع طلبك من التأكيد حتى التسليم.',
@@ -2851,7 +2851,7 @@ class AppLocalizations {
       'storeOwnerDesc':
           'أضف المنتجات، أدِر الطلبات، ووصل إلى المزيد من العملاء.',
       'choose': 'اختيار',
-      'welcomeSignUp': 'مرحبًا بك في Agora',
+      'welcomeSignUp': 'مرحبًا بك في MyAgora',
       'loginAsCustomer': 'جاري تسجيل الدخول كعميل...',
       'loginAsStore': 'جاري تسجيل الدخول كصاحب متجر...',
       'customerButton': 'عميل',
@@ -3626,7 +3626,7 @@ class AppLocalizations {
       'deleteAccountStaysBody':
           'تبقى الطلبات التي سبق أن قدّمتها لدى المتجر كسجل مبيعات له، لأن دفاتر المتجر تحتاجها. يُزال منها اسمك ورقم هاتفك وعنوانك فلا تعود تشير إليك.',
       'deleteAccountStoreNote':
-          'لديك متجر على Agora. لا يمكن تسليم المتجر إلى شخص آخر، لذا فإن حذف حسابك يُغلقه نهائيًا. وإذا كان ما زال مفتوحًا فسنطلب تأكيد ذلك قبل حذف أي شيء.',
+          'لديك متجر على MyAgora. لا يمكن تسليم المتجر إلى شخص آخر، لذا فإن حذف حسابك يُغلقه نهائيًا. وإذا كان ما زال مفتوحًا فسنطلب تأكيد ذلك قبل حذف أي شيء.',
       'deleteAccountUnderstand':
           'أفهم أن حسابي وبياناته سيُحذفان نهائيًا.',
       'deleteAccountWorking':
@@ -4173,7 +4173,7 @@ class AppLocalizations {
       'newOrderNotificationSent': 'تم إرسال إشعار طلب جديد!',
       'newMessageNotificationSent': 'تم إرسال إشعار رسالة جديدة!',
       'orderStatusUpdateNotificationSent': 'تم إرسال إشعار تحديث حالة الطلب!',
-      'welcomeToAgroa': 'مرحباً بك في Agora',
+      'welcomeToAgroa': 'مرحباً بك في MyAgora',
       'shopWorldsBestBrands':
           'تسوق أفضل العلامات التجارية والعروض والتجارب في العالم.',
       'searchForProductsBrandsCategories':
@@ -4475,7 +4475,7 @@ class AppLocalizations {
       'checkThisProduct': 'اطلع على هذا المنتج',
       'enableNotifications': 'تفعيل الإشعارات',
       'notificationPermissionPrompt':
-          'لتلقي التحديثات المهمة حول طلباتك ورسائلك، يرجى تفعيل الإشعارات لتطبيق Agora.',
+          'لتلقي التحديثات المهمة حول طلباتك ورسائلك، يرجى تفعيل الإشعارات لتطبيق MyAgora.',
       'notNow': 'ليس الآن',
       'enable': 'تفعيل',
       'notificationPermissions': 'أذونات الإشعارات',

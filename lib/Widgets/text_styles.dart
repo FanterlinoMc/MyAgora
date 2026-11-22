@@ -2,27 +2,27 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 // Base Colors
-const appBarColor = Color(0xFF082032);
-const Color primaryColor = Color(0xFF0D2136);
-const Color accentColor = Color(0xFF0185cc);
-const Color backgroundColor = Color(0xFFF8F9FA);
+const appBarColor = Color(0xFF0F2A1D);
+const Color primaryColor = Color(0xFF0F2A1D);
+const Color accentColor = Color(0xFF6B2D5C);
+const Color backgroundColor = Color(0xFFF6FAF7);
 const Color cardColor = Colors.white;
-const Color darkText = Color(0xFF001119);
-const Color conanierText = Color(0xFFe6f6ff);
-const Color lightText = Color(0xFF6C757D);
-const Color lightGreenBackground = Color(0xFFccedff);
-const Color priceCardColor = Color(0xFF66b6d2);
+const Color darkText = Color(0xFF0F2A1D);
+const Color conanierText = Color(0xFFE2F5E8);
+const Color lightText = Color(0xFF4F6157);
+const Color lightGreenBackground = Color(0xFFE2F5E8);
+const Color priceCardColor = Color(0xFF8FD6A8);
 // bool isDarkMode = false;
 // English Base TextStyle
 final _baseTextStyle = TextStyle(
-  fontFamily: 'Roboto',
+  fontFamily: 'IBM Plex Sans Arabic',
   letterSpacing: 0,
   height: 1.5,
 );
 
 // Arabic Base TextStyle
 final _arabicBaseTextStyle = TextStyle(
-  fontFamily: 'Alexandria',
+  fontFamily: 'IBM Plex Sans Arabic',
   letterSpacing: 0,
   height: 1.5,
 );
@@ -142,24 +142,24 @@ final TextStyle subTextStyle = _baseTextStyle.copyWith(
 
 // ------------ ARABIC STYLES ------------
 final TextStyle headingLargeAr =
-    headingLarge.copyWith(fontFamily: 'Alexandria');
+    headingLarge.copyWith(fontFamily: 'IBM Plex Sans Arabic');
 final TextStyle headingMediumAr =
-    headingMedium.copyWith(fontFamily: 'Alexandria');
+    headingMedium.copyWith(fontFamily: 'IBM Plex Sans Arabic');
 final TextStyle headingSmallAr =
-    headingSmall.copyWith(fontFamily: 'Alexandria');
+    headingSmall.copyWith(fontFamily: 'IBM Plex Sans Arabic');
 
-final TextStyle bodyLargeAr = bodyLarge.copyWith(fontFamily: 'Alexandria');
-final TextStyle bodyMediumAr = bodyMedium.copyWith(fontFamily: 'Alexandria');
-final TextStyle bodySmallAr = bodySmall.copyWith(fontFamily: 'Alexandria');
+final TextStyle bodyLargeAr = bodyLarge.copyWith(fontFamily: 'IBM Plex Sans Arabic');
+final TextStyle bodyMediumAr = bodyMedium.copyWith(fontFamily: 'IBM Plex Sans Arabic');
+final TextStyle bodySmallAr = bodySmall.copyWith(fontFamily: 'IBM Plex Sans Arabic');
 
-final TextStyle buttonStyleAr = buttonStyle.copyWith(fontFamily: 'Alexandria');
-final TextStyle labelStyleAr = labelStyle.copyWith(fontFamily: 'Alexandria');
-final TextStyle cardTitleAr = cardTitle.copyWith(fontFamily: 'Alexandria');
+final TextStyle buttonStyleAr = buttonStyle.copyWith(fontFamily: 'IBM Plex Sans Arabic');
+final TextStyle labelStyleAr = labelStyle.copyWith(fontFamily: 'IBM Plex Sans Arabic');
+final TextStyle cardTitleAr = cardTitle.copyWith(fontFamily: 'IBM Plex Sans Arabic');
 final TextStyle rowTextStyleAr =
-    rowTextStyle.copyWith(fontFamily: 'Alexandria');
-final TextStyle appBarTitleAr = appBarTitle.copyWith(fontFamily: 'Alexandria');
+    rowTextStyle.copyWith(fontFamily: 'IBM Plex Sans Arabic');
+final TextStyle appBarTitleAr = appBarTitle.copyWith(fontFamily: 'IBM Plex Sans Arabic');
 final TextStyle subTextStyleAr =
-    subTextStyle.copyWith(fontFamily: 'Alexandria');
+    subTextStyle.copyWith(fontFamily: 'IBM Plex Sans Arabic');
 
 // ------------ LANDING PAGE THEME ------------
 const LinearGradient landingPageGradient = LinearGradient(

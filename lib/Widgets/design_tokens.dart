@@ -220,21 +220,21 @@ class AgoraTokens {
 
   // ── Colour ────────────────────────────────────────────────────────────────
 
-  static const Color navy = Color(0xFF0D2136);
-  static const Color accent = Color(0xFF4FB8F0);
+  static const Color navy = Color(0xFF0F2A1D);
+  static const Color accent = Color(0xFFE8B6DB);
 
   /// The spec's dark page and the panel that sits on it (page 2, "Page /
   /// surface"). These are the signage surfaces the dark frames were drawn on;
   /// a screen that follows the theme should use `colorScheme.surface` instead.
-  static const Color pageDark = Color(0xFF0A0E12);
-  static const Color surfaceDark = Color(0xFF121820);
+  static const Color pageDark = Color(0xFF0D1F17);
+  static const Color surfaceDark = Color(0xFF132A20);
 
   /// Added for screen 2i: onboarding is drawn on its own canvas, darker than
   /// [pageDark] ("Background #020817"). It is a fixed signage surface in both
   /// themes — first run happens before anyone has expressed a theme
   /// preference, and the spec's first impression is this one. Content on it
   /// uses the [ink] roles, whose contrast is measured against dark.
-  static const Color onboardingCanvas = Color(0xFF020817);
+  static const Color onboardingCanvas = Color(0xFF0A1A12);
 
   /// Added for screen 4h: the desktop value panel is "520 w #04101F", one
   /// step lighter than [onboardingCanvas] so the half of the window that
@@ -242,7 +242,7 @@ class AgoraTokens {
   /// both themes for the same first-run reason. Measured on it: [ink] about
   /// 16:1, [inkMuted] 7.3:1, and [accent] 8.6:1 — accent text is legible
   /// here, unlike on a light page.
-  static const Color onboardingPanel = Color(0xFF04101F);
+  static const Color onboardingPanel = Color(0xFF0F2A1D);
 
   /// Text/icon colour to place ON [accent].
   ///
@@ -256,7 +256,7 @@ class AgoraTokens {
   /// light #0166A0"). [accent] itself measures about 2:1 on a white page, so
   /// accent-coloured *text* on a light surface uses this instead. Filled
   /// accent surfaces keep [accent] with [onAccent] content in both themes.
-  static const Color accentLight = Color(0xFF0166A0);
+  static const Color accentLight = Color(0xFF6B2D5C);
 
   /// The accent to use for text and icons on the current theme's page surface.
   static Color accentOn(BuildContext context) =>
@@ -268,8 +268,8 @@ class AgoraTokens {
   /// another dark signage surface it reads correctly; over a light M3 surface
   /// it computes to about #EFF8FD — roughly 1.05:1 — and disappears. On a
   /// themed page surface use [hairlineOn] instead.
-  static const Color hairline = Color(0x248FCBEE);
-  static const Color hairlineStrong = Color(0x2E8FCBEE);
+  static const Color hairline = Color(0x298FD6A8);
+  static const Color hairlineStrong = Color(0x388FD6A8);
 
   /// The hairline to use on the current theme's page surface. Same weight as
   /// [hairline] in dark, and a real rule rather than a ghost in light.
@@ -298,7 +298,7 @@ class AgoraTokens {
   static Color controlSurfaceOn(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light
           ? Theme.of(context).colorScheme.surfaceContainerHigh
-          : const Color(0xFF141C24);
+          : const Color(0xFF1A3529);
 
   /// Spec `surface-raised` (= [surfaceDark]) — cards that sit on the page:
   /// the permission card, the fallback ranked rows.
@@ -311,20 +311,20 @@ class AgoraTokens {
   static Color placeholderFillOn(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light
           ? Theme.of(context).colorScheme.surfaceContainerHighest
-          : const Color(0xFF1B242D);
+          : const Color(0xFF20402F);
 
   /// Spec `ink-secondary` #C7D3DD — inactive chip labels.
   static Color chipInkOn(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light
           ? Theme.of(context).colorScheme.onSurface.withOpacity(0.82)
-          : const Color(0xFFC7D3DD);
+          : const Color(0xFFC9DACF);
 
   /// Spec `ink-muted` #8FA0AE — metadata: result counts, units (EGP, m, km),
   /// store and area lines, hours.
   static Color metaInkOn(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light
           ? Theme.of(context).colorScheme.onSurfaceVariant
-          : const Color(0xFF8FA0AE);
+          : const Color(0xFFA9BDB1);
 
   /// Spec `ink-dim` (= [inkMuted]) — supporting copy inside cards.
   static Color supportInkOn(BuildContext context) =>
@@ -339,15 +339,15 @@ class AgoraTokens {
   static Color qualifierInkOn(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light
           ? Theme.of(context).colorScheme.onSurface.withOpacity(0.62)
-          : const Color(0xFF7E8B98);
+          : const Color(0xFF8FA699);
 
   /// Spec `accent-soft` #8FCBEE — secondary map pins.
-  static const Color accentSoft = Color(0xFF8FCBEE);
+  static const Color accentSoft = Color(0xFF8FD6A8);
 
   /// Spec `sale` #C0392B — the discount badge fill, and nothing else. White
   /// text on it measures about 5.4:1. Fixed in both themes: it is a badge on
   /// a photograph, not on the page.
-  static const Color saleFill = Color(0xFFC0392B);
+  static const Color saleFill = Color(0xFFA3262F);
 
   /// The spec's rules and borders, all `rgba(143,203,238,α)` in dark:
   /// `.10` list dividers · `.16` card and map-band border · `.18` chip and
@@ -371,23 +371,23 @@ class AgoraTokens {
   /// Movement roles (spec page 2, "Movement"). A rank that climbed wears
   /// [movementUp]; one that fell wears [movementDown]. The arrows beside them
   /// are vertical, so they do not mirror in RTL.
-  static const Color movementUp = Color(0xFF56D364);
-  static const Color movementDown = Color(0xFFFF7B72);
+  static const Color movementUp = Color(0xFF8FD6A8);
+  static const Color movementDown = Color(0xFFFFB3B3);
 
   /// Tier roles (spec page 2, "Tier"). Rank 1 wears [tierGold]; the rest of
   /// the podium wears [tierSilver]. Both are light fills, so content on them
   /// is [navy] — see [onAccent] for the same reasoning.
-  static const Color tierGold = Color(0xFFE8B23A);
-  static const Color tierSilver = Color(0xFFA8B4BE);
+  static const Color tierGold = Color(0xFFF2C35B);
+  static const Color tierSilver = Color(0xFFA9BDB1);
 
   /// Ink roles for content sitting on [navy] or another dark signage surface
   /// (spec page 2, "Ink"). These are *not* theme colours: on a themed page
   /// surface use `colorScheme.onSurface`. Measured on navy, [ink] is 13.4:1
   /// and [inkMuted] 6.0:1; [inkFaint] is 3.6:1 and is for rules and decoration
   /// only, never body text.
-  static const Color ink = Color(0xFFE9EFF4);
-  static const Color inkMuted = Color(0xFF92A2B0);
-  static const Color inkFaint = Color(0xFF6E7E8C);
+  static const Color ink = Color(0xFFEAF3ED);
+  static const Color inkMuted = Color(0xFFA9BDB1);
+  static const Color inkFaint = Color(0xFF6F8C7C);
 
   /// Added for the business-setup step: the danger role for content on a fixed
   /// dark signage surface. `colorScheme.error` cannot serve here — onboarding
@@ -398,7 +398,7 @@ class AgoraTokens {
   /// The same value as [movementDown] and deliberately not that one — that is
   /// a rank that fell, this is a field the owner has to fix, and conflating
   /// them would make a validation message read as a ranking signal.
-  static const Color inkDanger = Color(0xFFFF7B72);
+  static const Color inkDanger = Color(0xFFFFB3B3);
 
   /// State roles: whether a thing is free to use, in use, or unusable.
   ///
@@ -420,9 +420,93 @@ class AgoraTokens {
   /// [stateReady], 8.6:1 on [stateBusy] and 6.5:1 on [stateBlocked], in both
   /// themes. A fourth state — *held for someone* — uses [accentOn] instead,
   /// because a reservation is a promise rather than a condition.
-  static const Color stateReady = Color(0xFF56D364);
-  static const Color stateBusy = Color(0xFFE8B23A);
-  static const Color stateBlocked = Color(0xFFFF7B72);
+  static const Color stateReady = Color(0xFF8FD6A8);
+  static const Color stateBusy = Color(0xFFF2C35B);
+  static const Color stateBlocked = Color(0xFFFFB3B3);
+
+  // ── Colour schemes: the MyAgora redesign (2026-11-22) ─────────────────────
+  //
+  // `docs/design/redesign/shared/tokens.css`, role for role. Light is paper
+  // #F6FAF7 with white cards, ink #0F2A1D text and plum #6B2D5C for primary
+  // actions; dark maps the same roles. Mint #8FD6A8 is a surface colour only,
+  // never text on a light page. The constants above are the values for fixed
+  // dark signage (onboarding, photo scrims) and follow the dark roles.
+
+  static const ColorScheme lightScheme = ColorScheme(
+    brightness: Brightness.light,
+    primary: Color(0xFF6B2D5C),
+    onPrimary: Color(0xFFFFFFFF),
+    primaryContainer: Color(0xFFF4E6F0),
+    onPrimaryContainer: Color(0xFF6B2D5C),
+    secondary: Color(0xFF1E6B43),
+    onSecondary: Color(0xFFFFFFFF),
+    secondaryContainer: Color(0xFFE2F5E8),
+    onSecondaryContainer: Color(0xFF0F2A1D),
+    tertiary: Color(0xFF9A6700),
+    onTertiary: Color(0xFFFFFFFF),
+    tertiaryContainer: Color(0xFFFFE9B8),
+    onTertiaryContainer: Color(0xFF0F2A1D),
+    error: Color(0xFFA3262F),
+    onError: Color(0xFFFFFFFF),
+    errorContainer: Color(0xFFFBE6E6),
+    onErrorContainer: Color(0xFFA3262F),
+    surface: Color(0xFFF6FAF7),
+    onSurface: Color(0xFF0F2A1D),
+    onSurfaceVariant: Color(0xFF4F6157),
+    surfaceDim: Color(0xFFE6EFE9),
+    surfaceBright: Color(0xFFFFFFFF),
+    surfaceContainerLowest: Color(0xFFFFFFFF),
+    surfaceContainerLow: Color(0xFFFFFFFF),
+    surfaceContainer: Color(0xFFEDF4EF),
+    surfaceContainerHigh: Color(0xFFE6EFE9),
+    surfaceContainerHighest: Color(0xFFDCE8E0),
+    outline: Color(0xFF738479),
+    outlineVariant: Color(0xFFDCE8E0),
+    shadow: Color(0xFF000000),
+    scrim: Color(0xFF000000),
+    inverseSurface: Color(0xFF0F2A1D),
+    onInverseSurface: Color(0xFFEAF3ED),
+    inversePrimary: Color(0xFFE8B6DB),
+    surfaceTint: Color(0x00000000),
+  );
+
+  static const ColorScheme darkScheme = ColorScheme(
+    brightness: Brightness.dark,
+    primary: Color(0xFFE8B6DB),
+    onPrimary: Color(0xFF2B0E23),
+    primaryContainer: Color(0xFF3A2034),
+    onPrimaryContainer: Color(0xFFF2CDE8),
+    secondary: Color(0xFF8FD6A8),
+    onSecondary: Color(0xFF0F2A1D),
+    secondaryContainer: Color(0xFF183E2B),
+    onSecondaryContainer: Color(0xFFEAF3ED),
+    tertiary: Color(0xFFF2C35B),
+    onTertiary: Color(0xFF0F2A1D),
+    tertiaryContainer: Color(0xFF433923),
+    onTertiaryContainer: Color(0xFFEAF3ED),
+    error: Color(0xFFFFB3B3),
+    onError: Color(0xFF4A1D21),
+    errorContainer: Color(0xFF4A1D21),
+    onErrorContainer: Color(0xFFFFB3B3),
+    surface: Color(0xFF0D1F17),
+    onSurface: Color(0xFFEAF3ED),
+    onSurfaceVariant: Color(0xFFA9BDB1),
+    surfaceDim: Color(0xFF0A1A12),
+    surfaceBright: Color(0xFF20402F),
+    surfaceContainerLowest: Color(0xFF0A1A12),
+    surfaceContainerLow: Color(0xFF132A20),
+    surfaceContainer: Color(0xFF162F24),
+    surfaceContainerHigh: Color(0xFF1A3529),
+    surfaceContainerHighest: Color(0xFF20402F),
+    outline: Color(0xFF6F8C7C),
+    outlineVariant: Color(0xFF2A4537),
+    shadow: Color(0xFF000000),
+    scrim: Color(0xFF000000),
+    inverseSurface: Color(0xFFEAF3ED),
+    onInverseSurface: Color(0xFF0F2A1D),
+    inversePrimary: Color(0xFF6B2D5C),
+    surfaceTint: Color(0x00000000),
+  );
 
   // ── Radius ────────────────────────────────────────────────────────────────
   // The spec's radius scale: 5 · 8 · 9 · 11 · 13 · 14 · 16 · 18 · 20, pill 999.
@@ -893,91 +977,98 @@ class AgoraTokens {
   static const double statTilePad = 11;
 
   // ── Type ──────────────────────────────────────────────────────────────────
+  // MyAgora redesign (2026-11-22): Readex Pro for headings and numbers, IBM
+  // Plex Sans Arabic for everything else (the app theme's family, both
+  // locales). Both faces carry Latin and Arabic. Readex Pro ships 400-700, so
+  // the spec's w900 resolves to its Bold cut.
+  static const String headingFamily = 'Readex Pro';
+  static const String bodyFamily = 'IBM Plex Sans Arabic';
+
   // Families are resolved by the app theme; these carry size/weight/height
   // only, so they inherit Roboto for Latin and Alexandria for Arabic.
 
   /// Display, weight 900.
   static const TextStyle displayWeb40 =
-      TextStyle(fontSize: 40, fontWeight: FontWeight.w900, height: 1.05);
+      TextStyle(fontFamily: headingFamily, fontSize: 40, fontWeight: FontWeight.w900, height: 1.05);
   static const TextStyle displayWeb34 =
-      TextStyle(fontSize: 34, fontWeight: FontWeight.w900, height: 1.08);
+      TextStyle(fontFamily: headingFamily, fontSize: 34, fontWeight: FontWeight.w900, height: 1.08);
 
   /// Added for screen 4a: the desktop product title is "28/900". [title28] is
   /// the same size at weight 700 — both exist in the spec and they are not
   /// interchangeable.
   static const TextStyle displayWeb28 =
-      TextStyle(fontSize: 28, fontWeight: FontWeight.w900, height: 1.12);
+      TextStyle(fontFamily: headingFamily, fontSize: 28, fontWeight: FontWeight.w900, height: 1.12);
   static const TextStyle displayMobile30 =
-      TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1.1);
+      TextStyle(fontFamily: headingFamily, fontSize: 30, fontWeight: FontWeight.w900, height: 1.1);
   static const TextStyle displayMobile27 =
-      TextStyle(fontSize: 27, fontWeight: FontWeight.w900, height: 1.1);
+      TextStyle(fontFamily: headingFamily, fontSize: 27, fontWeight: FontWeight.w900, height: 1.1);
 
   /// Added for screen 2a: the mobile page title is "22/900". [title22] is the
   /// same size at weight 700 — both exist in the spec and they are not
   /// interchangeable.
   static const TextStyle displayMobile22 =
-      TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.15);
+      TextStyle(fontFamily: headingFamily, fontSize: 22, fontWeight: FontWeight.w900, height: 1.15);
 
   /// Added for screen 2d: the sheet's question is "24/900". A question asked
   /// of the reader sits one step above a page title ([displayMobile22]) —
   /// the sheet has no app bar, so this line is the whole heading.
   static const TextStyle displayMobile24 =
-      TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1.15);
+      TextStyle(fontFamily: headingFamily, fontSize: 24, fontWeight: FontWeight.w900, height: 1.15);
 
   /// Numerals, weight 900. Used for rank plates and scores.
   static const TextStyle numeral96 =
-      TextStyle(fontSize: 96, fontWeight: FontWeight.w900, height: 0.9);
+      TextStyle(fontFamily: headingFamily, fontSize: 96, fontWeight: FontWeight.w900, height: 0.9);
 
   /// Added for screen 3a: the desktop hero's rank plate is "86/900". The
   /// mobile plate is [numeral96] against a 172-tall frontage; on desktop the
   /// frontage is 216 tall but only 300 wide, so the plate steps down to stay
   /// a number painted on a building rather than one covering it.
   static const TextStyle numeral86 =
-      TextStyle(fontSize: 86, fontWeight: FontWeight.w900, height: 0.9);
+      TextStyle(fontFamily: headingFamily, fontSize: 86, fontWeight: FontWeight.w900, height: 0.9);
   static const TextStyle numeral52 =
-      TextStyle(fontSize: 52, fontWeight: FontWeight.w900, height: 0.95);
+      TextStyle(fontFamily: headingFamily, fontSize: 52, fontWeight: FontWeight.w900, height: 0.95);
   static const TextStyle numeral44 =
-      TextStyle(fontSize: 44, fontWeight: FontWeight.w900, height: 0.95);
+      TextStyle(fontFamily: headingFamily, fontSize: 44, fontWeight: FontWeight.w900, height: 0.95);
 
   /// Added for screen 4a: the desktop product price is "34/900". Same size as
   /// [displayWeb34] and not interchangeable with it — that is a page title and
   /// sets its leading for a line of prose; a price plate sits at height 1.
   static const TextStyle numeral34 =
-      TextStyle(fontSize: 34, fontWeight: FontWeight.w900, height: 1);
+      TextStyle(fontFamily: headingFamily, fontSize: 34, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral30 =
-      TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1);
+      TextStyle(fontFamily: headingFamily, fontSize: 30, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral24 =
-      TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1);
+      TextStyle(fontFamily: headingFamily, fontSize: 24, fontWeight: FontWeight.w900, height: 1);
 
   /// Added for screen 4c: the desktop order total is "26/900" — one step
   /// above the mobile total's [numeral22], in a 400 summary column rather
   /// than a 424 bar.
   static const TextStyle numeral26 =
-      TextStyle(fontSize: 26, fontWeight: FontWeight.w900, height: 1);
+      TextStyle(fontFamily: headingFamily, fontSize: 26, fontWeight: FontWeight.w900, height: 1);
 
   /// Added for screen 2b: the store profile's stat tiles are "numerals 22/900".
   /// Same size as [displayMobile22] and not interchangeable with it — that one
   /// is a page title and sets its leading for a line of prose.
   static const TextStyle numeral22 =
-      TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1);
+      TextStyle(fontFamily: headingFamily, fontSize: 22, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral19 =
-      TextStyle(fontSize: 19, fontWeight: FontWeight.w900, height: 1);
+      TextStyle(fontFamily: headingFamily, fontSize: 19, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral17 =
-      TextStyle(fontSize: 17, fontWeight: FontWeight.w900, height: 1);
+      TextStyle(fontFamily: headingFamily, fontSize: 17, fontWeight: FontWeight.w900, height: 1);
 
   /// Titles, weight 700.
   static const TextStyle title28 =
-      TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.15);
+      TextStyle(fontFamily: headingFamily, fontSize: 28, fontWeight: FontWeight.w700, height: 1.15);
   static const TextStyle title22 =
-      TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2);
+      TextStyle(fontFamily: headingFamily, fontSize: 22, fontWeight: FontWeight.w700, height: 1.2);
   static const TextStyle title20 =
-      TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.2);
+      TextStyle(fontFamily: headingFamily, fontSize: 20, fontWeight: FontWeight.w700, height: 1.2);
   static const TextStyle title17 =
-      TextStyle(fontSize: 17, fontWeight: FontWeight.w700, height: 1.25);
+      TextStyle(fontFamily: headingFamily, fontSize: 17, fontWeight: FontWeight.w700, height: 1.25);
   static const TextStyle title15 =
-      TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.3);
+      TextStyle(fontFamily: headingFamily, fontSize: 15, fontWeight: FontWeight.w700, height: 1.3);
   static const TextStyle title14 =
-      TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3);
+      TextStyle(fontFamily: headingFamily, fontSize: 14, fontWeight: FontWeight.w700, height: 1.3);
 
   /// Added for the web top bar: the spec's control table gives it by name —
   /// "Top bar (web) 64 h · nav 13.5/700 · underline 3" (page 3). [body135] is
@@ -986,7 +1077,7 @@ class AgoraTokens {
   /// navigation row that wants a weight between [title14] and [label13] should
   /// use it rather than declaring a second 13.5.
   static const TextStyle title135 =
-      TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3);
+      TextStyle(fontFamily: headingFamily, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3);
 
   /// Body, weight 400, line height 1.5–1.7.
   static const TextStyle body145 =
@@ -1029,7 +1120,7 @@ class AgoraTokens {
   /// 600: that one is a label on a surface, this one is the single loudest
   /// word on the card and the reason the card can be read at a glance.
   static const TextStyle title115 =
-      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.2);
+      TextStyle(fontFamily: headingFamily, fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.2);
 
   /// Added for screen 2i: the footnote under a primary action is "11.5/400
   /// centred". [label115] is the same size at weight 600 — a label, not a
@@ -1081,7 +1172,7 @@ class AgoraTokens {
   /// 1f page and the existing `DiscoveryProductCard` price treatment both do
   /// this. Wrap any rank plate, score or price style in it.
   static TextStyle numerals(TextStyle base) =>
-      base.copyWith(fontFamily: 'Roboto');
+      base.copyWith(fontFamily: headingFamily);
 
   /// True when the layout should use the web composition.
   static bool isWeb(BuildContext context) =>
