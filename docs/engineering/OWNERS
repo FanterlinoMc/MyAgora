@@ -67,6 +67,7 @@ lib/ui/pages/near_me_page.dart                             discovery
 lib/ui/pages/search_page.dart                              discovery
 lib/helpers/search_pattern.dart                            discovery
 lib/helpers/search_text.dart                               discovery
+lib/providers/compare_provider.dart                        discovery
 
 # ── ranking — the formula, reviews, what a rank says ───────────────────────
 lib/ui/reviews/                                            ranking

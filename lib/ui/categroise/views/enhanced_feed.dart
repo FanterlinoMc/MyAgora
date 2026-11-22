@@ -736,7 +736,6 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
             onLike: _toggleLike,
             wideCta: _isCard,
             showChat: widget.showStoreLinks && !_watchIsOwnPost(),
-            showOffer: widget.showStoreLinks,
           ),
         ],
       ),

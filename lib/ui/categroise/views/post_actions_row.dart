@@ -14,17 +14,15 @@ import '../../pages/StoerViews/components/store_action_pills.dart'
 
 /// The feed post's action row, after the redesign's post card
 /// (`docs/design/redesign/screens/feed.html`, `.ma-post__actions`):
-/// heart and count · Share · Chat · "See what it offers".
+/// heart and count · Share · Chat.
 ///
 /// Likes stay (CTO, 2026-11-22), as a bare heart with its count. Share and
-/// Chat are quiet buttons with a word, not glyphs alone. "See what it offers"
-/// is an outlined secondary button: a filled plum button on every card would
-/// break the one-primary-per-screen rule, so the card carries none.
+/// Chat are quiet buttons with a word, not glyphs alone. The "See what it
+/// offers" button was removed from the feed (CTO, 2026-11-22); the post's
+/// store is still reached from its header.
 ///
-/// Wide (the desktop card) everything sits on one line with the offer at the
-/// trailing end. Narrow (the phone stream, 388 at the 424 frame, less on a
-/// 320 phone, more in Arabic) the row wraps, as the prototype's does, so a
-/// label never ellipsizes or overflows.
+/// Wide (the desktop card) everything sits on one line. Narrow (the phone
+/// stream) the row wraps, so a label never ellipsizes or overflows.
 ///
 /// The decorative comment button that used to sit between the heart and share
 /// is gone. It opened a "coming soon" snackbar and nothing else; there is no
@@ -33,16 +31,13 @@ class PostActionsRow extends ConsumerWidget {
   final ShoppingFeedModel post;
   final VoidCallback onLike;
 
-  /// The desktop card: one line, offer at the end.
+  /// The desktop card: one line.
   final bool wideCta;
 
   /// False on the signed-in owner's own post (a chat with your own store is
   /// a room with yourself) — the same rule the store page's Chat pill keeps.
   final bool showChat;
 
-  /// False where the row already sits on the store's own page (its Posts
-  /// tab): "See what it offers" would open the page the shopper is on.
-  final bool showOffer;
 
   const PostActionsRow({
     super.key,
@@ -50,10 +45,9 @@ class PostActionsRow extends ConsumerWidget {
     required this.onLike,
     this.wideCta = false,
     this.showChat = true,
-    this.showOffer = true,
   });
 
-  /// Below this the row wraps rather than squeezing the offer.
+  /// Below this the row wraps.
   static const double _oneLineMin = 480;
 
   @override
@@ -72,10 +66,8 @@ class PostActionsRow extends ConsumerWidget {
     final shareLabel = ref.l((l) => l.share);
     final shareTooltip = ref.l((l) => l.sharePost);
     final chatLabel = ref.l((l) => l.storeChatAction);
-    final offerLabel = ref.l((l) => l.feedSeeWhatItOffers);
     final labelStyle = ref.localizedStyle(AgoraTokens.label125);
 
-    final target = _postStoreTarget(post);
     final storeId = post.storeId.trim();
     final canChat = showChat && storeId.isNotEmpty;
 
@@ -105,38 +97,18 @@ class PostActionsRow extends ConsumerWidget {
             onTap: () => _openChat(context, ref, post),
           )
         : null;
-    // No store to open: rendering a dead button would be worse than none.
-    final offer = (!showOffer || target.isEmpty)
-        ? null
-        : _OfferButton(
-            label: offerLabel,
-            style: labelStyle,
-            onTap: () => context.push('/p/$target'),
-          );
-
     final quiet = <Widget>[heart, share, if (chat != null) chat];
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         if (constraints.maxWidth >= _oneLineMin) {
-          return Row(
-            children: <Widget>[
-              ...quiet,
-              if (offer != null)
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: offer,
-                  ),
-                ),
-            ],
-          );
+          return Row(children: quiet);
         }
         return Wrap(
           spacing: 2,
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[...quiet, if (offer != null) offer],
+          children: quiet,
         );
       },
     );
@@ -165,76 +137,6 @@ void _openChat(BuildContext context, WidgetRef ref, ShoppingFeedModel post) {
     longitude: 0,
   );
   openStoreChat(context, ref, store);
-}
-
-/// "See what it offers": the redesign's secondary button (`.ma-btn--secondary`),
-/// card surface, primary label, 1px `outline` rule, r12, 44 tall.
-///
-/// It routes to the post's **store**, not to a product. `ShoppingFeedModel`
-/// carries no product association and the schema has no post→product tagging,
-/// so there is nothing narrower to open — which is why the label promises the
-/// store's offer rather than "this post". This is the same target
-/// [sharePost] resolves, so what you share is what the button opens.
-class _OfferButton extends StatelessWidget {
-  final String label;
-  final TextStyle style;
-  final VoidCallback onTap;
-
-  const _OfferButton({
-    required this.label,
-    required this.style,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(AgoraTokens.r12);
-
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Container(
-            // No `alignment:` here: a Container with one grows to fill its
-            // bounded parent, and the button would stretch across the row.
-            constraints: const BoxConstraints(minHeight: 44),
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color: scheme.outline,
-                width: AgoraTokens.hairlineWidth,
-              ),
-            ),
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: AgoraTokens.s16,
-              vertical: 8,
-            ),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// A quiet button (`.ma-btn--quiet`): icon and word in the primary colour, no

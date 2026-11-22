@@ -1815,6 +1815,87 @@ class AppLocalizations {
       'categoryPageHoursUnknown': 'Hours not listed',
       'categoryPageLocationOff': 'Location is off',
       'categoryPageNoMatch': 'No stores match these filters',
+      'compareInComparison': 'In compare',
+      'discoverNewTitle': 'New on MyAgora',
+      'discoverJoined': 'Joined {when}',
+      'discoverReviewsTitle': 'Just reviewed',
+      'discoverReviewStars': 'Rated {stars} out of 5',
+      'discoverFreshTitle': 'Fresh in stores',
+      'discoverRecentTitle': 'Recently viewed',
+      'discoverSurpriseTitle': 'Surprise me',
+      'discoverSurpriseLine': 'Open a random place, preferring one that is open now.',
+      'discoverSurpriseNone': 'There are no places to show yet.',
+      'discoverSurpriseFailed': 'Couldn\'t pick a place. Check your connection and try again.',
+      'compareTitle': 'Compare',
+      'compareOpen': 'Compare',
+      'compareClear': 'Clear',
+      'compareEntryTitle': 'Compare places',
+      'compareEntryLine': 'Put up to 3 places side by side: rating, hours, distance and prices.',
+      'compareFullNote': 'You can compare up to 3 places. Remove one to add another.',
+      'compareAddStore': 'Add {name} to the comparison',
+      'compareRemoveStore': 'Remove {name} from the comparison',
+      'compareTrayPickMore': 'Pick one more to compare',
+      'compareTrayPickedOne': '1 picked',
+      'compareTrayPickedTwo': '{count} picked',
+      'compareTrayPickedFew': '{count} picked',
+      'compareTrayPickedMany': '{count} picked',
+      'compareTrayPickedOther': '{count} picked',
+      'compareEmptyTitle': 'Pick places to compare',
+      'compareEmptyBody': 'Add up to 3 places from any category: tap the compare mark on a category page or a store page, or search below.',
+      'compareLoadFailed': 'Couldn\'t load these places. Check your connection and try again.',
+      'compareSharedNote': 'These places came from a shared link. Your own picks are unchanged.',
+      'compareHonestNote': 'A tick marks a value only where it is a plain fact: more stars when every place has reviews, nearer, open now, or a higher rank on the same board. Nothing else is judged.',
+      'compareAddTitle': 'Add a place',
+      'compareSearchHint': 'Search places by name',
+      'compareSearchNoMatch': 'No place matches that name.',
+      'compareRankIn': '#{rank} in {category}',
+      'compareRowHours': 'Hours',
+      'compareRowService': 'Service',
+      'compareRowProducts': 'Products',
+      'compareRowPrices': 'Prices',
+      'compareBetterHere': 'Better on this row',
+      'compareOpenStore': 'Open store',
+      'compareChat': 'Chat',
+      'storeFormStepBasics': 'Basics',
+      'storeFormStepLocation': 'Location',
+      'storeFormStepReview': 'Review',
+      'storeFormSubtitle': 'A few details and your store is ready for shoppers.',
+      'storeFormEditSubtitle': 'Change what you need, then save.',
+      'storeFormBasicsNote': 'Your name, category and photo are what shoppers see first.',
+      'storeFormLocationNote': 'Where customers find you, and where your deliveries start.',
+      'storeFormHoursNote': 'Shoppers see when you\'re open and how to reach you.',
+      'storeFormReviewNote': 'Check your answers, then create your store.',
+      'storeFormCategoryNote': 'Pick the one that fits. It tells shoppers whether you deliver or they come to you.',
+      'storeFormCategoryDelivered': 'You deliver',
+      'storeFormCategoryInStore': 'Customers come to you',
+      'storeFormPhotoTitle': 'Store photo',
+      'storeFormPhotoNote': 'One photo of your shop. It\'s the cover of your store page and your picture in the ranking.',
+      'storeFormPhotoMissing': 'Add a photo of your store to continue.',
+      'storeFormAddressLabel': 'Address',
+      'storeFormCityLabel': 'City',
+      'storeFormPhoneLabel': 'Phone',
+      'storeFormPinTitle': 'Pin on the map',
+      'storeFormPinMissing': 'No pin yet. Without a pin, customers can\'t get delivery or find you on the map.',
+      'storeFormPinReady': 'Pinned. Customers can get delivery and find you on the map.',
+      'storeFormHoursWeeklyNote': 'Shoppers see your hours, and whether you\'re open right now.',
+      'storeFormHoursMissing': 'Set your opening hours.',
+      'storeFormHoursNoneOpen': 'Set the times you\'re open.',
+      'storeFormHoursCopyToAll': 'Use for every day',
+      'storeFormHoursTextLabel': 'Hours as text',
+      'storeFormHoursTextAutoNote': 'Written from your weekly hours. Change it to add something, like holiday closures.',
+      'storeFormHoursTextOwnNote': 'Written by you, so changing your weekly hours won\'t change it. Clear it to have it written for you again.',
+      'storeFormHoursTextEmptyNote': 'Set your weekly hours above and this is written for you.',
+      'storeFormReviewHours': 'Opening hours',
+      'storeFormReviewNotAdded': 'Not added',
+      'storeFormReviewMissingValue': 'Not filled in yet',
+      'storeFormReviewPhotoAdded': 'Photo added',
+      'storeFormReviewPinSet': 'Pinned on the map',
+      'storeFormReviewPinMissing': 'No pin yet',
+      'storeFormReviewMissingTitle': 'Still to do',
+      'storeFormReviewReady': 'Everything\'s in. Create your store when you\'re ready.',
+      'storeFormReviewEditField': 'Edit {field}',
+      'storeFormSubTypeSavedLater': 'Store saved. Your kind of place can\'t be kept just yet. You can pick it again later from Edit store.',
+      'storeFormFinishLaterNote': 'You can come back to this from your account. What you\'ve typed here won\'t be kept.',
       'storeSubTypeLabel': 'What kind of place',
       'storeSubTypeNote': 'Pick the one that fits best. Shoppers can filter by it on the category page.',
       'storeSubTypeNotSavedYet': 'Store saved. Your kind of place can\'t be saved until a database update is applied.',
@@ -4701,6 +4782,87 @@ class AppLocalizations {
       'categoryPageHoursUnknown': 'المواعيد غير مذكورة',
       'categoryPageLocationOff': 'الموقع غير مفعّل',
       'categoryPageNoMatch': 'لا توجد متاجر تطابق هذه التصفية',
+      'compareInComparison': 'في المقارنة',
+      'discoverNewTitle': 'جديد على أجورا',
+      'discoverJoined': 'انضم {when}',
+      'discoverReviewsTitle': 'مراجعات جديدة',
+      'discoverReviewStars': 'تقييم {stars} من 5',
+      'discoverFreshTitle': 'جديد في المحلات',
+      'discoverRecentTitle': 'شفتهم مؤخرًا',
+      'discoverSurpriseTitle': 'فاجئني',
+      'discoverSurpriseLine': 'افتح مكان عشوائي، ويفضّل يكون فاتح دلوقتي.',
+      'discoverSurpriseNone': 'لسه مفيش أماكن نعرضها.',
+      'discoverSurpriseFailed': 'مقدرناش نختار مكان. اتأكد من النت وجرب تاني.',
+      'compareTitle': 'قارن',
+      'compareOpen': 'قارن',
+      'compareClear': 'امسح',
+      'compareEntryTitle': 'قارن بين الأماكن',
+      'compareEntryLine': 'حط لحد 3 أماكن جنب بعض: التقييم والمواعيد والمسافة والأسعار.',
+      'compareFullNote': 'تقدر تقارن لحد 3 أماكن بس. شيل واحد عشان تضيف غيره.',
+      'compareAddStore': 'ضيف {name} للمقارنة',
+      'compareRemoveStore': 'شيل {name} من المقارنة',
+      'compareTrayPickMore': 'اختار كمان واحد للمقارنة',
+      'compareTrayPickedOne': 'مكان واحد متختار',
+      'compareTrayPickedTwo': 'مكانين متختارين',
+      'compareTrayPickedFew': '{count} أماكن متختارة',
+      'compareTrayPickedMany': '{count} مكان متختار',
+      'compareTrayPickedOther': '{count} مكان متختار',
+      'compareEmptyTitle': 'اختار أماكن تقارن بينها',
+      'compareEmptyBody': 'ضيف لحد 3 أماكن من أي قسم: دوس على علامة المقارنة في صفحة القسم أو صفحة المكان، أو دوّر تحت.',
+      'compareLoadFailed': 'مقدرناش نحمّل الأماكن دي. اتأكد من النت وجرب تاني.',
+      'compareSharedNote': 'الأماكن دي جاية من لينك متشارك. اختياراتك زي ما هي.',
+      'compareHonestNote': 'العلامة بتظهر بس لما الأفضل حقيقة واضحة: تقييم أعلى لما كل الأماكن ليها مراجعات، أقرب، فاتح دلوقتي، أو مرتبة أعلى في نفس الترتيب. غير كده مش بنحكم.',
+      'compareAddTitle': 'ضيف مكان',
+      'compareSearchHint': 'دوّر على مكان بالاسم',
+      'compareSearchNoMatch': 'مفيش مكان بالاسم ده.',
+      'compareRankIn': 'المرتبة {rank} في {category}',
+      'compareRowHours': 'المواعيد',
+      'compareRowService': 'الخدمة',
+      'compareRowProducts': 'المنتجات',
+      'compareRowPrices': 'الأسعار',
+      'compareBetterHere': 'الأفضل في الصف ده',
+      'compareOpenStore': 'افتح المكان',
+      'compareChat': 'راسلهم',
+      'storeFormStepBasics': 'الأساسيات',
+      'storeFormStepLocation': 'الموقع',
+      'storeFormStepReview': 'المراجعة',
+      'storeFormSubtitle': 'شوية تفاصيل ومتجرك يبقى جاهز للزباين.',
+      'storeFormEditSubtitle': 'غيّر اللي محتاجه، وبعدين احفظ.',
+      'storeFormBasicsNote': 'اسمك وتصنيفك وصورتك هما أول حاجة الزباين بيشوفوها.',
+      'storeFormLocationNote': 'منين الزباين يلاقوك، ومنين التوصيل بتاعك بيبدأ.',
+      'storeFormHoursNote': 'الزباين هيعرفوا إنت فاتح إمتى وإزاي يكلموك.',
+      'storeFormReviewNote': 'راجع بياناتك، وبعدين افتح متجرك.',
+      'storeFormCategoryNote': 'اختار الأقرب ليك. ده بيعرّف الزباين إنت بتوصّل ولا هما اللي بييجوا لك.',
+      'storeFormCategoryDelivered': 'بتوصّل للزباين',
+      'storeFormCategoryInStore': 'الزباين بييجوا لك',
+      'storeFormPhotoTitle': 'صورة المتجر',
+      'storeFormPhotoNote': 'صورة واحدة لمحلك. هتبقى غلاف صفحة متجرك وصورتك في الترتيب.',
+      'storeFormPhotoMissing': 'ضيف صورة لمتجرك عشان تكمّل.',
+      'storeFormAddressLabel': 'العنوان',
+      'storeFormCityLabel': 'المدينة',
+      'storeFormPhoneLabel': 'رقم التليفون',
+      'storeFormPinTitle': 'مكانك على الخريطة',
+      'storeFormPinMissing': 'لسه ما حددتش مكانك. من غيره الزباين مش هيقدروا يطلبوا توصيل ولا يلاقوك على الخريطة.',
+      'storeFormPinReady': 'مكانك اتحدد. الزباين يقدروا يطلبوا توصيل ويلاقوك على الخريطة.',
+      'storeFormHoursWeeklyNote': 'الزباين هيشوفوا مواعيدك، وهل إنت فاتح دلوقتي ولا لأ.',
+      'storeFormHoursMissing': 'حدد مواعيدك.',
+      'storeFormHoursNoneOpen': 'حدد المواعيد اللي إنت فاتح فيها.',
+      'storeFormHoursCopyToAll': 'نفس المواعيد لكل الأيام',
+      'storeFormHoursTextLabel': 'المواعيد مكتوبة',
+      'storeFormHoursTextAutoNote': 'اتكتبت من مواعيد الأسبوع. غيّرها لو عايز تضيف حاجة، زي أيام الإجازة.',
+      'storeFormHoursTextOwnNote': 'إنت اللي كاتبها، فتغيير مواعيد الأسبوع مش هيغيّرها. امسحها لو عايزها تتكتب لوحدها تاني.',
+      'storeFormHoursTextEmptyNote': 'حدد مواعيد الأسبوع فوق وهتتكتب هنا لوحدها.',
+      'storeFormReviewHours': 'المواعيد',
+      'storeFormReviewNotAdded': 'ما اتضافش',
+      'storeFormReviewMissingValue': 'لسه ناقص',
+      'storeFormReviewPhotoAdded': 'الصورة اتضافت',
+      'storeFormReviewPinSet': 'متحدد على الخريطة',
+      'storeFormReviewPinMissing': 'لسه ما اتحددش',
+      'storeFormReviewMissingTitle': 'لسه فاضل',
+      'storeFormReviewReady': 'كله تمام. افتح متجرك لما تكون جاهز.',
+      'storeFormReviewEditField': 'عدّل {field}',
+      'storeFormSubTypeSavedLater': 'متجرك اتحفظ. نوع المكان مش هيتحفظ دلوقتي، وتقدر تختاره تاني بعدين من «تعديل المتجر».',
+      'storeFormFinishLaterNote': 'تقدر ترجع تكمّل من حسابك. اللي كتبته هنا مش هيتحفظ.',
       'storeSubTypeLabel': 'نوع المكان',
       'storeSubTypeNote': 'اختار الأقرب ليك. الزباين يقدروا يفلتروا بيه في صفحة القسم.',
       'storeSubTypeNotSavedYet': 'المكان اتحفظ. نوع المكان مش هيتحفظ غير لما تحديث قاعدة البيانات يتطبق.',
@@ -7389,7 +7551,91 @@ class AppLocalizations {
   String get categoryPageCompareNote => _translate('categoryPageCompareNote');
   String get categoryPageHoursUnknown => _translate('categoryPageHoursUnknown');
   String get categoryPageLocationOff => _translate('categoryPageLocationOff');
+  String compareTrayPicked(int count, String formattedCount) =>
+      _countPhrase('compareTrayPicked', count, formattedCount);
   String get categoryPageNoMatch => _translate('categoryPageNoMatch');
+  String get compareInComparison => _translate('compareInComparison');
+  String get discoverNewTitle => _translate('discoverNewTitle');
+  String discoverJoined(String when) =>
+      _translate('discoverJoined').replaceAll('{when}', when);
+  String get discoverReviewsTitle => _translate('discoverReviewsTitle');
+  String discoverReviewStars(int stars) =>
+      _translate('discoverReviewStars').replaceAll('{stars}', stars.toString());
+  String get discoverFreshTitle => _translate('discoverFreshTitle');
+  String get discoverRecentTitle => _translate('discoverRecentTitle');
+  String get discoverSurpriseTitle => _translate('discoverSurpriseTitle');
+  String get discoverSurpriseLine => _translate('discoverSurpriseLine');
+  String get discoverSurpriseNone => _translate('discoverSurpriseNone');
+  String get discoverSurpriseFailed => _translate('discoverSurpriseFailed');
+  String get compareTitle => _translate('compareTitle');
+  String get compareOpen => _translate('compareOpen');
+  String get compareClear => _translate('compareClear');
+  String get compareEntryTitle => _translate('compareEntryTitle');
+  String get compareEntryLine => _translate('compareEntryLine');
+  String get compareFullNote => _translate('compareFullNote');
+  String compareAddStore(String name) =>
+      _translate('compareAddStore').replaceAll('{name}', name);
+  String compareRemoveStore(String name) =>
+      _translate('compareRemoveStore').replaceAll('{name}', name);
+  String get compareTrayPickMore => _translate('compareTrayPickMore');
+  String get compareEmptyTitle => _translate('compareEmptyTitle');
+  String get compareEmptyBody => _translate('compareEmptyBody');
+  String get compareLoadFailed => _translate('compareLoadFailed');
+  String get compareSharedNote => _translate('compareSharedNote');
+  String get compareHonestNote => _translate('compareHonestNote');
+  String get compareAddTitle => _translate('compareAddTitle');
+  String get compareSearchHint => _translate('compareSearchHint');
+  String get compareSearchNoMatch => _translate('compareSearchNoMatch');
+  String compareRankIn(String rank, String category) =>
+      _translate('compareRankIn').replaceAll('{rank}', rank).replaceAll('{category}', category);
+  String get compareRowHours => _translate('compareRowHours');
+  String get compareRowService => _translate('compareRowService');
+  String get compareRowProducts => _translate('compareRowProducts');
+  String get compareRowPrices => _translate('compareRowPrices');
+  String get compareBetterHere => _translate('compareBetterHere');
+  String get compareOpenStore => _translate('compareOpenStore');
+  String get compareChat => _translate('compareChat');
+  String get storeFormStepBasics => _translate('storeFormStepBasics');
+  String get storeFormStepLocation => _translate('storeFormStepLocation');
+  String get storeFormStepReview => _translate('storeFormStepReview');
+  String get storeFormSubtitle => _translate('storeFormSubtitle');
+  String get storeFormEditSubtitle => _translate('storeFormEditSubtitle');
+  String get storeFormBasicsNote => _translate('storeFormBasicsNote');
+  String get storeFormLocationNote => _translate('storeFormLocationNote');
+  String get storeFormHoursNote => _translate('storeFormHoursNote');
+  String get storeFormReviewNote => _translate('storeFormReviewNote');
+  String get storeFormCategoryNote => _translate('storeFormCategoryNote');
+  String get storeFormCategoryDelivered => _translate('storeFormCategoryDelivered');
+  String get storeFormCategoryInStore => _translate('storeFormCategoryInStore');
+  String get storeFormPhotoTitle => _translate('storeFormPhotoTitle');
+  String get storeFormPhotoNote => _translate('storeFormPhotoNote');
+  String get storeFormPhotoMissing => _translate('storeFormPhotoMissing');
+  String get storeFormAddressLabel => _translate('storeFormAddressLabel');
+  String get storeFormCityLabel => _translate('storeFormCityLabel');
+  String get storeFormPhoneLabel => _translate('storeFormPhoneLabel');
+  String get storeFormPinTitle => _translate('storeFormPinTitle');
+  String get storeFormPinMissing => _translate('storeFormPinMissing');
+  String get storeFormPinReady => _translate('storeFormPinReady');
+  String get storeFormHoursWeeklyNote => _translate('storeFormHoursWeeklyNote');
+  String get storeFormHoursMissing => _translate('storeFormHoursMissing');
+  String get storeFormHoursNoneOpen => _translate('storeFormHoursNoneOpen');
+  String get storeFormHoursCopyToAll => _translate('storeFormHoursCopyToAll');
+  String get storeFormHoursTextLabel => _translate('storeFormHoursTextLabel');
+  String get storeFormHoursTextAutoNote => _translate('storeFormHoursTextAutoNote');
+  String get storeFormHoursTextOwnNote => _translate('storeFormHoursTextOwnNote');
+  String get storeFormHoursTextEmptyNote => _translate('storeFormHoursTextEmptyNote');
+  String get storeFormReviewHours => _translate('storeFormReviewHours');
+  String get storeFormReviewNotAdded => _translate('storeFormReviewNotAdded');
+  String get storeFormReviewMissingValue => _translate('storeFormReviewMissingValue');
+  String get storeFormReviewPhotoAdded => _translate('storeFormReviewPhotoAdded');
+  String get storeFormReviewPinSet => _translate('storeFormReviewPinSet');
+  String get storeFormReviewPinMissing => _translate('storeFormReviewPinMissing');
+  String get storeFormReviewMissingTitle => _translate('storeFormReviewMissingTitle');
+  String get storeFormReviewReady => _translate('storeFormReviewReady');
+  String storeFormReviewEditField(String field) =>
+      _translate('storeFormReviewEditField').replaceAll('{field}', field);
+  String get storeFormSubTypeSavedLater => _translate('storeFormSubTypeSavedLater');
+  String get storeFormFinishLaterNote => _translate('storeFormFinishLaterNote');
   String get storeSubTypeLabel => _translate('storeSubTypeLabel');
   String get storeSubTypeNote => _translate('storeSubTypeNote');
   String get storeSubTypeNotSavedYet => _translate('storeSubTypeNotSavedYet');

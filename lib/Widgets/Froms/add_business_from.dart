@@ -30,20 +30,26 @@
 //     token from `store_categories.dart` — `stores.categories` is what every
 //     store query and the ranked board's category filter compare against —
 //     and only the label is translated, through `localizedCategoryTitle`.
-//   · Working hours reach shoppers verbatim (`NearMeStore.hoursLabel`, and 2b
-//     for the same reason): the column is free text validated only for a
-//     minimum length. The section says that, rather than implying the app
-//     understands the hours it is given. The weekly hours editor under it
-//     (feature 11) is the structured value, `stores.opening_hours`, which is
-//     what "open now" is computed from. It is optional, the text stays
-//     required, and neither is generated from the other on its own
-//     (`_buildHoursField`) — the one exception is the owner pressing "Fill
-//     from weekly hours" (approved 2026-09-17, proposed 2026-09-16, STATUS
-//     §1.7), which writes the text once, on request
-//     (`_fillHoursFromWeekly`).
-//   · The photo is the store's cover on its own page and its frontage on the
-//     board. It is required because `_handleProcess` refuses without it, not
-//     because a form ought to have an upload in it.
+//   · HOURS (CTO, 2026-11-22; reverses the 2026-09-17 ruling that the text
+//     is written only when the owner presses "Fill from weekly hours"). The
+//     weekly editor (feature 11, `stores.opening_hours`, what "open now" is
+//     computed from) is the one hours input. The free-text `working_hours`
+//     column is still required by `ValidatorProvider` (4+ characters) and
+//     still reaches shoppers verbatim (`NearMeStore.hoursLabel`, 2b), so it
+//     is now WRITTEN FOR the owner: every change to the weekly hours rewrites
+//     it with `buildOpeningHoursSummary` (`_afterWeeklyHoursChanged`), and
+//     keeps the store manager and the validator in step exactly as typing
+//     does. The text stays editable under the section's "More details", with
+//     a note saying where it came from. Once the owner types in it, it is
+//     theirs (`_hoursTextByHand`) and is never overwritten; clearing it hands
+//     it back. A store opened for editing whose text is not the summary of
+//     its own weekly hours (typically: text, and no weekly hours) counts as
+//     hand-written, so its text is kept, never wiped. With no usable text, a
+//     missing-hours refusal points at the weekly editor, not at the text.
+//     The "Fill from weekly hours" button and its overwrite dialog are gone.
+//   · The photo is the store's cover on its own page and its picture in the
+//     ranking. It is required because `_handleProcess` refuses without it,
+//     not because a form ought to have an upload in it.
 //
 // WHAT WAS NOT TOUCHED: every piece of the data path. Validation, the
 //   category write, the media cache-then-upload-then-rollback sequence, the
@@ -79,25 +85,37 @@
 //     pinned footer. The progress bar and the step status live up there with
 //     it, so a save started from the bottom of the form stays visible.
 //
-// ARRANGEMENT (CTO, 2026-09-15: "more organized and reachable"). One set of
-//   field builders, arranged two ways, in both palettes:
-//   · Steps: creating a store below the breakpoint (onboarding, and
-//     `/AddBusiness` with no store). Your store (name, category, photo; the
-//     description under "More details") / Where you are (address, city, pin)
-//     / Hours & contact (text hours, weekly hours; phone and e-mail under
-//     "More details"). A step bar on top, Back and Next in the pinned footer.
-//     Next checks its own step only; Create checks everything again.
-//   · One page: editing a store on any width, and creating one at or above
-//     the breakpoint. The same sections in the same order, with a jump bar
-//     (phone) or a section index (desktop), and "N things left" by the
-//     action after a refused save.
+// ARRANGEMENT (CTO, 2026-09-15: "more organized and reachable"; 2026-11-22:
+//   "easier to fill and follow up without being confused"). One set of field
+//   builders, arranged two ways, in both palettes:
+//   · Steps: creating a store, at every width (onboarding, and
+//     `/AddBusiness` with no store). Basics (name, category, the sub-type
+//     right under it once a category is picked, photo; the description
+//     under "More details") / Location (address, city, pin) / Hours &
+//     contact (weekly hours, phone, e-mail; the hours text under "More
+//     details") / Review (one row per answer with an Edit link, what is
+//     still missing, then Create). A step bar on top ("Step 2 of 4 ·
+//     Location", done steps ticked and tappable), Back and Next in the
+//     pinned footer. Next checks its own step only; Create checks
+//     everything again. Review is a step, not a section: `_StoreSection`
+//     keeps the three sections every arrangement shares, and the step index
+//     [_reviewStep] follows them.
+//   · One page: editing a store, on any width. The same three sections in
+//     the same order, with a jump bar (phone) or a section index (desktop),
+//     and "N things left" by the action after a refused save. No Review.
 //   Either way a refusal goes to the first thing to fix, in reading order:
 //   its step, its "More details" group, then a scroll and focus
 //   (`_revealField`). Which fields exist and in what order is `_StoreField`.
 
+// `show File`: only the Review step's thumbnail of a picked photo, off the
+// web (`kIsWeb` guards it; the web keeps the picked bytes in memory).
+import 'dart:io' show File;
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:myagoraz/helpers/streams_providers.dart'
     hide selectedCategoryProvider;
 import 'package:myagoraz/Models/store.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -115,6 +133,7 @@ import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
+import '../../helpers/remote_image_decode.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/validator_provider.dart';
@@ -128,12 +147,12 @@ import '../../providers/auth_user_state.dart';
 import '../../ui/pages/explore/category_theme.dart';
 
 /// A compact, one-line summary of a week's structured hours, in the language
-/// [dayNames], [closedLabel] and [untilNextDay] are already in. "Fill from
-/// weekly hours" (approved 2026-09-17, proposed 2026-09-16, STATUS §1.7) is
-/// the only caller:
-/// pressing it writes this into the free-text `working_hours` field, which
-/// stays independent and is never generated on its own (`_buildHoursField`'s
-/// doc comment says why).
+/// [dayNames], [closedLabel] and [untilNextDay] are already in. Since
+/// 2026-11-22 (CTO) the store form writes this into the free-text
+/// `working_hours` field on every change to the weekly hours, unless the
+/// owner has typed in that field (`_afterWeeklyHoursChanged`), and compares
+/// a loaded store's text against it to tell written-for-you from
+/// hand-written (`_prefillHoursTextOwnership`).
 ///
 /// Consecutive days (week order, Saturday first — [OpeningDay.values]'s own
 /// order) whose ranges are exactly equal join as one group, "Start–End
@@ -199,14 +218,27 @@ enum _LocationUiState {
   error,
 }
 
-/// The form's three groups, in order. Creating a store on a phone walks them
-/// as steps; every other arrangement draws them as sections of one page.
+/// The form's three groups, in order: Basics, Location, Hours & contact.
+/// Creating a store walks them as steps, then the Review step
+/// ([_reviewStep]); editing one draws them as sections of one page.
 enum _StoreSection { store, place, reach }
+
+/// The Review step's index: after the three sections. It is a step only,
+/// never a section, so the page arrangement, the index and every rule over
+/// `_StoreSection` stay as they were.
+final int _reviewStep = _StoreSection.values.length;
+
+/// How many steps creating a store has: the sections, then Review.
+final int _stepCount = _StoreSection.values.length + 1;
 
 /// Every control that can hold a save up, in reading order, with the section
 /// it belongs to and whether it sits in that section's "More details" group.
 /// The order is the order a refused Next, Create or Save looks for the first
-/// thing to fix. (`storeName`, because an enum value may not be `name`.)
+/// thing to fix, and the order of the Review step's rows and its missing
+/// list. (`storeName`, because an enum value may not be `name`.)
+///
+/// The weekly hours come before the hours text: the text is written from
+/// them, so a missing text is fixed in the weekly editor (`_fieldBlocks`).
 enum _StoreField {
   storeName(_StoreSection.store),
   category(_StoreSection.store),
@@ -215,10 +247,10 @@ enum _StoreField {
   address(_StoreSection.place),
   city(_StoreSection.place),
   pin(_StoreSection.place),
-  hours(_StoreSection.reach),
   weeklyHours(_StoreSection.reach),
-  phone(_StoreSection.reach, moreDetails: true),
-  email(_StoreSection.reach, moreDetails: true);
+  phone(_StoreSection.reach),
+  email(_StoreSection.reach),
+  hours(_StoreSection.reach, moreDetails: true);
 
   const _StoreField(this.section, {this.moreDetails = false});
 
@@ -344,6 +376,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// What the current save did with the hours. Read by the success message.
   OpeningHoursSaveOutcome? _hoursOutcome;
 
+  /// True once the hours text is the owner's own: typed into, or loaded
+  /// with a store whose text is not the summary of its weekly hours
+  /// (`_prefillHoursTextOwnership`). While false, every change to the weekly
+  /// hours rewrites the text (`_afterWeeklyHoursChanged`). Typing the field
+  /// empty sets it back to false, so clearing the text hands it back.
+  bool _hoursTextByHand = false;
+
   /// The owner's sub-type pick (`stores.sub_type`, `lib/config/
   /// store_sub_types.dart`), or null. Prefilled only when the stored value
   /// belongs to the store's category (`subTypeBelongsTo`), and dropped when
@@ -387,9 +426,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   // --- Arrangement: steps, sections, and where an error is ---
 
-  /// The step on show while a store is created on a phone (0–2). Kept while
-  /// another arrangement is drawn, so a resize does not lose the place.
+  /// The step on show while a store is created (0–3; 3 is [_reviewStep]).
   int _step = 0;
+
+  /// Where the Review step is drawn, to scroll it to its top.
+  final GlobalKey _reviewKey = GlobalKey();
 
   /// Whether the last build drew steps. Read by the callbacks that move
   /// between steps or reveal a field, which run outside a build.
@@ -429,6 +470,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   @override
   void initState() {
     super.initState();
+    _hoursFocus.addListener(_onHoursFocusChanged);
     _setupInitialData();
   }
 
@@ -446,6 +488,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     _phoneFocus.dispose();
     _addressFocus.dispose();
     _cityFocus.dispose();
+    _hoursFocus.removeListener(_onHoursFocusChanged);
     _hoursFocus.dispose();
     _webFocus.dispose();
     super.dispose();
@@ -496,6 +539,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       _descriptionController.text = model.description;
       _descriptionOwned = true;
       _prefillOpeningHours(model.openingHours);
+      _prefillHoursTextOwnership();
       _prefillSubType(model.subType, model.categories);
       _finalMediaUrl = model.photoUrl;
       _hasMediaSelected = model.photoUrl.isNotEmpty;
@@ -512,6 +556,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     store.updateLocation(model.latitude, model.longitude);
     ref.read(selectedCategoryProvider.notifier).state = model.categories;
     if (model.photoUrl.isNotEmpty) store.upoadPhoto(model.photoUrl);
+
+    // A blank text over weekly hours that are set is written now; text the
+    // owner wrote is left alone (`_hoursTextByHand`).
+    _afterWeeklyHoursChanged();
 
     // Warm up validators
     _syncAllToValidators(validators);
@@ -536,6 +584,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       // the store's hours on save.
       final snapshotHours = OpeningHours.tryParse(data['opening_hours']);
       if (snapshotHours != null) _prefillOpeningHours(snapshotHours);
+      _prefillHoursTextOwnership();
       // Absent before `20261122_store_sub_type.sql`; then nothing is shown.
       _prefillSubType(
         data['sub_type']?.toString(),
@@ -560,6 +609,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     ref.read(selectedCategoryProvider.notifier).state = category;
 
     if (_hasMediaSelected) store.upoadPhoto(_finalMediaUrl!);
+
+    _afterWeeklyHoursChanged();
 
     _syncAllToValidators(validators);
     _syncLocationUi(store);
@@ -803,11 +854,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       case _LocationUiState.error:
         // The resolver's own sentence; it says which failure this was.
         return _locationStatusMessage.isEmpty
-            ? l10n.storeSetupPinMissing
+            ? l10n.storeFormPinMissing
             : _locationStatusMessage;
       case _LocationUiState.success:
       case _LocationUiState.idle:
-        return hasPin ? l10n.storeSetupPinReady : l10n.storeSetupPinMissing;
+        return hasPin ? l10n.storeFormPinReady : l10n.storeFormPinMissing;
     }
   }
 
@@ -922,106 +973,71 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  /// Opening hours, in either palette: the free-text field, unchanged and
-  /// still required, and under it the weekly hours editor (feature 11), which
-  /// is optional.
+  /// The hours text (`working_hours`), in either palette, under the Hours &
+  /// contact section's "More details".
   ///
-  /// The two are kept independent, and the text is never generated from the
-  /// weekly hours on its own — the one exception is the owner pressing "Fill
-  /// from weekly hours" below (approved 2026-09-17, proposed 2026-09-16,
-  /// STATUS §1.7; `_fillHoursFromWeekly`), which writes it once, on request:
-  ///   · `working_hours` is shown verbatim to every shopper, in whichever
-  ///     language they read. Generated text would be in the owner's language
-  ///     only, while storefront renders `opening_hours` in each reader's own.
-  ///   · The text carries what a weekly table cannot ("closed on Eid"), and
-  ///     regenerating it would overwrite those words. (The fill action can
-  ///     still overwrite them; it is confirmed first, and only ever runs from
-  ///     a press.)
-  ///   · It is the fallback wherever the structure is not read: a database
-  ///     without the column, a Cairo offset outside the model's known window,
-  ///     and any screen not yet moved to `opening_hours`.
-  ///   · `ValidatorProvider` requires it (4+ characters), so first-run setup
-  ///     asks exactly what it asked before.
-  ///
-  /// The editor is its own slot in the section (`_sectionChildren`), right
-  /// under this field, so a refused save can scroll to either.
+  /// Still required (`ValidatorProvider`, 4+ characters) and still shown to
+  /// shoppers verbatim, but no longer typed first: since 2026-11-22 (CTO) it
+  /// is written from the weekly hours (`_afterWeeklyHoursChanged`) until the
+  /// owner types in it, and its helper line says which of the two it is.
+  /// Typing makes it the owner's own (`_hoursTextByHand`); typing it empty
+  /// hands it back, and it is written again when the field loses focus or
+  /// the weekly hours change. Its error is shown only while it is the
+  /// owner's own: a missing text that the weekly hours would write is the
+  /// weekly editor's error (`_fieldBlocks`).
   Widget _buildHoursField(_FormPass pass) {
     final l10n = pass.l10n;
-    // The last text field of its section unless "More details" is open,
-    // which puts the phone and e-mail after it.
-    final bool contactOpen = _moreDetailsOpen(_StoreSection.reach);
-    final field = _storeTextField(
+    final String text = _hoursController.text.trim();
+    final String note = _hoursTextByHand
+        ? l10n.storeFormHoursTextOwnNote
+        : text.isEmpty
+            ? l10n.storeFormHoursTextEmptyNote
+            : l10n.storeFormHoursTextAutoNote;
+    return _storeTextField(
       onboarding: pass.onboarding,
       controller: _hoursController,
       focusNode: _hoursFocus,
-      label: l10n.operatingHours,
+      label: l10n.storeFormHoursTextLabel,
       hint: l10n.enterHours,
-      textInputAction:
-          contactOpen ? TextInputAction.next : TextInputAction.done,
+      helper: note,
+      maxLines: 3,
+      textInputAction: TextInputAction.done,
       onSubmitted: (_) {
-        if (contactOpen) {
-          _focusNext(_phoneFocus);
-        } else if (pass.steps) {
+        if (pass.steps) {
           _onNext(fromKeyboard: true);
         } else {
           FocusScope.of(context).unfocus();
         }
       },
-      errorText: _errorFor(
-        _StoreSection.reach,
-        pass.validators.isHoursValid,
-        l10n.workingHoursFormatIncorrect,
-      ),
+      errorText: _hoursTextByHand
+          ? _errorFor(
+              _StoreSection.reach,
+              pass.validators.isHoursValid,
+              l10n.workingHoursFormatIncorrect,
+            )
+          : null,
       onChanged: (v) {
+        final bool byHand = v.trim().isNotEmpty;
+        if (byHand != _hoursTextByHand) {
+          setState(() => _hoursTextByHand = byHand);
+        }
         pass.store.changeWorkingHours(v);
         pass.validators.validateWorkingHours(v);
       },
     );
-    // "Fill from weekly hours" (approved 2026-09-17, proposed 2026-09-16,
-    // STATUS §1.7): only shown
-    // over a weekly set that would actually save (`_canFillHoursFromWeekly`),
-    // and only ever runs from a press (`_fillHoursFromWeekly`).
-    if (!_canFillHoursFromWeekly) return field;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        field,
-        const SizedBox(height: kMerchantControlGap),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: _hoursAction(
-            pass.onboarding,
-            l10n.storeHoursFillFromWeekly,
-            Icons.auto_awesome_rounded,
-            _fillHoursFromWeekly,
-          ),
-        ),
-      ],
-    );
   }
 
-  /// Whether "Fill from weekly hours" shows: the weekly editor holds a value
-  /// that would actually save (`_openingHoursBlocker` gives no message) and
-  /// is not a week with nothing open. A closed week is valid to the server,
-  /// but from this editor it only means "Set weekly hours" was pressed and
-  /// nothing was set yet — never something to summarise into the text every
-  /// shopper reads.
-  bool get _canFillHoursFromWeekly {
+  /// The weekly hours as one line in the form's language
+  /// ([buildOpeningHoursSummary]), or null when they would not save or
+  /// leave the store open no day of the week: nothing true to write.
+  String? _weeklyHoursSummary() {
     final value = _openingHoursValue;
-    return value != null && value.validate() == null && !value.closedAllWeek;
-  }
-
-  /// Writes [buildOpeningHoursSummary] into the free-text field, confirming
-  /// first when it already holds text (the store-setup role-switch dialog's
-  /// pattern, `_handleSwitchRole`), then validating the result exactly as
-  /// typing would (`_buildHoursField`'s own `onChanged`).
-  Future<void> _fillHoursFromWeekly() async {
-    final value = _openingHoursValue;
-    if (value == null) return;
-    final l10n = _callbackL10n;
+    if (value == null || value.validate() != null || value.closedAllWeek) {
+      return null;
+    }
     final locale = ref.read(currentLanguageProvider);
-    final summary = buildOpeningHoursSummary(
+    final l10n = AppLocalizations(locale);
+    return buildOpeningHoursSummary(
       days: value.days,
       dayNames: <String>[
         for (final day in OpeningDay.values)
@@ -1030,29 +1046,46 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       closedLabel: l10n.storeHoursClosed,
       untilNextDay: l10n.storeHoursUntilNextDay,
     );
-    if (_hoursController.text.trim().isNotEmpty) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l10n.storeHoursFillOverwriteTitle),
-          content: Text(l10n.storeHoursFillOverwriteBody),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.cancel),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n.confirm),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
+  }
+
+  /// Called inside the populate methods' `setState`, after the hours text
+  /// and the weekly hours are loaded. A loaded text is the owner's own
+  /// unless it is exactly the summary of the loaded weekly hours in the
+  /// form's language, so a store with text and no weekly hours keeps its
+  /// text. (Text written in the other language counts as the owner's own
+  /// too, and is kept.)
+  void _prefillHoursTextOwnership() {
+    final String text = _hoursController.text.trim();
+    if (text.isEmpty) {
+      _hoursTextByHand = false;
+      return;
     }
-    setState(() => _hoursController.text = summary);
-    ref.read(storeNotifer).changeWorkingHours(summary);
-    ref.read(validatorProvider).validateWorkingHours(summary);
+    _hoursTextByHand = text != _weeklyHoursSummary();
+  }
+
+  /// Writes the hours text from the weekly hours, unless the owner wrote it
+  /// (`_hoursTextByHand`), and keeps the store manager and the validator in
+  /// step exactly as typing does (`_buildHoursField`'s `onChanged`), since
+  /// one global `ValidatorProvider` is read by every rule here. Weekly hours
+  /// that cannot be summarised (off, a clash, nothing open) write an empty
+  /// text rather than leave a stale one: the save then refuses, at the
+  /// weekly editor. Runs after every weekly edit, after populating, when the
+  /// text field loses focus, on the hours step's Next and before a save;
+  /// it does nothing when the text is already right.
+  void _afterWeeklyHoursChanged() {
+    if (!mounted || _hoursTextByHand) return;
+    final String text = _weeklyHoursSummary() ?? '';
+    if (_hoursController.text == text) return;
+    _hoursController.text = text;
+    ref.read(storeNotifer).changeWorkingHours(text);
+    ref.read(validatorProvider).validateWorkingHours(text);
+  }
+
+  /// A text typed empty is written again once the owner leaves the field,
+  /// not while they are about to type their own.
+  void _onHoursFocusChanged() {
+    if (_hoursFocus.hasFocus) return;
+    if (_hoursController.text.trim().isEmpty) _afterWeeklyHoursChanged();
   }
 
   // --- Weekly hours: state ---
@@ -1114,12 +1147,28 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         _hoursDays[target] = <OpeningRange>[...sorted];
       }
     });
+    _afterWeeklyHoursChanged();
+  }
+
+  /// "Use for every day" on one day's row: its times, copied to all seven.
+  /// The days stay separate, so one of them can still be changed after.
+  void _copyDayToAll(OpeningDay day) {
+    final ranges = <OpeningRange>[..._hoursDays[day]!];
+    setState(() {
+      for (final target in OpeningDay.values) {
+        _hoursDays[target] = <OpeningRange>[...ranges];
+      }
+    });
+    _afterWeeklyHoursChanged();
   }
 
   /// Opening the editor keeps whatever draft it had (the loaded hours, or the
   /// times set before "Remove"); a store with none starts with nothing set,
   /// so no time is ever saved that the owner did not pick.
-  void _setWeeklyHoursOn(bool on) => setState(() => _hoursOn = on);
+  void _setWeeklyHoursOn(bool on) {
+    setState(() => _hoursOn = on);
+    _afterWeeklyHoursChanged();
+  }
 
   /// Turning "same every day" on when the days differ copies the first day
   /// that has times to all seven, in week order from Saturday.
@@ -1137,6 +1186,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       }
       _hoursSameEveryDay = same;
     });
+    _afterWeeklyHoursChanged();
   }
 
   /// A 24-hour picker, returning minutes since midnight.
@@ -1269,7 +1319,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     if (value == null) return null;
     final issue = _openingHoursIssueText(l10n, value.validate());
     if (issue != null) return issue;
-    if (_openingHoursNoneOpen) return l10n.storeHoursIssueNoneOpen;
+    if (_openingHoursNoneOpen) return l10n.storeFormHoursNoneOpen;
     return null;
   }
 
@@ -1292,8 +1342,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   static String _openingDayName(OpeningDay day, String locale) =>
       DateFormat.EEEE(locale).format(_openingDayReference(day));
 
-  /// The short weekday name ("Sat"), for the "Fill from weekly hours" summary
-  /// only (`buildOpeningHoursSummary`).
+  /// The short weekday name ("Sat"), for the hours text written from the
+  /// weekly hours only (`_weeklyHoursSummary`).
   static String _openingDayShortName(OpeningDay day, String locale) =>
       DateFormat.E(locale).format(_openingDayReference(day));
 
@@ -1301,27 +1351,28 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   /// A small text-and-icon action in either palette: `_PanelAction` on the
   /// dark onboarding canvas, `MerchantPanelAction` on the dashboard
-  /// composition. Shared by the weekly editor's own actions ("Set weekly
-  /// hours", "Remove weekly hours") and "Fill from weekly hours" under the
-  /// free-text field.
+  /// composition. The weekly editor's own actions ("Set weekly hours",
+  /// "Remove weekly hours", "Use for every day").
   Widget _hoursAction(
     bool onboarding,
     String label,
     IconData icon,
     VoidCallback onPressed, {
     bool isDanger = false,
+    bool isPrimary = false,
   }) {
     return onboarding
         ? _PanelAction(
             label: label,
             icon: icon,
-            isPrimary: false,
+            isPrimary: isPrimary,
             onPressed: onPressed,
           )
         : MerchantPanelAction(
             label: label,
             icon: icon,
             isDanger: isDanger,
+            isPrimary: isPrimary,
             onPressed: onPressed,
           );
   }
@@ -1354,20 +1405,29 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  /// The weekly editor, in a panel.
+  /// The weekly editor, in a panel: the one hours input (CTO, 2026-11-22),
+  /// so it carries no "Optional" marker.
   ///
-  /// Closed, it is one sentence and "Set weekly hours", so first-run setup is
-  /// no longer for an owner who skips it. Open: "Same hours every day" (on
-  /// for a new set, and for loaded hours that match every day), then one row
-  /// for every day or seven rows in week order from Saturday, then "Remove
-  /// weekly hours". Every row is a `Wrap`, for the 240 a 320 screen leaves
-  /// inside a panel.
-  Widget _buildWeeklyHoursEditor({required bool onboarding}) {
+  /// Closed, it is one sentence and "Set weekly hours" (the panel's primary).
+  /// Open: "Same hours every day" (on for a new set, and for loaded hours
+  /// that match every day), then one row for every day or seven rows in week
+  /// order from Saturday, each with "Use for every day", then "Remove weekly
+  /// hours". Every row is a `Wrap`, for the 240 a 320 screen leaves inside a
+  /// panel. It is marked when the weekly hours would be refused, and when
+  /// the hours text is missing and would be written from them
+  /// (`_fieldBlocks`): either way, this is where the owner fixes it.
+  Widget _buildWeeklyHoursEditor(_FormPass pass) {
+    final bool onboarding = pass.onboarding;
     final locale = ref.watch(currentLanguageProvider);
     final l10n = AppLocalizations(locale);
     final ink = _formInk(onboarding);
     final bool shown = _errorsShownFor(_StoreSection.reach);
-    final blocked = shown && _openingHoursBlocker(l10n) != null;
+    final bool hoursMissing = shown &&
+        _openingHoursBlocker(l10n) == null &&
+        !_hoursTextByHand &&
+        !pass.validators.isHoursValid;
+    final bool blocked =
+        (shown && _openingHoursBlocker(l10n) != null) || hoursMissing;
     final noneOpen = shown && _openingHoursNoneOpen;
 
     Widget action(
@@ -1375,8 +1435,16 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       IconData icon,
       VoidCallback onPressed, {
       bool isDanger = false,
+      bool isPrimary = false,
     }) =>
-        _hoursAction(onboarding, label, icon, onPressed, isDanger: isDanger);
+        _hoursAction(
+          onboarding,
+          label,
+          icon,
+          onPressed,
+          isDanger: isDanger,
+          isPrimary: isPrimary,
+        );
 
     final header = Row(
       children: <Widget>[
@@ -1393,11 +1461,6 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 .localizedStyle(AgoraTokens.title15)
                 .copyWith(color: ink.text),
           ),
-        ),
-        Text(
-          l10n.storeSetupOptional,
-          style:
-              ref.localizedStyle(AgoraTokens.label115).copyWith(color: ink.muted),
         ),
       ],
     );
@@ -1435,22 +1498,32 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         header,
         const SizedBox(height: kMerchantControlGap),
         Text(
-          l10n.storeHoursWeeklyNote,
+          l10n.storeFormHoursWeeklyNote,
           style: ref
               .localizedStyle(AgoraTokens.footnote115)
               .copyWith(color: ink.muted),
         ),
         const SizedBox(height: AgoraTokens.s14),
-        if (!_hoursOn)
+        if (!_hoursOn) ...<Widget>[
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: action(
               l10n.storeHoursSetWeekly,
               Icons.add_rounded,
               () => _setWeeklyHoursOn(true),
+              isPrimary: true,
             ),
-          )
-        else ...<Widget>[
+          ),
+          if (hoursMissing) ...<Widget>[
+            const SizedBox(height: kMerchantControlGap),
+            Text(
+              l10n.storeFormHoursMissing,
+              style: ref
+                  .localizedStyle(AgoraTokens.footnote115)
+                  .copyWith(color: ink.danger),
+            ),
+          ],
+        ] else ...<Widget>[
           _buildSameEveryDaySwitch(l10n, ink),
           for (final row in rows) ...<Widget>[
             Divider(
@@ -1460,10 +1533,19 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             ),
             row,
           ],
+          if (hoursMissing && !noneOpen) ...<Widget>[
+            const SizedBox(height: kMerchantControlGap),
+            Text(
+              l10n.storeFormHoursMissing,
+              style: ref
+                  .localizedStyle(AgoraTokens.footnote115)
+                  .copyWith(color: ink.danger),
+            ),
+          ],
           if (noneOpen) ...<Widget>[
             const SizedBox(height: kMerchantControlGap),
             Text(
-              l10n.storeHoursIssueNoneOpen,
+              l10n.storeFormHoursNoneOpen,
               style: ref
                   .localizedStyle(AgoraTokens.footnote115)
                   .copyWith(color: ink.danger),
@@ -1695,6 +1777,21 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 .copyWith(color: ink.danger),
           ),
         ],
+        // Day by day only (in "Same hours every day" there is one row), and
+        // only for a day that is open and has no clash: copying a closed day
+        // to all seven would be a week with nothing open.
+        if (!_hoursSameEveryDay && !closed && issue == null) ...<Widget>[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _hoursAction(
+              onboarding,
+              l10n.storeFormHoursCopyToAll,
+              Icons.copy_all_rounded,
+              () => _copyDayToAll(day),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1713,6 +1810,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     if (!_submitted && mounted) setState(() => _submitted = true);
     _hoursOutcome = null;
     _subTypeOutcome = null;
+    // The hours text written from the weekly hours is brought up to date
+    // first (a no-op when it already is, or when the owner wrote it), so the
+    // checks below read the text the save will send.
+    _afterWeeklyHoursChanged();
     _syncControllerToStore(store);
 
     final currentValues = {
@@ -1993,7 +2094,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     if (!validators.isPhoneValid) return l10n.invalidPhoneFormat;
     if (!validators.isAddressValid) return l10n.pleaseProvideFullAddress;
     if (!validators.isCityValid) return l10n.cityNameTooShort;
-    if (!validators.isHoursValid) return l10n.workingHoursFormatIncorrect;
+    // A missing text that the weekly hours would write is the weekly
+    // editor's to fix, and says so; a text the owner wrote is theirs.
+    if (!validators.isHoursValid) {
+      return _hoursTextByHand
+          ? l10n.workingHoursFormatIncorrect
+          : l10n.storeFormHoursMissing;
+    }
     if (!validators.isEmailValid) return l10n.invalidEmailWebsite;
     return l10n.correctHighlightedErrors;
   }
@@ -2021,14 +2128,21 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     }
     // The same for the sub-type. When both failed the hours note is the one
     // shown: one snackbar replaces the other, and an unmigrated database is
-    // the usual cause of both.
-    if (_subTypeOutcome == OpeningHoursSaveOutcome.notMigrated ||
-        _subTypeOutcome == OpeningHoursSaveOutcome.failed) {
+    // the usual cause of both. A database without `stores.sub_type` is not
+    // the owner's fault and nothing they can fix, so it is told as a calm
+    // note (info), not a warning; a failed write still warns.
+    if (_subTypeOutcome == OpeningHoursSaveOutcome.notMigrated) {
+      SnackBarHelper.info(
+        context,
+        l10n.storeFormSubTypeSavedLater,
+        duration: const Duration(seconds: 6),
+      );
+      return;
+    }
+    if (_subTypeOutcome == OpeningHoursSaveOutcome.failed) {
       SnackBarHelper.warning(
         context,
-        _subTypeOutcome == OpeningHoursSaveOutcome.notMigrated
-            ? l10n.storeSubTypeNotSavedYet
-            : l10n.storeSubTypeSaveFailed,
+        l10n.storeSubTypeSaveFailed,
         duration: const Duration(seconds: 6),
       );
       return;
@@ -2081,10 +2195,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool wide = constraints.maxWidth >= AgoraTokens.webBreakpoint;
-        // Steps only when a store is being created on a phone. An owner
-        // editing a store has come to change one thing, and a desktop has
-        // the room to show the whole form beside an index.
-        final bool steps = !_editing && !wide;
+        // Steps whenever a store is being created, at every width (CTO,
+        // 2026-11-22). An owner editing a store has come to change one
+        // thing, so editing stays one page.
+        final bool steps = !_editing;
         _stepsActive = steps;
 
         return PopScope(
@@ -2140,8 +2254,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       _StoreField.address => !validators.isAddressValid,
       _StoreField.city => !validators.isCityValid,
       _StoreField.pin => !store.hasValidCoordinates,
-      _StoreField.hours => !validators.isHoursValid,
-      _StoreField.weeklyHours => _openingHoursBlocker(l10n) != null,
+      // The hours text is written from the weekly hours, so while it is not
+      // the owner's own, a missing text is the weekly editor's to fix and is
+      // counted there, once; the text blocks only when the owner wrote it.
+      _StoreField.weeklyHours => _openingHoursBlocker(l10n) != null ||
+          (!_hoursTextByHand && !validators.isHoursValid),
+      _StoreField.hours => _hoursTextByHand && !validators.isHoursValid,
       // Optional: blank never blocks. The validators start false after
       // `reset()`, so a blank field is not asked.
       _StoreField.phone =>
@@ -2186,6 +2304,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         validators.validateBusinessAddress(_addressController.text);
         validators.validateBusinessCity(_cityController.text);
       case _StoreSection.reach:
+        _afterWeeklyHoursChanged();
         validators.validateWorkingHours(_hoursController.text);
         validators.validateBusinessPhone(_phoneController.text);
         validators.validateBusinessEmail(_webController.text);
@@ -2219,20 +2338,22 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   }
 
   /// The first thing typed on a step, focused when the keyboard's Next
-  /// moved the owner there.
-  FocusNode _firstFocusOf(_StoreSection section) {
-    return switch (section) {
+  /// moved the owner there. Null where the step opens on a control that is
+  /// not text (the weekly hours) or on no field at all (Review).
+  FocusNode? _firstFocusOf(int step) {
+    if (step >= _reviewStep) return null;
+    return switch (_StoreSection.values[step]) {
       _StoreSection.store => _nameFocus,
       _StoreSection.place => _addressFocus,
-      _StoreSection.reach => _hoursFocus,
+      _StoreSection.reach => null,
     };
   }
 
   /// The footer's primary on a step, and the keyboard's Next on a step's
-  /// last field. On the last step it is Create.
+  /// last field. On Review it is Create.
   void _onNext({bool fromKeyboard = false}) {
     if (_isProcessing) return;
-    if (_step >= _StoreSection.values.length - 1) {
+    if (_step >= _reviewStep) {
       _handleProcess();
       return;
     }
@@ -2244,12 +2365,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// scrolled to its first problem.
   void _goToStep(int target, {bool focusFirst = false}) {
     if (_isProcessing) return;
-    if (target < 0 || target >= _StoreSection.values.length) return;
+    if (target < 0 || target >= _stepCount) return;
     if (target == _step) return;
     if (target < _step) {
       _showStep(target);
       return;
     }
+    // Every step between is a section (Review is last), checked on its own.
     for (var index = _step; index < target; index++) {
       final blocking = _checkSection(_StoreSection.values[index]);
       if (blocking.isNotEmpty) {
@@ -2257,10 +2379,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         return;
       }
     }
-    _showStep(
-      target,
-      focus: focusFirst ? _firstFocusOf(_StoreSection.values[target]) : null,
-    );
+    _showStep(target, focus: focusFirst ? _firstFocusOf(target) : null);
   }
 
   /// Shows [step] from its top: the steps share one scroll view, so the
@@ -2269,8 +2388,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     setState(() => _step = step);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final BuildContext? section =
-          _sectionKeys[_StoreSection.values[step]]!.currentContext;
+      final GlobalKey key = step >= _reviewStep
+          ? _reviewKey
+          : _sectionKeys[_StoreSection.values[step]]!;
+      final BuildContext? section = key.currentContext;
       final ScrollableState? scrollable =
           section == null ? null : Scrollable.maybeOf(section);
       scrollable?.position.animateTo(
@@ -2289,11 +2410,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// Shows [field]'s errors and brings it into view: its step first, its
   /// "More details" group opened, then, once that frame is laid out, a
   /// scroll to it and focus on it. The order matters: a hidden step has no
-  /// layout to scroll to.
-  void _revealField(_StoreField field) {
+  /// layout to scroll to. [showErrors] false is the Review step's Edit link:
+  /// the owner chose to change an answer, nothing was refused.
+  void _revealField(_StoreField field, {bool showErrors = true}) {
     if (!mounted) return;
     setState(() {
-      _attemptedSections.add(field.section);
+      if (showErrors) _attemptedSections.add(field.section);
       if (_stepsActive) _step = field.section.index;
       if (field.moreDetails) _moreDetailsChoice[field.section] = true;
     });
@@ -2347,10 +2469,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   bool _moreDetailsOpen(_StoreSection section) {
     final bool? chosen = _moreDetailsChoice[section];
     if (chosen != null) return chosen;
-    final bool holdsSomething = section == _StoreSection.store
-        ? _descriptionController.text.trim().isNotEmpty
-        : _phoneController.text.trim().isNotEmpty ||
-            _webController.text.trim().isNotEmpty;
+    // Hours & contact's group holds the hours text, which is usually written
+    // for the owner and needs no looking at: it opens on its own only when
+    // the text is the owner's own.
+    final bool holdsSomething = switch (section) {
+      _StoreSection.store => _descriptionController.text.trim().isNotEmpty,
+      _StoreSection.place => false,
+      _StoreSection.reach => _hoursTextByHand,
+    };
     if (holdsSomething) _moreDetailsChoice[section] = true;
     return holdsSomething;
   }
@@ -2372,31 +2498,40 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   // ── The fields, once, for both palettes and both arrangements ──────────────
 
+  /// One name per section, the same in the step bar, the jump bar, the
+  /// index and the section heading.
   String _sectionTitle(AppLocalizations l10n, _StoreSection section) {
     return switch (section) {
-      _StoreSection.store => l10n.storeSetupSectionStore,
-      _StoreSection.place => l10n.storeSetupSectionPlace,
+      _StoreSection.store => l10n.storeFormStepBasics,
+      _StoreSection.place => l10n.storeFormStepLocation,
       _StoreSection.reach => l10n.storeSetupSectionHours,
     };
   }
 
+  /// One short line under each heading: what the owner gets from it.
   String _sectionNote(AppLocalizations l10n, _StoreSection section) {
     return switch (section) {
-      _StoreSection.store => l10n.storeSetupSectionStoreNote,
-      _StoreSection.place => l10n.storeSetupSectionPlaceNote,
-      _StoreSection.reach => l10n.storeSetupSectionReachNote,
+      _StoreSection.store => l10n.storeFormBasicsNote,
+      _StoreSection.place => l10n.storeFormLocationNote,
+      _StoreSection.reach => l10n.storeFormHoursNote,
     };
   }
 
-  /// The three sections, as steps (one on show, the others kept built) or
-  /// as one page.
+  /// A step's name: its section's, or Review.
+  String _stepTitle(AppLocalizations l10n, int step) => step >= _reviewStep
+      ? l10n.storeFormStepReview
+      : _sectionTitle(l10n, _StoreSection.values[step]);
+
+  /// The three sections, as steps (one on show, the others kept built, then
+  /// Review) or as one page.
   ///
   /// Hidden steps stay mounted, so nothing typed or picked is lost between
   /// steps and nothing is refilled from the store: [MediaUploader] keeps its
   /// picked file only while it is mounted. `Offstage` rather than an
   /// `IndexedStack`, which would size every step to the tallest; with
   /// `ExcludeFocus`, so a hidden step's fields leave the focus order, and
-  /// `TickerMode` off, as the shells do for a hidden tab.
+  /// `TickerMode` off, as the shells do for a hidden tab. Review holds no
+  /// state of its own, so it is built only while it is on show.
   Widget _buildFormBody(_FormPass pass) {
     if (pass.steps) {
       return Column(
@@ -2414,6 +2549,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 ),
               ),
             ),
+          if (_step >= _reviewStep) _buildReview(pass),
         ],
       );
     }
@@ -2493,19 +2629,22 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           slot(_StoreField.pin, _buildPinPanel(pass)),
         ];
       case _StoreSection.reach:
+        // The weekly hours are the hours input; the text written from them
+        // is under "More details", its closed row showing the text itself.
+        final String hoursText = _hoursController.text.trim();
         return <Widget>[
-          slot(_StoreField.hours, _buildHoursField(pass)),
-          slot(
-            _StoreField.weeklyHours,
-            _buildWeeklyHoursEditor(onboarding: pass.onboarding),
-          ),
+          slot(_StoreField.weeklyHours, _buildWeeklyHoursEditor(pass)),
+          slot(_StoreField.phone, _buildPhoneField(pass)),
+          slot(_StoreField.email, _buildEmailField(pass)),
           _buildMoreDetails(
             pass,
             _StoreSection.reach,
-            summary: '${l10n.storeContact} · ${l10n.emailWebAddress}',
+            summary:
+                hoursText.isEmpty ? l10n.storeFormHoursTextLabel : hoursText,
+            // Not optional: it is written for the owner.
+            showOptional: false,
             children: <Widget>[
-              slot(_StoreField.phone, _buildPhoneField(pass)),
-              slot(_StoreField.email, _buildEmailField(pass)),
+              slot(_StoreField.hours, _buildHoursField(pass)),
             ],
           ),
         ];
@@ -2564,9 +2703,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   }
 
   // The keyboard chain. On a step, a step's last text field is its Next
-  // (name; city; hours, or e-mail while "More details" is open). On one
-  // page it moves to the next text field in reading order and the last one
-  // puts the keyboard away. It is explicit rather than
+  // (name; city; e-mail, or the hours text while "More details" is open).
+  // On one page it moves to the next text field in reading order and the
+  // last one puts the keyboard away. It is explicit rather than
   // `TextInputAction.next`'s traversal, which would land on a category chip.
 
   Widget _buildNameField(_FormPass pass) {
@@ -2608,7 +2747,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       onboarding: pass.onboarding,
       controller: _addressController,
       focusNode: _addressFocus,
-      label: l10n.physicalLocation,
+      label: l10n.storeFormAddressLabel,
       hint: l10n.addressHint,
       maxLines: 2,
       textInputAction: TextInputAction.next,
@@ -2631,14 +2770,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       onboarding: pass.onboarding,
       controller: _cityController,
       focusNode: _cityFocus,
-      label: l10n.cityServiceArea,
+      label: l10n.storeFormCityLabel,
       hint: l10n.enterCity,
       textInputAction: TextInputAction.next,
       onSubmitted: (_) {
         if (pass.steps) {
           _onNext(fromKeyboard: true);
         } else {
-          _focusNext(_hoursFocus);
+          _focusNext(_phoneFocus);
         }
       },
       errorText: _errorFor(
@@ -2659,7 +2798,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       onboarding: pass.onboarding,
       controller: _phoneController,
       focusNode: _phoneFocus,
-      label: l10n.storeContact,
+      label: l10n.storeFormPhoneLabel,
       hint: l10n.storeSetupPhoneHint,
       helper: l10n.storeSetupOptional,
       keyboardType: TextInputType.phone,
@@ -2691,9 +2830,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       helper: l10n.storeSetupOptional,
       keyboardType: TextInputType.emailAddress,
       textDirection: TextDirection.ltr,
-      textInputAction: TextInputAction.done,
+      textInputAction: _moreDetailsOpen(_StoreSection.reach)
+          ? TextInputAction.next
+          : TextInputAction.done,
       onSubmitted: (_) {
-        if (pass.steps) {
+        if (_moreDetailsOpen(_StoreSection.reach)) {
+          _focusNext(_hoursFocus);
+        } else if (pass.steps) {
           _onNext(fromKeyboard: true);
         } else {
           FocusScope.of(context).unfocus();
@@ -2838,23 +2981,25 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        // Only optional controls are marked (CTO, 2026-11-22); a missing
+        // category is told by the line under the chips.
         _controlHeading(
           ink,
           label: l10n.storeSetupCategoryLabel,
-          marker: selected.isEmpty ? l10n.storeSetupRequired : null,
+          marker: null,
           isMissing: missing,
         ),
         const SizedBox(height: 6),
         Text(
-          l10n.storeSetupCategoryNote,
+          l10n.storeFormCategoryNote,
           style: ref
               .localizedStyle(AgoraTokens.footnote115)
               .copyWith(color: ink.muted),
         ),
         const SizedBox(height: AgoraTokens.s14),
-        group(l10n.storeSetupCategoryDelivered, groups.delivered),
+        group(l10n.storeFormCategoryDelivered, groups.delivered),
         const SizedBox(height: AgoraTokens.s16),
-        group(l10n.storeSetupCategoryInStore, groups.inStore),
+        group(l10n.storeFormCategoryInStore, groups.inStore),
         if (missing) ...<Widget>[
           const SizedBox(height: kMerchantControlGap),
           Text(
@@ -2926,8 +3071,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// else — there is no manual latitude/longitude entry and no default centre,
   /// because a wrong pin prices deliveries wrongly.
   ///
-  /// A missing pin is marked (border and Required in the danger colour) once
-  /// the section's errors are on show; a failed read says so in the body.
+  /// A missing pin is marked (border and icon in the danger colour) once the
+  /// section's errors are on show; the body already says what is missing,
+  /// and a failed read says so there too. No "Required" marker: only
+  /// optional controls are marked (CTO, 2026-11-22).
   Widget _buildPinPanel(_FormPass pass) {
     final l10n = pass.l10n;
     final ink = _formInk(pass.onboarding);
@@ -2974,21 +3121,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               // still has room, and nothing in this row can overflow.
               Expanded(
                 child: Text(
-                  l10n.storeLocation,
+                  l10n.storeFormPinTitle,
                   style: ref
                       .localizedStyle(AgoraTokens.title15)
                       .copyWith(color: ink.text),
                 ),
               ),
-              // Shown only while there is no pin, which is the one moment it
-              // is true.
-              if (!hasPin)
-                Text(
-                  l10n.storeSetupRequired,
-                  style: ref.localizedStyle(AgoraTokens.label115).copyWith(
-                        color: isError || missing ? ink.danger : ink.muted,
-                      ),
-                ),
             ],
           ),
           const SizedBox(height: kMerchantControlGap),
@@ -2996,7 +3134,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             _pinBody(l10n, hasPin),
             style: ref
                 .localizedStyle(AgoraTokens.body135)
-                .copyWith(color: isError ? ink.danger : ink.muted),
+                .copyWith(color: isError || missing ? ink.danger : ink.muted),
           ),
           if (hasPin) ...<Widget>[
             const SizedBox(height: 6),
@@ -3079,28 +3217,33 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               const SizedBox(width: kMerchantControlGap),
               Expanded(
                 child: Text(
-                  l10n.storefrontBanner,
+                  l10n.storeFormPhotoTitle,
                   style: ref
                       .localizedStyle(AgoraTokens.title15)
                       .copyWith(color: ink.text),
                 ),
               ),
-              if (!_hasMediaSelected)
-                Text(
-                  l10n.storeSetupRequired,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: missing ? ink.danger : ink.muted),
-                ),
             ],
           ),
           const SizedBox(height: kMerchantControlGap),
           Text(
-            l10n.storeSetupPhotoNote,
+            l10n.storeFormPhotoNote,
             style: ref
                 .localizedStyle(AgoraTokens.footnote115)
                 .copyWith(color: ink.muted),
           ),
+          // The "Required" marker was the panel's only red text; with it
+          // gone (only optional controls are marked), a missing photo says
+          // so in words.
+          if (missing) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              l10n.storeFormPhotoMissing,
+              style: ref
+                  .localizedStyle(AgoraTokens.footnote115)
+                  .copyWith(color: ink.danger),
+            ),
+          ],
           if (hasStoredPhoto && _cachedMediaPath == null) ...<Widget>[
             const SizedBox(height: 6),
             Text(
@@ -3131,6 +3274,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     _StoreSection section, {
     required String summary,
     required List<Widget> children,
+    bool showOptional = true,
   }) {
     final l10n = pass.l10n;
     final ink = _formInk(pass.onboarding);
@@ -3197,13 +3341,15 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: kMerchantControlGap),
-                  Text(
-                    l10n.storeSetupOptional,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
-                        .copyWith(color: ink.muted),
-                  ),
+                  if (showOptional) ...<Widget>[
+                    const SizedBox(width: kMerchantControlGap),
+                    Text(
+                      l10n.storeSetupOptional,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label115)
+                          .copyWith(color: ink.muted),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -3226,8 +3372,448 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  /// The three sections as labelled segments (a step bar, or a jump bar
-  /// when [current] is null), or, [vertical], as the desktop index.
+  // ── The Review step (creating only) ────────────────────────────────────────
+  //
+  // One row per answer, in `_StoreField` reading order, each with an Edit
+  // link that goes to its step and field (`_revealField`, without marking
+  // errors); above them, what is still missing, each a tap away; Create is
+  // the footer's primary. Nothing here is a second copy of a field: the
+  // rows read the controllers and the store, so no key and no
+  // `MediaUploader` is ever built twice.
+
+  /// A field's name, for the missing list.
+  String _fieldLabel(AppLocalizations l10n, _StoreField field) {
+    return switch (field) {
+      _StoreField.storeName => l10n.storeSetupNameLabel,
+      _StoreField.category => l10n.storeSetupCategoryLabel,
+      _StoreField.photo => l10n.storeFormPhotoTitle,
+      _StoreField.description => l10n.storeDescriptionLabel,
+      _StoreField.address => l10n.storeFormAddressLabel,
+      _StoreField.city => l10n.storeFormCityLabel,
+      _StoreField.pin => l10n.storeFormPinTitle,
+      _StoreField.weeklyHours => l10n.storeFormReviewHours,
+      _StoreField.phone => l10n.storeFormPhoneLabel,
+      _StoreField.email => l10n.emailWebAddress,
+      _StoreField.hours => l10n.storeFormHoursTextLabel,
+    };
+  }
+
+  Widget _buildReview(_FormPass pass) {
+    final l10n = pass.l10n;
+    final ink = _formInk(pass.onboarding);
+    final store = pass.store;
+    bool blocks(_StoreField field) => _fieldBlocks(
+          field,
+          store: store,
+          validators: pass.validators,
+          category: pass.selectedCategory,
+          l10n: l10n,
+        );
+    final List<_StoreField> missing = _blockingFields(
+      store: store,
+      validators: pass.validators,
+      category: pass.selectedCategory,
+      l10n: l10n,
+    );
+
+    final String name = _nameController.text.trim();
+    final String category = pass.selectedCategory?.trim() ?? '';
+    final StoreSubType? subType = subTypeById(_subTypeId);
+    final String categoryText = category.isEmpty
+        ? ''
+        : <String>[
+            localizedCategoryTitle(l10n, category),
+            if (subType != null) subTypeLabel(subType, l10n.deviceLanguage),
+          ].join(' · ');
+    final String description = _descriptionText;
+    final String place = <String>[
+      _addressController.text.trim(),
+      _cityController.text.trim(),
+    ].where((part) => part.isNotEmpty).join(' · ');
+    final bool placeBlocks =
+        blocks(_StoreField.address) || blocks(_StoreField.city);
+    final String hours = _hoursController.text.trim();
+    final bool hoursBlock =
+        blocks(_StoreField.weeklyHours) || blocks(_StoreField.hours);
+    final String phone = _phoneController.text.trim();
+    final String email = _webController.text.trim();
+
+    Widget divider() => Divider(
+          height: AgoraTokens.s22,
+          thickness: AgoraTokens.hairlineWidth,
+          color: ink.hairline,
+        );
+
+    final List<Widget> rows = <Widget>[
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.storeFormPhotoTitle,
+        value: _hasMediaSelected
+            ? l10n.storeFormReviewPhotoAdded
+            : l10n.storeFormReviewMissingValue,
+        isMissing: !_hasMediaSelected,
+        leading: _buildReviewThumbnail(ink),
+        field: _StoreField.photo,
+      ),
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.storeSetupNameLabel,
+        value: name.isEmpty ? l10n.storeFormReviewMissingValue : name,
+        isMissing: blocks(_StoreField.storeName),
+        field: _StoreField.storeName,
+      ),
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.storeSetupCategoryLabel,
+        value: categoryText.isEmpty
+            ? l10n.storeFormReviewMissingValue
+            : categoryText,
+        isMissing: blocks(_StoreField.category),
+        field: _StoreField.category,
+      ),
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.storeDescriptionLabel,
+        value: description.isEmpty ? l10n.storeFormReviewNotAdded : description,
+        isEmpty: description.isEmpty,
+        isMissing: blocks(_StoreField.description),
+        field: _StoreField.description,
+      ),
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.storeFormAddressLabel,
+        value: place.isEmpty ? l10n.storeFormReviewMissingValue : place,
+        isMissing: placeBlocks,
+        field: !blocks(_StoreField.address) && blocks(_StoreField.city)
+            ? _StoreField.city
+            : _StoreField.address,
+      ),
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.storeFormPinTitle,
+        value: store.hasValidCoordinates
+            ? l10n.storeFormReviewPinSet
+            : l10n.storeFormReviewPinMissing,
+        isMissing: !store.hasValidCoordinates,
+        field: _StoreField.pin,
+      ),
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.storeFormReviewHours,
+        value: hours.isEmpty ? l10n.storeFormReviewMissingValue : hours,
+        isMissing: hoursBlock,
+        // The weekly editor, unless the owner wrote the text and it is the
+        // text that is wrong.
+        field: blocks(_StoreField.hours)
+            ? _StoreField.hours
+            : _StoreField.weeklyHours,
+      ),
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.storeFormPhoneLabel,
+        value: phone.isEmpty ? l10n.storeFormReviewNotAdded : phone,
+        isEmpty: phone.isEmpty,
+        isMissing: blocks(_StoreField.phone),
+        valueDirection: phone.isEmpty ? null : TextDirection.ltr,
+        field: _StoreField.phone,
+      ),
+      _reviewRow(
+        pass,
+        ink,
+        label: l10n.emailWebAddress,
+        value: email.isEmpty ? l10n.storeFormReviewNotAdded : email,
+        isEmpty: email.isEmpty,
+        isMissing: blocks(_StoreField.email),
+        valueDirection: email.isEmpty ? null : TextDirection.ltr,
+        field: _StoreField.email,
+      ),
+    ];
+
+    final Widget status = missing.isEmpty
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(
+                Icons.check_circle_rounded,
+                size: AgoraTokens.icon20,
+                color: ink.accent,
+              ),
+              const SizedBox(width: kMerchantControlGap),
+              Expanded(
+                child: Text(
+                  l10n.storeFormReviewReady,
+                  style: ref
+                      .localizedStyle(AgoraTokens.body135)
+                      .copyWith(color: ink.text),
+                ),
+              ),
+            ],
+          )
+        : _formPanel(
+            onboarding: pass.onboarding,
+            borderColor: ink.danger,
+            borderWidth: AgoraTokens.focusRingWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: AgoraTokens.icon20,
+                      color: ink.danger,
+                    ),
+                    const SizedBox(width: kMerchantControlGap),
+                    Expanded(
+                      child: Text(
+                        l10n.storeFormReviewMissingTitle,
+                        style: ref
+                            .localizedStyle(AgoraTokens.title15)
+                            .copyWith(color: ink.danger),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                for (final field in missing)
+                  _buildMissingEntry(ink, _fieldLabel(l10n, field), field),
+              ],
+            ),
+          );
+
+    final List<Widget> children = <Widget>[
+      status,
+      _formPanel(
+        onboarding: pass.onboarding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (var i = 0; i < rows.length; i++) ...<Widget>[
+              if (i > 0) divider(),
+              rows[i],
+            ],
+          ],
+        ),
+      ),
+    ];
+
+    final String title = l10n.storeFormStepReview;
+    final String note = l10n.storeFormReviewNote;
+    return KeyedSubtree(
+      key: _reviewKey,
+      child: pass.onboarding
+          ? _StoreSetupSection(
+              title: title,
+              note: note,
+              showRule: false,
+              children: children,
+            )
+          : MerchantSection(
+              title: title,
+              note: note,
+              showRule: false,
+              children: children,
+            ),
+    );
+  }
+
+  /// One answer: its name, what was given (or "Not added" for an optional
+  /// one, or a missing mark), and Edit, which goes to [field].
+  Widget _reviewRow(
+    _FormPass pass,
+    _FormInk ink, {
+    required String label,
+    required String value,
+    required _StoreField field,
+    bool isMissing = false,
+    bool isEmpty = false,
+    Widget? leading,
+    TextDirection? valueDirection,
+  }) {
+    final l10n = pass.l10n;
+    final Color valueColor = isMissing
+        ? ink.danger
+        : isEmpty
+            ? ink.muted
+            : ink.text;
+    final Widget? lead = leading;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        if (lead != null) ...<Widget>[
+          lead,
+          const SizedBox(width: AgoraTokens.s14),
+        ],
+        // Expanded against the Edit link: a long answer wraps (three lines,
+        // then ellipsis) instead of pushing the link off the row.
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                label,
+                style: ref
+                    .localizedStyle(AgoraTokens.label115)
+                    .copyWith(color: ink.muted),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textDirection: valueDirection,
+                style: ref
+                    .localizedStyle(AgoraTokens.body135)
+                    .copyWith(color: valueColor),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: kMerchantControlGap),
+        Semantics(
+          button: true,
+          label: l10n.storeFormReviewEditField(label),
+          excludeSemantics: true,
+          child: TextButton(
+            onPressed: _isProcessing
+                ? null
+                : () => _revealField(field, showErrors: false),
+            style: TextButton.styleFrom(
+              foregroundColor: ink.accent,
+              minimumSize: const Size(0, AgoraTokens.minTarget),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: AgoraTokens.s10),
+            ),
+            child: Text(
+              l10n.edit,
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: ink.accent, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One line of the missing list: a tap goes to that field, with its
+  /// errors on show.
+  Widget _buildMissingEntry(_FormInk ink, String label, _StoreField field) {
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isProcessing ? null : () => _revealField(field),
+          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    label,
+                    style: ref
+                        .localizedStyle(AgoraTokens.body135)
+                        .copyWith(color: ink.text),
+                  ),
+                ),
+                // Declares `matchTextDirection`: points the reading way.
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: AgoraTokens.icon20,
+                  color: ink.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The photo as it will be saved: the picked file (bytes in memory on the
+  /// web, a cached file elsewhere) or the store's stored photo, decoded at
+  /// the box's size (`coverDecodeWidth`; the stored photo through
+  /// `remoteImageWebRender`, which honours it on the web). A video, or no
+  /// photo, is an icon.
+  Widget _buildReviewThumbnail(_FormInk ink) {
+    const double size = 56;
+    Widget placeholder(IconData icon) => ColoredBox(
+          color: ink.fill,
+          child: Center(
+            child: Icon(icon, size: AgoraTokens.icon20, color: ink.muted),
+          ),
+        );
+    final int? decode = coverDecodeWidth(context, size, size);
+    final String? picked = _cachedMediaPath;
+    final String stored = _finalMediaUrl ?? '';
+
+    Widget image;
+    if (picked != null) {
+      if (_isVideo) {
+        image = placeholder(Icons.videocam_rounded);
+      } else if (kIsWeb) {
+        final bytes = MediaUploaderHelper.getWebMedia(picked);
+        image = bytes == null
+            ? placeholder(Icons.image_rounded)
+            : Image.memory(
+                bytes,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                cacheWidth: decode,
+                gaplessPlayback: true,
+                errorBuilder: (_, __, ___) => placeholder(Icons.image_rounded),
+              );
+      } else {
+        image = Image.file(
+          File(picked),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          cacheWidth: decode,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => placeholder(Icons.image_rounded),
+        );
+      }
+    } else if (stored.isNotEmpty) {
+      image = CachedNetworkImage(
+        imageUrl: stored,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        memCacheWidth: decode,
+        imageRenderMethodForWeb: remoteImageWebRender,
+        placeholder: (_, __) => placeholder(Icons.image_rounded),
+        errorWidget: (_, __, ___) => placeholder(Icons.image_rounded),
+      );
+    } else {
+      image = placeholder(Icons.add_photo_alternate_outlined);
+    }
+
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        child: SizedBox(width: size, height: size, child: image),
+      ),
+    );
+  }
+
+  /// Editing's navigation: the three sections as labelled segments (the
+  /// phone's jump bar), or, [vertical], as the desktop index. Creating uses
+  /// [_buildStepBar].
   ///
   /// Done means nothing in the section blocks a save, read live, so a mark
   /// comes and goes as fields are filled. A segment is a bar over a label
@@ -3236,7 +3822,6 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   Widget _buildSectionNav({
     required bool onboarding,
     required ValueChanged<_StoreSection> onTap,
-    int? current,
     bool vertical = false,
   }) {
     return Consumer(
@@ -3251,8 +3836,6 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               category: pass.selectedCategory,
               l10n: l10n,
             ).isEmpty;
-        final int total = _StoreSection.values.length;
-
         if (vertical) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3279,18 +3862,90 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 child: _SectionSegment(
                   label: _sectionTitle(l10n, section),
                   semanticLabel: <String>[
-                    if (current != null)
-                      l10n.reviewStepOf(section.index + 1, total),
                     _sectionTitle(l10n, section),
                     if (isDone(section)) l10n.done,
                   ].join(', '),
                   isDone: isDone(section),
-                  isCurrent: current == section.index,
+                  isCurrent: false,
                   ink: ink,
                   onTap: () => onTap(section),
                 ),
               ),
             ],
+          ],
+        );
+      },
+    );
+  }
+
+  /// Creating's step bar, at every width: "Step 2 of 4 · Location" over
+  /// four segments (the three sections, then Review).
+  ///
+  /// The current step is a filled ring; a section with nothing left to fix
+  /// is ticked, read live, so a tick comes and goes as fields are filled.
+  /// Review is never ticked: it is done when the store is created. Every
+  /// segment is tappable: back always, forward through `_goToStep`, which
+  /// stops at the first step with something missing. Four segments at 320
+  /// get (276 − 3 × 6) ÷ 4 ≈ 64 each, so a label may take its two lines
+  /// ("Hours & contact"); the line above names the current step in full.
+  Widget _buildStepBar({required bool onboarding}) {
+    return Consumer(
+      builder: (BuildContext context, WidgetRef ref, Widget? _) {
+        final pass = _formPass(ref, onboarding: onboarding, steps: true);
+        final l10n = pass.l10n;
+        final ink = _formInk(onboarding);
+        bool isDone(int step) =>
+            step < _reviewStep &&
+            _blockingFields(
+              section: _StoreSection.values[step],
+              store: pass.store,
+              validators: pass.validators,
+              category: pass.selectedCategory,
+              l10n: l10n,
+            ).isEmpty;
+        final int current = _step;
+        final String where =
+            '${l10n.reviewStepOf(current + 1, _stepCount)} · '
+            '${_stepTitle(l10n, current)}';
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                where,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: ref
+                    .localizedStyle(AgoraTokens.label12)
+                    .copyWith(color: ink.text, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                for (var step = 0; step < _stepCount; step++) ...<Widget>[
+                  if (step > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: _SectionSegment(
+                      label: _stepTitle(l10n, step),
+                      semanticLabel: <String>[
+                        l10n.reviewStepOf(step + 1, _stepCount),
+                        _stepTitle(l10n, step),
+                        if (isDone(step)) l10n.done,
+                      ].join(', '),
+                      isDone: isDone(step),
+                      isCurrent: step == current,
+                      ink: ink,
+                      onTap: () => _goToStep(step),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ],
         );
       },
@@ -3354,8 +4009,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  /// A step's footer: Back and Next (Create on the last step), with the
-  /// save's progress above them while it runs.
+  /// A step's footer: Back and Next (Create on Review), with the save's
+  /// progress above them while it runs.
   ///
   /// Back is hidden where it would do nothing: on the first step when
   /// [firstStepBack] is null. Next takes three fifths of the row and Back
@@ -3365,7 +4020,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     VoidCallback? firstStepBack,
   }) {
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-    final bool last = _step >= _StoreSection.values.length - 1;
+    final bool last = _step >= _reviewStep;
     final VoidCallback? back =
         _step > 0 ? () => _goToStep(_step - 1) : firstStepBack;
 
@@ -3426,15 +4081,18 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// write rather than a pop, so it is never `Navigator.pop`: it is the
   /// switch-back dialog the footer's "Not a business owner?" link opens.
   ///
-  /// Phone: three steps, and the step bar at the top of the form is the only
-  /// progress drawn. The frame's rail is hidden on both paths, because "Step
-  /// 2 of 2" beside "1 of 3" would be two answers to one question. The
-  /// frame's back arrow is hidden too: Back is in the footer, and on the
-  /// first step it opens the dialog for a shopper who chose "Open a store"
-  /// (feature 15), while first run has no Back and keeps the link.
+  /// Creating (every width since 2026-11-22): four steps, and the step bar
+  /// at the top of the form is the only progress drawn. The frame keeps its
+  /// value panel above the breakpoint; its rail is hidden on both paths,
+  /// because "Step 2 of 2" beside "2 of 4" would be two answers to one
+  /// question. The frame's back arrow is hidden too: Back is in the footer,
+  /// and on the first step it opens the dialog for a shopper who chose "Open
+  /// a store" (feature 15), while first run has no Back and keeps the link.
   ///
-  /// Desktop: one page. First run keeps "Step 2 of 2" and a shopper gets the
-  /// back arrow, as before; the section index sits in the pinned footer.
+  /// The one-page arrangement (`steps` false) is reached only if this
+  /// composition is handed a store to edit, which no route does today. It
+  /// keeps first run's "Step 2 of 2", the shopper's back arrow and the
+  /// section index in the pinned footer, as before.
   Widget _buildOnboarding(bool steps) {
     final bool fromShopperAccount = ref
             .watch(authUserStateProvider)
@@ -3443,9 +4101,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             ?.hasCustomerProfile ??
         false;
     final bool showRail = !steps && !fromShopperAccount;
+    final AppLocalizations l10n =
+        AppLocalizations(ref.watch(currentLanguageProvider));
     return OnboardingScaffold(
-      title: ref.l((l) => l.storeSetupTitle),
-      subtitle: ref.l((l) => l.storeSetupSubtitle),
+      title: l10n.storeSetupTitle,
+      subtitle: l10n.storeFormSubtitle,
       stepLabel: showRail ? ref.l((l) => l.step2of2) : null,
       stepProgress: showRail ? 1 : null,
       onBack: !steps && fromShopperAccount && !_isProcessing
@@ -3472,11 +4132,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (steps) ...<Widget>[
-                  _buildSectionNav(
-                    onboarding: true,
-                    current: _step,
-                    onTap: (section) => _goToStep(section.index),
-                  ),
+                  _buildStepBar(onboarding: true),
                   const SizedBox(height: AgoraTokens.s22),
                 ],
                 // Scoped so a keystroke rebuilds this column and not the
@@ -3496,10 +4152,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  /// The phone footer: Back and Next, then the way out on the first step of
-  /// first run, or the reassurance under Create on the last step.
+  /// The steps' footer: Back and Next, then the way out on the first step
+  /// of first run, or the reassurance under Create on Review.
   Widget _buildOnboardingStepFooter(bool fromShopperAccount) {
-    final bool last = _step >= _StoreSection.values.length - 1;
+    final bool last = _step >= _reviewStep;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3654,12 +4310,15 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// account stays a shopper and their account shows "Continue store setup"
   /// (the router lets `completedCustomer` stay on `/`). Nothing typed is kept
   /// (the form writes only on Create), so the note says so beside the
-  /// action. Never shown on first-run owner onboarding, which has no shopper
-  /// app to return to. Not `_navigateAfterSuccessfulSetup`: that is the
-  /// success path and calls `onComplete`.
+  /// action, calmly, with where to come back from (2026-11-22). Never shown
+  /// on first-run owner onboarding, which has no shopper app to return to.
+  /// Not `_navigateAfterSuccessfulSetup`: that is the success path and calls
+  /// `onComplete`.
   ///
   /// [centered] as in [_buildSwitchBackLink].
   Widget _buildFinishLaterLink({bool centered = true}) {
+    final AppLocalizations l10n =
+        AppLocalizations(ref.watch(currentLanguageProvider));
     final TextStyle base = ref
         .localizedStyle(AgoraTokens.label12)
         .copyWith(color: AgoraTokens.inkMuted);
@@ -3670,7 +4329,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         TextSpan(
           children: <InlineSpan>[
             TextSpan(
-              text: ref.l((l) => l.storeSetupFinishLater),
+              text: l10n.storeSetupFinishLater,
               style: base.copyWith(
                 decoration: TextDecoration.underline,
                 decorationColor: AgoraTokens.hairlineStrong,
@@ -3678,12 +4337,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             ),
             TextSpan(text: ' · ', style: base),
             TextSpan(
-              text: ref.l((l) => l.storeSetupFinishLaterNote),
+              text: l10n.storeFormFinishLaterNote,
               style: base,
             ),
           ],
         ),
-        maxLines: 2,
+        // Three: the note now says where to come back from.
+        maxLines: 3,
         textAlign: TextAlign.center,
       ),
     );
@@ -3830,30 +4490,27 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   //
   // With a store (editing): one page on every width, a pinned jump bar on a
   // phone and a sticky index beside the column on a desktop. Without one
-  // (creating): the three steps on a phone, the one page with the index on a
-  // desktop, exactly as onboarding arranges them.
+  // (creating): the four steps at every width, with the step bar pinned on
+  // top and no index (two progress marks would answer one question twice),
+  // exactly as onboarding arranges them.
 
   Widget _buildDashboardForm(bool steps, bool wide) {
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
 
     return MerchantFormFrame(
       title: _editing ? l10n.youEditStoreAction : l10n.storeSetupTitle,
-      subtitle: l10n.storeSetupSubtitle,
+      subtitle: _editing ? l10n.storeFormEditSubtitle : l10n.storeFormSubtitle,
       // The page had no way out but the system back. It is pushed from the
       // owner storefront, Settings and both dashboards, so it pops. On the
       // steps it stays the way out of the page; the footer's Back is the way
       // to the step before.
       onBack: Navigator.of(context).canPop() ? () => context.pop() : null,
-      pinnedHeader: wide
-          ? null
-          : _buildSectionNav(
-              onboarding: false,
-              current: steps ? _step : null,
-              onTap: steps
-                  ? (section) => _goToStep(section.index)
-                  : _jumpToSection,
-            ),
-      aside: wide
+      pinnedHeader: steps
+          ? _buildStepBar(onboarding: false)
+          : wide
+              ? null
+              : _buildSectionNav(onboarding: false, onTap: _jumpToSection),
+      aside: !steps && wide
           ? _buildSectionNav(
               onboarding: false,
               vertical: true,
@@ -4362,7 +5019,7 @@ class _SectionSegment extends ConsumerWidget {
 
   final String label;
 
-  /// "Step 2 of 3, Where you are, Done": the segment's whole announcement.
+  /// "Step 2 of 4, Location, Done": the segment's whole announcement.
   final String semanticLabel;
 
   final bool isDone;

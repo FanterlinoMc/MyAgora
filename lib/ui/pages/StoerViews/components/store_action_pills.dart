@@ -16,7 +16,9 @@ import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../providers/compare_provider.dart';
 import '../../chat_screen.dart';
+import '../../explore/compare_widgets.dart' show toggleCompare;
 import 'store_profile_data.dart';
 
 /// Spec 2b: pills are 38 high, r11, with an 8 gap.
@@ -37,6 +39,9 @@ class StoreActionPills extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final inCompare = ref.watch(
+      compareSelectionProvider.select((ids) => ids.contains(store.id.trim())),
+    );
 
     final pills = <Widget>[
       // Chatting with your own store opens a room with yourself.
@@ -51,6 +56,16 @@ class StoreActionPills extends ConsumerWidget {
         label: l10n.reviews,
         onTap: () => context.push('/store/${store.id}/reviews'),
       ),
+      // Adds or removes this store from the shared compare picks; the tray
+      // under the page opens the comparison.
+      if (store.id.trim().isNotEmpty)
+        _ActionPill(
+          icon: inCompare
+              ? Icons.check_circle_rounded
+              : Icons.compare_arrows_rounded,
+          label: inCompare ? l10n.compareInComparison : l10n.compareTitle,
+          onTap: () => toggleCompare(context, ref, storeId: store.id.trim()),
+        ),
       if (storeHasLocation(store))
         _ActionPill(
           icon: Icons.map_outlined,

@@ -1,35 +1,43 @@
 // DIRECTION CONTRACT — Discover, the front door (redesign Part 1b/1c.4/1d.5)
 //
-// THESIS: A short front door that says why the app exists and links to the
-//   screens that own everything else. It does not repeat their lists: the
-//   board lives on Ranked, every store of a category on the category page,
-//   what is near on Near me, orders on Orders, messages on Chat.
+// THESIS: what is new and what is happening near the shopper. The race
+//   (places, scores, the board) belongs to Ranked; Discover does not repeat
+//   it. It shows what changed: new businesses, new reviews, new products,
+//   new posts, what is open nearby, and the places this device looked at.
 // ORDER: the order banner (only while the signed-in shopper has an active
 //   order) · the idea in one line, with the way to see how a place is earned
-//   · every category as an equal tile on its own tint · "From local
-//   businesses", a short strip of the latest posts (hidden when there are
-//   none; See all opens the Feed tab) · one short "Near you,
-//   open now" list, or a prompt to share a location · "What you can do here"
-//   (Compare, Order, Chat), each opening its real screen.
-// HONESTY: every value is real. The banner reads the same order stream the
-//   Orders screen reads and shows the status the business set, never an ETA.
-//   "Open now" comes only from structured opening hours (Cairo time): a store
-//   without them is never listed as open, and with nothing open the list says
-//   so instead of relabelling the nearest stores. No counts of categories.
+//   · the categories as one chip row · "From local businesses", the latest
+//   posts · "Near you, open now" (or a prompt to share a location) · "New on
+//   Agora", the newest stores by `stores.created_at` · "Just reviewed", the
+//   latest reviews that have words · "Fresh in stores", the newest products
+//   with a photo · "Recently viewed", kept on this device · "Surprise me" and
+//   Compare. Under the page, the shared compare tray while anything is picked.
+// HONESTY: every value is real, and every list section draws nothing (its
+//   gap included) while loading, on failure, or with nothing to show. No
+//   rank or score here. The banner shows the status the business set, never
+//   an ETA. "Open now" comes only from structured opening hours (Cairo time).
+//   A reviewer is shown by first name only, from the review or
+//   `public_profiles`, never from `users`. "Surprise me" opens a random active
+//   store, one open now by its hours when any is, and claims nothing else.
+// LAYOUT: the phone scrolls strips sideways; desktop lays the same cards out
+//   in fixed rows (a mouse wheel cannot reach a horizontal scroller).
 // NAVIGATION: Ranked and Near me are shell tabs, so they go through
 //   [HomePage.onOpenTab] (a pushed `/NearMe` would build a second map); with
 //   no callback they fall back to the routes `/Ranked` and `/NearMe`. "How a
-//   place is earned" is ranking's `openEarned` (route `/earned`).
-
-import 'dart:math' as math;
+//   place is earned" is ranking's `openEarned` (route `/earned`). Compare is
+//   `/compare`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+// Shown, not exposed: `package:intl` also exports a `TextDirection`.
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../Models/shopping_feed_model.dart';
+import '../../../Models/store.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/search_text.dart' show latinDigits;
 import '../../../helpers/streams_providers.dart' show getUserOrders;
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/feed_providers.dart' show FeedTab, feedPostsProvider;
@@ -42,20 +50,21 @@ import '../User/orders_sections.dart'
     show orderStatusLabel, orderStoreNameLabel;
 import '../near_me/near_me_data.dart';
 import '../near_me/near_me_no_location.dart' show nearMeLocationIssueText;
+import '../product discovery/components/search_result_card.dart'
+    show SearchResultCard, openSearchProduct;
 import 'category_page.dart' show openCategoryPage;
 import 'category_theme.dart';
+import 'compare_widgets.dart' show CompareTray;
 import 'components/category_pills.dart' show CategoryChip;
 import 'components/storefront.dart' show StorefrontFrontage, openStorefront;
 import 'discover_providers.dart';
+import 'recently_viewed.dart';
 
 /// How many open stores the near list shows before "See all".
 const int _nearListMax = 5;
 
 /// The widest the desktop composition grows.
 const double _wideMaxWidth = 1120;
-
-/// The narrowest a desktop category tile gets before the grid drops a column.
-const double _wideTileMin = 224;
 
 class HomePage extends ConsumerWidget {
   /// Switches the shell to one of its tabs: 'ranked', 'feed', 'nearMe' or
@@ -78,9 +87,10 @@ class HomePage extends ConsumerWidget {
     final isWide = AgoraTokens.isWeb(context);
     final gap = isWide ? AgoraTokens.s26 + 6 : AgoraTokens.s22;
 
-    void openRanked() => _openTab(context, 'ranked', '/Ranked');
     void openNearMe() => _openTab(context, 'nearMe', '/NearMe');
 
+    // The list sections draw their own trailing gap, and nothing at all
+    // while they have nothing to show, so a hidden one leaves no double gap.
     final sections = <Widget>[
       const _OrderBanner(),
       _Masthead(
@@ -91,10 +101,8 @@ class HomePage extends ConsumerWidget {
         onSearch: () => context.push('/SearchScreen'),
       ),
       SizedBox(height: gap),
-      _Categories(isWide: isWide),
+      _CategoryRow(isWide: isWide),
       SizedBox(height: gap),
-      // Draws its own trailing gap, and nothing at all while there are no
-      // posts, so a hidden strip leaves no double gap.
       _FeedStrip(
         isWide: isWide,
         gapAfter: gap,
@@ -102,7 +110,11 @@ class HomePage extends ConsumerWidget {
       ),
       _NearOpenNow(onSeeAll: openNearMe),
       SizedBox(height: gap),
-      _WhatYouCanDo(isWide: isWide, onCompare: openRanked),
+      _NewStores(isWide: isWide, gapAfter: gap),
+      _JustReviewed(isWide: isWide, gapAfter: gap),
+      _FreshProducts(isWide: isWide, gapAfter: gap),
+      _RecentlyViewedStrip(isWide: isWide, gapAfter: gap),
+      _TryRow(isWide: isWide),
     ];
 
     final Widget body;
@@ -142,7 +154,16 @@ class HomePage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: SafeArea(bottom: false, child: body),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            Expanded(child: body),
+            // The shared compare picks, while there are any.
+            const CompareTray(),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -419,13 +440,14 @@ class _Masthead extends StatelessWidget {
 
 // ── 2. Categories ───────────────────────────────────────────────────────────
 
-/// Every category as an equal tile, in the Ranked strip's order (the same
-/// `discoverCategoryThemes` source), without 'All'. Each opens its category
-/// page. No counts.
-class _Categories extends StatelessWidget {
+/// Every category but 'All' as one row of chips, in the Ranked strip's order
+/// (`discoverCategoryThemes`), each opening its category page. A short way
+/// in, not a second board: no counts, no places. The phone row scrolls
+/// sideways; desktop wraps (no horizontal scroller under a mouse).
+class _CategoryRow extends StatelessWidget {
   final bool isWide;
 
-  const _Categories({required this.isWide});
+  const _CategoryRow({required this.isWide});
 
   @override
   Widget build(BuildContext context) {
@@ -433,41 +455,35 @@ class _Categories extends StatelessWidget {
     final categories = discoverCategoryThemes
         .where((theme) => normalizeDiscoverCategory(theme.key) != 'All')
         .toList(growable: false);
-    const spacing = 8.0;
+    final chips = <Widget>[
+      for (final category in categories)
+        CategoryChip(
+          category: category,
+          selected: false,
+          onTap: () => openCategoryPage(context, category.key),
+        ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _SectionTitle(text: l10n.categories),
         const SizedBox(height: AgoraTokens.s10),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final int columns = isWide
-                ? math.max(2, ((width + spacing) / (_wideTileMin + spacing))
-                    .floor())
-                : (width >= 300 ? 2 : 1);
-            final tileWidth =
-                ((width - spacing * (columns - 1)) / columns).floorToDouble();
-
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
+        if (isWide)
+          Wrap(spacing: 8, runSpacing: 8, children: chips)
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
               children: <Widget>[
-                for (final category in categories)
-                  SizedBox(
-                    width: tileWidth,
-                    child: CategoryChip(
-                      category: category,
-                      selected: false,
-                      expand: true,
-                      onTap: () => openCategoryPage(context, category.key),
-                    ),
-                  ),
+                for (var i = 0; i < chips.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: 8),
+                  chips[i],
+                ],
               ],
-            );
-          },
-        ),
+            ),
+          ),
       ],
     );
   }
@@ -1046,71 +1062,89 @@ class _NearMessage extends StatelessWidget {
   }
 }
 
-// ── 4. What you can do here ─────────────────────────────────────────────────
+// ── 4. What is new ──────────────────────────────────────────────────────────
 
-class _WhatYouCanDo extends StatelessWidget {
+/// How many cards a desktop strip lays out side by side (it does not scroll).
+const int _wideStripMax = 4;
+
+/// "Just now", "5m ago", "3h ago", "2d ago", then a date from 30 days on.
+/// Western digits in both languages (`latinDigits`), like order dates.
+String _relativeTime(BuildContext context, DateTime when, DateTime now) {
+  final l10n = AppLocalizations.of(context)!;
+  final elapsed = now.difference(when.toLocal());
+  if (elapsed.inMinutes < 1) return l10n.justNow;
+  if (elapsed.inHours < 1) {
+    return l10n.minutesAgo.replaceAll('{minutes}', '${elapsed.inMinutes}');
+  }
+  if (elapsed.inDays < 1) {
+    return l10n.hoursAgo.replaceAll('{hours}', '${elapsed.inHours}');
+  }
+  if (elapsed.inDays < 30) {
+    return l10n.daysAgo.replaceAll('{days}', '${elapsed.inDays}');
+  }
+  final locale = Localizations.localeOf(context).languageCode;
+  return latinDigits(DateFormat.yMMMd(locale).format(when.toLocal()));
+}
+
+/// The route key a store opens on: `owner_id`, else the store id.
+String _profileIdOf(StoreModel store) {
+  final owner = store.ownerId.trim();
+  return owner.isNotEmpty ? owner : store.id.trim();
+}
+
+/// A titled strip of cards: a sideways scroller on the phone, a fixed row of
+/// [_wideStripMax] on desktop. Draws its trailing gap only when drawn.
+class _Strip extends StatelessWidget {
+  final String title;
+  final int count;
+  final Widget Function(BuildContext context, int index) itemBuilder;
+  final double cardWidth;
+  final double cardHeight;
   final bool isWide;
-  final VoidCallback onCompare;
+  final double gapAfter;
 
-  const _WhatYouCanDo({required this.isWide, required this.onCompare});
+  const _Strip({
+    required this.title,
+    required this.count,
+    required this.itemBuilder,
+    required this.cardWidth,
+    required this.cardHeight,
+    required this.isWide,
+    required this.gapAfter,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    final items = <_DoItem>[
-      // Compare lives on a category page; the board is where a category is
-      // picked and its "See every store" link leads there.
-      _DoItem(
-        icon: Icons.compare_arrows_rounded,
-        title: l10n.homeDoCompareTitle,
-        line: l10n.homeDoCompareLine,
-        onTap: onCompare,
-      ),
-      // Checkout records delivery or in-store collection; the shopper's
-      // Orders screen shows the status the business sets.
-      _DoItem(
-        icon: Icons.receipt_long_rounded,
-        title: l10n.homeDoOrderTitle,
-        line: l10n.homeDoOrderLine,
-        onTap: () => context.push('/UserOrders'),
-      ),
-      _DoItem(
-        icon: Icons.chat_bubble_outline_rounded,
-        title: l10n.homeDoChatTitle,
-        line: l10n.homeDoChatLine,
-        onTap: () => context.push('/ChatList'),
-      ),
-    ];
-
     final Widget cards;
     if (isWide) {
-      cards = IntrinsicHeight(
+      cards = SizedBox(
+        height: cardHeight,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            for (var i = 0; i < items.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: 12),
-              Expanded(child: _CardFrame(child: _DoRow(item: items[i]))),
+            for (var i = 0; i < _wideStripMax; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: AgoraTokens.s14),
+              Expanded(
+                child: i < count
+                    ? itemBuilder(context, i)
+                    : const SizedBox.shrink(),
+              ),
             ],
           ],
         ),
       );
     } else {
-      cards = _CardFrame(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            for (var i = 0; i < items.length; i++) ...<Widget>[
-              if (i > 0)
-                Divider(
-                  height: AgoraTokens.hairlineWidth,
-                  thickness: AgoraTokens.hairlineWidth,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              _DoRow(item: items[i]),
-            ],
-          ],
+      cards = SizedBox(
+        height: cardHeight,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: count,
+          separatorBuilder: (_, __) => const SizedBox(width: AgoraTokens.s10),
+          itemBuilder: (context, index) => SizedBox(
+            width: cardWidth,
+            child: itemBuilder(context, index),
+          ),
         ),
       );
     }
@@ -1118,82 +1152,650 @@ class _WhatYouCanDo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _SectionTitle(text: l10n.homeDoTitle),
+        _SectionTitle(text: title),
         const SizedBox(height: AgoraTokens.s10),
         cards,
+        SizedBox(height: gapAfter),
       ],
     );
   }
 }
 
-class _DoItem {
+/// One line of muted meta text.
+class _MetaLine extends StatelessWidget {
+  final String text;
+  final Color? color;
+
+  const _MetaLine(this.text, {this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      // An explicit line height, so the card arithmetic holds for the
+      // Arabic face too.
+      style: AgoraTokens.localized(context, AgoraTokens.label115).copyWith(
+        color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+        height: 1.4,
+      ),
+    );
+  }
+}
+
+// ── 4a. New on Agora ────────────────────────────────────────────────────────
+
+const double _newStorePhoto = 96;
+const double _newStoreWidth = 188;
+
+/// The newest active stores by `stores.created_at`
+/// (`discoverNewStoresProvider`). Hidden while loading, on failure, or with
+/// none.
+class _NewStores extends ConsumerWidget {
+  final bool isWide;
+  final double gapAfter;
+
+  const _NewStores({required this.isWide, required this.gapAfter});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stores =
+        ref.watch(discoverNewStoresProvider).valueOrNull ?? const <StoreModel>[];
+    if (stores.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context)!;
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = _newStorePhoto +
+        10 +
+        scaler.scale(15) * 1.3 +
+        4 +
+        scaler.scale(11.5) * 1.4 * 2 +
+        2 +
+        12;
+    final shown =
+        stores.take(isWide ? _wideStripMax : stores.length).toList();
+    final now = DateTime.now();
+
+    return _Strip(
+      title: l10n.discoverNewTitle,
+      count: shown.length,
+      cardWidth: _newStoreWidth,
+      cardHeight: height,
+      isWide: isWide,
+      gapAfter: gapAfter,
+      itemBuilder: (context, i) {
+        final store = shown[i];
+        final category = firstCategoryOf(store.categories);
+        final meta = <String>[
+          if (category.isNotEmpty) localizedCategoryTitle(l10n, category),
+          if (store.city.trim().isNotEmpty) store.city.trim(),
+        ].join(' · ');
+        return _CardFrame(
+          child: InkWell(
+            onTap: () => openStorefront(context, _profileIdOf(store)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SizedBox(
+                  height: _newStorePhoto,
+                  child: StorefrontFrontage(
+                    imageUrl: store.photoUrl,
+                    category: category,
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding:
+                        const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          CommerceFallbacks.storeName(
+                            store.businessName.trim(),
+                            localizations: l10n,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AgoraTokens.localized(
+                            context,
+                            AgoraTokens.title15,
+                          ).copyWith(
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        if (meta.isNotEmpty) _MetaLine(meta),
+                        _MetaLine(
+                          l10n.discoverJoined(
+                            _relativeTime(context, store.createdAt!, now),
+                          ),
+                          color: Theme.of(context).colorScheme.secondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ── 4b. Just reviewed ───────────────────────────────────────────────────────
+
+const double _reviewCardWidth = 252;
+
+/// The latest reviews that have words (`discoverRecentReviewsProvider`):
+/// stars, two lines of the review, the reviewer's first name when known,
+/// the business, and when. Tapping opens the business.
+class _JustReviewed extends ConsumerWidget {
+  final bool isWide;
+  final double gapAfter;
+
+  const _JustReviewed({required this.isWide, required this.gapAfter});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reviews = ref.watch(discoverRecentReviewsProvider).valueOrNull ??
+        const <DiscoverReview>[];
+    if (reviews.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context)!;
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = 14 +
+        18 +
+        8 +
+        scaler.scale(13) * 1.6 * 2 +
+        8 +
+        scaler.scale(14) * 1.3 +
+        2 +
+        scaler.scale(11.5) * 1.4 +
+        14;
+    final shown =
+        reviews.take(isWide ? _wideStripMax : reviews.length).toList();
+    final now = DateTime.now();
+
+    return _Strip(
+      title: l10n.discoverReviewsTitle,
+      count: shown.length,
+      cardWidth: _reviewCardWidth,
+      cardHeight: height,
+      isWide: isWide,
+      gapAfter: gapAfter,
+      itemBuilder: (context, i) =>
+          _ReviewCard(review: shown[i], now: now),
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  final DiscoverReview review;
+  final DateTime now;
+
+  const _ReviewCard({required this.review, required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final storeName = CommerceFallbacks.storeName(
+      review.store.businessName.trim(),
+      localizations: l10n,
+    );
+    final byline = review.firstName.isEmpty
+        ? _relativeTime(context, review.createdAt, now)
+        : '${review.firstName} · ${_relativeTime(context, review.createdAt, now)}';
+
+    return _CardFrame(
+      child: InkWell(
+        onTap: () => openStorefront(context, _profileIdOf(review.store)),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Semantics(
+                label: l10n.discoverReviewStars(review.rating),
+                excludeSemantics: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (var s = 1; s <= 5; s++)
+                      Icon(
+                        s <= review.rating
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 18,
+                        color: s <= review.rating
+                            ? colorScheme.tertiary
+                            : colorScheme.outline,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: Text(
+                  review.comment,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AgoraTokens.localized(context, AgoraTokens.body13)
+                      .copyWith(color: colorScheme.onSurface),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                storeName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AgoraTokens.localized(context, AgoraTokens.title14)
+                    .copyWith(color: colorScheme.onSurface),
+              ),
+              const SizedBox(height: 2),
+              _MetaLine(byline),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── 4c. Fresh in stores ─────────────────────────────────────────────────────
+
+const double _productPhoto = 132;
+const double _productCardWidth = 172;
+
+/// The newest products with a photo, from active stores
+/// (`discoverFreshProductsProvider`): photo decoded at its box, name, price
+/// in Western digits, the business. Tapping opens the product the way Search
+/// does (`openSearchProduct`).
+class _FreshProducts extends ConsumerWidget {
+  final bool isWide;
+  final double gapAfter;
+
+  const _FreshProducts({required this.isWide, required this.gapAfter});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final products = ref.watch(discoverFreshProductsProvider).valueOrNull ??
+        const <DiscoverProduct>[];
+    if (products.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context)!;
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = _productPhoto +
+        10 +
+        scaler.scale(14) * 1.3 * 2 +
+        4 +
+        scaler.scale(15) * 1.3 +
+        2 +
+        scaler.scale(11.5) * 1.4 +
+        12;
+    final shown =
+        products.take(isWide ? _wideStripMax : products.length).toList();
+
+    return _Strip(
+      title: l10n.discoverFreshTitle,
+      count: shown.length,
+      cardWidth: _productCardWidth,
+      cardHeight: height,
+      isWide: isWide,
+      gapAfter: gapAfter,
+      itemBuilder: (context, i) => _ProductCard(item: shown[i]),
+    );
+  }
+}
+
+class _ProductCard extends ConsumerWidget {
+  final DiscoverProduct item;
+
+  const _ProductCard({required this.item});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final product = item.product;
+    final store = item.store;
+    final price = product.price > 0
+        ? '${SearchResultCard.formatWholePrice(product.price)} ${l10n.egp}'
+        : '';
+
+    return _CardFrame(
+      child: InkWell(
+        onTap: () => openSearchProduct(context, ref, <String, dynamic>{
+          'storeId': product.storeId,
+          'productId': product.id,
+        }),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SizedBox(
+              height: _productPhoto,
+              child: StorefrontFrontage(
+                imageUrl: product.photoUrl,
+                category: firstCategoryOf(store.categories),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        product.name.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AgoraTokens.localized(
+                          context,
+                          AgoraTokens.title14,
+                        ).copyWith(color: colorScheme.onSurface),
+                      ),
+                    ),
+                    if (price.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        price,
+                        maxLines: 1,
+                        // Western digits and the currency read left to
+                        // right in both languages, as on Search's cards.
+                        textDirection: TextDirection.ltr,
+                        style: AgoraTokens.numerals(AgoraTokens.title15)
+                            .copyWith(color: colorScheme.onSurface),
+                      ),
+                    ],
+                    const SizedBox(height: 2),
+                    _MetaLine(
+                      CommerceFallbacks.storeName(
+                        store.businessName.trim(),
+                        localizations: l10n,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── 4d. Recently viewed ─────────────────────────────────────────────────────
+
+const double _recentCardWidth = 196;
+
+/// The stores this device opened last (`recentlyViewedProvider`, kept on the
+/// device only). Hidden until there is one.
+class _RecentlyViewedStrip extends ConsumerWidget {
+  final bool isWide;
+  final double gapAfter;
+
+  const _RecentlyViewedStrip({required this.isWide, required this.gapAfter});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recent = ref.watch(recentlyViewedProvider);
+    if (recent.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = 20 +
+        [44.0, scaler.scale(14) * 1.3 + 2 + scaler.scale(11.5) * 1.4]
+            .reduce((a, b) => a > b ? a : b);
+    final shown =
+        recent.take(isWide ? _wideStripMax : recent.length).toList();
+
+    return _Strip(
+      title: l10n.discoverRecentTitle,
+      count: shown.length,
+      cardWidth: _recentCardWidth,
+      cardHeight: height,
+      isWide: isWide,
+      gapAfter: gapAfter,
+      itemBuilder: (context, i) {
+        final entry = shown[i];
+        return _CardFrame(
+          child: InkWell(
+            onTap: () => openStorefront(context, entry.profileId),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 12, 10),
+              child: Row(
+                children: <Widget>[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r11),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: StorefrontFrontage(
+                        imageUrl: entry.photoUrl,
+                        category: entry.category,
+                        iconSize: AgoraTokens.icon19,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          CommerceFallbacks.storeName(
+                            entry.name,
+                            localizations: l10n,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AgoraTokens.localized(
+                            context,
+                            AgoraTokens.title14,
+                          ).copyWith(color: colorScheme.onSurface),
+                        ),
+                        if (entry.category.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 2),
+                          _MetaLine(
+                            localizedCategoryTitle(l10n, entry.category),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ── 5. Try something ────────────────────────────────────────────────────────
+
+/// "Surprise me" and Compare, side by side on desktop, stacked on the phone.
+class _TryRow extends StatelessWidget {
+  final bool isWide;
+
+  const _TryRow({required this.isWide});
+
+  @override
+  Widget build(BuildContext context) {
+    const surprise = _SurpriseCard();
+    const compare = _CompareCard();
+    if (isWide) {
+      return const IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(child: surprise),
+            SizedBox(width: 12),
+            Expanded(child: compare),
+          ],
+        ),
+      );
+    }
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        surprise,
+        SizedBox(height: AgoraTokens.s10),
+        compare,
+      ],
+    );
+  }
+}
+
+/// Opens a random active store, one open now by its structured hours when
+/// any is (`pickSurpriseStore`). Never the one it opened last time.
+class _SurpriseCard extends ConsumerStatefulWidget {
+  const _SurpriseCard();
+
+  @override
+  ConsumerState<_SurpriseCard> createState() => _SurpriseCardState();
+}
+
+class _SurpriseCardState extends ConsumerState<_SurpriseCard> {
+  bool _busy = false;
+  String? _lastId;
+
+  Future<void> _go() async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    StoreModel? store;
+    var failed = false;
+    try {
+      store = await pickSurpriseStore(ref, excludeStoreId: _lastId);
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (store == null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              failed ? l10n.discoverSurpriseFailed : l10n.discoverSurpriseNone,
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+    _lastId = store.id;
+    openStorefront(context, _profileIdOf(store));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return _ActionCard(
+      icon: Icons.casino_outlined,
+      title: l10n.discoverSurpriseTitle,
+      line: l10n.discoverSurpriseLine,
+      busy: _busy,
+      onTap: _go,
+    );
+  }
+}
+
+/// The one way into Compare from here.
+class _CompareCard extends StatelessWidget {
+  const _CompareCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return _ActionCard(
+      icon: Icons.compare_arrows_rounded,
+      title: l10n.compareEntryTitle,
+      line: l10n.compareEntryLine,
+      onTap: () => context.push('/compare'),
+    );
+  }
+}
+
+class _ActionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String line;
+  final bool busy;
   final VoidCallback onTap;
 
-  const _DoItem({
+  const _ActionCard({
     required this.icon,
     required this.title,
     required this.line,
     required this.onTap,
+    this.busy = false,
   });
-}
-
-class _DoRow extends StatelessWidget {
-  final _DoItem item;
-
-  const _DoRow({required this.item});
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return InkWell(
-      onTap: item.onTap,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 10, 14),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+    return _CardFrame(
+      child: InkWell(
+        onTap: busy ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 10, 14),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                ),
+                child: busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        icon,
+                        size: AgoraTokens.icon20,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
               ),
-              child: Icon(
-                item.icon,
-                size: AgoraTokens.icon20,
-                color: colorScheme.primary,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: AgoraTokens.localized(context, AgoraTokens.title15)
+                          .copyWith(color: colorScheme.onSurface),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      line,
+                      style: AgoraTokens.localized(context, AgoraTokens.body13)
+                          .copyWith(color: colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    item.title,
-                    style: AgoraTokens.localized(context, AgoraTokens.title15)
-                        .copyWith(color: colorScheme.onSurface),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    item.line,
-                    style: AgoraTokens.localized(context, AgoraTokens.body13)
-                        .copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                ],
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colorScheme.onSurfaceVariant,
               ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

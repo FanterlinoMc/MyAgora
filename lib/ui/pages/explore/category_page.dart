@@ -6,7 +6,10 @@
 // WHAT IT DOES: filters (Open now, when any store has structured hours; area,
 //   when the category's stores name two or more `stores.city` values), a
 //   sort (Place / Nearest when there is a location / Rating), one list in
-//   place order with unranked stores last, and Compare two side by side.
+//   place order with unranked stores last. Each row carries the shared
+//   compare toggle (`CompareToggleButton`, up to three stores from any
+//   category, kept on the device), and the shared `CompareTray` under the
+//   list opens the Compare page (`/compare`).
 //   Areas are grouped on the folded city (`foldForSearch`: case, spacing and
 //   Arabic letter variants), labelled with the stores' own commonest spelling.
 // HONESTY: every value is read from data the app has. Place and score come
@@ -32,11 +35,13 @@ import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/media_url_resolver.dart';
 import '../../../helpers/search_text.dart' show foldForSearch;
 import '../../../l10n/app_localizations.dart';
+import '../../../providers/compare_provider.dart';
 import '../../../providers/delivery_fee.dart' show calculateDistanceKm;
 import '../../../providers/realtime_ranking_providers.dart';
 import '../../../ui/Notification/commerce_ui.dart';
 import '../StoerViews/components/opening_status_text.dart';
 import 'category_theme.dart';
+import 'compare_widgets.dart';
 import 'components/ranked_formatting.dart';
 import 'components/storefront.dart' show StorefrontFrontage;
 import 'discover_providers.dart';
@@ -123,10 +128,6 @@ class CategoryPageLink extends StatelessWidget {
 
 enum _CategorySort { place, nearest, rating }
 
-/// How many stores can be compared at once. A third pick is refused with a
-/// note rather than silently replacing the oldest.
-const int _compareMax = 2;
-
 class CategoryPage extends ConsumerStatefulWidget {
   /// The category as the database spells it; aliases are folded here.
   final String category;
@@ -149,29 +150,8 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
   /// against the offered list on every build, like [_areaKey].
   String? _subTypeId;
   _CategorySort _sort = _CategorySort.place;
-  final List<String> _picked = <String>[];
 
   String get _category => normalizeDiscoverCategory(widget.category);
-
-  void _togglePick(_CategoryStore store) {
-    final l10n = AppLocalizations.of(context)!;
-    if (_picked.contains(store.storeId)) {
-      setState(() => _picked.remove(store.storeId));
-      return;
-    }
-    if (_picked.length >= _compareMax) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l10n.categoryPageCompareMax),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      return;
-    }
-    setState(() => _picked.add(store.storeId));
-  }
 
   void _back() {
     if (context.canPop()) {
@@ -245,16 +225,6 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
             .toList()
           ..sort((a, b) => _compare(a, b, sort));
 
-        // A pick hidden by a filter stays picked, so the tray and the
-        // comparison read from every store, not only the shown ones.
-        final byId = <String, _CategoryStore>{
-          for (final s in all) s.storeId: s,
-        };
-        final picked = <_CategoryStore>[
-          for (final id in _picked)
-            if (byId[id] != null) byId[id]!,
-        ];
-
         final header = _CategoryHeader(
           category: category,
           title: title,
@@ -279,9 +249,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
           stores: shown,
           sort: sort,
           title: l10n.rankedGridEveryStoreIn(title),
-          picked: _picked,
           now: now,
-          onPick: _togglePick,
           onReset: () => setState(() {
             _openNow = false;
             _areaKey = null;
@@ -290,28 +258,9 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
           }),
         );
 
-        return Column(
-          children: <Widget>[
-            Expanded(
-              child: isWide
-                  ? _WideLayout(header: header, filters: filters, list: list)
-                  : _NarrowLayout(
-                      header: header,
-                      filters: filters,
-                      list: list,
-                    ),
-            ),
-            if (picked.isNotEmpty)
-              _CompareTray(
-                picked: picked,
-                onRemove: _togglePick,
-                onClear: () => setState(_picked.clear),
-                onCompare: picked.length == _compareMax
-                    ? () => _showCompare(context, picked, now, hasLocation)
-                    : null,
-              ),
-          ],
-        );
+        return isWide
+            ? _WideLayout(header: header, filters: filters, list: list)
+            : _NarrowLayout(header: header, filters: filters, list: list);
       },
     );
 
@@ -325,53 +274,15 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
         ),
         title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-      body: SafeArea(top: false, child: body),
-    );
-  }
-
-  void _showCompare(
-    BuildContext context,
-    List<_CategoryStore> picked,
-    DateTime now,
-    bool hasLocation,
-  ) {
-    final table = _CompareTable(
-      stores: picked,
-      now: now,
-      hasLocation: hasLocation,
-    );
-    if (AgoraTokens.isWeb(context)) {
-      showDialog<void>(
-        context: context,
-        builder: (dialogContext) => Dialog(
-          insetPadding: const EdgeInsets.all(32),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: table,
-            ),
-          ),
-        ),
-      );
-      return;
-    }
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(sheetContext).size.height * 0.85,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: table,
-          ),
+      // The shared compare tray sits under the list, outside the store
+      // query, so the picks stay in view through a reload or an error.
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: <Widget>[
+            Expanded(child: body),
+            const CompareTray(),
+          ],
         ),
       ),
     );
@@ -718,18 +629,14 @@ class _StoreList extends StatelessWidget {
   final List<_CategoryStore> stores;
   final _CategorySort sort;
   final String title;
-  final List<String> picked;
   final DateTime now;
-  final ValueChanged<_CategoryStore> onPick;
   final VoidCallback onReset;
 
   const _StoreList({
     required this.stores,
     required this.sort,
     required this.title,
-    required this.picked,
     required this.now,
-    required this.onPick,
     required this.onReset,
   });
 
@@ -769,33 +676,25 @@ class _StoreList extends StatelessWidget {
         else
           for (var i = 0; i < stores.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(height: AgoraTokens.s10),
-            _StoreRow(
-              store: stores[i],
-              now: now,
-              picked: picked.contains(stores[i].storeId),
-              onPick: () => onPick(stores[i]),
-            ),
+            _StoreRow(store: stores[i], now: now),
           ],
       ],
     );
   }
 }
 
-class _StoreRow extends StatelessWidget {
+class _StoreRow extends ConsumerWidget {
   final _CategoryStore store;
   final DateTime now;
-  final bool picked;
-  final VoidCallback onPick;
 
-  const _StoreRow({
-    required this.store,
-    required this.now,
-    required this.picked,
-    required this.onPick,
-  });
+  const _StoreRow({required this.store, required this.now});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The shared compare picks (any page, up to three, any category).
+    final picked = ref.watch(
+      compareSelectionProvider.select((ids) => ids.contains(store.storeId)),
+    );
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     final metaStyle = AgoraTokens.localized(context, AgoraTokens.label115)
@@ -898,20 +797,9 @@ class _StoreRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  onPressed: onPick,
-                  tooltip: l10n.categoryPageCompareStore(store.name),
-                  isSelected: picked,
-                  icon: Icon(
-                    Icons.compare_arrows_rounded,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  selectedIcon: Icon(
-                    Icons.check_circle_rounded,
-                    color: colorScheme.primary,
-                  ),
-                  constraints:
-                      const BoxConstraints(minWidth: 44, minHeight: 44),
+                CompareToggleButton(
+                  storeId: store.storeId,
+                  storeName: store.name,
                 ),
               ],
             ),
@@ -945,219 +833,6 @@ class _RankPlate extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
       ),
-    );
-  }
-}
-
-// ── Compare ────────────────────────────────────────────────────────────────
-
-class _CompareTray extends StatelessWidget {
-  final List<_CategoryStore> picked;
-  final ValueChanged<_CategoryStore> onRemove;
-  final VoidCallback onClear;
-  final VoidCallback? onCompare;
-
-  const _CompareTray({
-    required this.picked,
-    required this.onRemove,
-    required this.onClear,
-    required this.onCompare,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Material(
-      color: AgoraTokens.raisedSurfaceOn(context),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: AgoraTokens.hairlineOn(context)),
-          ),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: <Widget>[
-                    for (final store in picked)
-                      InputChip(
-                        label: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 120),
-                          child: Text(
-                            store.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        onDeleted: () => onRemove(store),
-                        deleteButtonTooltipMessage:
-                            l10n.categoryPageCompareRemove(store.name),
-                      ),
-                    if (picked.length < _compareMax)
-                      Text(
-                        l10n.categoryPageCompareOneMore,
-                        style: AgoraTokens.localized(
-                          context,
-                          AgoraTokens.label125,
-                        ).copyWith(color: colorScheme.onSurfaceVariant),
-                      ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    TextButton(
-                      onPressed: onClear,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                      ),
-                      child: Text(l10n.categoryPageCompareClear),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: onCompare,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                      ),
-                      child: Text(l10n.categoryPageCompareTwo),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CompareTable extends StatelessWidget {
-  final List<_CategoryStore> stores;
-  final DateTime now;
-  final bool hasLocation;
-
-  const _CompareTable({
-    required this.stores,
-    required this.now,
-    required this.hasLocation,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-    final labelStyle = AgoraTokens.localized(context, AgoraTokens.label125)
-        .copyWith(color: colorScheme.onSurfaceVariant);
-    final valueStyle = AgoraTokens.localized(context, AgoraTokens.title15)
-        .copyWith(color: colorScheme.onSurface);
-
-    String place(_CategoryStore s) =>
-        s.rank == null ? l10n.categoryPageNotRanked : '#${latinInt(s.rank!)}';
-    String score(_CategoryStore s) =>
-        s.score == null ? '–' : latinScore(s.score!);
-    String rating(_CategoryStore s) =>
-        s.reviewCount > 0 && s.rating > 0 ? latinScore(s.rating) : '–';
-    String reviews(_CategoryStore s) => s.reviewCount <= 0
-        ? l10n.noReviewsYet
-        : l10n.rankedReviewCount(
-            s.reviewCount, localeInt(context, s.reviewCount));
-    String hours(_CategoryStore s) {
-      final text = _hoursText(context, s, now);
-      return text.isEmpty ? l10n.categoryPageHoursUnknown : text;
-    }
-
-    String distance(_CategoryStore s) {
-      if (!hasLocation) return l10n.categoryPageLocationOff;
-      if (s.distanceKm == null) return '–';
-      return l10n.rankedKmAway(localeDistance(context, s.distanceKm!));
-    }
-
-    final labels = <String>[
-      l10n.rankedSortPopularity,
-      l10n.categoryPageScore,
-      l10n.rankedSortRating,
-      l10n.categoryPageReviews,
-      l10n.nearMeOpenNowChip,
-      l10n.categoryPageDistance,
-    ];
-    final readers = <String Function(_CategoryStore)>[
-      place,
-      score,
-      rating,
-      reviews,
-      hours,
-      distance,
-    ];
-
-    TableRow line(String label, List<String> values, {bool head = false}) {
-      return TableRow(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: AgoraTokens.hairlineOn(context)),
-          ),
-        ),
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(label, style: labelStyle),
-          ),
-          for (final v in values)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(8, 10, 0, 10),
-              child: Text(
-                v,
-                maxLines: head ? 2 : 3,
-                overflow: TextOverflow.ellipsis,
-                style: valueStyle,
-              ),
-            ),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          l10n.categoryPageCompareTitle,
-          style: AgoraTokens.localized(context, AgoraTokens.title20)
-              .copyWith(color: colorScheme.onSurface),
-        ),
-        const SizedBox(height: AgoraTokens.s14),
-        Table(
-          columnWidths: const <int, TableColumnWidth>{
-            0: FlexColumnWidth(0.8),
-            1: FlexColumnWidth(),
-            2: FlexColumnWidth(),
-          },
-          children: <TableRow>[
-            line('', stores.map((s) => s.name).toList(), head: true),
-            for (var i = 0; i < labels.length; i++)
-              line(labels[i], stores.map(readers[i]).toList()),
-          ],
-        ),
-        const SizedBox(height: AgoraTokens.s14),
-        Text(
-          l10n.categoryPageCompareNote,
-          style: AgoraTokens.localized(context, AgoraTokens.body13)
-              .copyWith(color: colorScheme.onSurfaceVariant),
-        ),
-      ],
     );
   }
 }

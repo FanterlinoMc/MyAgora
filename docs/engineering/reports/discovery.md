@@ -888,3 +888,185 @@ Append-only. The newest entry is at the bottom.
   - `dart format --output=show` shows no changes for the file.
   - `_CategoryStore` (now requires `subType`) and `_Filters` (three new arguments) each have one call site, and I updated both.
 - **Not verified:** `flutter analyze` (brief) and rendering. The chip labels have not been seen with real sub-type data, because no row carries `sub_type` yet.
+
+## 2026-11-22 — Discover becomes "what's new locally"; Compare made complete (shared picks, Compare page)
+- **Built:**
+  - **Discover** (`lib/ui/pages/explore/home_page.dart`), with no rank or score on the page. Kept: the order banner, the masthead and search, "From local businesses" and "Near you, open now". Changed and added below. Each list section draws nothing, gap included, while it loads, after a failure, or when empty:
+    - `_CategoryRow`: the category grid is now one chip row. It scrolls sideways on the phone. On desktop it wraps, because a mouse wheel cannot scroll a horizontal list (a deliberate change from the spec).
+    - `_NewStores` "New on Agora": `StoreRepository.getNewStores(limit: 8)`, active stores newest by `created_at`, with photo or category mark, name, category · city, and "Joined {when}".
+    - `_JustReviewed`: a direct `reviews` read (anon can read it: `reviews_select_all USING (true)`) of the 24 newest reviews that have a `comment`, keeping 6 whose store is active. Each shows stars, two lines of text, the store and the time. The reviewer's first name comes from the review's metadata, else `public_profiles.name`; `users` is never read. With no view, the review shows no name.
+    - `_FreshProducts`: `ProductRepository.getDiscoveryProducts(sort: 'newest', limit: 40)`, keeping products with a photo from active stores. The photo goes through `StorefrontFrontage` (decoded at its box), the price is `formatWholePrice` + `egp` in Western LTR digits, and a tap calls `openSearchProduct` (Search's route). **DELIVERY products only**, because that is what the repository method returns.
+    - `_RecentlyViewedStrip`: `recentlyViewedProvider`.
+    - `_TryRow`: "Surprise me" (`pickSurpriseStore`) picks a random active store from `getNewStores(limit: 300)`. It picks a store open now by structured hours when any is, else one with unknown hours, and a known-closed store only when nothing else exists. It never repeats the last pick, and shows a snackbar when there is none or the read fails. Beside it, one Compare card opens `/compare`. "What you can do here" (Compare/Order/Chat) is gone.
+    - The shared `CompareTray` sits under the scroll body.
+  - **Shared compare picks**: `lib/providers/compare_provider.dart`, `compareSelectionProvider`.
+    - Store ids only, up to 3, from any category, kept in SharedPreferences `agora_compare_ids`.
+    - `toggle` / `add` / `remove` / `clear`. A 4th pick returns `CompareToggleResult.full` and is refused, never swapped in.
+    - A slow first read merges with picks made in the meantime.
+  - `lib/ui/pages/explore/compare_widgets.dart`:
+    - `toggleCompare`: on a 4th pick it shows a snackbar with a Compare action.
+    - `CompareToggleButton(storeId:, storeName:, color:)`: 44 px, with a tooltip.
+    - `CompareTray`: "N picked · Clear · Compare". It draws nothing when empty. Compare is enabled from 1 pick, because the page can add more.
+  - `lib/ui/pages/explore/compare_page.dart` `ComparePage({storeIds})`:
+    - Ids from `?ids=` are shown and edited locally and never overwrite the shopper's picks. A note says so.
+    - Per column: photo or monogram, name, area. Rows:
+      - category
+      - rank "#n in {category}" from `rankingStreamProvider(normalizeDiscoverCategory(first category))`
+      - score
+      - rating and review count (ranking row, else `stores.rating`/`review_count`)
+      - hours (structured, else `working_hours` verbatim, else "Hours not listed")
+      - distance (only with a location, else "Location is off")
+      - service (`product_type`, else `resolveProductType`)
+      - products: count of active `products` rows, "N+" at 1000
+      - price range
+      - area
+      - Open store / Chat (`openStoreChat`) / Remove
+    - Ticks only where better is a fact, and none on a tie:
+      - higher rating, when every place has reviews
+      - nearer, when all have a distance
+      - open against closed, when all have structured hours
+      - higher rank, only on the same board
+      - score is never ticked
+    - Layout: on the phone a pinned 92-px label column, with places scrolling sideways at 160 px. Row heights are fixed from the text scaler so the label column stays level with the values. On desktop, one table.
+    - Empty state and an "Add a place" section (shown while there are fewer than 3 places): a debounced folded name search (`searchStores`, server `imatch`) and the recently viewed stores, each with an add toggle. Copy link on web.
+  - `lib/ui/pages/explore/recently_viewed.dart`:
+    - `RecentlyViewedStore` keeps id, profile id, name, photo and first category.
+    - `recentlyViewedProvider` keeps 8 in SharedPreferences `agora_recently_viewed`, newest first, as JSON lines.
+    - `recordStoreViewed(WidgetRef, StoreModel)` writes in a microtask, so it is safe from `build`. A repeat of the store already first writes nothing.
+    - `firstCategoryOf`.
+  - `discover_providers.dart` gained `discoverNewStoresProvider`, `discoverRecentReviewsProvider` (+ `DiscoverReview`), `discoverFreshProductsProvider` (+ `DiscoverProduct`), `pickSurpriseStore`, `compareStoresProvider`, `compareStoreProductsProvider` (+ `CompareProductStats`), `compareStoreSearchProvider`.
+  - `category_page.dart` now uses the shared picks:
+    - Each row carries a `CompareToggleButton`, and its picked border reads the provider.
+    - `CompareTray` sits under the page, outside the store query.
+    - `_picked`, `_togglePick`, `_compareMax`, `_CompareTray`, `_CompareTable` and `_showCompare` are deleted.
+    - Filters, sort and sub-types are unchanged.
+- **Fixed:** why Compare "was not working". Traced in code:
+  1. **Discover's Compare card was a dead end.** It called `onOpenTab('ranked')`. Ranked opens on whatever category is selected, by default All. On All, Ranked shows `DiscoverStoresGrid`, which has no compare control at all. The only path was: pick a category pill, scroll to `CategoryPageLink`, open the category page, then find an unlabelled `compare_arrows` icon on a row. The card's own line ("Pick a category, then put two places side by side") described a flow the screen it opened did not offer.
+  2. **Picks were page-local `State` (`_picked`)**, lost on leaving the page. Only stores of one category could be compared, and nothing else in the app could add one.
+  3. **The Compare button stayed disabled until exactly 2 were picked** (`onCompare: picked.length == _compareMax ? … : null`), so one pick showed a dead button.
+  4. **The tray was built inside `storesAsync.when(data:)`**, so it disappeared, picks hidden, during a reload or an error.
+  5. **The table's hours row was labelled "Open now"** (`nearMeOpenNowChip`) but showed the full hours sentence or the free text.
+
+  All five are gone with the shared provider, tray and page.
+- **Planned:** after the CTO sees it rendered, consider an "N new this week" count for New on Agora. Proposed, needs CTO approval. Nothing else.
+- **Needs from the lead:**
+  - **Route:** `GoRoute(path: '/compare', name: 'Compare')` building `ComparePage(storeIds: state.uri.queryParameters['ids']?.split(','))` (import `package:myagoraz/ui/pages/explore/compare_page.dart`). Code calls `context.push('/compare')`.
+  - **Add `path == '/compare'` to `isPublicAppPath`**, or a signed-out shared link bounces to sign-in. Chat still sends signed-out readers to sign-in itself.
+  - **Store page (storefront's file), the toggle:** `CompareToggleButton(storeId: store.id, storeName: store.businessName)` from `package:myagoraz/ui/pages/explore/compare_widgets.dart`. Optionally add `const CompareTray()` under the page body in a `Column`.
+  - **Store page, the visit:** `recordStoreViewed(ref, store)` from `package:myagoraz/ui/pages/explore/recently_viewed.dart`, where `ref` is a `WidgetRef` and `store` a loaded `StoreModel`. It is safe to call in `build` or after load: it writes in a microtask and skips a repeat.
+  - **OWNERS:** I added `lib/providers/compare_provider.dart discovery` (my row only). The new files under `lib/ui/pages/explore/` are covered by the directory row.
+  - **Strings:** 40 keys / 36 getters in `C:\Users\User\AppData\Local\Temp\claude\1b8d3a718b29d9c4\489b9782-704b-48d0-acce-07eec3a84345\scratchpad\l10n-keys-discover.json`. There is one plural, `compareTrayPicked(int count, String formattedCount)` through `_countPhrase`, with keys `compareTrayPickedOne/Two/Few/Many/Other` in both maps.
+    - Now unused, not deleted: `homeDoTitle`, `homeDoCompareTitle/Line`, `homeDoOrderTitle/Line`, `homeDoChatTitle/Line`, `categoryPageCompareMax/Two/OneMore/Clear/Remove/Store/Title/Note`.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | discoverNewTitle | get | New on Agora | جديد على أجورا | home_page.dart |
+    | discoverJoined | (when: String) | Joined {when} | انضم {when} | home_page.dart |
+    | discoverReviewsTitle | get | Just reviewed | مراجعات جديدة | home_page.dart |
+    | discoverReviewStars | (stars: int) | Rated {stars} out of 5 | تقييم {stars} من 5 | home_page.dart |
+    | discoverFreshTitle | get | Fresh in stores | جديد في المحلات | home_page.dart |
+    | discoverRecentTitle | get | Recently viewed | شفتهم مؤخرًا | home_page.dart, compare_page.dart |
+    | discoverSurpriseTitle | get | Surprise me | فاجئني | home_page.dart |
+    | discoverSurpriseLine | get | Open a random place, preferring one that is open now. | افتح مكان عشوائي، ويفضّل يكون فاتح دلوقتي. | home_page.dart |
+    | discoverSurpriseNone | get | There are no places to show yet. | لسه مفيش أماكن نعرضها. | home_page.dart |
+    | discoverSurpriseFailed | get | Couldn't pick a place. Check your connection and try again. | مقدرناش نختار مكان. اتأكد من النت وجرب تاني. | home_page.dart |
+    | compareTitle | get | Compare | قارن | compare_page.dart / compare_widgets.dart |
+    | compareOpen | get | Compare | قارن | compare_page.dart / compare_widgets.dart |
+    | compareClear | get | Clear | امسح | compare_page.dart / compare_widgets.dart |
+    | compareEntryTitle | get | Compare places | قارن بين الأماكن | home_page.dart |
+    | compareEntryLine | get | Put up to 3 places side by side: rating, hours, distance and prices. | حط لحد 3 أماكن جنب بعض: التقييم والمواعيد والمسافة والأسعار. | home_page.dart |
+    | compareFullNote | get | You can compare up to 3 places. Remove one to add another. | تقدر تقارن لحد 3 أماكن بس. شيل واحد عشان تضيف غيره. | compare_page.dart / compare_widgets.dart |
+    | compareAddStore | (name: String) | Add {name} to the comparison | ضيف {name} للمقارنة | compare_page.dart / compare_widgets.dart |
+    | compareRemoveStore | (name: String) | Remove {name} from the comparison | شيل {name} من المقارنة | compare_page.dart / compare_widgets.dart |
+    | compareTrayPickMore | get | Pick one more to compare | اختار كمان واحد للمقارنة | compare_page.dart / compare_widgets.dart |
+    | compareEmptyTitle | get | Pick places to compare | اختار أماكن تقارن بينها | compare_page.dart / compare_widgets.dart |
+    | compareEmptyBody | get | Add up to 3 places from any category: tap the compare mark on a category page or a store page, or search below. | ضيف لحد 3 أماكن من أي قسم: دوس على علامة المقارنة في صفحة القسم أو صفحة المكان، أو دوّر تحت. | compare_page.dart / compare_widgets.dart |
+    | compareLoadFailed | get | Couldn't load these places. Check your connection and try again. | مقدرناش نحمّل الأماكن دي. اتأكد من النت وجرب تاني. | compare_page.dart / compare_widgets.dart |
+    | compareSharedNote | get | These places came from a shared link. Your own picks are unchanged. | الأماكن دي جاية من لينك متشارك. اختياراتك زي ما هي. | compare_page.dart / compare_widgets.dart |
+    | compareHonestNote | get | A tick marks a value only where it is a plain fact: more stars when every place has reviews, nearer, open now, or a higher rank on the same board. Nothing else is judged. | العلامة بتظهر بس لما الأفضل حقيقة واضحة: تقييم أعلى لما كل الأماكن ليها مراجعات، أقرب، فاتح دلوقتي، أو مرتبة أعلى في نفس الترتيب. غير كده مش بنحكم. | compare_page.dart / compare_widgets.dart |
+    | compareAddTitle | get | Add a place | ضيف مكان | compare_page.dart / compare_widgets.dart |
+    | compareSearchHint | get | Search places by name | دوّر على مكان بالاسم | compare_page.dart / compare_widgets.dart |
+    | compareSearchNoMatch | get | No place matches that name. | مفيش مكان بالاسم ده. | compare_page.dart / compare_widgets.dart |
+    | compareRankIn | (rank: String, category: String) | #{rank} in {category} | المرتبة {rank} في {category} | compare_page.dart / compare_widgets.dart |
+    | compareRowHours | get | Hours | المواعيد | compare_page.dart / compare_widgets.dart |
+    | compareRowService | get | Service | الخدمة | compare_page.dart / compare_widgets.dart |
+    | compareRowProducts | get | Products | المنتجات | compare_page.dart / compare_widgets.dart |
+    | compareRowPrices | get | Prices | الأسعار | compare_page.dart / compare_widgets.dart |
+    | compareBetterHere | get | Better on this row | الأفضل في الصف ده | compare_page.dart / compare_widgets.dart |
+    | compareOpenStore | get | Open store | افتح المكان | compare_page.dart / compare_widgets.dart |
+    | compareChat | get | Chat | راسلهم | compare_page.dart / compare_widgets.dart |
+    | compareTrayPicked | plural (count, formattedCount) | One: 1 picked; Two: {count} picked; Few: {count} picked; Many: {count} picked; Other: {count} picked | One: مكان واحد متختار; Two: مكانين متختارين; Few: {count} أماكن متختارة; Many: {count} مكان متختار; Other: {count} مكان متختار | compare_widgets.dart CompareTray |
+- **Needs from other teams:**
+  - **storefront → the store page** (`profile_view.dart` or wherever the `StoreModel` is loaded): the two calls above. The lead offered to place them.
+  - **storefront → `ProductRepository`, optional:** a `getNewestProducts` that includes IN_STORE products would let "Fresh in stores" show them. Today it reuses `getDiscoveryProducts`, which is DELIVERY only.
+  - **storefront → `browsingStoresProvider` source, open (map known issue 7):** `searchStores('')` is uncapped by `is_active` and limited to 200, so a category page can still miss stores.
+- **Needs from the CTO:** none. No migration: every read is on existing columns. `public_profiles` is optional, and without it reviews show no name.
+- **Files touched:**
+  - `lib/ui/pages/explore/home_page.dart`
+  - `lib/ui/pages/explore/category_page.dart`
+  - `lib/ui/pages/explore/discover_providers.dart`
+  - `lib/ui/pages/explore/compare_page.dart` (new)
+  - `lib/ui/pages/explore/compare_widgets.dart` (new)
+  - `lib/ui/pages/explore/recently_viewed.dart` (new)
+  - `lib/providers/compare_provider.dart` (new)
+  - `docs/engineering/OWNERS` (one discovery row)
+  - `docs/engineering/teams/discovery.md`
+  - `docs/engineering/reports/discovery.md`
+- **Verified:** `bash tool/team_verify.sh --team discovery` on the 7 Dart files. The only FAILs are the 36 getters requested above, which match the list. The l10n line reflects another batch's uncommitted edits to `app_localizations.dart`, which I did not touch:
+  ```
+  == 7 file(s) for discovery
+  == lane
+    ok    every file is discovery's
+  == parse
+    ok    7 Dart file(s) parse
+  == strings and invisible characters
+    ok    invisible characters: 7/7 files add none
+    FAIL  missing string getter `compareAddStore`, used at lib/ui/pages/explore/compare_page.dart:1192, lib/ui/pages/explore/compare_widgets.dart:75
+    FAIL  missing string getter `compareAddTitle`, used at lib/ui/pages/explore/compare_page.dart:1019
+    FAIL  missing string getter `compareBetterHere`, used at lib/ui/pages/explore/compare_page.dart:722
+    FAIL  missing string getter `compareChat`, used at lib/ui/pages/explore/compare_page.dart:818
+    FAIL  missing string getter `compareClear`, used at lib/ui/pages/explore/compare_page.dart:248, lib/ui/pages/explore/compare_widgets.dart:155
+    FAIL  missing string getter `compareEmptyBody`, used at lib/ui/pages/explore/compare_page.dart:168
+    FAIL  missing string getter `compareEmptyTitle`, used at lib/ui/pages/explore/compare_page.dart:167
+    FAIL  missing string getter `compareEntryLine`, used at lib/ui/pages/explore/home_page.dart:1735
+    FAIL  missing string getter `compareEntryTitle`, used at lib/ui/pages/explore/home_page.dart:1734
+    FAIL  missing string getter `compareFullNote`, used at lib/ui/pages/explore/compare_page.dart:102, lib/ui/pages/explore/compare_widgets.dart:33
+    FAIL  missing string getter `compareHonestNote`, used at lib/ui/pages/explore/compare_page.dart:193
+    FAIL  missing string getter `compareLoadFailed`, used at lib/ui/pages/explore/compare_page.dart:160, lib/ui/pages/explore/compare_page.dart:975
+    FAIL  missing string getter `compareOpen`, used at lib/ui/pages/explore/compare_widgets.dart:36, lib/ui/pages/explore/compare_widgets.dart:163
+    FAIL  missing string getter `compareOpenStore`, used at lib/ui/pages/explore/compare_page.dart:803
+    FAIL  missing string getter `compareRankIn`, used at lib/ui/pages/explore/compare_page.dart:461
+    FAIL  missing string getter `compareRemoveStore`, used at lib/ui/pages/explore/compare_page.dart:1191, lib/ui/pages/explore/compare_widgets.dart:74
+    FAIL  missing string getter `compareRowHours`, used at lib/ui/pages/explore/compare_page.dart:510
+    FAIL  missing string getter `compareRowPrices`, used at lib/ui/pages/explore/compare_page.dart:557
+    FAIL  missing string getter `compareRowProducts`, used at lib/ui/pages/explore/compare_page.dart:552
+    FAIL  missing string getter `compareRowService`, used at lib/ui/pages/explore/compare_page.dart:540
+    FAIL  missing string getter `compareSearchHint`, used at lib/ui/pages/explore/compare_page.dart:1030
+    FAIL  missing string getter `compareSearchNoMatch`, used at lib/ui/pages/explore/compare_page.dart:986
+    FAIL  missing string getter `compareSharedNote`, used at lib/ui/pages/explore/compare_page.dart:183
+    FAIL  missing string getter `compareTitle`, used at lib/ui/pages/explore/compare_page.dart:236
+    FAIL  missing string getter `compareTrayPickMore`, used at lib/ui/pages/explore/compare_widgets.dart:134
+    FAIL  missing string getter `compareTrayPicked`, used at lib/ui/pages/explore/compare_widgets.dart:134, lib/ui/pages/explore/compare_widgets.dart:135
+    FAIL  missing string getter `discoverFreshTitle`, used at lib/ui/pages/explore/home_page.dart:1454
+    FAIL  missing string getter `discoverJoined`, used at lib/ui/pages/explore/home_page.dart:1283
+    FAIL  missing string getter `discoverNewTitle`, used at lib/ui/pages/explore/home_page.dart:1233
+    FAIL  missing string getter `discoverRecentTitle`, used at lib/ui/pages/explore/home_page.dart:1569, lib/ui/pages/explore/compare_page.dart:1049
+    FAIL  missing string getter `discoverReviewStars`, used at lib/ui/pages/explore/home_page.dart:1374
+    FAIL  missing string getter `discoverReviewsTitle`, used at lib/ui/pages/explore/home_page.dart:1335
+    FAIL  missing string getter `discoverSurpriseFailed`, used at lib/ui/pages/explore/home_page.dart:1701
+    FAIL  missing string getter `discoverSurpriseLine`, used at lib/ui/pages/explore/home_page.dart:1718
+    FAIL  missing string getter `discoverSurpriseNone`, used at lib/ui/pages/explore/home_page.dart:1701
+    FAIL  missing string getter `discoverSurpriseTitle`, used at lib/ui/pages/explore/home_page.dart:1717
+    ok    strings: 122 uses checked against 2077 AppLocalizations members, 36 missing
+    ok    l10n: keys en 2069 -> 2109, ar 2113 -> 2153; Arabic characters 41497 -> 42523 (+1026); parity en-only 11 -> 11, ar-only 55 -> 55
+  == owners
+    ok    441  total
+  FAIL
+  ```
+  `dart format --output=none` parses all 7. `check_team_ownership.sh discovery` lists the new files.
+- **Not verified:**
+  - `flutter analyze` (brief), so type errors are possible.
+  - Rendering: the phone pinned-column heights are arithmetic only, and the strip card heights too.
+  - The live shape of `reviews.metadata` names, and whether `public_profiles` exists on the live database.
+  - That `.neq('comment', '')` plus `.not('store_id','is',null)` returns what is expected live.
+  - Copy link on web with path URLs.

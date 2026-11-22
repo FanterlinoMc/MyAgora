@@ -782,3 +782,122 @@ Append-only. Newest entry at the bottom.
   - Rendering.
   - Type errors: no analyze was run.
   - Behaviour against a migrated database. On an unmigrated one, the not-saved path depends on `updateSubType` returning false on PGRST204/42703.
+
+## 2026-11-22 — Store form: steps at every width, a Review step, hours written from the weekly hours
+- **Built** (`lib/Widgets/Froms/add_business_from.dart`; paint and flow only, CTO brief "easier to fill and follow up without being confused"):
+  - **Creating a store uses steps at every width**, in both compositions: `steps = !_editing`. The steps are Basics, Location, Hours & contact, then Review.
+    - Desktop onboarding keeps `OnboardingScaffold`'s value panel. The dashboard frame gets the step bar as `pinnedHeader`, and no `aside`. Back and Next sit in the pinned footer, and Next becomes Create on Review.
+    - Review is a step, not a section. `_StoreSection` keeps its three values, and the top-level `_reviewStep` (3) and `_stepCount` (4) follow it, so editing, the index and every per-section rule are unchanged. Every `_StoreSection.values[step]` is guarded.
+  - **Step bar** (`_buildStepBar`):
+    - A live line reads "Step 2 of 4 · Location" (`reviewStepOf` + the step title).
+    - Under it are four `_SectionSegment`s. The current step is a filled ring. A section with nothing left to fix is ticked, read live. Review is never ticked.
+    - Every segment is tappable through `_goToStep`: back always, and forward only as far as the first step with something missing.
+  - **Review step** (`_buildReview`, built only while it is on show, so no field key or `MediaUploader` is ever built twice):
+    - At the top is either "Everything's in", or a "Still to do" panel. That panel lists each blocking field in `_StoreField` order, and a tap reveals the field with its errors.
+    - Below that is one row per answer, each with an Edit link (`_revealField(field, showErrors: false)`). The rows are:
+      - photo thumbnail;
+      - name;
+      - category · sub-type;
+      - description, or "Not added";
+      - address · city;
+      - pin state;
+      - hours (the hours text);
+      - phone, or "Not added";
+      - email, or "Not added".
+    - Create is the footer primary. It runs `_handleProcess` unchanged, so a refusal still routes to the first thing to fix through `_revealFirstBlocking` / `_revealField`.
+    - The thumbnail (`_buildReviewThumbnail`) is drawn from one of three sources, all at `coverDecodeWidth`:
+      - on the web, the picked bytes (`MediaUploaderHelper.getWebMedia`);
+      - elsewhere, the picked file (`Image.file`, behind `kIsWeb`);
+      - otherwise, the stored URL through `CachedNetworkImage` + `remoteImageWebRender`.
+    - A video shows an icon.
+  - **Editing stays one page** with the jump bar (phone) or the side index (desktop). The sections and their order are the same, and there is no Review. `_buildSectionNav` lost its `current` parameter because only editing uses it now.
+  - **Sections:**
+    - Basics: name, category, the sub-type chips right under the category once one is picked, photo. The description is under More details.
+    - Location: address, city, pin.
+    - Hours & contact: weekly hours, phone, email. The hours text is under More details, with no "Optional" marker, and its closed row shows the text itself.
+    - One name per section. Titles are `storeFormStepBasics`, `storeFormStepLocation`, `storeSetupSectionHours` and `storeFormStepReview`. Nothing renders "How customers reach you" any more (`storeSetupSectionReach` was already unused in code).
+    - `_StoreField` order is now storeName, category, photo, description, address, city, pin, weeklyHours, phone, email, hours (the hours text has moreDetails; phone and email no longer do).
+    - The keyboard chain follows the new order: city goes to phone, phone to email, and email goes to the hours text when More details is open.
+  - **Copy, in plain words:**
+    - Each step heading has one short line saying what the owner gets (`storeForm{Basics,Location,Hours,Review}Note`). The new form subtitles are `storeFormSubtitle` and `storeFormEditSubtitle`.
+    - Replaced:
+      - the old subtitle's "what the ranked board needs before it can list you";
+      - the pin's "what Near me and delivery pricing actually read". The consequence is kept: "Without a pin, customers can't get delivery or find you on the map."
+      - the photo's "frontage on the ranked board";
+      - the category's "an in-store category is visited";
+      - the group labels;
+      - the field labels "Physical Location", "City Service Area", "Store Contact", "Storefront Banner" and "Store Location".
+  - **Markers:** only optional controls say "Optional". The "Required" markers on the category, pin and photo are gone, and so is "Optional" on the weekly editor, which is now the hours input. The photo panel gains a danger line (`storeFormPhotoMissing`), because the marker was its only red text.
+  - **"Finish later"** note is now `storeFormFinishLaterNote`: "You can come back to this from your account. What you've typed here won't be kept." It is wording only, with `maxLines` raised to 3.
+  - **Sub-type on an unmigrated database:** `notMigrated` now shows `SnackBarHelper.info(storeFormSubTypeSavedLater)`, a calm note. A failed write still warns with `storeSubTypeSaveFailed`.
+- **Fixed (hours, CTO decision 1; reverses the 2026-09-17 "Fill from weekly hours" ruling; header comment rewritten):**
+  - **The weekly editor is the only hours input.**
+    - "Set weekly hours" is now the panel's primary action.
+    - In day-by-day mode, each open day without a clash gets "Use for every day" (`_copyDayToAll`). "Same hours every day" was already there.
+    - The "Fill from weekly hours" button, its overwrite dialog, `_canFillHoursFromWeekly` and `_fillHoursFromWeekly` are deleted.
+  - **The hours text is written automatically.** `_afterWeeklyHoursChanged` writes `buildOpeningHoursSummary` into the text, or '' when the week cannot be summarised (off, a clash, nothing open). It calls `changeWorkingHours` and `validateWorkingHours` exactly as typing does, so the global `ValidatorProvider` stays in step.
+    - It runs after every weekly edit, after both populate methods, when the text field loses focus while empty, on the hours step's Next (`_checkSection`) and at the top of `_handleProcess`.
+    - It does nothing when the text is already right, or when the owner wrote it.
+  - **Hand edits are tracked** in `_hoursTextByHand`. Typing non-empty text sets it, and typing the field empty clears it.
+    - On load, `_prefillHoursTextOwnership` marks the text as the owner's own unless it equals the summary of the loaded weekly hours in the form's language.
+    - So a store with text and no weekly hours keeps its text, and the weekly editor is where the owner fills.
+  - **A missing-hours refusal points at the weekly editor.** In `_fieldBlocks`, `weeklyHours` blocks on its own blocker, or on an invalid text that is not the owner's. `hours` blocks only when the owner wrote it and it is invalid. The weekly panel draws the danger border and `storeFormHoursMissing`, and the snackbar says "Set your opening hours." instead of "Working hours format incorrect".
+  - The text field's helper line says which case it is in: written from your weekly hours, your own words, or empty. Its error shows only while the text is the owner's own.
+  - A week with nothing open is now refused with `storeFormHoursNoneOpen` ("Set the times you're open."), in `_openingHoursBlocker` and under the editor. The old `storeHoursIssueNoneOpen` also offered "or remove weekly hours", and removing them blanks the auto text, which sent the owner round in a loop.
+  - Defaults are unchanged: the editor still starts closed, so editing a store with no weekly hours does not trip `_openingHoursNoneOpen`.
+- **Planned:** none. Possible follow-up, **proposed — needs CTO approval**: a "Back to review" shortcut after an Edit link. Today the Review segment of the step bar gets back in one tap.
+- **Needs from the lead:**
+  - Strings: 40 getters, all `get` except one `(field)`. The keys file is `C:\Users\User\AppData\Local\Temp\claude\1b8d3a718b29d9c4\489b9782-704b-48d0-acce-07eec3a84345\scratchpad\l10n-keys-storeform.json`, in the `["key","English","Arabic"]` format, and it lists them all:
+    - `storeFormStepBasics`, `storeFormStepLocation`, `storeFormStepReview`
+    - `storeFormSubtitle`, `storeFormEditSubtitle`
+    - `storeFormBasicsNote`, `storeFormLocationNote`, `storeFormHoursNote`, `storeFormReviewNote`
+    - `storeFormCategoryNote`, `storeFormCategoryDelivered`, `storeFormCategoryInStore`
+    - `storeFormPhotoTitle`, `storeFormPhotoNote`, `storeFormPhotoMissing`
+    - `storeFormAddressLabel`, `storeFormCityLabel`, `storeFormPhoneLabel`
+    - `storeFormPinTitle`, `storeFormPinMissing`, `storeFormPinReady`
+    - `storeFormHoursWeeklyNote`, `storeFormHoursMissing`, `storeFormHoursNoneOpen`, `storeFormHoursCopyToAll`
+    - `storeFormHoursTextLabel`, `storeFormHoursTextAutoNote`, `storeFormHoursTextOwnNote`, `storeFormHoursTextEmptyNote`
+    - `storeFormReviewHours`, `storeFormReviewNotAdded`, `storeFormReviewMissingValue`, `storeFormReviewPhotoAdded`, `storeFormReviewPinSet`, `storeFormReviewPinMissing`, `storeFormReviewMissingTitle`, `storeFormReviewReady`
+    - `storeFormReviewEditField(field)`, text "Edit {field}"
+    - `storeFormSubTypeSavedLater`, `storeFormFinishLaterNote`
+  - No plurals.
+  - Keys no longer used anywhere in `lib/`, for the lead to delete:
+    - `storeHoursFillFromWeekly`, `storeHoursFillOverwriteTitle`, `storeHoursFillOverwriteBody`
+    - `storeHoursWeeklyNote`, `storeHoursIssueNoneOpen`
+    - `storeSetupSubtitle`
+    - `storeSetupSectionStore`, `storeSetupSectionPlace`, `storeSetupSectionStoreNote`, `storeSetupSectionPlaceNote`, `storeSetupSectionReachNote`, and `storeSetupSectionReach` (already unused)
+    - `storeSetupCategoryNote`, `storeSetupCategoryDelivered`, `storeSetupCategoryInStore`
+    - `storeSetupPinMissing`, `storeSetupPinReady`
+    - `storeSetupPhotoNote`
+    - `storeSetupFinishLaterNote`
+    - `storeSubTypeNotSavedYet`
+    - `physicalLocation`, `cityServiceArea`, `storeContact`, `storefrontBanner`, `operatingHours`, `storeLocation` (a grep of `lib/` outside `l10n/` finds no other user)
+  - `storeSetupRequired` is still used by post_from, product, product_type and edit_table_v2. Keep it.
+- **Needs from other teams:** none.
+- **Needs from the CTO:** one decision to confirm. Legacy text counts as hand-written (risk 1 below): a store's existing free text is kept and never overwritten automatically, even once weekly hours are set.
+- **Risks in the hours auto-fill:**
+  1. **Legacy text stays frozen (the most common case).** Almost every existing store has free text and no weekly hours, and that text counts as the owner's own. When those owners first set weekly hours, the old text (for example "9-5 daily") is kept. It keeps reaching shoppers verbatim and can contradict the new weekly hours until the owner clears or edits it. The field's note says so (`storeFormHoursTextOwnNote`). This is my reading of "keep their text, don't wipe it".
+  2. **Language.** The text is written in the owner's app language, and shoppers read it verbatim in theirs. This was the 2026-09-17 reason not to generate it; the CTO overruled it.
+  3. **Ownership after a language switch.** A loaded text counts as written for you only if it equals the summary in the current language. If the owner switches language, their old auto text is treated as theirs and frozen. It is kept, never wiped, but it stops following the weekly hours until they clear it.
+  4. **Remove weekly hours, or an invalid week, blanks text that was written for the owner.** The save then refuses at the weekly editor, which is deliberate: no stale text. An owner who wants text-only hours has to type it.
+  5. **Wording is not preserved.** Notes such as "closed on Eid" survive only if they were typed by hand. Editing the auto text by hand freezes it.
+  6. **Unmigrated database.** `opening_hours` is not written there (`storeHoursNotSavedYet`), but the summary still is. Shoppers then see the summary as text, which is the intended fallback.
+- **Files touched:**
+  - `lib/Widgets/Froms/add_business_from.dart`
+  - `docs/engineering/teams/merchant.md` (stamp, entry points, store form section, where-to-start)
+  - `docs/engineering/reports/merchant.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/add_business_from.dart`:
+    - `ok every file is merchant's`
+    - `ok 1 Dart file(s) parse`
+    - `ok invisible characters: 1/1 files add none`
+    - `ok strings: 192 uses checked against 2037 AppLocalizations members, 40 missing`. The 40 FAILs are exactly the getters above.
+    - `ok l10n: app_localizations.dart unchanged from HEAD`
+    - `ok 437 total`
+  - `dart format --output=none` on the file parses cleanly.
+  - The keys file was checked by script: 40 entries, matching the `l10n.storeForm*` getters used except the existing `storeFormThingsLeft`, with no new invisible characters.
+- **Not verified:**
+  - Rendering, and the layout at any width: four step segments at 320 get about 64 px each.
+  - Type errors: no analyze was run.
+  - The auto-fill behaviour in a running app.
+  - The thumbnail on web and on device.

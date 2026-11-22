@@ -41,12 +41,14 @@ import '../../../../config/app_config.dart';
 import '../../../../core/deep_links/application/providers/deep_link_service.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../providers/compare_provider.dart';
 import '../../../../providers/review_providers.dart';
 import '../../../../providers/store_follows_provider.dart';
 import '../../../reviews/review_aggregates.dart';
 import '../../explore/category_theme.dart';
 import '../../explore/components/ranked_formatting.dart'
     show ratingIsAtFullStrength;
+import '../../explore/compare_widgets.dart' show toggleCompare;
 import '../../explore/components/storefront.dart' show StoreLogoMark;
 import '../../explore/web/ranked_desktop_kit.dart';
 import '../components/store_action_pills.dart' show openStoreChat;
@@ -178,6 +180,8 @@ class StoreDesktopCard extends ConsumerWidget {
                 Expanded(child: _ShareAction(store: store)),
               ],
             ),
+            const SizedBox(height: AgoraTokens.s10),
+            _CompareAction(storeId: store.id.trim()),
           ] else
             _ShareAction(store: store),
           const SizedBox(height: AgoraTokens.s22),
@@ -485,6 +489,30 @@ class _StatRow extends ConsumerWidget {
 
 /// One of the card's buttons: 44 or 42 high, r12, the label giving way rather
 /// than the box growing — so Arabic at a raised text scale cannot burst it.
+/// Adds this store to the shared compare picks, or takes it out. The tray
+/// under the page opens the comparison.
+class _CompareAction extends ConsumerWidget {
+  final String storeId;
+
+  const _CompareAction({required this.storeId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (storeId.isEmpty) return const SizedBox.shrink();
+    final picked = ref.watch(
+      compareSelectionProvider.select((ids) => ids.contains(storeId)),
+    );
+    return _CardButton(
+      height: _secondaryActionHeight,
+      filled: false,
+      tinted: picked,
+      icon: picked ? Icons.check_circle_rounded : Icons.compare_arrows_rounded,
+      label: ref.l((l) => picked ? l.compareInComparison : l.compareTitle),
+      onTap: () => toggleCompare(context, ref, storeId: storeId),
+    );
+  }
+}
+
 class _CardButton extends ConsumerWidget {
   final double height;
   final bool filled;

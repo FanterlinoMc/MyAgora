@@ -27,6 +27,8 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
+import '../explore/compare_widgets.dart' show CompareTray;
+import '../explore/recently_viewed.dart' show recordStoreViewed;
 import 'components/store_action_pills.dart';
 import 'components/store_opening_hours.dart';
 import 'components/store_order.dart';
@@ -105,12 +107,14 @@ class ProfileView extends ConsumerWidget {
                 showBackButton: showBackButton,
                 onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
               )
-            : builder(store),
+            : _recordViewed(ref, store, builder),
       );
     }
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
+      // The shared compare picks; draws nothing while there are none.
+      bottomNavigationBar: const CompareTray(),
       // Constraints, not MediaQuery: the page is measured by the room it is
       // given. At and above the 900 breakpoint it is screen 4b — a card
       // beside the catalogue, a different composition rather than a wider
@@ -145,6 +149,17 @@ class ProfileView extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Notes the visit for Discover's "Recently viewed" (written after the frame,
+/// repeat visits skipped), then builds the page.
+Widget _recordViewed(
+  WidgetRef ref,
+  StoreModel store,
+  Widget Function(StoreModel store) builder,
+) {
+  recordStoreViewed(ref, store);
+  return builder(store);
 }
 
 class _StoreProfile extends ConsumerWidget {

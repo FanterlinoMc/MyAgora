@@ -43,6 +43,7 @@ import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/explore/category_page.dart';
+import '../ui/pages/explore/compare_page.dart';
 import '../ui/reviews/earned_page.dart';
 import '../ui/pages/User/order_page.dart';
 import '../ui/store/owner_posts_page.dart';
@@ -239,6 +240,8 @@ bool isPublicAppPath(String path) {
       // How a place is earned, in general and for one business, and a
       // store's reviews: read-only, linked from public pages.
       path == '/earned' ||
+      // Compare: read-only, and a shared ?ids= link must open signed out.
+      path == '/compare' ||
       (path.startsWith('/store/') &&
           (path.endsWith('/reviews') || path.endsWith('/earned'))) ||
       path == '/Privacy' ||
@@ -863,6 +866,24 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: EarnedPage(storeId: state.pathParameters['storeId']),
           transitionsBuilder: _buildOptimizedTransition,
         ),
+      ),
+      GoRoute(
+        path: '/compare',
+        name: 'Compare',
+        pageBuilder: (context, state) {
+          final ids = state.uri.queryParameters['ids']
+              ?.split(',')
+              .map((id) => id.trim())
+              .where((id) => id.isNotEmpty)
+              .toList();
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: ComparePage(
+              storeIds: ids == null || ids.isEmpty ? null : ids,
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
       ),
       GoRoute(
         path: '/earned',
