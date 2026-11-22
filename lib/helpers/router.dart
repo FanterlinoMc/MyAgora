@@ -42,6 +42,7 @@ import '../ui/pages/chat_list.dart';
 import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
+import '../ui/pages/explore/category_page.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/Notification/notification_preferences_page.dart';
 import '../ui/pages/notification_test_page.dart';
@@ -908,6 +909,22 @@ final routerProvider = Provider<GoRouter>((ref) {
           return CustomTransitionPage(
             key: state.pageKey,
             child: const DiscoverPage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      // Every store in one category (redesign 1e): filters, sort, compare
+      // two. The board links here instead of repeating the list under
+      // itself. The parameter is the database spelling, URL-encoded.
+      GoRoute(
+        path: '/Category/:category',
+        name: 'Category',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: CategoryPage(
+              category: state.pathParameters['category'] ?? 'All',
+            ),
             transitionsBuilder: _buildOptimizedTransition,
           );
         },

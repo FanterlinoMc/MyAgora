@@ -40,6 +40,7 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
+import '../category_page.dart' show CategoryPageLink;
 import '../category_theme.dart';
 import '../components/ranked_formatting.dart';
 import '../components/stores_grid.dart';
@@ -167,11 +168,19 @@ class RankedDesktopPage extends ConsumerWidget {
                       // re-sorted. Header sort button off (null callback): the
                       // masthead already carries both controls.
                       const SizedBox(height: AgoraTokens.s26 * 2),
-                      DiscoverStoresGrid(
-                        horizontalPadding: 0,
-                        scopeNote: AppLocalizations.of(context)!
-                            .rankedDeskGridScopeNote,
-                      ),
+                      // One category picked: its list lives on the category
+                      // page, so the board links there instead.
+                      if (normalizeDiscoverCategory(category) == 'All')
+                        DiscoverStoresGrid(
+                          horizontalPadding: 0,
+                          scopeNote: AppLocalizations.of(context)!
+                              .rankedDeskGridScopeNote,
+                        )
+                      else
+                        CategoryPageLink(
+                          category: category,
+                          horizontalPadding: 0,
+                        ),
                       const SizedBox(height: AgoraTokens.s26),
                     ],
                   ),
@@ -311,6 +320,13 @@ class _BoardControls extends ConsumerWidget {
     final delivery = ref.watch(deliveryFeeNotifierProvider);
     final hasLocationSignal =
         delivery.customerLat != 0 && delivery.customerLng != 0;
+
+    // These act only on the "Every store" grid, which only "All" shows; a
+    // picked category's filters live on its category page.
+    if (normalizeDiscoverCategory(ref.watch(selectedDiscoverCategoryProvider)) !=
+        'All') {
+      return const SizedBox.shrink();
+    }
 
     return Wrap(
       spacing: AgoraTokens.s10,

@@ -1789,6 +1789,32 @@ class AppLocalizations {
       // Screen 1a — the "Every store" grid under the phone board.
       'rankedGridEveryStore': 'Every store',
       'rankedGridEveryStoreIn': 'Every store in {category}',
+      'categoryPageSeeAll': 'See every store in {category}',
+      'categoryPageSeeAllBody':
+          'Filter by open now, sort by distance or rating, and compare two side by side.',
+      'categoryPageLine':
+          'Places here come only from customers\' ratings and reviews.',
+      'categoryPageLiveBoard': 'Live board',
+      'categoryPageNearestNeedsLocation': 'Nearest needs your location.',
+      'categoryPageSortNote': 'The numbers are still each store\'s place.',
+      'categoryPageNotRanked': 'Not ranked yet',
+      'categoryPageScore': 'Score',
+      'categoryPageScoreValue': 'Score {score}',
+      'categoryPageReviews': 'Reviews',
+      'categoryPageDistance': 'Distance',
+      'categoryPageCompareStore': 'Compare {name}',
+      'categoryPageCompareRemove': 'Remove {name} from the comparison',
+      'categoryPageCompareOneMore': 'Pick one more to compare',
+      'categoryPageCompareTwo': 'Compare 2',
+      'categoryPageCompareClear': 'Clear',
+      'categoryPageCompareMax':
+          'You can compare two at a time. Remove one to pick another.',
+      'categoryPageCompareTitle': 'Side by side',
+      'categoryPageCompareNote':
+          'A place comes only from ratings and reviews. Open now and distance help you choose; they never change a place.',
+      'categoryPageHoursUnknown': 'Hours not listed',
+      'categoryPageLocationOff': 'Location is off',
+      'categoryPageNoMatch': 'No stores match these filters',
       'rankedGridEmptyTitle': 'No stores match this view',
       'rankedGridEmptyBodyAll':
           'Try another sort or filter to see more stores.',
@@ -4530,6 +4556,31 @@ class AppLocalizations {
       // Screen 1a — the "Every store" grid under the phone board.
       'rankedGridEveryStore': 'كل المتاجر',
       'rankedGridEveryStoreIn': 'كل المتاجر في {category}',
+      'categoryPageSeeAll': 'شاهد كل المتاجر في {category}',
+      'categoryPageSeeAllBody':
+          'صفِّ حسب المفتوح الآن، ورتّب بالمسافة أو التقييم، وقارن متجرين جنبًا إلى جنب.',
+      'categoryPageLine': 'المراتب هنا تأتي من تقييمات العملاء ومراجعاتهم فقط.',
+      'categoryPageLiveBoard': 'الترتيب المباشر',
+      'categoryPageNearestNeedsLocation': '«الأقرب» يحتاج إلى موقعك.',
+      'categoryPageSortNote': 'الأرقام تظل مرتبة كل متجر.',
+      'categoryPageNotRanked': 'بدون مرتبة بعد',
+      'categoryPageScore': 'النتيجة',
+      'categoryPageScoreValue': 'النتيجة {score}',
+      'categoryPageReviews': 'المراجعات',
+      'categoryPageDistance': 'المسافة',
+      'categoryPageCompareStore': 'قارن {name}',
+      'categoryPageCompareRemove': 'أزل {name} من المقارنة',
+      'categoryPageCompareOneMore': 'اختر متجرًا آخر للمقارنة',
+      'categoryPageCompareTwo': 'قارن الاثنين',
+      'categoryPageCompareClear': 'مسح',
+      'categoryPageCompareMax':
+          'يمكنك مقارنة متجرين في كل مرة. أزل واحدًا لتختار غيره.',
+      'categoryPageCompareTitle': 'جنبًا إلى جنب',
+      'categoryPageCompareNote':
+          'المرتبة تأتي من التقييمات والمراجعات فقط. «مفتوح الآن» والمسافة تساعدانك على الاختيار ولا تغيّران المرتبة.',
+      'categoryPageHoursUnknown': 'المواعيد غير مذكورة',
+      'categoryPageLocationOff': 'الموقع غير مفعّل',
+      'categoryPageNoMatch': 'لا توجد متاجر تطابق هذه التصفية',
       'rankedGridEmptyTitle': 'لا توجد متاجر تطابق هذا العرض',
       'rankedGridEmptyBodyAll':
           'جرّب ترتيبًا أو تصفية أخرى لرؤية متاجر أكثر.',
@@ -7071,6 +7122,34 @@ class AppLocalizations {
   String get rankedGridEveryStore => _translate('rankedGridEveryStore');
   String rankedGridEveryStoreIn(String category) =>
       _translate('rankedGridEveryStoreIn').replaceAll('{category}', category);
+  String categoryPageSeeAll(String category) =>
+      _translate('categoryPageSeeAll').replaceAll('{category}', category);
+  String get categoryPageSeeAllBody => _translate('categoryPageSeeAllBody');
+  String get categoryPageLine => _translate('categoryPageLine');
+  String get categoryPageLiveBoard => _translate('categoryPageLiveBoard');
+  String get categoryPageNearestNeedsLocation =>
+      _translate('categoryPageNearestNeedsLocation');
+  String get categoryPageSortNote => _translate('categoryPageSortNote');
+  String get categoryPageNotRanked => _translate('categoryPageNotRanked');
+  String get categoryPageScore => _translate('categoryPageScore');
+  String categoryPageScoreValue(String score) =>
+      _translate('categoryPageScoreValue').replaceAll('{score}', score);
+  String get categoryPageReviews => _translate('categoryPageReviews');
+  String get categoryPageDistance => _translate('categoryPageDistance');
+  String categoryPageCompareStore(String name) =>
+      _translate('categoryPageCompareStore').replaceAll('{name}', name);
+  String categoryPageCompareRemove(String name) =>
+      _translate('categoryPageCompareRemove').replaceAll('{name}', name);
+  String get categoryPageCompareOneMore =>
+      _translate('categoryPageCompareOneMore');
+  String get categoryPageCompareTwo => _translate('categoryPageCompareTwo');
+  String get categoryPageCompareClear => _translate('categoryPageCompareClear');
+  String get categoryPageCompareMax => _translate('categoryPageCompareMax');
+  String get categoryPageCompareTitle => _translate('categoryPageCompareTitle');
+  String get categoryPageCompareNote => _translate('categoryPageCompareNote');
+  String get categoryPageHoursUnknown => _translate('categoryPageHoursUnknown');
+  String get categoryPageLocationOff => _translate('categoryPageLocationOff');
+  String get categoryPageNoMatch => _translate('categoryPageNoMatch');
   String get rankedGridEmptyTitle => _translate('rankedGridEmptyTitle');
   String get rankedGridEmptyBodyAll => _translate('rankedGridEmptyBodyAll');
   String get rankedGridEmptyBodyCategory =>

@@ -30,6 +30,8 @@ import '../../../config/app_config.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/realtime_ranking_providers.dart';
+import 'category_page.dart';
+import 'category_theme.dart' show normalizeDiscoverCategory;
 import 'components/category_pills.dart';
 import 'components/monthly_movers_section.dart';
 import 'components/ranked_board.dart';
@@ -63,11 +65,18 @@ class DiscoverPage extends ConsumerWidget {
     // that height moves with the user's text scale.
     final pillsBandHeight = categoryPillsBandHeight(context);
 
-    void openControls() => _showDiscoveryControls(
-          context,
-          ref,
-          hasLocationSignal: hasLocationSignal,
-        );
+    final isAllCategories = normalizeDiscoverCategory(category) == 'All';
+
+    // The sheet's sort and service controls act on the "Every store" grid,
+    // which only "All" still shows; with one category picked, the filter
+    // icon goes to that category's page, where its filters live.
+    void openControls() => isAllCategories
+        ? _showDiscoveryControls(
+            context,
+            ref,
+            hasLocationSignal: hasLocationSignal,
+          )
+        : openCategoryPage(context, category);
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.background,
@@ -97,7 +106,11 @@ class DiscoverPage extends ConsumerWidget {
               ),
             ),
             SliverToBoxAdapter(
-              child: _ActiveControlsRow(serviceFilter: serviceFilter),
+              child: _ActiveControlsRow(
+                serviceFilter: isAllCategories
+                    ? serviceFilter
+                    : DiscoverServiceFilter.all,
+              ),
             ),
             // The board leads: #1 as a storefront, then the ladder chasing it.
             SliverToBoxAdapter(
@@ -140,7 +153,11 @@ class DiscoverPage extends ConsumerWidget {
                   top: AgoraTokens.s26,
                   bottom: 32,
                 ),
-                child: DiscoverStoresGrid(onOpenControls: openControls),
+                // One category picked: its list lives on the category page,
+                // so the board links there instead of repeating it here.
+                child: isAllCategories
+                    ? DiscoverStoresGrid(onOpenControls: openControls)
+                    : CategoryPageLink(category: category),
               ),
             ),
           ],
