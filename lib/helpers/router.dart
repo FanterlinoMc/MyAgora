@@ -230,6 +230,9 @@ bool isPublicAppPath(String path) {
       // 4d's "Open the board" link would otherwise bounce a signed-out reader
       // to sign-in from a feed they were already reading.
       path == '/Ranked' ||
+      // A category's list, reached from the board. Public for the same
+      // reason: browsing stores needs no account.
+      path.startsWith('/Category/') ||
       path == '/Privacy' ||
       path == '/DetaliPage' ||
       // `/NotificationTest` was public. That page writes REAL notification
