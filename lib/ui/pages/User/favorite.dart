@@ -20,9 +20,9 @@
 //   rhythm, each carrying `StoreRankChip` — the one fact about a shop this
 //   product exists to tell.
 // OWN-WORLD: themed, never signage — 2g's rule for the account's own pages.
-//   Every colour is a `colorScheme` role, `hairlineOn(context)` or
-//   `accentOn(context)`; the one filled accent surface (the selected segment)
-//   carries navy content via `AgoraTokens.onAccent`, never white.
+//   Every colour is a `colorScheme` role (the 2026-11-22 redesign palette):
+//   the selected segment is `primaryContainer` with `onPrimaryContainer`, and
+//   the empty state's action is the page's one filled `primary` button.
 // HONESTY:
 //   · The two counts on the tray are each segment's OWN resolved list length,
 //     never `youSavedCountProvider`. That provider sums the favourite *ids*
@@ -435,9 +435,10 @@ class _BackButton extends StatelessWidget {
             width: AgoraTokens.iconButton34,
             height: AgoraTokens.iconButton34,
             decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AgoraTokens.r10),
               border: Border.all(
-                color: AgoraTokens.hairlineOn(context),
+                color: theme.colorScheme.outline,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -478,11 +479,17 @@ class _FavouritesTabs extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
 
+    // Redesign: the prototype's `.ma-segmented` — a `surface` tray with a
+    // control edge (`outline`), the selected segment `primary-tint`.
     return Container(
       padding: const EdgeInsets.all(AgoraTokens.segmentedTrayPad),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        border: Border.all(
+          color: theme.colorScheme.outline,
+          width: AgoraTokens.hairlineWidth,
+        ),
       ),
       child: Row(
         children: <Widget>[
@@ -524,9 +531,10 @@ class _TabButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    // A filled accent surface takes navy content, never white.
-    final foreground =
-        isSelected ? AgoraTokens.onAccent : theme.colorScheme.onSurfaceVariant;
+    // The selected segment is `primary-tint` with `primary` content.
+    final foreground = isSelected
+        ? theme.colorScheme.onPrimaryContainer
+        : theme.colorScheme.onSurfaceVariant;
     final style =
         ref.localizedStyle(AgoraTokens.label13).copyWith(color: foreground);
     final value = count;
@@ -537,7 +545,8 @@ class _TabButton extends ConsumerWidget {
       label: value == null ? label : '$label $value',
       excludeSemantics: true,
       child: Material(
-        color: isSelected ? AgoraTokens.accent : Colors.transparent,
+        color:
+            isSelected ? theme.colorScheme.primaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r8),
         child: InkWell(
           onTap: onTap,
@@ -816,7 +825,7 @@ class _StoreRule extends StatelessWidget {
     return Divider(
       height: AgoraTokens.hairlineWidth,
       thickness: AgoraTokens.hairlineWidth,
-      color: AgoraTokens.hairlineOn(context),
+      color: Theme.of(context).colorScheme.outlineVariant,
     );
   }
 }
@@ -888,8 +897,8 @@ class _FavouritesMessage extends ConsumerWidget {
                   child: ElevatedButton(
                     onPressed: onAction,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AgoraTokens.accent,
-                      foregroundColor: AgoraTokens.onAccent,
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AgoraTokens.r14),

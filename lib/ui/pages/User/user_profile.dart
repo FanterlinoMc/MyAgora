@@ -554,7 +554,8 @@ class _ActionButtonState extends State<_ActionButton>
                 Text(
                   widget.label,
                   style: bodySmall.copyWith(
-                    color: const Color(0xFF374151),
+                    // Was a raw grey (#374151) that vanished in dark.
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w500,
                     fontSize: ResponsiveHelper.fontSize(widget.context, 12, 12),
                   ),

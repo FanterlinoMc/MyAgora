@@ -528,10 +528,11 @@ class _DiscoveryStoreCard extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: colorScheme.surface,
-        // Elevation is declared once: a hairline border, no shadow.
+        // A white card on the paper page (redesign `--surface`), flat, with
+        // the 1px card edge and no shadow.
+        color: colorScheme.surfaceContainerLow,
         border: Border.all(
-          color: colorScheme.outlineVariant.withOpacity(isLight ? 0.9 : 0.4),
+          color: colorScheme.outlineVariant.withOpacity(isLight ? 1 : 0.9),
         ),
       ),
       child: Material(
@@ -598,7 +599,7 @@ class _DiscoveryStoreCard extends ConsumerWidget {
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
                     color: isFavorite
-                        ? Colors.redAccent
+                        ? colorScheme.error
                         : colorScheme.onSurfaceVariant,
                     size: compact ? 20 : 22,
                   ),
@@ -757,7 +758,7 @@ class _StoresLoadingState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color =
-        Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.45);
+        Theme.of(context).colorScheme.surfaceContainer;
 
     Widget block({
       required double height,

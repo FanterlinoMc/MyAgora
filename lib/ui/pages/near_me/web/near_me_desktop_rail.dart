@@ -20,11 +20,12 @@ import '../near_me_store_list.dart';
 /// Spec 4e: "List cards pad 14 r16 gap 10".
 const double _cardPad = AgoraTokens.listRowPadMax;
 
+// Redesign `.nm-title`: the heading face at semibold.
 const TextStyle _title = TextStyle(
-  fontSize: 23,
-  fontWeight: FontWeight.w900,
-  height: 1.1,
-  letterSpacing: -0.8,
+  fontFamily: AgoraTokens.headingFamily,
+  fontSize: 24,
+  fontWeight: FontWeight.w600,
+  height: 1.15,
 );
 
 class NearMeDesktopRail extends StatelessWidget {
@@ -234,11 +235,13 @@ class NearMeDesktopRail extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        // Redesign `.nm-rail`: the card surface, so the rail reads as one
+        // panel beside the map.
+        color: colorScheme.surfaceContainerLow,
         // The rule sits on the rail's end edge, against the map.
         border: BorderDirectional(
           end: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
+            color: colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -264,6 +267,7 @@ class _RailSub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     final parts = <String>[
       if (count != null) nearMeShopCount(context, l10n, count!),
       if (area != null) l10n.nearMeV2FromArea(area!),
@@ -276,8 +280,8 @@ class _RailSub extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: AgoraTokens.localized(
         context,
-        const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.4),
-      ).copyWith(color: AgoraTokens.metaInkOn(context)),
+        const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.4),
+      ).copyWith(color: muted),
     );
 
     if (onAreaTap == null) {
@@ -297,7 +301,7 @@ class _RailSub extends StatelessWidget {
               Icon(
                 Icons.expand_more_rounded,
                 size: 16,
-                color: AgoraTokens.metaInkOn(context),
+                color: muted,
               ),
             ],
           ),
@@ -346,7 +350,9 @@ class _RailStatus extends StatelessWidget {
                           : l10n.rankedBoardEmptyBody,
                   textAlign: TextAlign.center,
                   style: AgoraTokens.localized(context, AgoraTokens.body135)
-                      .copyWith(color: AgoraTokens.metaInkOn(context)),
+                      .copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
     );
   }
@@ -366,32 +372,33 @@ class _RailSearchField extends StatelessWidget {
     return Container(
       // A minimum, not a height: at a raised text scale the field grows.
       constraints: const BoxConstraints(minHeight: AgoraTokens.searchFieldWeb),
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+      // Redesign `.ma-search`: a pill on the card surface, control edge.
       decoration: BoxDecoration(
-        color: AgoraTokens.controlSurfaceOn(context),
-        borderRadius: BorderRadius.circular(AgoraTokens.r11),
-        border: Border.all(color: AgoraTokens.ruleOn(context, 0.20)),
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+        border: Border.all(color: colorScheme.outline),
       ),
       child: Row(
         children: <Widget>[
           Icon(
             Icons.search_outlined,
-            size: AgoraTokens.icon17,
-            color: AgoraTokens.accentOn(context),
+            size: AgoraTokens.icon18,
+            color: colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: controller,
               textAlignVertical: TextAlignVertical.center,
-              cursorColor: AgoraTokens.accentOn(context),
+              cursorColor: colorScheme.primary,
               style: style.copyWith(color: colorScheme.onSurface),
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 9),
                 hintText: l10n.nearMeV2SearchShops,
-                hintStyle: style.copyWith(color: AgoraTokens.metaInkOn(context)),
+                hintStyle: style.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ),
           ),
@@ -401,9 +408,11 @@ class _RailSearchField extends StatelessWidget {
   }
 }
 
-/// One rail row: spec 4e's card ("pad 14 r16 · thumb 56 r14", "Selected card
-/// 1.5px accent ring") carrying 9b's content — name, "{category} · {address}",
-/// hours as written, distance, Go.
+/// One rail row: spec 4e's card ("pad 14 r16 · thumb 56 r14") in the
+/// redesign's `.nm-cards .nm-row` — the card surface with a 1px
+/// `outlineVariant` border; selected is the plum tint with a plum edge —
+/// carrying 9b's content: name, "{category} · {address}", hours as written,
+/// distance, Go.
 ///
 /// The ring is a foreground decoration, so selecting a card never changes its
 /// box or shuffles the cards below it. A card selects its store and flies the
@@ -436,17 +445,17 @@ class _RailCard extends StatelessWidget {
           ? BoxDecoration(
               borderRadius: radius,
               border: Border.all(
-                color: AgoraTokens.accentOn(context),
-                width: AgoraTokens.focusRingWidth,
+                color: colorScheme.primary,
+                width: AgoraTokens.hairlineWidth,
               ),
             )
           : null,
       decoration: BoxDecoration(
         color: isSelected
-            ? AgoraTokens.accent.withOpacity(0.08)
-            : AgoraTokens.raisedSurfaceOn(context),
+            ? colorScheme.primaryContainer
+            : colorScheme.surfaceContainerLow,
         borderRadius: radius,
-        border: Border.all(color: AgoraTokens.ruleOn(context, 0.16)),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -461,7 +470,7 @@ class _RailCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AgoraTokens.r14),
                   child: ColoredBox(
-                    color: AgoraTokens.placeholderFillOn(context),
+                    color: colorScheme.surfaceContainer,
                     child: SizedBox(
                       width: AgoraTokens.logoTile56,
                       height: AgoraTokens.logoTile56,
@@ -486,6 +495,7 @@ class _RailCard extends StatelessWidget {
                         style: AgoraTokens.localized(
                           context,
                           const TextStyle(
+                            fontFamily: AgoraTokens.headingFamily,
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             height: 1.25,
@@ -499,14 +509,14 @@ class _RailCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: AgoraTokens.localized(context, metaStyle)
-                              .copyWith(color: AgoraTokens.metaInkOn(context)),
+                              .copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ],
                       const SizedBox(height: 2),
                       NearMeHoursText(
                         store: store,
                         style: AgoraTokens.localized(context, metaStyle)
-                            .copyWith(color: AgoraTokens.metaInkOn(context)),
+                            .copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),

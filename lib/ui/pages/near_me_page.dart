@@ -45,21 +45,24 @@ import 'near_me/web/near_me_desktop_layout.dart';
 /// of parent for the platform view, so the old controller must not be driven.
 enum _MapSlot { none, band, full, desktop }
 
+// Redesign (2026-11-22): titles in the heading face at semibold, the
+// "{n} shops · from {area}" line in muted ink at medium (`.nm-title`,
+// `.nm-sub`).
 const TextStyle _titleLocated = TextStyle(
-  fontSize: 23,
-  fontWeight: FontWeight.w900,
-  height: 1.1,
-  letterSpacing: -0.8,
+  fontFamily: AgoraTokens.headingFamily,
+  fontSize: 24,
+  fontWeight: FontWeight.w600,
+  height: 1.15,
 );
 const TextStyle _titleNoLocation = TextStyle(
+  fontFamily: AgoraTokens.headingFamily,
   fontSize: 24,
-  fontWeight: FontWeight.w900,
-  height: 1.12,
-  letterSpacing: -0.9,
+  fontWeight: FontWeight.w600,
+  height: 1.15,
 );
 const TextStyle _sub = TextStyle(
-  fontSize: 12,
-  fontWeight: FontWeight.w400,
+  fontSize: 13,
+  fontWeight: FontWeight.w500,
   height: 1.4,
 );
 
@@ -694,6 +697,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
     required VoidCallback onRetry,
   }) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final notifier = ref.read(nearMeProvider.notifier);
     final bottom = MediaQuery.paddingOf(context).bottom;
 
@@ -783,7 +787,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
                           style: AgoraTokens.localized(
                             context,
                             AgoraTokens.body135,
-                          ).copyWith(color: AgoraTokens.metaInkOn(context)),
+                          ).copyWith(color: colorScheme.onSurfaceVariant),
                         ),
             ),
           ),
@@ -939,7 +943,7 @@ class _LocatedHeader extends StatelessWidget {
       if (area != null) l10n.nearMeV2FromArea(area!),
     ];
     final subStyle = AgoraTokens.localized(context, _sub)
-        .copyWith(color: AgoraTokens.metaInkOn(context));
+        .copyWith(color: colorScheme.onSurfaceVariant);
 
     Widget? sub;
     if (subParts.isNotEmpty) {
@@ -966,7 +970,7 @@ class _LocatedHeader extends StatelessWidget {
                       Icon(
                         Icons.expand_more_rounded,
                         size: 16,
-                        color: AgoraTokens.metaInkOn(context),
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ],
                   ),
@@ -1022,22 +1026,22 @@ class _LocatedHeader extends StatelessWidget {
                   height: nearMeHitTarget,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
+                    // Redesign `.ma-iconbtn` on a control edge: the card
+                    // surface, a 1px outline, radius 12, ink glyph.
                     child: Container(
-                      width: 38,
-                      height: 38,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
-                        color: AgoraTokens.controlSurfaceOn(context),
-                        borderRadius: BorderRadius.circular(AgoraTokens.r11),
-                        border: Border.all(
-                          color: AgoraTokens.ruleOn(context, 0.18),
-                        ),
+                        color: colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                        border: Border.all(color: colorScheme.outline),
                       ),
                       child: Icon(
                         searchOpen
                             ? Icons.close_rounded
                             : Icons.search_outlined,
-                        size: 19,
-                        color: AgoraTokens.accentOn(context),
+                        size: 20,
+                        color: colorScheme.onSurface,
                       ),
                     ),
                   ),
@@ -1074,18 +1078,19 @@ class _SearchField extends StatelessWidget {
       ),
       child: Container(
         constraints: const BoxConstraints(minHeight: nearMeHitTarget),
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+        // Redesign `.ma-search`: a pill on the card surface, control edge.
         decoration: BoxDecoration(
-          color: AgoraTokens.controlSurfaceOn(context),
-          borderRadius: BorderRadius.circular(AgoraTokens.r12),
-          border: Border.all(color: AgoraTokens.ruleOn(context, 0.20)),
+          color: colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AgoraTokens.pill),
+          border: Border.all(color: colorScheme.outline),
         ),
         child: Row(
           children: <Widget>[
             Icon(
               Icons.search_outlined,
-              size: AgoraTokens.icon17,
-              color: AgoraTokens.metaInkOn(context),
+              size: AgoraTokens.icon18,
+              color: colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -1093,7 +1098,7 @@ class _SearchField extends StatelessWidget {
                 controller: controller,
                 autofocus: true,
                 textInputAction: TextInputAction.search,
-                cursorColor: AgoraTokens.accentOn(context),
+                cursorColor: colorScheme.primary,
                 style: style.copyWith(color: colorScheme.onSurface),
                 decoration: InputDecoration(
                   isCollapsed: true,
@@ -1101,7 +1106,7 @@ class _SearchField extends StatelessWidget {
                   contentPadding: const EdgeInsets.symmetric(vertical: 11),
                   hintText: l10n.nearMeV2SearchHint,
                   hintStyle:
-                      style.copyWith(color: AgoraTokens.metaInkOn(context)),
+                      style.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ),
             ),
@@ -1112,8 +1117,9 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-/// Radius 16, a `.16` border, clipped — the band at 150, or the full-height
-/// view when [height] is null. Pills sit inset 10 from the bottom corners.
+/// Radius 16, a 1px `outlineVariant` border (redesign `.nm-map`), clipped —
+/// the band at 150, or the full-height view when [height] is null. Pills sit
+/// inset 10 from the bottom corners.
 class _MapFrame extends StatelessWidget {
   final double? height;
   final Widget map;
@@ -1142,7 +1148,7 @@ class _MapFrame extends StatelessWidget {
       height: height,
       foregroundDecoration: BoxDecoration(
         borderRadius: radius,
-        border: Border.all(color: AgoraTokens.ruleOn(context, 0.16)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: ClipRRect(
         borderRadius: radius,
@@ -1169,8 +1175,8 @@ class _MapFrame extends StatelessWidget {
   }
 }
 
-/// "Full map" pill (spec 9b): padding 7×11, radius 9, the page colour at .8,
-/// a `.22` border, a 15px accent icon and a 700 11/1 label.
+/// "Full map" pill (redesign `.nm-pill`): the card surface, a control edge,
+/// radius 12, a plum icon and a semibold ink label.
 class _MapPill extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -1202,18 +1208,18 @@ class _MapPill extends StatelessWidget {
             widthFactor: 1,
             child: Container(
               padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 11,
+                horizontal: 12,
                 vertical: 7,
               ),
               decoration: BoxDecoration(
-                color: colorScheme.surface.withOpacity(0.8),
-                borderRadius: BorderRadius.circular(AgoraTokens.r9),
-                border: Border.all(color: AgoraTokens.ruleOn(context, 0.22)),
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                border: Border.all(color: colorScheme.outline),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(icon, size: 15, color: AgoraTokens.accentOn(context)),
+                  Icon(icon, size: 15, color: colorScheme.primary),
                   const SizedBox(width: 6),
                   Text(
                     label,
@@ -1221,8 +1227,8 @@ class _MapPill extends StatelessWidget {
                     style: AgoraTokens.localized(
                       context,
                       const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                         height: 1,
                       ),
                     ).copyWith(color: colorScheme.onSurface),
@@ -1237,7 +1243,8 @@ class _MapPill extends StatelessWidget {
   }
 }
 
-/// The folded band: one 44-tall control that brings the map back.
+/// The folded band: one 44-tall control that brings the map back, drawn as
+/// the redesign's secondary button (card surface, control edge, plum label).
 class _ShowMapButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -1246,14 +1253,15 @@ class _ShowMapButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final accent = AgoraTokens.accentOn(context);
-    final radius = BorderRadius.circular(16);
+    final colorScheme = Theme.of(context).colorScheme;
+    final accent = colorScheme.primary;
+    final radius = BorderRadius.circular(AgoraTokens.r12);
 
     return Material(
-      color: Colors.transparent,
+      color: colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: AgoraTokens.ruleOn(context, 0.16)),
+        side: BorderSide(color: colorScheme.outline),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1271,7 +1279,7 @@ class _ShowMapButton extends StatelessWidget {
                   child: Text(
                     l10n.nearMeV2ShowMap,
                     style: AgoraTokens.localized(context, AgoraTokens.label125)
-                        .copyWith(color: accent),
+                        .copyWith(color: accent, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -1296,7 +1304,8 @@ class _MapPlaceholder extends StatelessWidget {
     final isArabic = AgoraTokens.isArabic(context);
 
     return ColoredBox(
-      color: AgoraTokens.placeholderFillOn(context),
+      // Redesign `.nm-map`: the inset fill (`--surface-2`) under the stripes.
+      color: colorScheme.surfaceContainer,
       child: CustomPaint(
         painter: _StripePainter(colorScheme.onSurface.withOpacity(0.05)),
         child: caption == null
@@ -1317,7 +1326,7 @@ class _MapPlaceholder extends StatelessWidget {
                         // No monospace family: none is bundled, and one
                         // would override Alexandria on the Arabic caption.
                       ),
-                    ).copyWith(color: colorScheme.onSurface.withOpacity(0.42)),
+                    ).copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                 ),
               ),

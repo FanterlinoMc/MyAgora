@@ -220,7 +220,7 @@ class _FeedFooter extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurface.withOpacity(0.55);
+    final muted = theme.colorScheme.onSurfaceVariant;
     final textStyle = ref.localizedStyle(AgoraTokens.body13).copyWith(
           color: muted,
         );
@@ -274,9 +274,8 @@ class _FeedFooter extends ConsumerWidget {
   }
 }
 
-/// Spec 4d: "Post card r20". Hairline and no fill, like every other card in the
-/// redesign — the page's own surface shows through, and the rule is what says
-/// where the card ends.
+/// Spec 4d's post card, in the redesign's flat card: the card surface, a 1px
+/// `outlineVariant` rule, r16, no shadow.
 ///
 /// `clipBehavior` is what rounds the media's top corners: the post's media is
 /// full-bleed by design, so without a clip it would paint square over the
@@ -288,12 +287,17 @@ class _PostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AgoraTokens.r20),
+        // The redesign's flat card (`.ma-post`): the card surface (white on
+        // the light paper page), a 1px `outlineVariant` rule, r16, no shadow.
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: scheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -342,14 +346,14 @@ class FeedFollowingEmpty extends ConsumerWidget {
             const SizedBox(height: AgoraTokens.s18),
             SizedBox(
               height: AgoraTokens.primaryButtonMin,
+              // The screen's one filled primary button while this state shows.
               child: FilledButton(
                 onPressed: onAction,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AgoraTokens.accent,
-                  // Navy on accent, never white.
-                  foregroundColor: AgoraTokens.onAccent,
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                    borderRadius: BorderRadius.circular(AgoraTokens.r12),
                   ),
                 ),
                 child: Text(actionLabel),

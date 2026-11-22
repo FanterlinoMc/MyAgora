@@ -51,11 +51,13 @@ class ProductActionDock extends ConsumerWidget {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     return Container(
+      // A bar is the card fill (`--surface`) over the paper page, with a
+      // 1px `--line` rule above it.
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+        color: theme.colorScheme.surfaceContainerLow,
         border: BorderDirectional(
           top: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
+            color: theme.colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -181,19 +183,22 @@ class _DockButton extends ConsumerWidget {
 
     final Color background;
     final Color foreground;
+    // The redesign's buttons: filled is the page's one primary action (plum
+    // with `onPrimary`); the other is the secondary (card fill, control edge,
+    // plum label). Disabled, both take the inset fill and muted ink.
     if (filled) {
-      // Navy on accent, never white: white on #4FB8F0 measures 2.22:1.
-      background = enabled
-          ? AgoraTokens.accent
-          : theme.colorScheme.onSurface.withOpacity(0.12);
+      background =
+          enabled ? theme.colorScheme.primary : theme.colorScheme.surfaceContainer;
       foreground = enabled
-          ? AgoraTokens.onAccent
-          : theme.colorScheme.onSurface.withOpacity(0.45);
+          ? theme.colorScheme.onPrimary
+          : theme.colorScheme.onSurfaceVariant;
     } else {
-      background = Colors.transparent;
+      background = enabled
+          ? theme.colorScheme.surfaceContainerLow
+          : theme.colorScheme.surfaceContainer;
       foreground = enabled
-          ? theme.colorScheme.onSurface
-          : theme.colorScheme.onSurface.withOpacity(0.45);
+          ? theme.colorScheme.primary
+          : theme.colorScheme.onSurfaceVariant;
     }
 
     return Semantics(
@@ -211,12 +216,14 @@ class _DockButton extends ConsumerWidget {
             height: AgoraTokens.dockedActionHeight,
             alignment: Alignment.center,
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-            decoration: filled
+            decoration: filled && enabled
                 ? null
                 : BoxDecoration(
                     borderRadius: BorderRadius.circular(AgoraTokens.r13),
                     border: Border.all(
-                      color: AgoraTokens.hairlineOn(context),
+                      color: enabled
+                          ? theme.colorScheme.outline
+                          : theme.colorScheme.outlineVariant,
                       width: AgoraTokens.hairlineWidth,
                     ),
                   ),

@@ -757,3 +757,67 @@ Append-only. The newest entry goes at the bottom.
     PASS
     ```
 - **Not verified:** `flutter analyze` was not run. The RPC has not been called, because the migration is not applied.
+
+## 2026-11-22 — Redesign screens pass
+- **Built:** The business page (2b phone / 4b desktop) and product detail (1d phone / 4a desktop) now use the redesign's colours. This is a restyle only. Every element and its order is kept in both compositions, including Follow, likes in post rows, the delivery and fulfilment chip, the discount badge, `showBackButton` and `onRefreshStore`. Colours come from theme roles (`colorScheme.*`), not the dark-signage constants. The prototype's tokens map to the scheme like this: `--surface` = `surfaceContainerLow`, `--surface-2` = `surfaceContainer`, `--line` = `outlineVariant`, `--line-strong` = `outline`, `--primary-tint` = `primaryContainer`, `--success`/`--brand-tint` = `secondary`/`secondaryContainer`, `--danger(-tint)` = `error(Container)`, `--star` = `tertiary`. Each screen has one filled plum button: Chat on 4b's card, Add to cart on 1d/4a, and Retry on the missing and failed states.
+    - `lib/ui/pages/StoerViews/profile_view.dart`: the Retry button on `_ProfileMessage` is now `primary`/`onPrimary` (it was accent/navy).
+    - `lib/ui/pages/StoerViews/components/store_stat_tiles.dart`: the tiles are flat insets (`surfaceContainer`, 1px `outlineVariant`). Labels are sentence case at 12/500 instead of a 10px capital eyebrow. The score is in `primary`. Movement is `secondary`/`error`, which only shows with the flag on.
+    - `lib/ui/pages/StoerViews/components/store_action_pills.dart`: the Chat/Reviews/Map pills are now the redesign's chip: `surfaceContainerLow` fill with an `outline` edge.
+    - `lib/ui/pages/StoerViews/components/store_profile_sections.dart`: a chosen category pill is `primaryContainer` with a `primary` edge and label. It used to be a filled light-plum accent with navy text. Unchosen pills are the card fill with an `outline` edge. The tab underline is `primary`. The second tab is now labelled "Posts" (`storeTabPosts`).
+    - `lib/ui/pages/StoerViews/components/store_opening_hours.dart`: the open dot is `secondary`. It was `movementUp`, mint, which nearly vanishes on paper.
+    - `lib/ui/pages/StoerViews/web/store_profile_desktop_card.dart`: the card is flat (`surfaceContainerLow`, 1px `outlineVariant`). The rank chip is now a rank pill (`primary` on `primaryContainer`). The gold/silver `RankedTierChip` fills are replaced by `_TierPill`, which keeps the "Gold tier"/"Silver tier" words on `secondaryContainer` under the same rules. Chat is filled `primary`; Follow and Share are secondary buttons with a `primary` label, and "Following" uses the inset fill. The score is `primary`, the stars are `tertiary`, and the mention chips sit on `surfaceContainer`.
+    - `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`: the tabs are Products · Posts (`storeTabPosts`) · About, with a `primary` underline. The active category/order menu is `primaryContainer` with a `primary` edge and label; inactive menus use the card fill with an `outline` edge.
+    - `lib/ui/store/products/components/product_detail_standing.dart`: `ProductStoreStanding` was a navy sign and is now a flat themed card, with the rank in a rank pill. Ink comes from `onSurface`/`onSurfaceVariant`. The stat tiles match 2b's (inset, sentence-case captions, score in `primary`). `_NumeralValue` gained an optional `color`.
+    - `lib/ui/store/products/components/product_detail_dock.dart`: the dock bar is `surfaceContainerLow` with an `outlineVariant` rule. Add to cart is `primary`/`onPrimary`. Buy now is the secondary (card fill, `outline` edge, `primary` label). When disabled, both use `surfaceContainer` with `onSurfaceVariant`.
+    - `lib/ui/store/products/web/product_detail_desktop.dart`: `_ActionButton` follows the dock's rule. The breadcrumb's back circle is the card fill with an `outline` edge. "All products" is in `primary`.
+    - `lib/ui/store/products/components/product_detail_media.dart`: the discount badge is `onErrorContainer` on `errorContainer` (the BRIEF's `saleFill` mapping). It was a plum accent fill.
+    - `lib/ui/store/products/components/product_detail_facts.dart`: the fulfilment chip is mint used as a surface: `secondaryContainer` with `onSecondaryContainer`, no border.
+    - `lib/ui/store/products/detail_page.dart`: the Retry button on `_MissingState` is `primary`/`onPrimary`.
+- **Fixed:** On the light theme, several dark-page constants had become illegible or wrong: `movementUp` mint for the open dot and movement, filled `AgoraTokens.accent` (light plum) with navy for selected pills and primary buttons, and navy for the product page's store card. All of these now use theme roles.
+- **Planned:** none. Prototype items I did not build, and why:
+    - **"Order for pickup" button and the sticky order strip** (marked [new] in the prototype). They would be a new feature on the money path, so they are proposed and need CTO approval.
+    - **Per-tile "Add" buttons in the product grid.** Same reason: a cart write from the grid is new behaviour.
+    - **Reviews listed below the tabs.** The live page has no structure for this. Reviews already have their home: the Reviews pill on 2b and the review summary with "See all" on 4b, which matches the prototype's note "Reviews live on review.html".
+    - **Prototype's flat cover with no scrim or fade.** The brief keeps photo scrims, so the 2b scrim and 4b's 120px fade into the page stay.
+    - **Cover and card radius 24 (`--radius-xl`).** There is no r24 radius token, so they stay at r20.
+- **Needs from the lead:**
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `storeTabPosts` | get | Posts | المنشورات | `store_profile_sections.dart` `StoreProfileSectionBar`, `store_profile_desktop_catalogue.dart` `StoreDesktopSectionBar` |
+    - **Tokens, raw hex with no role (brief rule 3):**
+        - The photo scrims `Color(0x990F2A1D)`/`Color(0x000F2A1D)` in `store_profile_header.dart`, `store_profile_desktop.dart` and `product_detail_media.dart`.
+        - The sold-out dim `Color(0x590D1F17)` in `product_detail_media.dart`.
+        - `AgoraTokens.navy.withOpacity(0.55/0.78)` behind the overlay buttons (cover back, share, save) and 4a/4b's "Only N left" badge.
+        - Proposal: `AgoraTokens.photoScrim` (start/end) and `AgoraTokens.photoOverlay` for these, all fixed and theme-independent.
+    - **Token check, `--surface-2`:** I mapped it to `surfaceContainer`. That is exact in light (#EDF4EF). In dark, `surfaceContainer` is #162F24 while the prototype's `--surface-2` is #1A3529, which equals `surfaceContainerHigh`. Please confirm the mapping or change `darkScheme.surfaceContainer` to #1A3529.
+    - **No category-tint role** (`--cat-*`). The logo tiles keep their alpha-blend of the category colour.
+    - **Pre-existing edits in my files:** three of my files already had your uncommitted palette edits (the scrim and sold-out hex values): `store_profile_header.dart`, `store_profile_desktop.dart` (which I did not touch otherwise) and `product_detail_media.dart` (which I also edited). The gate's `--list` will include all three.
+    - **Dead files, carried from the map:** still awaiting your delete: `lib/ui/pages/StoerViews/product_row_view.dart`, `product_text_view.dart`, `stores.dart` and the other 11 listed under Dead code in `teams/storefront.md`. I did not retry the delete, which was refused twice before.
+    - **Router, shell, main:** none.
+- **Needs from other teams:**
+    - discovery → `lib/ui/pages/explore/web/ranked_desktop_kit.dart`. `RankedStatTile` is used by 4b's stat row and still fills with `surfaceContainerHighest @0.7` and a `hairlineOn` border. The redesign wants `--surface-2` with a 1px `--line` border, as 2b's tiles now have. Storefront no longer uses `RankedTierChip`.
+    - feed → `lib/Widgets/follow_store_button.dart` and `EnhancedFeedPost`: no change is needed for this page. They already take theme ink.
+- **Needs from the CTO:** none
+- **Files touched:** `lib/ui/pages/StoerViews/profile_view.dart`, `lib/ui/pages/StoerViews/components/store_stat_tiles.dart`, `lib/ui/pages/StoerViews/components/store_action_pills.dart`, `lib/ui/pages/StoerViews/components/store_profile_sections.dart`, `lib/ui/pages/StoerViews/components/store_opening_hours.dart`, `lib/ui/pages/StoerViews/web/store_profile_desktop_card.dart`, `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`, `lib/ui/store/products/detail_page.dart`, `lib/ui/store/products/components/product_detail_standing.dart`, `lib/ui/store/products/components/product_detail_dock.dart`, `lib/ui/store/products/components/product_detail_media.dart`, `lib/ui/store/products/components/product_detail_facts.dart`, `lib/ui/store/products/web/product_detail_desktop.dart`, `docs/engineering/teams/storefront.md` (stamp note, and the section bar, category tabs, desktop card, standing card and dock rows edited in place), `docs/engineering/reports/storefront.md`
+- **Verified:** The gate was run on the 13 Dart files plus the map. The only FAIL is the string requested above:
+    ```
+    == 14 file(s) for storefront
+    == lane
+      ok    every file is storefront's
+    == parse
+      ok    13 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 14/14 files add none
+      FAIL  missing string getter `storeTabPosts`, used at lib/ui/pages/StoerViews/components/store_profile_sections.dart:48, lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart:180
+      ok    strings: 108 uses checked against 1921 AppLocalizations members, 1 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    428  total
+    FAIL
+    ```
+    Checked by reading the code: every `colorScheme` role used exists in both `lightScheme` and `darkScheme`. `AgoraTokens.label12`, `label115` and `localized` exist. No `const` constructor was left around a theme lookup. `AgoraTokens.numerals` and the title and label tokens carry no colour, so the product tiles' name and price still take `onSurface` from their parent.
+- **Not verified:**
+    - Nothing was rendered, and `flutter analyze` was not run (brief).
+    - The stat-tile captions changed from 10px uppercase to 12px sentence case inside `IntrinsicHeight` rows (2b's tiles and `ProductStatTiles`). Check for ellipsis or overflow at the 320 frame in Arabic at 1.3× text.
+    - Contrast of `primary` text on `primaryContainer` and `onSecondaryContainer` on `secondaryContainer` was not measured in the app. It is taken from the prototype's token notes (8.08:1 and 13.48:1 in light).
+    - One process note: early on I wrote a helper to the shared scratchpad path `scratchpad/rep.py`, which another session may also have been using. All my later helpers are under `scratchpad/storefront_tools/`.

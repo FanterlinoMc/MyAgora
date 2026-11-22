@@ -176,7 +176,8 @@ class StoreDesktopSectionBar extends ConsumerWidget {
                 onTap: () => notifier.state = StoreDesktopSection.products,
               ),
               _SectionTab(
-                label: l10n.feed,
+                // The redesign names this tab "Posts" (Arabic المنشورات).
+                label: l10n.storeTabPosts,
                 count: postCount,
                 selected: section == StoreDesktopSection.feed,
                 onTap: () => notifier.state = StoreDesktopSection.feed,
@@ -273,7 +274,7 @@ class _SectionTab extends ConsumerWidget {
                   height: AgoraTokens.tabUnderline,
                   decoration: BoxDecoration(
                     color: selected
-                        ? AgoraTokens.accentOn(context)
+                        ? theme.colorScheme.primary
                         : Colors.transparent,
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(AgoraTokens.tabUnderline),
@@ -398,8 +399,9 @@ class _MenuControl<T> extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final foreground =
-        active ? AgoraTokens.accentOn(context) : colorScheme.onSurface;
+    // Active is the redesign's selected chip: plum label and edge on the
+    // plum tint. At rest: the card fill with a control edge.
+    final foreground = active ? colorScheme.primary : colorScheme.onSurface;
 
     return PopupMenuButton<T>(
       initialValue: initialValue,
@@ -429,12 +431,12 @@ class _MenuControl<T> extends ConsumerWidget {
           vertical: 6,
         ),
         decoration: BoxDecoration(
-          color: active ? AgoraTokens.accentOn(context).withOpacity(0.1) : null,
+          color: active
+              ? colorScheme.primaryContainer
+              : colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(AgoraTokens.r9),
           border: Border.all(
-            color: active
-                ? AgoraTokens.accentOn(context).withOpacity(0.4)
-                : AgoraTokens.hairlineOn(context),
+            color: active ? colorScheme.primary : colorScheme.outline,
             width: AgoraTokens.hairlineWidth,
           ),
         ),

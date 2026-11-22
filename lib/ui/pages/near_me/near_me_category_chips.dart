@@ -144,14 +144,16 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink =
-        isSelected ? AgoraTokens.onAccent : AgoraTokens.chipInkOn(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    // Redesign `.ma-chip`: a pill on the card surface with a control edge;
+    // pressed is the plum tint with a plum edge, plum label and a check.
+    final ink = isSelected ? colorScheme.primary : colorScheme.onSurface;
     final style = AgoraTokens.localized(
       context,
       TextStyle(
-        fontSize: 12,
+        fontSize: 13,
         height: 1.3,
-        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
       ),
     ).copyWith(color: ink);
 
@@ -161,38 +163,44 @@ class _Chip extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: isSelected && !toggle ? null : onTap,
-        // The chip is drawn about 30 tall; the hit area is 44.
+        // The chip is drawn about 34 tall; the hit area is 44.
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Center(
             widthFactor: 1,
             child: Container(
               padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 13,
+                horizontal: 14,
                 vertical: 7,
               ),
               decoration: BoxDecoration(
-                // Spec 9b: active is an accent fill with navy content;
-                // inactive is transparent with a `.20` border.
-                color: isSelected ? AgoraTokens.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                color: isSelected
+                    ? colorScheme.primaryContainer
+                    : colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AgoraTokens.pill),
                 border: Border.all(
-                  color: isSelected
-                      ? AgoraTokens.accent
-                      : AgoraTokens.ruleOn(context, 0.20),
+                  color: isSelected ? colorScheme.primary : colorScheme.outline,
                 ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
+                  if (isSelected) ...<Widget>[
+                    Icon(Icons.check_rounded, size: 16, color: ink),
+                    const SizedBox(width: 4),
+                  ],
                   Text(label, maxLines: 1, style: style),
                   if (count != null) ...<Widget>[
                     const SizedBox(width: 6),
                     Text(
                       latinInt(count!),
                       maxLines: 1,
-                      style: AgoraTokens.numerals(style)
-                          .copyWith(fontWeight: FontWeight.w800),
+                      style: AgoraTokens.numerals(style).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: isSelected
+                            ? ink
+                            : colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ],

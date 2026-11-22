@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'spacing.dart';
 
-class CloudCard extends StatefulWidget {
+/// The generic tappable card, flat per the 2026-11-22 redesign: a white card
+/// (`surfaceContainerLow`) with a 1px `outlineVariant` edge at r16, no shadow
+/// and no hover scale. The API (`child`, `height`, `onTap`) is unchanged.
+class CloudCard extends StatelessWidget {
   final Widget child;
   final double? height;
   final VoidCallback? onTap;
@@ -14,78 +17,30 @@ class CloudCard extends StatefulWidget {
   });
 
   @override
-  State<CloudCard> createState() => _CloudCardState();
-}
-
-class _CloudCardState extends State<CloudCard> {
-  bool _hovering = false;
-  bool _pressed = false;
-
-  void _setHovering(bool value) {
-    if (!mounted || _hovering == value) {
-      return;
-    }
-    setState(() => _hovering = value);
-  }
-
-  void _setPressed(bool value) {
-    if (!mounted || _pressed == value) {
-      return;
-    }
-    setState(() => _pressed = value);
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scale = _pressed ? 0.98 : (_hovering ? 1.02 : 1.0);
+    final radius = BorderRadius.circular(AppRadius.card);
 
-    return MouseRegion(
-      onEnter: (_) => _setHovering(true),
-      onExit: (_) => _setHovering(false),
-      child: AnimatedScale(
-        duration: AppDuration.standard,
-        curve: AppCurves.stateChange,
-        scale: scale,
-        child: AnimatedContainer(
-          duration: AppDuration.standard,
-          curve: AppCurves.stateChange,
-          height: widget.height,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            boxShadow: [
-              BoxShadow(
-                color:
-                    theme.colorScheme.shadow.withOpacity(_hovering ? 0.16 : 0.1),
-                blurRadius: _hovering ? 24 : 14,
-                offset: const Offset(0, 8),
-              ),
-            ],
-            border: Border.all(
-              color: _hovering
-                  ? theme.colorScheme.primary.withOpacity(0.24)
-                  : theme.colorScheme.outline.withOpacity(0.12),
-              width: 1.2,
-            ),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              splashColor: theme.colorScheme.primary.withOpacity(0.1),
-              highlightColor: theme.colorScheme.primary.withOpacity(0.05),
-              onHighlightChanged: _setPressed,
-              onTap: widget.onTap == null
-                  ? null
-                  : () {
-                      HapticFeedback.selectionClick();
-                      widget.onTap?.call();
-                    },
-              child: widget.child,
-            ),
-          ),
+    return SizedBox(
+      height: height,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: theme.colorScheme.outlineVariant, width: 1),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          splashColor: theme.colorScheme.primary.withOpacity(0.08),
+          highlightColor: theme.colorScheme.primary.withOpacity(0.04),
+          onTap: onTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onTap?.call();
+                },
+          child: child,
         ),
       ),
     );

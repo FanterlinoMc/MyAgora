@@ -12,8 +12,8 @@
 //   two agents each wrote a row is how a design system rots; one widget in two
 //   places is how it holds.
 // OWN-WORLD: themed, never signage — 2g's rule for the account's own pages.
-//   Colours are `colorScheme` roles and `hairlineOn(context)`; the one filled
-//   accent surface on the page carries navy content (`AgoraTokens.onAccent`).
+//   Colours are `colorScheme` roles (the 2026-11-22 redesign palette); the
+//   page has no filled primary button.
 // HONESTY:
 //   · "Reset language to device" is an ACTION, not a state, and is drawn as a
 //     row rather than as a label with a button beside it. `LanguageProvider`
@@ -398,10 +398,13 @@ class _BackButton extends StatelessWidget {
           child: Container(
             width: AgoraTokens.iconButton34,
             height: AgoraTokens.iconButton34,
+            // Redesign: a control on the paper page — `surface` fill and a
+            // control edge (`outline`).
             decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AgoraTokens.r10),
               border: Border.all(
-                color: AgoraTokens.hairlineOn(context),
+                color: theme.colorScheme.outline,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),

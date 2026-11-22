@@ -577,3 +577,48 @@ Append-only. Newest entry at the bottom.
   - **The route does not exist yet**, so the header's slider button throws until the lead adds it. Deliberate: a try/catch around `pushNamed` with a second push path was considered and rejected.
   - **Android and web behaviour of a withheld banner** is unobserved. This is **not** a fix for known issue 11: the web permission prompt is asked inside `_showWebNotification`, on arrival and outside a user gesture, and every kind left on — which is all of them by default — still reaches it exactly as before. What the call chain establishes, by reading and not by measuring, is only that a kind the reader has switched off never reaches that path, so it cannot raise a prompt of its own.
   - The café switch governs rows nothing writes yet (backend's `20260924_notify_store_on_new_order.sql` is not applied), so that arm has never had a real row pass through it.
+
+
+## 2026-11-22 — Redesign screens pass
+- **Built:** Chat (list and conversation), the notifications inbox, its filter rail and sheet, and the notification preferences page and its time sheet are restyled in the redesign palette at phone and desktop. Every element and its order are kept. Behaviour is unchanged: realtime, read marking, send and idempotency, badges, filters, quiet hours and banner gating.
+  - `lib/ui/pages/chat_sections.dart`: own bubble `primary`/`onPrimary` with its clock at `onPrimary` 80%. Their bubble, the avatar monogram and hovers use `controlSurfaceOn`. `UnreadBadge` is a plum pill. A selected `ConversationRow` is `primaryContainer`, and a new `flush` flag gives square rows inside a card. `MessagingNotice` has a new `tinted` flag for empty states, which puts the glyph in a plum-tint disc. Only a tinted notice's button is filled `primary`. A failure's "Try again" is outlined (`outline` edge, `primary` text), because it can sit beside the send button, and a page gets at most one filled plum button. `MessagingIconButton` is borderless at 44 (`.ma-iconbtn`). The header contract is updated.
+  - `lib/ui/pages/chat_list.dart`: new `MessagingSplit` (rail + 1px rule + pane in one white bordered r16 card, inset 32 on the paper page), used by both chat routes above 900. The phone list is one bordered card with rules between rows (`ConversationListView(framed: true)`, `.ma-convlist`). The rail's rows stand apart with a 4 gap. The empty state is tinted.
+  - `lib/ui/pages/chat_screen.dart`: desktop uses `MessagingSplit`. The phone conversation is one white bordered card (`.ma-chat`), holding the header with a rule under it, the thread, and the composer with a rule over it. Bubble width is computed from the card's inside width. `_Composer` takes `bottomInset` so the safe area stays outside the card. The field is the quiet fill with an `outline` edge and a `primary` focus edge. The send button is `primary`/`onPrimary`.
+  - `lib/ui/pages/notifications_page.dart`: each row is a flat white card (1px rule, r14). An unread row is `primaryContainer` with a plum glyph and dot and a bold title. Read glyphs use the quiet fill. The filter rail is a white panel. A checked box is `primary` with an `onPrimary` tick, and an unchecked box has an `outline` edge. The unread count and Reset are `primary`. The sheet is `surfaceContainerLow`. The header's glyph buttons sit with no gaps, since each carries a 44 target. The empty state is tinted.
+  - `lib/ui/Notification/notification_preferences_page.dart`: both bands are flat white cards (`_Band`) with rules between rows. Rows are square, inset 16. The switch is `primary`/`onPrimary` when on, with an `outline` thumb and edge when off. Clocks are `primary`. The time sheet is white, and the picked row is `primaryContainer`.
+- **Fixed:** Every filled surface in these screens used `AgoraTokens.accent` with `onAccent`, the dark-signage light plum with navy content. On the new light paper page that drew pale-pink bubbles, badges, send buttons and switches. They now use theme roles, which are correct in both themes.
+- **Planned:** none
+- **Not built, and why:**
+  - Category-tinted business avatars (`.ma-avatar--biz ma-cat-*`) are not built: `ConversationEntry` carries no category, so the avatar stays a photo or a monogram on the quiet fill.
+  - The prototype's linked business name in the conversation header is not built: there was no link in the live header, and adding one is a behaviour change.
+  - The prototype's Enter-to-send on desktop is not built either. The live `TextInputAction.send` is kept.
+  - The prototype draws the back button in the shell's top bar. Here it stays in each page's own header, which is the live layout.
+  - `lib/ui/pages/notification_test_page.dart` and `lib/ui/Notification/test_notification_button.dart` (developer page, reachable only by URL) still use raw `Colors.*`. They were left out of scope.
+  - `lib/ui/Notification/global_event_overlay.dart` (app-wide save snackbars) belongs to platform, so it was not touched. The OS and browser banners (`lib/Data/local_notification_service.dart`) carry no app colour (no `Color`, `Colors` or `AgoraTokens` in that file), so there was nothing to change there.
+- **Needs from the lead:**
+  - Token: there is no single role for the prototype's `--surface-2` (#EDF4EF light / #1A3529 dark). The light scheme has it as `surfaceContainer` and the dark scheme as `surfaceContainerHigh`. I used `AgoraTokens.controlSurfaceOn(context)` (light `surfaceContainerHigh` #E6EFE9, dark #1A3529), which is close in light and exact in dark. A `surface2On(context)` helper in `design_tokens.dart` would make it exact.
+  - No new strings.
+- **Needs from other teams:** none
+- **Needs from the CTO:** none
+- **Files touched:** `lib/ui/pages/chat_sections.dart`, `lib/ui/pages/chat_list.dart`, `lib/ui/pages/chat_screen.dart`, `lib/ui/pages/notifications_page.dart`, `lib/ui/Notification/notification_preferences_page.dart`, `docs/engineering/teams/messaging.md` (a Rules-and-traps note on the colour roles and the new widgets; the Entry points row for `/NotificationSettings` now points at router.dart:1213, since the route exists), `docs/engineering/reports/messaging.md`
+- **Verified:**
+  ```
+  == 5 file(s) for messaging
+  == lane
+    ok    every file is messaging's
+  == parse
+    ok    5 Dart file(s) parse
+  == strings and invisible characters
+    ok    invisible characters: 5/5 files add none
+    ok    strings: 119 uses checked against 1921 AppLocalizations members, 0 missing
+    ok    l10n: app_localizations.dart unchanged from HEAD
+  == owners
+    ok    428  total
+  PASS
+  ```
+  - No `AgoraTokens.accent` or `onAccent` remains in code in the five files; the only mentions are in comments. All users of the changed shared widgets (`MessagingIconButton`, `MessagingNotice`, `UnreadBadge`, `ConversationAvatar`, `ConversationListView`) are inside these five files, so no other team's screen changes look.
+  - `notifications_page.dart` keeps its CRLF line endings.
+- **Not verified:**
+  - Visual rendering: nothing was built or rendered.
+  - `flutter analyze` (not run, per the brief). Constructor parameters (`ElevatedButton.styleFrom(shadowColor:)`, `InkWell.hoverColor`/`highlightColor`, `Material.shape`, `OutlineInputBorder.disabledBorder`) and the tokens used (`iconBox44`, `avatar62`, `icon20`, `controlSurfaceOn`) were checked by reading, not by the analyzer.
+  - The phone conversation card now insets the bubbles 14 a side, so a bubble is 258 at the 424 frame and 183 at 320 (previously 279 / 204). This is arithmetic only.

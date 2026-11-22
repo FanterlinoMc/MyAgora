@@ -96,12 +96,12 @@ class ProductDetailMedia extends ConsumerWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: <Color>[Color(0x990D2136), Color(0x000D2136)],
+                colors: <Color>[Color(0x990F2A1D), Color(0x000F2A1D)],
                 stops: <double>[0, 0.38],
               ),
             ),
           ),
-          if (soldOut) const ColoredBox(color: Color(0x590A0E12)),
+          if (soldOut) const ColoredBox(color: Color(0x590D1F17)),
           if (showBack)
             PositionedDirectional(
               top: buttonTop,
@@ -362,23 +362,26 @@ class _DiscountBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    // The redesign's sale badge: the danger role on its tint
+    // (`--danger` on `--danger-tint`), not a plum fill.
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(
         horizontal: AgoraTokens.s10,
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        color: AgoraTokens.accent,
+        color: colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r9),
       ),
       child: Text(
         ref.l((l) => l.percentOff(percent)),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        // Navy on accent, never white — see AgoraTokens.onAccent.
         style: ref
             .localizedStyle(AgoraTokens.eyebrow11)
-            .copyWith(color: AgoraTokens.onAccent),
+            .copyWith(color: colorScheme.onErrorContainer),
       ),
     );
   }

@@ -25,10 +25,14 @@ class RankedDesktopLadder extends StatefulWidget {
   /// number, which is the only count the board can actually back.
   final int totalRanked;
 
+  /// The board's category (stored spelling), for the #2 and #3 rank pills.
+  final String? boardCategory;
+
   const RankedDesktopLadder({
     super.key,
     required this.chasers,
     required this.totalRanked,
+    this.boardCategory,
   });
 
   @override
@@ -93,15 +97,33 @@ class _RankedDesktopLadderState extends State<RankedDesktopLadder> {
         if (visible.isEmpty)
           _NoChallengers(l10n: l10n)
         else
-          for (var i = 0; i < visible.length; i++) ...<Widget>[
-            if (i > 0)
-              Divider(
-                height: AgoraTokens.hairlineWidth,
-                thickness: AgoraTokens.hairlineWidth,
-                color: AgoraTokens.hairlineOn(context),
-              ),
-            _DesktopLadderRow(store: visible[i], l10n: l10n),
-          ],
+          // One flat card of rows (redesign `.rk-rowlist`).
+          Material(
+            color: colorScheme.surfaceContainerLow,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AgoraTokens.r16),
+              side: BorderSide(color: colorScheme.outlineVariant),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (var i = 0; i < visible.length; i++) ...<Widget>[
+                  if (i > 0)
+                    Divider(
+                      height: AgoraTokens.hairlineWidth,
+                      thickness: AgoraTokens.hairlineWidth,
+                      color: colorScheme.outlineVariant,
+                    ),
+                  _DesktopLadderRow(
+                    store: visible[i],
+                    l10n: l10n,
+                    boardCategory: widget.boardCategory,
+                  ),
+                ],
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -128,7 +150,7 @@ class _SeeAllButton extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AgoraTokens.localized(context, AgoraTokens.label125)
-                .copyWith(color: AgoraTokens.accentOn(context)),
+                .copyWith(color: Theme.of(context).colorScheme.primary),
           ),
         ),
       ),
@@ -139,8 +161,13 @@ class _SeeAllButton extends StatelessWidget {
 class _DesktopLadderRow extends StatelessWidget {
   final RankedStoreWithMovement store;
   final AppLocalizations l10n;
+  final String? boardCategory;
 
-  const _DesktopLadderRow({required this.store, required this.l10n});
+  const _DesktopLadderRow({
+    required this.store,
+    required this.l10n,
+    required this.boardCategory,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -150,8 +177,8 @@ class _DesktopLadderRow extends StatelessWidget {
     final atFullStrength = ratingIsAtFullStrength(store.reviewCount);
     final meta = storeMetaLine(context, store);
 
-    // The rest of the podium wears silver; rank 1 is the hero and wears gold
-    // up there. Below third there is no tier to claim.
+    // The rest of the podium carries a rank pill; rank 1 is the hero and
+    // carries its own. Below third there is no pill.
     final silver = store.currentRank == 2 || store.currentRank == 3;
 
     return Material(
@@ -159,8 +186,11 @@ class _DesktopLadderRow extends StatelessWidget {
       child: InkWell(
         onTap: () => openStorefront(context, store.profileId),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: AgoraTokens.listRowPadSheet,
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.s10,
+            AgoraTokens.listRowPadSheet,
+            AgoraTokens.s18,
+            AgoraTokens.listRowPadSheet,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -221,6 +251,7 @@ class _DesktopLadderRow extends StatelessWidget {
                           atFullStrength: atFullStrength,
                           store: store,
                           l10n: l10n,
+                          boardCategory: boardCategory,
                         ),
                       ],
                     ),
@@ -237,7 +268,7 @@ class _DesktopLadderRow extends StatelessWidget {
                   textAlign: TextAlign.end,
                   style: AgoraTokens.numerals(AgoraTokens.numeral19).copyWith(
                     color: hasRating
-                        ? AgoraTokens.accentOn(context)
+                        ? colorScheme.primary
                         : colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -263,6 +294,7 @@ class _MetaLine extends StatelessWidget {
   final bool atFullStrength;
   final RankedStoreWithMovement store;
   final AppLocalizations l10n;
+  final String? boardCategory;
 
   const _MetaLine({
     required this.meta,
@@ -270,6 +302,7 @@ class _MetaLine extends StatelessWidget {
     required this.atFullStrength,
     required this.store,
     required this.l10n,
+    required this.boardCategory,
   });
 
   @override
@@ -309,7 +342,11 @@ class _MetaLine extends StatelessWidget {
       children: <Widget>[
         Flexible(child: label),
         const SizedBox(width: 7),
-        RankedTierChip(label: l10n.rankedSilverTier, gold: false),
+        Flexible(
+          child: RankPill(
+            label: heroRankPillLabel(l10n, store.currentRank, boardCategory),
+          ),
+        ),
       ],
     );
   }

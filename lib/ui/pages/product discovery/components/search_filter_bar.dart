@@ -26,7 +26,7 @@ void openSearchFilters(BuildContext context, WidgetRef ref) {
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AgoraTokens.sheetTopRadius),
@@ -108,10 +108,10 @@ Future<void> openSearchSortOptions(BuildContext context, WidgetRef ref) async {
               style: AgoraTokens.localized(context, AgoraTokens.label125)
                   .copyWith(
                 color: option == current
-                    ? AgoraTokens.accentOn(context)
+                    ? Theme.of(context).colorScheme.primary
                     : Theme.of(context).colorScheme.onSurface,
                 fontWeight:
-                    option == current ? FontWeight.w700 : FontWeight.w500,
+                    option == current ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -120,7 +120,7 @@ Future<void> openSearchSortOptions(BuildContext context, WidgetRef ref) async {
   } else {
     picked = await showModalBottomSheet<SearchOrder>(
       context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AgoraTokens.sheetTopRadius),
@@ -188,7 +188,7 @@ class _SortOptionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AgoraTokens.accentOn(context);
+    final accent = Theme.of(context).colorScheme.primary;
 
     return Semantics(
       button: true,
@@ -213,7 +213,7 @@ class _SortOptionRow extends StatelessWidget {
                           ? accent
                           : Theme.of(context).colorScheme.onSurface,
                       fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w500,
+                          selected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -228,8 +228,9 @@ class _SortOptionRow extends StatelessWidget {
   }
 }
 
-/// Spec 9a's sort chip — "padding 7 12, radius 9, surface, border .18, label
-/// 600 12/1 ink-secondary". Its label is always the active order.
+/// Spec 9a's sort chip, drawn as the redesign's `.ma-chip.sr-sortchip`: a
+/// pill on the card surface with a control edge, a sort glyph, the label in
+/// ink and a caret. Its label is always the active order.
 ///
 /// The painted chip is about 26 high; the tap area is at least 44 × 44 around
 /// it (acceptance 6), and the row hosting it compensates for the extra height.
@@ -237,11 +238,12 @@ class SearchSortChip extends ConsumerWidget {
   const SearchSortChip({super.key});
 
   static const TextStyle _labelStyle =
-      TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1);
+      TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final label = searchOrderLabel(l10n, ref.watch(effectiveSearchOrderProvider));
     // Kept alive while the chip is on screen, so the sheet reads a settled
     // list rather than recomputing it on open.
@@ -255,7 +257,7 @@ class SearchSortChip extends ConsumerWidget {
         message: l10n.searchOrderTooltip,
         child: InkWell(
           onTap: () => openSearchSortOptions(context, ref),
-          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          borderRadius: BorderRadius.circular(AgoraTokens.pill),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minWidth: kSearchHitTarget,
@@ -267,21 +269,49 @@ class SearchSortChip extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsetsDirectional.symmetric(
                   horizontal: 12,
-                  vertical: 7,
+                  vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: AgoraTokens.controlSurfaceOn(context),
-                  borderRadius: BorderRadius.circular(AgoraTokens.r9),
-                  border: Border.all(color: AgoraTokens.ruleOn(context, 0.18)),
+                  color: colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(AgoraTokens.pill),
+                  border: Border.all(color: colorScheme.outline),
                 ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(_labelStyle)
-                      .copyWith(color: AgoraTokens.chipInkOn(context)),
+                // The phone row bounds the chip and the label ellipsises;
+                // the desktop header places it after a Spacer, unbounded, where
+                // a Flexible would assert. Decide on the constraints given.
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final text = Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(_labelStyle)
+                          .copyWith(color: colorScheme.onSurface),
+                    );
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.sort_rounded,
+                          size: 16,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        if (constraints.hasBoundedWidth)
+                          Flexible(child: text)
+                        else
+                          text,
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.expand_more_rounded,
+                          size: 16,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -292,24 +322,26 @@ class SearchSortChip extends ConsumerWidget {
   }
 }
 
-/// Spec 9a's filter button — "36 × 31, radius 9, border .20, tune Round 17
-/// accent", with "a 6px accent dot at its top-right when any filter is
-/// applied". The dot sits at the top *end*, so it mirrors in Arabic.
+/// Spec 9a's filter button, drawn as the redesign's `.ma-iconbtn.sr-filterbtn`
+/// — 40 × 40, radius 12, the card surface with a control edge, an ink tune
+/// glyph — with a plum dot ringed in the card surface inside its top end when
+/// any filter is applied. The dot sits at the top *end*, so it mirrors in
+/// Arabic.
 ///
-/// The 36 × 31 box holds an icon and no text, so it can be fixed; the tap area
+/// The 40 × 40 box holds an icon and no text, so it can be fixed; the tap area
 /// around it is 44 × 44.
 class SearchFilterButton extends ConsumerWidget {
   const SearchFilterButton({super.key});
 
-  static const double _width = 36;
-  static const double _height = 31;
-  static const double _dot = 6;
+  static const double _width = 40;
+  static const double _height = 40;
+  static const double _dot = 9;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final applied = ref.watch(searchFiltersSetProvider);
-    final accent = AgoraTokens.accentOn(context);
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Semantics(
       button: true,
@@ -319,7 +351,7 @@ class SearchFilterButton extends ConsumerWidget {
         message: l10n.searchFiltersTitle,
         child: InkWell(
           onTap: () => openSearchFilters(context, ref),
-          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
           child: SizedBox(
             width: kSearchHitTarget,
             height: kSearchHitTarget,
@@ -333,31 +365,33 @@ class SearchFilterButton extends ConsumerWidget {
                     Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: AgoraTokens.controlSurfaceOn(context),
-                          borderRadius: BorderRadius.circular(AgoraTokens.r9),
-                          border: Border.all(
-                            color: AgoraTokens.ruleOn(context, 0.20),
-                          ),
+                          color: colorScheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                          border: Border.all(color: colorScheme.outline),
                         ),
                         child: Center(
                           child: Icon(
                             Icons.tune_rounded,
-                            size: AgoraTokens.icon17,
-                            color: accent,
+                            size: AgoraTokens.icon19,
+                            color: colorScheme.onSurface,
                           ),
                         ),
                       ),
                     ),
                     if (applied)
                       PositionedDirectional(
-                        top: -_dot / 3,
-                        end: -_dot / 3,
+                        top: 5,
+                        end: 5,
                         child: Container(
                           width: _dot,
                           height: _dot,
                           decoration: BoxDecoration(
-                            color: accent,
+                            color: colorScheme.primary,
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colorScheme.surfaceContainerLow,
+                              width: 2,
+                            ),
                           ),
                         ),
                       ),

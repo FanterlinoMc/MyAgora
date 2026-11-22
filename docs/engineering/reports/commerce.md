@@ -654,3 +654,54 @@ Append-only. Newest entry at the bottom.
   **The l10n line is not from this pass:** commerce added no string and did not touch `app_localizations.dart`; another team's batch changed it in the shared tree between two runs of the gate (an earlier run, before those keys landed, printed `app_localizations.dart unchanged from HEAD` and the same PASS). Both languages moved by the same 12 keys and parity did not get worse.
   Read at source rather than assumed: `notifications_own` and the RLS enable (`20260314_init_schema.sql:459,584`); that every notification read in `notification_repository.dart` is a plain `select` under it; that `_dedupeRaw` / `_dedupeModels` key on `id`; that the client id is `Uuid.v5(NAMESPACE_URL, '<orderId>_<status>')` (`_normalizeNotificationId`) while the trigger writes `gen_random_uuid()`; and the trigger's one-sided dedupe window, the `data` contract and the APPLY GATE, from the migration header and reports/backend.md.
 - **Not verified:** no SQL was run and no Supabase MCP tool used, so the RLS claim is read from the migration that defines the policy, not from the live database; no `flutter analyze` (not allowed) — the change is comment-only and the file parses; the double itself has not been seen on screen, because the migration is not applied.
+
+## 2026-11-22 — Redesign screens pass
+- **Built:** the shopper's Orders (2f phone, 4f desktop), the cart, checkout (2e/4c) and the store-side order pages, in the redesign palette (`docs/design/redesign/screens/orders.html`, `shared/components.css`). The live layouts, element order and behaviour are unchanged. Delivery, the fee, server pricing, cancel and every status stay.
+  - **Status steps:** a new public `OrderStatusSteps` in `orders_sections.dart` is the redesign's `.ma-steps`. Each stage is drawn in one of three states. *Done* is a 32px primary dot with an `onPrimary` check. *Current* is a 2px primary ring, 4px of the surface, then a 6px primary ring, with a bold label. *Upcoming* is a 2px `outline` ring with a muted label. Connectors are 2px, primary out of a done step. When the order reached its last stage, every step is done.
+    - It paints `orderTrackOf` only, so the stages are still the statuses the business records: Placed · Confirmed · Preparing · On the way · Delivered, or Placed · Confirmed · Preparing · Picked up. A cancelled or closed order still gets its sentence.
+    - There is no tracking copy (M-16).
+    - It is vertical on the 2f card, horizontal in 4f's timeline block (label size kept at 10.5 so "Preparing" fits 76px), and newly also in the receipt sheet: a "Status" eyebrow over the steps on a `surfaceContainer` inset, as the prototype's order-details view has.
+  - **Status pill:** a new public `OrderStatusPill` replaces the private copies in 2f and 4f. In flight it is `primaryContainer` with `primary` text, settled it has an `outline` edge with muted text, and cancelled it has an `error` edge.
+- **Fixed:** none (presentation only).
+- **Files changed:**
+  - `lib/ui/pages/User/orders_sections.dart` — flat white card (`surfaceContainerLow`, 1px hairline, r16); public `OrderStatusPill` and `OrderStatusSteps` (replace `_StatusPill`, `_StageConnector`, `_TrackStage` and two unused consts); action buttons in `primary`/`outline` roles; "Write a review" is secondary with a pen glyph; Cancel order is the danger button (error ink, `outline` edge); receipt sheet on `surfaceContainerLow` with the status steps added.
+  - `lib/ui/pages/User/orders.dart` — Active/Completed tray on `surfaceContainer`; the selected segment is the card surface with a 1px plum ring and plum text (not a plum fill); empty-state glyph in a 64px mint-tint disc (`secondaryContainer`); Try again in `primary`/`onPrimary`.
+  - `lib/ui/pages/User/web/account_desktop_orders.dart` — cards and compact rows white with r16; timeline block `surfaceContainer` (no opacity); uses the shared pill and steps (private `_StatusPill`, `_Stage` and `_stageLabelGap` deleted); buttons in the new roles; "Write a review" secondary.
+  - `lib/ui/pages/User/delivery_cart.dart` — item card, desktop summary and pinned bar on `surfaceContainerLow`; Checkout is the screen's one `primary` fill; header contract comment updated.
+  - `lib/ui/checkout/widgets/show_order_summary.dart` — pinned bar on `surfaceContainerLow`; Place order is the `primary` fill with `onPrimary` text (spinner muted on the disabled fill).
+  - `lib/ui/checkout/widgets/checkout_step.dart` — step card on `surfaceContainerLow`; a complete badge is a `primary` fill with an `onPrimary` check, an open one an `outline` ring.
+  - `lib/ui/checkout/widgets/cart_product_widget.dart`, `lib/ui/checkout/web/checkout_desktop.dart` — cards on `surfaceContainerLow`.
+  - `lib/ui/store/components/order_fulfilment.dart` — `_statusPillPaint`/`_statusPillDecoration` give `StoreOrderStatusPill` (merchant's 3c queue too) and `StoreOrderLadder` the same three pill looks as 2f (error edge for cancelled, refunded and returned, which is `ShopperOrder.isCancelled`'s set); the advance rung is `primary`/`onPrimary`, cancel an error-ink button on an `outline` edge.
+  - `lib/ui/store/order_detail.dart` — `_Card` is a flat container (white, hairline, r16) instead of platform's `CloudCard` (shadow, hover scale); `card.dart` import removed.
+- **New l10n keys:** none. Every label uses an existing getter (`orderStatus`, `writeReview`, `storeChatAction`, `details`, the tray and stage labels).
+- **Not built from the prototype, and why:**
+  - **Removed on purpose by the brief:** the prototype's pickup-only ladder, its "Pickup at {business} · [Area]" line and its "must not appear" list. Delivery, its fee and On the way stay.
+  - **Needs data or a route we don't have:** the order-details view as its own URL (`?id=`) needs a router change, so the live sheet stays. The category pill on the receipt has no category on the order row.
+  - **Not commerce's:** the Discover "Your order" banner and Orders moving into Account are discovery's, accounts' and the lead's.
+  - **Not built for scope:** the "{business} updates this status" note under the steps would be a new string and is not needed. The steps are not added to the store's `/OrderDetail` (palette only there, as briefed).
+  - **Deviation:** "Write a review" is secondary, not plum. The prototype's single plum assumed one picked-up order; a Completed tab with several delivered orders would show one plum fill per card. The orders page now has no filled primary except Try again on the error state.
+- **Planned:** none.
+- **Needs from the lead:** no strings or routes. One token, optional and app-wide: `lib/Widgets/design_tokens.dart` `darkScheme.surfaceContainer` `Color(0xFF162F24)` -> `Color(0xFF1A3529)`, so the dark theme's inset role matches the prototype's dark `--surface-2`. Light `--surface-2` (#EDF4EF) already equals `lightScheme.surfaceContainer`, so commerce uses `surfaceContainer` for trays and insets. Until the change, dark insets are one step darker than the prototype.
+- **Needs from other teams:**
+  - platform → `lib/ui/Notification/commerce_ui.dart` `OrderCard` (drives the store's `/OrderPage` list): it still uses the old accent fills and its own status vocabulary (known issue 8). It needs the same pill looks (plum tint in flight, `outline` settled, error cancelled), a white flat card and the primary roles.
+  - platform → `lib/Widgets/card.dart` `CloudCard` still carries a shadow and a hover scale, against the redesign's flat cards. Any page still on it (commerce no longer is) keeps that.
+  - merchant → FYI only: `StoreOrderStatusPill` in 3c's queue changed colour (paint only, same API).
+- **Needs from the CTO:** none.
+- **Files touched:** `lib/ui/pages/User/orders.dart`, `lib/ui/pages/User/orders_sections.dart`, `lib/ui/pages/User/web/account_desktop_orders.dart`, `lib/ui/pages/User/delivery_cart.dart`, `lib/ui/checkout/web/checkout_desktop.dart`, `lib/ui/checkout/widgets/cart_product_widget.dart`, `lib/ui/checkout/widgets/checkout_step.dart`, `lib/ui/checkout/widgets/show_order_summary.dart`, `lib/ui/store/components/order_fulfilment.dart`, `lib/ui/store/order_detail.dart`, `docs/engineering/teams/commerce.md`, `docs/engineering/reports/commerce.md`.
+- **Verified:** `bash tool/team_verify.sh --team commerce <the 10 Dart files>`:
+  ```
+  == 10 file(s) for commerce
+  == lane
+    ok    every file is commerce's
+  == parse
+    ok    10 Dart file(s) parse
+  == strings and invisible characters
+    ok    invisible characters: 10/10 files add none
+    ok    strings: 176 uses checked against 1921 AppLocalizations members, 0 missing
+    ok    l10n: app_localizations.dart unchanged from HEAD
+  == owners
+    ok    428  total
+  PASS
+  ```
+  No money, stock, status-ladder, RPC or provider code was touched; `orderTrackOf`, `orderStatusLabel`, `OrderMoney`, `OrderAmount`, `MoneyText` and every public signature are unchanged. The deliberate U+200E in `account_desktop_orders.dart` is untouched (the gate reports no invisible-character change). No new `withOpacity`: one was replaced one-for-one (the 3c pill's chevron) and three were dropped (the 2f tray, 4f's timeline block, the ladder's cancel edge).
+- **Not verified:** no `flutter analyze` or build (not allowed this pass), so type errors are checked only by reading. The places to look first are the Dart 3 record return of `_statusPillPaint`, the exhaustive `switch` in `_StepDot.build`, and `IntrinsicHeight` in `_VerticalStep`. Nothing was rendered: the step dot sizes, the 76px horizontal stages in Arabic, and the vertical card height on a 320 phone (32px dots × 5 plus 20px gaps make the 2f card taller than before) need a look on a device in both themes.

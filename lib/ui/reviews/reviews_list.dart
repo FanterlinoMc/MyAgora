@@ -144,7 +144,7 @@ class _Loaded extends ConsumerWidget {
                         thickness: AgoraTokens.hairlineWidth,
                         indent: AgoraTokens.mobilePageInset,
                         endIndent: AgoraTokens.mobilePageInset,
-                        color: AgoraTokens.hairlineOn(context),
+                        color: Theme.of(context).colorScheme.outlineVariant,
                       ),
                     ReviewItem(
                       // Keyed by review, not by position. `ReviewItem` holds
@@ -257,7 +257,7 @@ class _SortBar extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.55),
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                   )
                 : _FilterPill(
@@ -333,10 +333,13 @@ class ReviewSortMenu extends ConsumerWidget {
           horizontal: AgoraTokens.s10,
           vertical: 6,
         ),
+        // Redesign `.ma-select`: a control on the card surface with a
+        // control edge (outline), r12.
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          color: theme.colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
           border: Border.all(
-            color: AgoraTokens.hairlineOn(context),
+            color: theme.colorScheme.outline,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -357,7 +360,7 @@ class ReviewSortMenu extends ConsumerWidget {
             Icon(
               Icons.expand_more_rounded,
               size: AgoraTokens.icon15,
-              color: theme.colorScheme.onSurface.withOpacity(0.6),
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ],
         ),
@@ -375,13 +378,15 @@ class _FilterPill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accent = AgoraTokens.accentOn(context);
+    // Redesign `.rv-pill`: primary ink on the primary tint.
+    final scheme = Theme.of(context).colorScheme;
+    final accent = scheme.primary;
 
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Material(
-        color: accent.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(AgoraTokens.r9),
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onClear,
@@ -447,7 +452,7 @@ class ReviewsEmptyFilterState extends ConsumerWidget {
             l10n.noReviewsFound,
             textAlign: TextAlign.center,
             style: ref.localizedStyle(AgoraTokens.title15).copyWith(
-                  color: theme.colorScheme.onSurface.withOpacity(0.7),
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
           ),
           if (star != null) ...<Widget>[
@@ -496,7 +501,7 @@ class ReviewsListMessage extends ConsumerWidget {
               message,
               textAlign: TextAlign.center,
               style: ref.localizedStyle(AgoraTokens.body135).copyWith(
-                    color: theme.colorScheme.onSurface.withOpacity(0.7),
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
             ),
             const SizedBox(height: AgoraTokens.s14),

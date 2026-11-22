@@ -47,7 +47,7 @@ class SearchFilterRail extends ConsumerWidget {
           // left in Arabic — the Row that hosts the rail reverses, and the
           // divider has to reverse with it.
           border: BorderDirectional(
-            end: BorderSide(color: AgoraTokens.hairlineOn(context)),
+            end: BorderSide(color: colorScheme.outlineVariant),
           ),
         ),
         child: SingleChildScrollView(
@@ -69,7 +69,11 @@ class SearchFilterRail extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: ref
                           .localizedStyle(AgoraTokens.title17)
-                          .copyWith(color: colorScheme.onSurface),
+                          .copyWith(
+                        color: colorScheme.onSurface,
+                        fontFamily: AgoraTokens.headingFamily,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   if (ref.watch(searchFiltersSetProvider))
@@ -161,7 +165,7 @@ class _TextAction extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: ref
                 .localizedStyle(AgoraTokens.label12)
-                .copyWith(color: AgoraTokens.accentOn(context)),
+                .copyWith(color: Theme.of(context).colorScheme.primary),
           ),
         ),
       ),
@@ -226,10 +230,10 @@ class _PriceSectionState extends ConsumerState<_PriceSection> {
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: AgoraTokens.bar4,
-            activeTrackColor: AgoraTokens.accentOn(context),
+            activeTrackColor: colorScheme.primary,
             inactiveTrackColor: colorScheme.surfaceContainerHighest,
-            thumbColor: AgoraTokens.accentOn(context),
-            overlayColor: AgoraTokens.accent.withOpacity(0.14),
+            thumbColor: colorScheme.primary,
+            overlayColor: colorScheme.primary.withOpacity(0.12),
             rangeThumbShape: const RoundRangeSliderThumbShape(
               enabledThumbRadius: AgoraTokens.rangeHandle14 / 2,
             ),
@@ -422,7 +426,7 @@ class _RailPlaceholder extends StatelessWidget {
           height: AgoraTokens.icon17,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: AgoraTokens.accentOn(context),
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
       ),
@@ -550,7 +554,7 @@ class _CheckRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final accent = AgoraTokens.accentOn(context);
+    final accent = colorScheme.primary;
 
     return Semantics(
       inMutuallyExclusiveGroup: circular,
@@ -577,10 +581,11 @@ class _CheckRow extends ConsumerWidget {
                       // word, and 264 minus the box and the count is about 180.
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      // Redesign `.sr-check:has(:checked)`: plum, semibold.
                       style: ref.localizedStyle(AgoraTokens.body135).copyWith(
-                            color: colorScheme.onSurface,
+                            color: checked ? accent : colorScheme.onSurface,
                             fontWeight:
-                                checked ? FontWeight.w700 : FontWeight.w400,
+                                checked ? FontWeight.w600 : FontWeight.w400,
                           ),
                     ),
                   ),
@@ -614,23 +619,25 @@ class _CheckMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AgoraTokens.accentOn(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final accent = colorScheme.primary;
 
     return SizedBox(
       width: AgoraTokens.checkbox17,
       height: AgoraTokens.checkbox17,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          // A filled accent surface carries navy content, never white — the
-          // same rule the segmented control and every primary button follow.
-          color: checked ? AgoraTokens.accent : Colors.transparent,
+          // Redesign: a native control with `accent-color: var(--primary)` —
+          // plum when checked, with its own on-colour; a control edge when
+          // not.
+          color: checked ? accent : colorScheme.surfaceContainerLow,
           borderRadius: circular
               ? null
               : BorderRadius.circular(AgoraTokens.r5),
           shape: circular ? BoxShape.circle : BoxShape.rectangle,
           border: Border.all(
-            color: checked ? accent : AgoraTokens.hairlineOn(context),
-            width: checked ? AgoraTokens.focusRingWidth : 1,
+            color: checked ? accent : colorScheme.outline,
+            width: 1,
           ),
         ),
         child: checked
@@ -640,15 +647,15 @@ class _CheckMark extends StatelessWidget {
                     ? Container(
                         width: 6,
                         height: 6,
-                        decoration: const BoxDecoration(
-                          color: AgoraTokens.onAccent,
+                        decoration: BoxDecoration(
+                          color: colorScheme.onPrimary,
                           shape: BoxShape.circle,
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.check_rounded,
                         size: AgoraTokens.icon13,
-                        color: AgoraTokens.onAccent,
+                        color: colorScheme.onPrimary,
                       ),
               )
             : null,

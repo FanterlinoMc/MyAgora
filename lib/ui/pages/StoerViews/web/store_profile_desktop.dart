@@ -240,7 +240,7 @@ class _DesktopCover extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: <Color>[Color(0x990D2136), Color(0x000D2136)],
+                  colors: <Color>[Color(0x990F2A1D), Color(0x000F2A1D)],
                   stops: <double>[0, 0.42],
                 ),
               ),

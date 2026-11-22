@@ -60,15 +60,15 @@ import '../orders_sections.dart'
     show
         OrderCancelAction,
         OrderMoney,
+        OrderStatusPill,
+        OrderStatusSteps,
         eyebrowStyle,
         eyebrowText,
         orderClosedNote,
         orderOwnStoreIdProvider,
         orderProductNameLabel,
-        orderStatusLabel,
         orderStoreNameLabel,
         orderTrackOf,
-        orderTrackStageLabel,
         showOrderDetailsSheet;
 import 'account_desktop_data.dart';
 
@@ -106,9 +106,6 @@ const double _compactActionMaxWidth = 170;
 /// under the row.
 const double _compactOneLineMin = 720;
 
-/// Spec 2f labels sit under their dots with this much air; 4f keeps it.
-const double _stageLabelGap = 6;
-
 // ── Expanded card (Active tab) ─────────────────────────────────────────────
 
 /// One order in flight, with its track spread beside the items instead of
@@ -122,8 +119,10 @@ class AccountOrderCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
+      // A flat white card (`--surface`, 1px `--line`, r16), as on 2f.
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
           color: AgoraTokens.hairlineOn(context),
           width: AgoraTokens.hairlineWidth,
@@ -271,7 +270,7 @@ class _CardHeader extends ConsumerWidget {
           const SizedBox(width: AgoraTokens.s10),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _pillMaxWidth),
-            child: _StatusPill(order: order),
+            child: OrderStatusPill(order: order),
           ),
         ],
       ),
@@ -418,56 +417,6 @@ class _BreakdownLine extends ConsumerWidget {
         const SizedBox(width: 6),
         _Amount(value: value, numeralStyle: AgoraTokens.footnote115),
       ],
-    );
-  }
-}
-
-/// The status in the shopper's words — 2f's pill, restated because 2f keeps
-/// it private. In flight wears the accent with navy content; arrived wears an
-/// outline; cancelled borrows `colorScheme.error`.
-class _StatusPill extends ConsumerWidget {
-  final ShopperOrder order;
-
-  const _StatusPill({required this.order});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context)!;
-
-    final Color foreground;
-    final Color? fill;
-    if (!order.settled) {
-      foreground = AgoraTokens.onAccent;
-      fill = AgoraTokens.accent;
-    } else if (order.isCancelled) {
-      foreground = theme.colorScheme.error;
-      fill = null;
-    } else {
-      foreground = theme.colorScheme.onSurfaceVariant;
-      fill = null;
-    }
-
-    return Container(
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: AgoraTokens.statusPillPadH,
-        vertical: AgoraTokens.statusPillPadV,
-      ),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(AgoraTokens.pill),
-        border: fill == null
-            ? Border.all(color: foreground, width: AgoraTokens.hairlineWidth)
-            : null,
-      ),
-      child: Text(
-        orderStatusLabel(l10n, order.status),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: ref
-            .localizedStyle(AgoraTokens.title115)
-            .copyWith(color: foreground),
-      ),
     );
   }
 }
@@ -662,11 +611,10 @@ class _TimelineBlock extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
+      // The redesign's `.od-tl` block: a `--surface-2` inset.
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(
-          theme.brightness == Brightness.dark ? 0.35 : 0.5,
-        ),
-        borderRadius: BorderRadius.circular(AgoraTokens.r14),
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -740,108 +688,13 @@ class _Track extends ConsumerWidget {
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (var i = 0; i < track.stages.length; i++)
-          Expanded(
-            child: _Stage(
-              label: orderTrackStageLabel(l10n, track.stages[i]),
-              isFirst: i == 0,
-              isLast: i == track.stages.length - 1,
-              isReached: i <= track.reachedIndex,
-              isBefore: i < track.reachedIndex,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Stage extends ConsumerWidget {
-  final String label;
-  final bool isFirst;
-  final bool isLast;
-  final bool isReached;
-
-  /// The next stage has happened too, so the connector leaving this one is
-  /// lit.
-  final bool isBefore;
-
-  const _Stage({
-    required this.label,
-    required this.isFirst,
-    required this.isLast,
-    required this.isReached,
-    required this.isBefore,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final lit = AgoraTokens.accentOn(context);
-    final unlit = AgoraTokens.hairlineOn(context);
-
-    Widget connector({required bool visible, required Color color}) => Center(
-          child: Container(
-            height: AgoraTokens.timelineConnector,
-            color: visible ? color : Colors.transparent,
-          ),
-        );
-
-    return Semantics(
-      label: label,
-      excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          SizedBox(
-            height: AgoraTokens.timelineDotDesktop,
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: connector(
-                    visible: !isFirst,
-                    color: isReached ? lit : unlit,
-                  ),
-                ),
-                Container(
-                  width: AgoraTokens.timelineDotDesktop,
-                  height: AgoraTokens.timelineDotDesktop,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isReached ? lit : Colors.transparent,
-                    border: isReached
-                        ? null
-                        : Border.all(
-                            color: unlit,
-                            width: AgoraTokens.hairlineWidth,
-                          ),
-                  ),
-                ),
-                Expanded(
-                  child: connector(
-                    visible: !isLast,
-                    color: isBefore ? lit : unlit,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: _stageLabelGap),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: ref.localizedStyle(AgoraTokens.timelineLabel105).copyWith(
-                  color: isReached
-                      ? theme.colorScheme.onSurface
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ],
-      ),
+    // The redesign's step component, shared with 2f's card and the receipt
+    // sheet; horizontal here as 4f has always drawn it, on the block's
+    // `--surface-2` fill.
+    return OrderStatusSteps(
+      track: track,
+      direction: Axis.horizontal,
+      dotBackground: theme.colorScheme.surfaceContainer,
     );
   }
 }
@@ -957,7 +810,7 @@ class AccountCompactOrderRow extends ConsumerWidget {
 
     final pill = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: _pillMaxWidth),
-      child: _StatusPill(order: order),
+      child: OrderStatusPill(order: order),
     );
 
     return Container(
@@ -966,7 +819,8 @@ class AccountCompactOrderRow extends ConsumerWidget {
         vertical: _cardPadVertical,
       ),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
           color: AgoraTokens.hairlineOn(context),
           width: AgoraTokens.hairlineWidth,
@@ -1042,9 +896,11 @@ class AccountOrderActions extends ConsumerWidget {
     if (isOwnStore) {
       leading = null;
     } else if (order.canReview) {
+      // Secondary, as on 2f: one plum fill per delivered order would break
+      // the redesign's one primary per screen on the Completed tab.
       leading = _ActionButton(
+        icon: Icons.edit_outlined,
         label: l10n.writeReview,
-        isPrimary: true,
         expand: expand,
         onTap: () => WriteReviewSheet.show(context, storeId: order.storeId),
       );
@@ -1181,34 +1037,36 @@ class AccountOrderActions extends ConsumerWidget {
   }
 }
 
-/// Spec 4f: "buttons 40 h r11". The primary is filled accent with navy
-/// content — white on #4FB8F0 measures 2.22:1 — and the other an outline.
+/// Spec 4f: "buttons 40 h r11", in the redesign's roles: the primary is a
+/// plum fill (`primary` / `onPrimary`), the secondary plum text with an
+/// `outline` edge (`.ma-btn--secondary`).
 class _ActionButton extends ConsumerWidget {
   final IconData? icon;
   final String label;
-  final bool isPrimary;
+  /// Every order action is secondary today (one plum per screen); the
+  /// primary look is kept for when one is needed.
+  final bool isPrimary = false;
   final bool expand;
   final VoidCallback onTap;
 
   const _ActionButton({
     this.icon,
     required this.label,
-    this.isPrimary = false,
     required this.expand,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final foreground =
-        isPrimary ? AgoraTokens.onAccent : AgoraTokens.accentOn(context);
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = isPrimary ? scheme.onPrimary : scheme.primary;
 
     final button = Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: isPrimary ? AgoraTokens.accent : Colors.transparent,
+        color: isPrimary ? scheme.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
         child: InkWell(
           onTap: onTap,
@@ -1223,7 +1081,7 @@ class _ActionButton extends ConsumerWidget {
               border: isPrimary
                   ? null
                   : Border.all(
-                      color: foreground,
+                      color: scheme.outline,
                       width: AgoraTokens.hairlineWidth,
                     ),
             ),

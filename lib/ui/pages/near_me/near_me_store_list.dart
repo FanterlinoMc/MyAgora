@@ -37,9 +37,20 @@ class NearMeHoursText extends ConsumerWidget {
     final status =
         openingHoursStatusText(context, store.openingHours, now: now);
 
+    // Redesign `.nm-row__hours.is-open`: a shop the structured hours call
+    // open reads in the success role at medium weight. Free text is never
+    // coloured, because it is never parsed.
+    final open = status != null && nearMeIsOpenAt(store, now);
+    final shown = open
+        ? style.copyWith(
+            color: Theme.of(context).colorScheme.secondary,
+            fontWeight: FontWeight.w500,
+          )
+        : style;
+
     // Never truncated: the owner's words are shown whole, so "10–9, closed
     // Fridays" cannot lose its second half.
-    return Text(status ?? nearMeHoursLine(l10n, store), style: style);
+    return Text(status ?? nearMeHoursLine(l10n, store), style: shown);
   }
 }
 
@@ -53,25 +64,27 @@ class NearMeHoursText extends ConsumerWidget {
 
 /// Spec 9b type. Inline rather than tokens: these are the screen's own sizes
 /// and nothing else in the app shares them.
+// Redesign (2026-11-22): the name in the heading face (`.nm-row__name`),
+// the distance number in the numeral face at semibold (`.nm-dist__n`).
 const TextStyle _name = TextStyle(
+  fontFamily: AgoraTokens.headingFamily,
   fontSize: 15,
   fontWeight: FontWeight.w600,
   height: 1.25,
 );
 const TextStyle _meta = TextStyle(
-  fontSize: 12,
+  fontSize: 12.5,
   fontWeight: FontWeight.w400,
   height: 1.4,
 );
 const TextStyle _distanceNumber = TextStyle(
   fontSize: 20,
-  fontWeight: FontWeight.w900,
+  fontWeight: FontWeight.w600,
   height: 1,
-  letterSpacing: -0.7,
 );
 const TextStyle _distanceUnit = TextStyle(
-  fontSize: 11,
-  fontWeight: FontWeight.w700,
+  fontSize: 12,
+  fontWeight: FontWeight.w500,
   height: 1,
 );
 const TextStyle _goLabel = TextStyle(
@@ -127,7 +140,7 @@ class NearMeShopSliver extends StatelessWidget {
                 Divider(
                   height: 1,
                   thickness: 1,
-                  color: AgoraTokens.ruleOn(context, 0.10),
+                  color: Theme.of(context).colorScheme.outlineVariant,
                   indent: AgoraTokens.mobilePageInset,
                   endIndent: AgoraTokens.mobilePageInset,
                 ),
@@ -181,8 +194,9 @@ class NearMeShopRow extends StatelessWidget {
     return Material(
       // Selection is a tint, not a ring: a border would change the row's
       // height and shuffle every row below it each time a pin is tapped.
+      // Redesign `.nm-row.is-selected`: the plum tint.
       color: isSelected
-          ? AgoraTokens.accent.withOpacity(0.08)
+          ? colorScheme.primaryContainer
           : Colors.transparent,
       child: InkWell(
         onTap: store.profileId.isEmpty ? null : onTap,
@@ -192,9 +206,9 @@ class NearMeShopRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               ClipRRect(
-                borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                borderRadius: BorderRadius.circular(AgoraTokens.r16),
                 child: ColoredBox(
-                  color: AgoraTokens.placeholderFillOn(context),
+                  color: colorScheme.surfaceContainer,
                   child: SizedBox(
                     width: thumbSize,
                     height: thumbSize,
@@ -226,14 +240,14 @@ class NearMeShopRow extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AgoraTokens.localized(context, _meta)
-                            .copyWith(color: AgoraTokens.metaInkOn(context)),
+                            .copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                     const SizedBox(height: 2),
                     NearMeHoursText(
                       store: store,
                       style: AgoraTokens.localized(context, _meta)
-                          .copyWith(color: AgoraTokens.metaInkOn(context)),
+                          .copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -264,7 +278,7 @@ class NearMeShopRow extends StatelessWidget {
   }
 }
 
-/// "350 m" / "1.4 km" — the number in ink at 20/900, the unit in muted ink
+/// "350 m" / "1.4 km" — the number in ink at 20/600, the unit in muted ink
 /// with a 3px gap on its start side.
 ///
 /// The two sit in a `Row` that follows the ambient direction, so in Arabic
@@ -308,7 +322,9 @@ class NearMeDistance extends StatelessWidget {
                 parts.unit,
                 maxLines: 1,
                 style: AgoraTokens.localized(context, _distanceUnit)
-                    .copyWith(color: AgoraTokens.metaInkOn(context)),
+                    .copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -318,8 +334,9 @@ class NearMeDistance extends StatelessWidget {
   }
 }
 
-/// "Go" (spec 9b): drawn about 31 tall — padding 7×10, radius 9, a `.26`
-/// border — with a hit area of at least 44×44 around the drawn box.
+/// "Go" (redesign `.nm-go`): drawn about 31 tall on the card surface with a
+/// control edge, radius 12, a plum glyph and label — with a hit area of at
+/// least 44×44 around the drawn box.
 class NearMeGoButton extends StatelessWidget {
   final Uri uri;
   final String storeName;
@@ -333,7 +350,8 @@ class NearMeGoButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final accent = AgoraTokens.accentOn(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final accent = colorScheme.primary;
     final rtl = Directionality.of(context) == TextDirection.rtl;
 
     return Semantics(
@@ -354,12 +372,13 @@ class NearMeGoButton extends StatelessWidget {
             heightFactor: 1,
             child: Container(
               padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 10,
+                horizontal: 12,
                 vertical: 7,
               ),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AgoraTokens.r9),
-                border: Border.all(color: AgoraTokens.ruleOn(context, 0.26)),
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                border: Border.all(color: colorScheme.outline),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

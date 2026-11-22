@@ -561,3 +561,99 @@ Append-only. Newest entry at the bottom.
   - `PASS`
   - The gate excludes first-run owners: accounts (fix pass C, Verified) established that `hasCustomerProfile` cannot be true for a first-run owner, because only shopper setup writes `customers` and `handle_new_user` writes only `users`. Router hunk 3 (`storeSetupPendingProvider` at router.dart:710) has landed, so a shopper can reach the form.
 - **Not verified:** rendering, in both languages, of the phone footer at 320 px and the desktop Wrap at 460 px, including where the Arabic label and note break across the two lines. Until the lead adds the strings, the link renders as a bare " · ". Not checked either: type errors (no analyze) and the `go('/')` path at runtime.
+
+## 2026-11-22 — Redesign screens pass
+- **Built:** the redesign's look on every merchant screen, phone (<900) and desktop (>=900). Every live element, figure and action stays, in its live order. Colours are theme roles (no raw hex), cards are flat with a 1px line, and each screen has at most one filled plum.
+  - **Role map:**
+    - page `surface`
+    - card `surfaceContainerLow`
+    - quiet inset (surface-2) `surfaceContainer`
+    - line `outlineVariant`
+    - control edge `outline`
+    - the one filled plum `primary`/`onPrimary`
+    - selected or highlight `primaryContainer`/`onPrimaryContainer`
+    - success / danger `secondary` / `error`
+    - stars `tertiary`
+    - offer badge `errorContainer`/`onErrorContainer`
+  - **Insights, phone (2h):**
+    - The navy band is now a white identity card. It keeps the mode row with "Switch to shopping" (outlined, plum), because there is no owner shell. The monogram is on the mint tint.
+    - KPI tiles are quiet insets with sentence-case labels.
+    - In the climb panel, bonuses are success-coloured, the bar track is white and the fill plum.
+    - "Run the store" uses white cards with plum glyphs and a plum-tint open badge. Tables kept.
+    - No filled plum on the phone.
+  - **Insights, desktop (3c):**
+    - White rail, selected row in the plum tint. Rows follow the prototype's owner nav where a live screen exists: Page (store form), What you offer (new row, opens the owner-scoped `/EditProduct`), Orders, Insights (selected). Reviews, Analytics and Tables follow, then Switch to shopping.
+    - Masthead: Add product is the one filled plum, and New post is outlined.
+    - KPI cards are white. The tier word is dropped and `dashboardTierLabel` deleted.
+    - Breakdown: success bonuses, plum fill, plum-tint note.
+    - Queue and review panels are white cards. Accept is outlined secondary. Stars use `tertiary`.
+  - **Owner storefront header:** white top bar, "Your store" as a mint pill, Dashboard as the one filled plum, Edit store and Account outlined.
+  - **Forms** (product manager, add/edit product, groups, store form's dashboard composition) via `merchant_form_parts.dart`:
+    - Inputs are white with `outline` edges and a plum focus. Panels are white cards.
+    - Chips: plum tint plus plum edge when selected. `MerchantPanelAction(isPrimary:)` is the plum tint. `MerchantPrimaryButton` is the plum fill.
+    - Product cards and the search field are white. The offer badge uses `errorContainer`. The media "chosen" edges and switches are plum.
+    - The store form's pin and photo edges and the same-hours switch follow the palette (`ink.accent`). The dashboard palette's `fill` (switch track, time buttons, inside white panels) is the quiet inset `surfaceContainer`. The unselected switch edge is `ink.faint`, which makes onboarding's `inkFaint` where it was `hairlineStrong`.
+    - The onboarding composition keeps the fixed dark `ink` roles.
+  - **owner-posts.html, my share:** only the form parts, which feed's `post_from.dart` imports (no signatures changed).
+- **Fixed:**
+  - The desktop rank card printed "Gold"/"Silver".
+  - `AgoraTokens.accent` fills with navy text rendered as light plum in the light theme across the dashboard, owner header and forms.
+- **Planned:** none beyond the requests below.
+- **Not built:**
+  - "What is selling": the live dashboard does not compute it. Analytics stays one tap away.
+  - The desktop "quiet link row": it assumes the owner shell, and the rail already has those rows.
+  - The climb panel's "How it earned its place" link: there is no owner route to the explainer.
+  - The Posts & chat nav row: there is no owner posts-plus-chat screen.
+  - Category-tinted monogram: no role exists, so the mint tint is used.
+  - The owner bottom bar: shell work.
+- **Needs from the lead:**
+  - **Strings (3):**
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `ownerNavPage` | get | Page | الصفحة | dashboard_desktop_nav.dart rail -> `/EditStoreProfilePage` |
+    | `ownerNavOffer` | get | What you offer | اللي بتقدّمه | dashboard_desktop_nav.dart rail -> `/EditProduct` |
+    | `ownerNavInsights` | get | Insights | الأرقام | dashboard_desktop_nav.dart rail (this screen, selected) |
+
+  - **Tokens:**
+    - A category-tint role (the 14 `--cat-*` tints, light and dark).
+    - Dark `surfaceContainer` is #162F24 where the prototype's surface-2 is #1A3529. Align it or add a surface-2 role.
+  - **Shell (`navigation_bar.dart`/`tab.dart`/router):** an owner mode with Page = `OwnerStorefrontPage`, What you offer = `/EditProduct`, Orders = `/OrderPage`, Posts & chat = a new screen (storefront Posts tab plus `/ChatList`), Insights = `/Dashboard`. Then the dashboard mode row and the rail's Switch to shopping could go.
+  - **OWNERS:** none.
+  - **Build dependency:** until the three `ownerNav*` getters exist, `dashboard_desktop_nav.dart` does not compile, and so neither does the app.
+- **Needs from other teams:**
+  - discovery -> `ranked_desktop_kit.dart` `RankedPanel` (holds the desktop breakdown): still a `surfaceContainerHighest` wash. It should be a white card.
+  - feed -> `post_from.dart`: it repaints through the parts. Nothing to do unless it paints its own.
+  - (Checked, no request: storefront's `ProfileView` fills plum only on its store-missing Retry state, never beside the owner header's Dashboard.)
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - `lib/Widgets/Froms/merchant_form_parts.dart`: input fill and edge, panel card, chip, panel action, primary button and progress track repainted. No signature changed.
+  - `lib/Widgets/Froms/product.dart`: media-panel edge and offer switch on plum roles.
+  - `lib/Widgets/Froms/edit_product_fileds.dart`: white search field, product cards and skeleton; offer badge `errorContainer`; media edge and switch plum.
+  - `lib/Widgets/Froms/add_business_from.dart`: dashboard palette (`_formInk(false)`) hairline and fill; pin and photo edges and the same-hours switch follow `ink.accent`.
+  - `lib/ui/store/dash_bord.dart`: comments only.
+  - `lib/ui/store/components/dashboard_header.dart`: rewritten from a navy band to a white identity card on theme roles.
+  - `lib/ui/store/components/dashboard_kpis.dart`: inset tiles, sentence-case labels, movement colours `secondary`/`error`.
+  - `lib/ui/store/components/dashboard_climb.dart`: inset panel; `bonus` flag on `_TermRow` for success figures; white track, plum fill.
+  - `lib/ui/store/components/dashboard_actions.dart`: white tiles, plum glyphs, plum-tint badge, sentence-case heading.
+  - `lib/ui/store/web/dashboard_desktop_nav.dart`: white rail; rows reordered and relabelled (Page, What you offer [new], Orders, Insights); tint selection and badge.
+  - `lib/ui/store/web/dashboard_desktop_page.dart`: masthead buttons, filled plum plus outlined secondary.
+  - `lib/ui/store/web/dashboard_desktop_kpis.dart`: white cards, sentence-case labels, tier word dropped.
+  - `lib/ui/store/web/dashboard_desktop_climb.dart`: success bonuses, plum bar, muted "full strength", plum-tint note.
+  - `lib/ui/store/web/dashboard_desktop_orders.dart`: white panels, sentence-case eyebrow, outlined Accept, `tertiary` stars.
+  - `lib/ui/store/web/dashboard_desktop_data.dart`: deleted `dashboardTierLabel`.
+  - `lib/ui/pages/User/owner_storefront_page.dart`: white top bar, mint badge, plum Dashboard, outlined Edit store and Account.
+  - `docs/engineering/teams/merchant.md`: stamp, header and rail descriptions, the pos contract (stale), the `/EditProduct` pushers, the desktop-only destinations, and the redesign role map.
+  - `docs/engineering/reports/merchant.md`: this entry.
+- **Verified:** `bash tool/team_verify.sh --team merchant <the 16 Dart files above>`:
+  - `ok    every file is merchant's`
+  - `ok    16 Dart file(s) parse`
+  - `ok    invisible characters: 16/16 files add none`
+  - `FAIL  missing string getter` ownerNavInsights / ownerNavOffer / ownerNavPage (requested above)
+  - `ok    strings: 386 uses checked against 1921 AppLocalizations members, 3 missing`
+  - `ok    l10n: app_localizations.dart unchanged from HEAD`
+  - `ok    430  total`
+  - By grep: `dashboardTierLabel` had no other referrer. `rankedGoldTier`/`rankedSilverTier` are still used by discovery and storefront. pos no longer imports `merchant_form_parts.dart`.
+- **Not verified:**
+  - Rendering in either theme or language, at any width.
+  - Type errors: no analyze was run; checked by hand for `const` next to theme roles and for unused locals or imports.

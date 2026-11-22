@@ -40,6 +40,9 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../Widgets/follow_store_button.dart';
 import '../../../Widgets/spacing.dart';
 import '../../../Widgets/store_rank_chip.dart';
+import '../../pages/explore/category_theme.dart'
+    show categoryTintOf, localizedCategoryTitle;
+import '../../reviews/earned_page.dart' show openEarned;
 import 'post_actions_row.dart';
 
 final videoPlaybackStateProvider =
@@ -281,14 +284,16 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
             _buildOfflinePlaceholder(theme, mediaHeight),
           _buildBody(theme),
           if (widget.showDivider)
-            const Padding(
-              padding: EdgeInsetsDirectional.symmetric(
+            // The theme's `outlineVariant`: the bare `hairline` constant is
+            // the dark-signage rule and all but vanished on the light page.
+            Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
                 horizontal: AgoraTokens.mobilePageInset,
               ),
               child: Divider(
                 height: AgoraTokens.hairlineWidth,
                 thickness: AgoraTokens.hairlineWidth,
-                color: AgoraTokens.hairline,
+                color: theme.colorScheme.outlineVariant,
               ),
             ),
         ],
@@ -304,16 +309,20 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
   /// follow button are intrinsically sized: making either of them flexible
   /// would let them fight the name for space and produce a different, worse
   /// truncation on every card.
+  /// Feature 13: the post was published by the signed-in owner's store. The
+  /// owner gets the post menu where everyone else gets the follow button, and
+  /// no Chat button (a chat with your own store is a room with yourself).
+  bool _watchIsOwnPost() {
+    final ownedStoreId = ref.watch(ownedStoreIdProvider);
+    return ownedStoreId != null &&
+        ownedStoreId.isNotEmpty &&
+        ownedStoreId == widget.post.storeId;
+  }
+
   Widget _buildHeader(ThemeData theme) {
     final onSurface = theme.colorScheme.onSurface;
     final meta = _metaLine();
-
-    // Feature 13: the owner of the post's store gets the post menu where
-    // everyone else gets the follow button.
-    final ownedStoreId = ref.watch(ownedStoreIdProvider);
-    final isOwnPost = ownedStoreId != null &&
-        ownedStoreId.isNotEmpty &&
-        ownedStoreId == widget.post.storeId;
+    final isOwnPost = _watchIsOwnPost();
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -364,8 +373,12 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                         overflow: TextOverflow.ellipsis,
                         style: ref
                             .localizedStyle(AgoraTokens.body125)
-                            .copyWith(color: onSurface.withOpacity(0.6)),
+                            .copyWith(
+                                color: theme.colorScheme.onSurfaceVariant),
                       ),
+                    // The redesign's one-tap "How it earned its place", shown
+                    // only beside a real rank.
+                    _HowEarnedLink(storeId: widget.post.storeId),
                   ],
                 ),
               ),
@@ -385,13 +398,26 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
   }
 
   Widget _buildAvatar(ThemeData theme) {
+    // The redesign's business avatar (`.ma-avatar--biz`): the store's own
+    // initial on its category's tint, never a stand-in logo. No name, the
+    // storefront glyph.
+    final name = widget.post.storeName.trim();
+    final monogram = name.isEmpty ? '' : name.characters.first.toUpperCase();
     final fallback = Container(
-      color: theme.colorScheme.onSurface.withOpacity(0.08),
-      child: Icon(
-        Icons.storefront_outlined,
-        size: AgoraTokens.icon19,
-        color: theme.colorScheme.onSurface.withOpacity(0.4),
-      ),
+      color: categoryTintOf(context, widget.post.category),
+      alignment: Alignment.center,
+      child: monogram.isEmpty
+          ? Icon(
+              Icons.storefront_outlined,
+              size: AgoraTokens.icon19,
+              color: theme.colorScheme.onSurface,
+            )
+          : Text(
+              monogram,
+              textScaler: TextScaler.noScaling,
+              style: AgoraTokens.title15
+                  .copyWith(color: theme.colorScheme.onSurface),
+            ),
     );
 
     return ClipOval(
@@ -425,7 +451,12 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
   String _metaLine() {
     final parts = <String>[];
     final category = widget.post.category.trim();
-    if (category.isNotEmpty) parts.add(category);
+    // Rendered through the category glossary, so an Arabic reader no longer
+    // sees the database's English spelling. Display only: the stored value is
+    // untouched.
+    if (category.isNotEmpty) {
+      parts.add(ref.l((l) => localizedCategoryTitle(l, category)));
+    }
     final age = _relativeTime(widget.post.createdAt);
     if (age.isNotEmpty) parts.add(age);
     return parts.join(' · ');
@@ -539,10 +570,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                   imageRenderMethodForWeb: remoteImageWebRender,
                   fadeInDuration: const Duration(milliseconds: 220),
                   placeholder: (context, url) => ColoredBox(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.06),
+                    color: Theme.of(context).colorScheme.surfaceContainer,
                   ),
                   errorWidget: (context, url, error) => _mediaFailure(null),
                 );
@@ -569,7 +597,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
       builder: (context) {
         final theme = Theme.of(context);
         return ColoredBox(
-          color: theme.colorScheme.onSurface.withOpacity(0.06),
+          color: theme.colorScheme.surfaceContainer,
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(AgoraTokens.s18),
@@ -579,7 +607,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                   Icon(
                     Icons.broken_image_outlined,
                     size: AgoraTokens.icon24,
-                    color: theme.colorScheme.onSurface.withOpacity(0.45),
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(height: AgoraTokens.s10),
                   Text(
@@ -612,7 +640,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
       width: double.infinity,
       height: height,
       child: ColoredBox(
-        color: theme.colorScheme.onSurface.withOpacity(0.06),
+        color: theme.colorScheme.surfaceContainer,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -620,7 +648,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
               Icon(
                 Icons.wifi_off_rounded,
                 size: AgoraTokens.icon24,
-                color: theme.colorScheme.onSurface.withOpacity(0.45),
+                color: theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(height: AgoraTokens.s10),
               Text(
@@ -697,6 +725,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
             post: widget.post,
             onLike: _toggleLike,
             wideCta: _isCard,
+            showChat: !_watchIsOwnPost(),
           ),
         ],
       ),
@@ -1049,12 +1078,12 @@ class _CaptionEditDialogState extends ConsumerState<_CaptionEditDialog> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
           child: Text(copy.cancel, style: copy.labelStyle),
         ),
+        // The dialog's one filled primary button (plum, white label).
         FilledButton(
           onPressed: _saving ? null : _save,
           style: FilledButton.styleFrom(
-            backgroundColor: AgoraTokens.accent,
-            // Navy on accent, never white.
-            foregroundColor: AgoraTokens.onAccent,
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: theme.colorScheme.onPrimary,
           ),
           child: _saving
               ? const SizedBox(
@@ -1096,7 +1125,7 @@ class _ExpandableCaptionState extends ConsumerState<_ExpandableCaption> {
     // appear on captions that do not overflow, and hide it on ones that do.
     final style = ref
         .localizedStyle(AgoraTokens.body135)
-        .copyWith(color: theme.colorScheme.onSurface.withOpacity(0.86));
+        .copyWith(color: theme.colorScheme.onSurface);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1126,8 +1155,13 @@ class _ExpandableCaptionState extends ConsumerState<_ExpandableCaption> {
                   padding: const EdgeInsetsDirectional.only(top: 2),
                   child: Text(
                     ref.l((l) => _expanded ? l.captionLess : l.captionMore),
+                    // The prototype's "more" (`.ma-post__more`): a primary,
+                    // underlined text button.
                     style: ref.localizedStyle(AgoraTokens.label12).copyWith(
-                      color: theme.colorScheme.onSurface.withOpacity(0.55),
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: theme.colorScheme.primary,
                     ),
                   ),
                 ),
@@ -1150,9 +1184,13 @@ class _DurationChip extends StatelessWidget {
     final minutes = duration.inMinutes;
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
 
+    final scheme = Theme.of(context).colorScheme;
+
+    // The prototype's ink pill (`.fd-dur`: `--text` on `--bg`): the inverse
+    // surface roles, so it holds on any frame in both themes.
     return Container(
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.55),
+        color: scheme.inverseSurface,
         borderRadius: BorderRadius.circular(AgoraTokens.pill),
       ),
       padding: const EdgeInsetsDirectional.symmetric(
@@ -1165,7 +1203,83 @@ class _DurationChip extends StatelessWidget {
         // `package:intl` also exports a `TextDirection` and shadows the one
         // from `dart:ui` in this file.
         textDirection: ui.TextDirection.ltr,
-        style: AgoraTokens.label115.copyWith(color: Colors.white),
+        style: AgoraTokens.numerals(AgoraTokens.label115)
+            .copyWith(color: scheme.onInverseSurface),
+      ),
+    );
+  }
+}
+
+/// "How it earned its place ›" under the post's business line: the redesign's
+/// one-tap link from a rank to its explanation (BRIEF 1b, `.ma-whylink`).
+///
+/// It opens the store's score page (spec 2c, `/store/:storeId/reviews`), the
+/// one screen that shows what the score is made of — the same target the
+/// store page's Reviews pill opens. Rendered only when the store has a row in
+/// the rank index, i.e. exactly when the rank chip beside the name shows: a
+/// link explaining a place the store does not hold would be a false claim.
+///
+/// Selects a bool from the one shared [storeRankIndexProvider] subscription,
+/// so a card rebuilds only when its own store gains or loses a rank.
+class _HowEarnedLink extends ConsumerWidget {
+  final String storeId;
+
+  const _HowEarnedLink({required this.storeId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = storeId.trim();
+    if (id.isEmpty) return const SizedBox.shrink();
+
+    final ranked = ref.watch(
+      storeRankIndexProvider.select(
+        (async) => async.value?.containsKey(id) ?? false,
+      ),
+    );
+    if (!ranked) return const SizedBox.shrink();
+
+    final primary = Theme.of(context).colorScheme.primary;
+    final label = ref.l((l) => l.feedHowEarned);
+    void open() => openEarned(context, storeId: id);
+
+    return Semantics(
+      link: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: open,
+      child: InkWell(
+        onTap: open,
+        borderRadius: BorderRadius.circular(AgoraTokens.r8),
+        child: Padding(
+          // Pads the hit area towards 44 without growing the header much.
+          padding: const EdgeInsetsDirectional.symmetric(vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                        color: primary,
+                        fontWeight: FontWeight.w500,
+                        decoration: TextDecoration.underline,
+                        decorationColor: primary,
+                      ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              // `chevron_right` declares matchTextDirection: it points the
+              // way the page reads, in Arabic too.
+              Icon(
+                Icons.chevron_right_rounded,
+                size: AgoraTokens.icon15,
+                color: primary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2007,8 +2121,10 @@ class _EnhancedReelsFeedScreenState
                 icon: const Icon(Icons.refresh),
                 label: Text(ref.l((l) => l.retryConnection)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
+                  // Fixed dark viewer: the light-plum accent with its navy
+                  // content, as on the other dark signage surfaces.
+                  backgroundColor: AgoraTokens.accent,
+                  foregroundColor: AgoraTokens.onAccent,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
                     vertical: 12,
@@ -2255,9 +2371,9 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                   // Like Button
                   _ActionButton(
                     icon: isLiked ? Icons.favorite : Icons.favorite_border,
-                    color: isLiked
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurface,
+                    // The reel is drawn over black in both themes, so the
+                    // themed `onSurface` (dark ink in light) vanished here.
+                    color: isLiked ? AgoraTokens.accent : Colors.white,
                     onTap: () {
                       // No local setState: the provider owns liked state and
                       // rebuilds this widget when it changes.
@@ -2746,7 +2862,7 @@ class _ImageFullScreenViewerState extends ConsumerState<ImageFullScreenViewer> {
                           liked
                               ? Icons.favorite
                               : Icons.favorite_border,
-                          color: liked ? const Color(0xFFE53935) : Colors.white,
+                          color: liked ? AgoraTokens.accent : Colors.white,
                         ),
                       );
                     }),

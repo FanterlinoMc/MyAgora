@@ -1815,6 +1815,79 @@ class AppLocalizations {
       'categoryPageHoursUnknown': 'Hours not listed',
       'categoryPageLocationOff': 'Location is off',
       'categoryPageNoMatch': 'No stores match these filters',
+      'homeTagline': 'Stay alive, stay local.',
+      'homeIdeaLine': 'Here, a business is seen because of what its customers say, not because it paid for ads.',
+      'homeHowEarnedLink': 'How a place is earned',
+      'homeNearTitle': 'Near you, open now',
+      'homeNearPromptTitle': 'See what\'s open near you',
+      'homeNearPromptBody': 'Share your location to list the closest places that are open right now.',
+      'homeDoTitle': 'What you can do here',
+      'homeDoCompareTitle': 'Compare two places',
+      'homeDoCompareLine': 'Pick a category, then put two places side by side.',
+      'homeDoOrderTitle': 'Order for delivery or pickup',
+      'homeDoOrderLine': 'Order from one place and see the status it sets.',
+      'homeDoChatTitle': 'Chat with a business',
+      'homeDoChatLine': 'Ask a business your question in a chat.',
+      'homeOrderBannerTitle': 'Your order',
+      'homeOrderBannerStatus': '{business}: {status}',
+      'homeOrderBannerCta': 'See your order',
+      'homeOrderBannerCtaMany': 'See your orders',
+      'navDiscover': 'Discover',
+      'ownerNavPage': 'Page',
+      'ownerNavOffer': 'What you offer',
+      'ownerNavInsights': 'Insights',
+      'earnedTitle': 'How a place is earned',
+      'earnedAnswer': 'On MyAgora, a business is seen because of what its customers say.',
+      'earnedStepsTitle': 'How it works',
+      'earnedStep1Title': 'Customers rate and review',
+      'earnedStep1Body': 'A business’s place in its category comes only from its customers’ ratings and reviews.',
+      'earnedStep2Title': 'More reviews, more weight',
+      'earnedOneReview': 'One five-star review can’t buy the top spot.',
+      'earnedStep3Title': 'Recent and helpful reviews add a little',
+      'earnedStep4Title': 'Nobody can pay for a place',
+      'earnedStep4Body': 'Not the business, not anyone. Money doesn’t enter it.',
+      'earnedStep5Title': 'Open to everyone',
+      'earnedStep5Body': 'Every business page shows how its place was built.',
+      'earnedSeeExample': 'See an example',
+      'earnedExampleA': 'Business A',
+      'earnedExampleB': 'Business B',
+      'earnedExampleSameRating': 'Same rating',
+      'earnedExampleReviews': 'Reviews',
+      'earnedExampleOneReview': 'One review',
+      'earnedExampleManyReviews': 'Many reviews',
+      'earnedExampleLess': 'Counts for less, for now',
+      'earnedExampleMore': 'Counts for more',
+      'earnedExampleCaption': 'An illustration, not real figures.',
+      'earnedForWeight': 'How much the rating counts',
+      'earnedNotCountTitle': 'What doesn’t count',
+      'earnedNotCountAds': 'Ads',
+      'earnedNotCountPayment': 'Payment of any kind',
+      'earnedNotCountPrice': 'Price',
+      'earnedNotCountDistance': 'Distance',
+      'earnedNotCountOrders': 'Orders',
+      'earnedNotCountFollowers': 'Social media followers',
+      'earnedNotCountEngagement': 'Likes, views or engagement',
+      'earnedForTitle': 'How {business} earned its place',
+      'earnedRankIn': '#{n} in {cat}',
+      'earnedOpenBusiness': 'Open {business}',
+      'earnedMadeOf': 'What the score is made of',
+      'earnedFull': 'Rating counts at full strength',
+      'earnedBuilding': 'Rating still building',
+      'earnedScaleFew': 'Few reviews',
+      'earnedScaleMany': 'Many reviews',
+      'earnedFewTitle': 'Only a few reviews so far',
+      'earnedFewBody': 'So its rating counts for less for now.',
+      'earnedForRecent': 'Recent reviews',
+      'earnedActivityBonus': 'activity bonus',
+      'earnedRecentNote': 'Reviews from the last 30 days add a little. Old reviews never expire; a quiet business just misses the extra.',
+      'earnedForHelpful': 'Helpful votes',
+      'earnedHelpfulBonus': 'helpful bonus',
+      'earnedHelpfulNote': 'Reviews other customers mark helpful add a little.',
+      'earnedReadReviews': 'Read the reviews',
+      'earnedGeneralLink': 'How places are earned, in general',
+      'storeTabPosts': 'Posts',
+      'feedHowEarned': 'How it earned its place',
+      'feedSeeWhatItOffers': 'See what it offers',
       'rankedGridEmptyTitle': 'No stores match this view',
       'rankedGridEmptyBodyAll':
           'Try another sort or filter to see more stores.',
@@ -4581,6 +4654,79 @@ class AppLocalizations {
       'categoryPageHoursUnknown': 'المواعيد غير مذكورة',
       'categoryPageLocationOff': 'الموقع غير مفعّل',
       'categoryPageNoMatch': 'لا توجد متاجر تطابق هذه التصفية',
+      'homeTagline': 'خلّيك عايش، خلّيك محلي.',
+      'homeIdeaLine': 'هنا المكان بيبان باللي زباينه بيقولوه عنه، مش عشان دفع في إعلانات.',
+      'homeHowEarnedLink': 'المرتبة بتتكسب إزاي',
+      'homeNearTitle': 'جنبك وفاتح دلوقتي',
+      'homeNearPromptTitle': 'شوف اللي فاتح جنبك',
+      'homeNearPromptBody': 'شارك موقعك عشان نوريك أقرب الأماكن الفاتحة دلوقتي.',
+      'homeDoTitle': 'تقدر تعمل إيه هنا',
+      'homeDoCompareTitle': 'قارن بين مكانين',
+      'homeDoCompareLine': 'اختار قسم، وحط مكانين جنب بعض.',
+      'homeDoOrderTitle': 'اطلب توصيل أو استلم بنفسك',
+      'homeDoOrderLine': 'اطلب من مكان واحد وشوف الحالة اللي بيحددها.',
+      'homeDoChatTitle': 'كلّم المكان',
+      'homeDoChatLine': 'اسأل المكان اللي عايزه في شات.',
+      'homeOrderBannerTitle': 'طلبك',
+      'homeOrderBannerStatus': '{business}: {status}',
+      'homeOrderBannerCta': 'شوف طلبك',
+      'homeOrderBannerCtaMany': 'شوف طلباتك',
+      'navDiscover': 'اكتشف',
+      'ownerNavPage': 'الصفحة',
+      'ownerNavOffer': 'اللي بتقدّمه',
+      'ownerNavInsights': 'الأرقام',
+      'earnedTitle': 'المرتبة بتتكسب إزاي',
+      'earnedAnswer': 'على MyAgora، المكان بيبان باللي زباينه بيقولوه عنه.',
+      'earnedStepsTitle': 'بيشتغل إزاي',
+      'earnedStep1Title': 'الزباين بيقيّموا ويكتبوا مراجعات',
+      'earnedStep1Body': 'مرتبة المكان في قسمه جاية بس من تقييم ومراجعات زباينه.',
+      'earnedStep2Title': 'مراجعات أكتر، وزن أكبر',
+      'earnedOneReview': 'مراجعة واحدة بخمس نجوم مش هتشتري المرتبة الأولى.',
+      'earnedStep3Title': 'المراجعات الجديدة والمفيدة بتزوّد شوية',
+      'earnedStep4Title': 'محدش يقدر يشتري مرتبة',
+      'earnedStep4Body': 'لا المكان ولا أي حد. الفلوس مالهاش دخل.',
+      'earnedStep5Title': 'مكشوف لكل الناس',
+      'earnedStep5Body': 'صفحة كل مكان بتوري مرتبته اتبنت إزاي.',
+      'earnedSeeExample': 'شوف مثال',
+      'earnedExampleA': 'المكان أ',
+      'earnedExampleB': 'المكان ب',
+      'earnedExampleSameRating': 'نفس التقييم',
+      'earnedExampleReviews': 'المراجعات',
+      'earnedExampleOneReview': 'مراجعة واحدة',
+      'earnedExampleManyReviews': 'مراجعات كتير',
+      'earnedExampleLess': 'بيتحسب أقل دلوقتي',
+      'earnedExampleMore': 'بيتحسب أكتر',
+      'earnedExampleCaption': 'ده توضيح، مش أرقام حقيقية.',
+      'earnedForWeight': 'التقييم بيتحسب قد إيه',
+      'earnedNotCountTitle': 'اللي مش بيتحسب',
+      'earnedNotCountAds': 'الإعلانات',
+      'earnedNotCountPayment': 'أي فلوس بتتدفع',
+      'earnedNotCountPrice': 'السعر',
+      'earnedNotCountDistance': 'المسافة',
+      'earnedNotCountOrders': 'الطلبات',
+      'earnedNotCountFollowers': 'المتابعين على السوشيال ميديا',
+      'earnedNotCountEngagement': 'اللايكات والمشاهدات والتفاعل',
+      'earnedForTitle': '{business} وصل لمرتبته إزاي',
+      'earnedRankIn': 'المرتبة {n} في {cat}',
+      'earnedOpenBusiness': 'افتح {business}',
+      'earnedMadeOf': 'النتيجة متكوّنة من إيه',
+      'earnedFull': 'التقييم بيتحسب بوزنه كامل',
+      'earnedBuilding': 'التقييم لسه بيتبني',
+      'earnedScaleFew': 'مراجعات قليلة',
+      'earnedScaleMany': 'مراجعات كتير',
+      'earnedFewTitle': 'لسه المراجعات قليلة',
+      'earnedFewBody': 'فتقييمه بيتحسب أقل دلوقتي.',
+      'earnedForRecent': 'المراجعات الجديدة',
+      'earnedActivityBonus': 'زيادة المراجعات الجديدة',
+      'earnedRecentNote': 'المراجعات اللي اتكتبت في آخر 30 يوم بتزوّد شوية. المراجعات القديمة عمرها ما بتنتهي، والمكان الهادي بس بيفوّت الزيادة.',
+      'earnedForHelpful': 'تصويتات مفيدة',
+      'earnedHelpfulBonus': 'زيادة التصويت المفيد',
+      'earnedHelpfulNote': 'المراجعات اللي زباين تانيين علّموا عليها إنها مفيدة بتزوّد شوية.',
+      'earnedReadReviews': 'اقرا المراجعات',
+      'earnedGeneralLink': 'المرتبة بتتكسب إزاي عمومًا',
+      'storeTabPosts': 'المنشورات',
+      'feedHowEarned': 'وصل لمرتبته إزاي',
+      'feedSeeWhatItOffers': 'شوف بيقدّم إيه',
       'rankedGridEmptyTitle': 'لا توجد متاجر تطابق هذا العرض',
       'rankedGridEmptyBodyAll':
           'جرّب ترتيبًا أو تصفية أخرى لرؤية متاجر أكثر.',
@@ -7150,6 +7296,83 @@ class AppLocalizations {
   String get categoryPageHoursUnknown => _translate('categoryPageHoursUnknown');
   String get categoryPageLocationOff => _translate('categoryPageLocationOff');
   String get categoryPageNoMatch => _translate('categoryPageNoMatch');
+  String get homeTagline => _translate('homeTagline');
+  String get homeIdeaLine => _translate('homeIdeaLine');
+  String get homeHowEarnedLink => _translate('homeHowEarnedLink');
+  String get homeNearTitle => _translate('homeNearTitle');
+  String get homeNearPromptTitle => _translate('homeNearPromptTitle');
+  String get homeNearPromptBody => _translate('homeNearPromptBody');
+  String get homeDoTitle => _translate('homeDoTitle');
+  String get homeDoCompareTitle => _translate('homeDoCompareTitle');
+  String get homeDoCompareLine => _translate('homeDoCompareLine');
+  String get homeDoOrderTitle => _translate('homeDoOrderTitle');
+  String get homeDoOrderLine => _translate('homeDoOrderLine');
+  String get homeDoChatTitle => _translate('homeDoChatTitle');
+  String get homeDoChatLine => _translate('homeDoChatLine');
+  String get homeOrderBannerTitle => _translate('homeOrderBannerTitle');
+  String homeOrderBannerStatus(String business, String status) =>
+      _translate('homeOrderBannerStatus').replaceAll('{business}', business).replaceAll('{status}', status);
+  String get homeOrderBannerCta => _translate('homeOrderBannerCta');
+  String get homeOrderBannerCtaMany => _translate('homeOrderBannerCtaMany');
+  String get navDiscover => _translate('navDiscover');
+  String get ownerNavPage => _translate('ownerNavPage');
+  String get ownerNavOffer => _translate('ownerNavOffer');
+  String get ownerNavInsights => _translate('ownerNavInsights');
+  String get earnedTitle => _translate('earnedTitle');
+  String get earnedAnswer => _translate('earnedAnswer');
+  String get earnedStepsTitle => _translate('earnedStepsTitle');
+  String get earnedStep1Title => _translate('earnedStep1Title');
+  String get earnedStep1Body => _translate('earnedStep1Body');
+  String get earnedStep2Title => _translate('earnedStep2Title');
+  String get earnedOneReview => _translate('earnedOneReview');
+  String get earnedStep3Title => _translate('earnedStep3Title');
+  String get earnedStep4Title => _translate('earnedStep4Title');
+  String get earnedStep4Body => _translate('earnedStep4Body');
+  String get earnedStep5Title => _translate('earnedStep5Title');
+  String get earnedStep5Body => _translate('earnedStep5Body');
+  String get earnedSeeExample => _translate('earnedSeeExample');
+  String get earnedExampleA => _translate('earnedExampleA');
+  String get earnedExampleB => _translate('earnedExampleB');
+  String get earnedExampleSameRating => _translate('earnedExampleSameRating');
+  String get earnedExampleReviews => _translate('earnedExampleReviews');
+  String get earnedExampleOneReview => _translate('earnedExampleOneReview');
+  String get earnedExampleManyReviews => _translate('earnedExampleManyReviews');
+  String get earnedExampleLess => _translate('earnedExampleLess');
+  String get earnedExampleMore => _translate('earnedExampleMore');
+  String get earnedExampleCaption => _translate('earnedExampleCaption');
+  String get earnedForWeight => _translate('earnedForWeight');
+  String get earnedNotCountTitle => _translate('earnedNotCountTitle');
+  String get earnedNotCountAds => _translate('earnedNotCountAds');
+  String get earnedNotCountPayment => _translate('earnedNotCountPayment');
+  String get earnedNotCountPrice => _translate('earnedNotCountPrice');
+  String get earnedNotCountDistance => _translate('earnedNotCountDistance');
+  String get earnedNotCountOrders => _translate('earnedNotCountOrders');
+  String get earnedNotCountFollowers => _translate('earnedNotCountFollowers');
+  String get earnedNotCountEngagement => _translate('earnedNotCountEngagement');
+  String earnedForTitle(String business) =>
+      _translate('earnedForTitle').replaceAll('{business}', business);
+  String earnedRankIn(int n, String cat) =>
+      _translate('earnedRankIn').replaceAll('{n}', n.toString()).replaceAll('{cat}', cat);
+  String earnedOpenBusiness(String business) =>
+      _translate('earnedOpenBusiness').replaceAll('{business}', business);
+  String get earnedMadeOf => _translate('earnedMadeOf');
+  String get earnedFull => _translate('earnedFull');
+  String get earnedBuilding => _translate('earnedBuilding');
+  String get earnedScaleFew => _translate('earnedScaleFew');
+  String get earnedScaleMany => _translate('earnedScaleMany');
+  String get earnedFewTitle => _translate('earnedFewTitle');
+  String get earnedFewBody => _translate('earnedFewBody');
+  String get earnedForRecent => _translate('earnedForRecent');
+  String get earnedActivityBonus => _translate('earnedActivityBonus');
+  String get earnedRecentNote => _translate('earnedRecentNote');
+  String get earnedForHelpful => _translate('earnedForHelpful');
+  String get earnedHelpfulBonus => _translate('earnedHelpfulBonus');
+  String get earnedHelpfulNote => _translate('earnedHelpfulNote');
+  String get earnedReadReviews => _translate('earnedReadReviews');
+  String get earnedGeneralLink => _translate('earnedGeneralLink');
+  String get storeTabPosts => _translate('storeTabPosts');
+  String get feedHowEarned => _translate('feedHowEarned');
+  String get feedSeeWhatItOffers => _translate('feedSeeWhatItOffers');
   String get rankedGridEmptyTitle => _translate('rankedGridEmptyTitle');
   String get rankedGridEmptyBodyAll => _translate('rankedGridEmptyBodyAll');
   String get rankedGridEmptyBodyCategory =>

@@ -196,32 +196,32 @@ class DiscoveryFilters extends ConsumerWidget {
                     // not from a fixed set) comes back through unchanged.
                     localizedCategoryTitle(l, category),
                     style: bodySmall.copyWith(
-                      color: isSelected ? cs.onPrimary : cs.onSurface,
+                      color: isSelected ? cs.primary : cs.onSurface,
                       fontWeight:
                           isSelected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                   avatar: isSelected
-                      ? Icon(Icons.check, size: 18, color: cs.onPrimary)
+                      ? Icon(Icons.check, size: 18, color: cs.primary)
                       : null,
                   selected: isSelected,
                   onSelected: (selected) {
                     if (selected) onCategoryChanged(category);
                   },
-                  backgroundColor: cs.surface,
-                  selectedColor: cs.primary,
+                  backgroundColor: cs.surfaceContainerLow,
+                  selectedColor: cs.primaryContainer,
                   side: BorderSide(
                     color: isSelected
-                        ? Colors.transparent
-                        : cs.outline.withOpacity(0.3),
+                        ? cs.primary
+                        : cs.outline,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(AgoraTokens.pill),
                   ),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                  elevation: isSelected ? 2 : 0,
-                  pressElevation: 2,
+                  elevation: 0,
+                  pressElevation: 0,
                 );
               }).toList(),
             );
@@ -277,7 +277,7 @@ class DiscoveryFilters extends ConsumerWidget {
             style: AgoraTokens.localized(
               context,
               bodySmall.copyWith(
-                color: on ? cs.onPrimary : cs.onSurface,
+                color: on ? cs.primary : cs.onSurface,
                 fontWeight: on ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
@@ -285,22 +285,22 @@ class DiscoveryFilters extends ConsumerWidget {
           avatar: Icon(
             on ? Icons.check : Icons.schedule_rounded,
             size: 16,
-            color: on ? cs.onPrimary : cs.onSurfaceVariant,
+            color: on ? cs.primary : cs.onSurfaceVariant,
           ),
           selected: on,
           onSelected: (selected) =>
               ref.read(searchOpenNowOnlyProvider.notifier).state = selected,
-          backgroundColor: cs.surface,
-          selectedColor: cs.primary,
+          backgroundColor: cs.surfaceContainerLow,
+          selectedColor: cs.primaryContainer,
           side: BorderSide(
-            color: on ? Colors.transparent : cs.outline.withOpacity(0.3),
+            color: on ? cs.primary : cs.outline,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AgoraTokens.pill),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-          elevation: on ? 2 : 0,
-          pressElevation: 2,
+          elevation: 0,
+          pressElevation: 0,
         ),
         const SizedBox(height: 6),
         Text(
@@ -384,32 +384,32 @@ class DiscoveryFilters extends ConsumerWidget {
                     // 'All', which is what the location filter compares.
                     location == 'All' ? l.searchLocationAll : location,
                     style: bodySmall.copyWith(
-                      color: isSelected ? cs.onPrimary : cs.onSurface,
+                      color: isSelected ? cs.primary : cs.onSurface,
                       fontWeight:
                           isSelected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                   avatar: isSelected
-                      ? Icon(Icons.check, size: 16, color: cs.onPrimary)
+                      ? Icon(Icons.check, size: 16, color: cs.primary)
                       : null,
                   selected: isSelected,
                   onSelected: (selected) {
                     if (selected && !isSelected) onLocationChanged(location);
                   },
-                  backgroundColor: cs.surface,
-                  selectedColor: cs.primary,
+                  backgroundColor: cs.surfaceContainerLow,
+                  selectedColor: cs.primaryContainer,
                   side: BorderSide(
                     color: isSelected
-                        ? Colors.transparent
-                        : cs.outline.withOpacity(0.3),
+                        ? cs.primary
+                        : cs.outline,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(AgoraTokens.pill),
                   ),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                  elevation: isSelected ? 2 : 0,
-                  pressElevation: 2,
+                  elevation: 0,
+                  pressElevation: 0,
                 );
               }).toList(),
             );

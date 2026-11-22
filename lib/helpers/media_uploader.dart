@@ -478,8 +478,11 @@ class _MediaUploaderState extends State<MediaUploader> {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
-          backgroundColor: Colors.red,
+          content: Text(
+            message,
+            style: TextStyle(color: Theme.of(context).colorScheme.onError),
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     }
@@ -489,8 +492,12 @@ class _MediaUploaderState extends State<MediaUploader> {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
-          backgroundColor: Colors.green,
+          content: Text(
+            message,
+            style:
+                TextStyle(color: Theme.of(context).colorScheme.onSecondary),
+          ),
+          backgroundColor: Theme.of(context).colorScheme.secondary,
         ),
       );
     }
@@ -516,7 +523,7 @@ class _MediaUploaderState extends State<MediaUploader> {
             padding: const EdgeInsets.all(8.0),
             child: Text(
               _errorMessage!,
-              style: const TextStyle(color: Colors.red),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
         if (_currentOperation.isNotEmpty)
@@ -524,8 +531,8 @@ class _MediaUploaderState extends State<MediaUploader> {
             padding: const EdgeInsets.all(8.0),
             child: Text(
               _currentOperation,
-              style: const TextStyle(
-                color: Colors.blue,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -552,9 +559,12 @@ class _MediaUploaderState extends State<MediaUploader> {
         if (_progress > 0)
           LinearProgressIndicator(
             value: _progress / 100,
-            backgroundColor: Colors.grey[200],
+            backgroundColor:
+                Theme.of(context).colorScheme.surfaceContainerHighest,
             valueColor: AlwaysStoppedAnimation<Color>(
-              _progress == 100 ? Colors.green : Colors.blue,
+              _progress == 100
+                  ? Theme.of(context).colorScheme.secondary
+                  : Theme.of(context).colorScheme.primary,
             ),
           ),
         const SizedBox(height: 16),

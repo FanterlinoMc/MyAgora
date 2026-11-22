@@ -23,6 +23,7 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../config/app_config.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
+import '../../../reviews/earned_page.dart' show openEarned;
 import '../category_theme.dart' show localizedCategoryTitle;
 import '../components/ranked_formatting.dart';
 import '../monthly_movers_provider.dart';
@@ -297,6 +298,33 @@ class _EarnsItsPlacePanel extends StatelessWidget {
           _Rule(text: l10n.rankedEarnsActivity),
           const SizedBox(height: AgoraTokens.s14),
           _Rule(text: l10n.rankedEarnsHelpful),
+          // The board's one way into the full explanation (ranking's
+          // `earned_page.dart`).
+          const SizedBox(height: AgoraTokens.s10),
+          TextButton(
+            onPressed: () => openEarned(context),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.primary,
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    l10n.homeHowEarnedLink,
+                    style: AgoraTokens.localized(
+                      context,
+                      AgoraTokens.title14,
+                    ).copyWith(color: Theme.of(context).colorScheme.primary),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const Icon(Icons.chevron_right_rounded, size: 20),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -323,7 +351,7 @@ class _Rule extends StatelessWidget {
             width: 5,
             height: 5,
             decoration: BoxDecoration(
-              color: AgoraTokens.accentOn(context),
+              color: colorScheme.primary,
               shape: BoxShape.circle,
             ),
           ),

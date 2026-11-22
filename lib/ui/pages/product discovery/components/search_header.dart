@@ -17,6 +17,9 @@ const double kSearchFieldHeight = 44;
 /// rgba(143,203,238,.20), padding 0 13, gap 10 · search Outlined 20 accent ·
 /// query 500 15/1 ink · close Filled 19 ink-muted".
 ///
+/// Redesign (2026-11-22, `.ma-search` / `.sr-field`): a pill on the card
+/// surface with a control edge, a muted search glyph, plum when focused.
+///
 /// `close` clears the query and returns to the pre-typing state; it does not
 /// dismiss the screen — that is the back arrow's job.
 class SearchQueryField extends ConsumerWidget {
@@ -35,7 +38,7 @@ class SearchQueryField extends ConsumerWidget {
     required this.onChanged,
     required this.onClear,
     this.minHeight = kSearchFieldHeight,
-    this.radius = AgoraTokens.r12,
+    this.radius = kSearchFieldHeight / 2,
   });
 
   static const TextStyle _queryStyle =
@@ -45,7 +48,8 @@ class SearchQueryField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final accent = AgoraTokens.accentOn(context);
+    final accent = colorScheme.primary;
+    final muted = colorScheme.onSurfaceVariant;
 
     final queryStyle =
         ref.localizedStyle(_queryStyle).copyWith(color: colorScheme.onSurface);
@@ -58,7 +62,7 @@ class SearchQueryField extends ConsumerWidget {
 
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius),
-      borderSide: BorderSide(color: AgoraTokens.ruleOn(context, 0.20)),
+      borderSide: BorderSide(color: colorScheme.outline),
     );
 
     return ConstrainedBox(
@@ -74,15 +78,14 @@ class SearchQueryField extends ConsumerWidget {
           contentPadding: EdgeInsetsDirectional.fromSTEB(
             0,
             verticalPad,
-            hasText ? 0 : 13,
+            hasText ? 0 : 16,
             verticalPad,
           ),
           hintText: l10n.searchSplitHint,
-          hintStyle:
-              queryStyle.copyWith(color: AgoraTokens.metaInkOn(context)),
+          hintStyle: queryStyle.copyWith(color: muted),
           prefixIcon: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 13, end: 10),
-            child: Icon(Icons.search_outlined, size: 20, color: accent),
+            padding: const EdgeInsetsDirectional.only(start: 16, end: 10),
+            child: Icon(Icons.search_outlined, size: 20, color: muted),
           ),
           prefixIconConstraints: const BoxConstraints(),
           suffixIcon: hasText
@@ -102,7 +105,7 @@ class SearchQueryField extends ConsumerWidget {
                         child: Icon(
                           Icons.close,
                           size: 19,
-                          color: AgoraTokens.metaInkOn(context),
+                          color: muted,
                         ),
                       ),
                     ),
@@ -114,7 +117,7 @@ class SearchQueryField extends ConsumerWidget {
             minHeight: kSearchFieldHeight,
           ),
           filled: true,
-          fillColor: AgoraTokens.controlSurfaceOn(context),
+          fillColor: colorScheme.surfaceContainerLow,
           border: border,
           enabledBorder: border,
           focusedBorder: OutlineInputBorder(
@@ -167,8 +170,9 @@ class SearchResultCount extends ConsumerWidget {
     this.atLimit = false,
   });
 
+  // Redesign `.sr-count`: muted, medium weight.
   static const TextStyle _style =
-      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, height: 1);
+      TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -176,7 +180,7 @@ class SearchResultCount extends ConsumerWidget {
     if (n == null) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context)!;
-    final color = AgoraTokens.metaInkOn(context);
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
     final formatted = searchCountLabel(n, atLimit: atLimit)!;
 
     // The sentence is built around a marker so the digits can be styled as a
@@ -214,22 +218,24 @@ class SearchResultCount extends ConsumerWidget {
 ///
 /// Kept from 1c (spec 9a is silent on it), without the counts it used to
 /// wear: 9a's meta row carries the one count on the screen, for whichever half
-/// is showing.
+/// is showing. Redesign `.sr-seg`: a tray on the card surface with a control
+/// edge; the selected half is the plum tint with a plum label.
 class SearchSegments extends ConsumerWidget {
   const SearchSegments({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final selected = ref.watch(searchSegmentProvider);
 
     return Container(
       height: searchSegmentsTrayHeight(context),
       padding: const EdgeInsets.all(AgoraTokens.segmentedTrayPad),
       decoration: BoxDecoration(
-        color: AgoraTokens.controlSurfaceOn(context),
-        borderRadius: BorderRadius.circular(AgoraTokens.r11),
-        border: Border.all(color: AgoraTokens.ruleOn(context, 0.18)),
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
+        border: Border.all(color: colorScheme.outline),
       ),
       child: Row(
         children: <Widget>[
@@ -269,12 +275,12 @@ class _SegmentButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        // A filled accent surface carries navy content, never white.
-        color: selected ? AgoraTokens.accent : Colors.transparent,
+        color: selected ? colorScheme.primaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r8),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -288,9 +294,9 @@ class _SegmentButton extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ref.localizedStyle(AgoraTokens.label13).copyWith(
                       color: selected
-                          ? AgoraTokens.onAccent
-                          : AgoraTokens.chipInkOn(context),
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          ? colorScheme.primary
+                          : colorScheme.onSurface,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
               ),
             ),

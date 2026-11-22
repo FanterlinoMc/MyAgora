@@ -185,8 +185,10 @@ class _AddPostState extends ConsumerState<AddPost> {
     return MerchantPanel(
       borderColor: missing
           ? colorScheme.error
+          // The theme's primary, not the dark-signage `accent` (a pale pink
+          // that all but vanished as a rule on the light page).
           : hasMedia
-              ? AgoraTokens.accent
+              ? colorScheme.primary
               : null,
       borderWidth: missing || hasMedia ? AgoraTokens.focusRingWidth : null,
       child: Column(

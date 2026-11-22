@@ -32,6 +32,7 @@ import 'category_theme.dart';
 import 'components/ranked_formatting.dart';
 import 'components/storefront.dart' show StorefrontFrontage;
 import 'discover_providers.dart';
+import 'web/ranked_desktop_kit.dart' show movementInk;
 
 /// Opens the category page for [category] (database spelling).
 void openCategoryPage(BuildContext context, String category) {
@@ -58,10 +59,10 @@ class CategoryPageLink extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: Material(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AgoraTokens.r16),
-          side: BorderSide(color: AgoraTokens.hairlineOn(context)),
+          side: BorderSide(color: colorScheme.outlineVariant),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(AgoraTokens.r16),
@@ -101,7 +102,7 @@ class CategoryPageLink extends StatelessWidget {
                 const SizedBox(width: AgoraTokens.s10),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: colorScheme.onSurfaceVariant,
+                  color: colorScheme.primary,
                 ),
               ],
             ),
@@ -432,12 +433,14 @@ class _CategoryHeader extends ConsumerWidget {
     final theme = ref.watch(categoryThemeProvider(category));
     final colorScheme = Theme.of(context).colorScheme;
 
+    // The category's own flat tint (redesign `.ma-cathead`), ink on it in
+    // both themes, and the 1px card edge.
     return Container(
       padding: const EdgeInsets.all(AgoraTokens.s16),
       decoration: BoxDecoration(
-        color: theme.primaryColor.withOpacity(0.14),
+        color: categoryTintOf(context, category),
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
-        border: Border.all(color: theme.primaryColor.withOpacity(0.32)),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -665,13 +668,11 @@ class _StoreRow extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
-          color: picked
-              ? AgoraTokens.accentOn(context)
-              : AgoraTokens.hairlineOn(context),
-          width: picked ? 1.5 : 1,
+          color: picked ? colorScheme.primary : colorScheme.outlineVariant,
+          width: picked ? 2 : 1,
         ),
       ),
       child: Material(
@@ -728,9 +729,10 @@ class _StoreRow extends StatelessWidget {
                                 height: 7,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: isOpen
-                                      ? AgoraTokens.movementUp
-                                      : AgoraTokens.movementDown,
+                                  color: movementInk(
+                                    context,
+                                    climbing: isOpen,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -759,7 +761,7 @@ class _StoreRow extends StatelessWidget {
                   ),
                   selectedIcon: Icon(
                     Icons.check_circle_rounded,
-                    color: AgoraTokens.accentOn(context),
+                    color: colorScheme.primary,
                   ),
                   constraints:
                       const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -791,9 +793,9 @@ class _RankPlate extends StatelessWidget {
         maxLines: 1,
         style: rank == null
             ? AgoraTokens.label125.copyWith(color: colorScheme.onSurfaceVariant)
-            : AgoraTokens.title15.copyWith(
-                color: AgoraTokens.accentOn(context),
-                fontWeight: FontWeight.w900,
+            : AgoraTokens.numerals(AgoraTokens.title15).copyWith(
+                color: colorScheme.primary,
+                fontWeight: FontWeight.w700,
               ),
       ),
     );

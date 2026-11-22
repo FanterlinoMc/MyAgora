@@ -158,10 +158,10 @@ class _FeedTabs extends ConsumerWidget {
     };
     final labelStyle = ref.localizedStyle(AgoraTokens.label125);
 
-    // A hard 44 clips the chip once the user's text scale grows; the strip is
+    // A hard height clips the chip once the user's text scale grows; the strip is
     // a horizontal list, so its cross-axis extent has to be bounded and cannot
     // simply size to content.
-    final stripHeight = MediaQuery.textScalerOf(context).scale(44);
+    final stripHeight = MediaQuery.textScalerOf(context).scale(52);
 
     return SizedBox(
       height: stripHeight,
@@ -188,7 +188,10 @@ class _FeedTabs extends ConsumerWidget {
   }
 }
 
-/// Chip 6×12 r9.
+/// The redesign's chip (`.ma-chip`): a pill on the card surface with a 1px
+/// `outlineVariant` rule; selected is the primary tint with a primary rule
+/// and primary label. At least 44 tall, the prototype's tap target, growing
+/// with the text scale.
 class _TabChip extends StatelessWidget {
   final String label;
   final TextStyle labelStyle;
@@ -204,40 +207,46 @@ class _TabChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(AgoraTokens.pill);
 
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
         color: selected
-            ? theme.colorScheme.onSurface.withOpacity(0.08)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(AgoraTokens.r9),
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerLowest,
+        borderRadius: radius,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          borderRadius: radius,
           child: Container(
+            // No `alignment:`: it would make the chip fill the whole strip.
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.textScalerOf(context).scale(44),
+            ),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AgoraTokens.r9),
+              borderRadius: radius,
               border: Border.all(
-                color: selected
-                    ? AgoraTokens.hairlineStrong
-                    : AgoraTokens.hairline,
+                color: selected ? scheme.primary : scheme.outlineVariant,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
             padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 12,
+              horizontal: AgoraTokens.s16,
               vertical: 6,
             ),
-            child: Text(
-              label,
-              maxLines: 1,
-              style: labelStyle.copyWith(
-                color: selected
-                    ? theme.colorScheme.onSurface
-                    : theme.colorScheme.onSurface.withOpacity(0.6),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: labelStyle.copyWith(
+                  color: selected ? scheme.primary : scheme.onSurface,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
               ),
             ),
           ),

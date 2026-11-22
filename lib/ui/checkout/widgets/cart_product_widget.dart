@@ -56,7 +56,7 @@ class CartProductWidget extends ConsumerWidget {
     return Container(
       padding: const EdgeInsetsDirectional.all(_itemCardPad),
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(color: AgoraTokens.hairlineOn(context)),
       ),

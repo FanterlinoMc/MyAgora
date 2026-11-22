@@ -43,6 +43,7 @@ import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/explore/category_page.dart';
+import '../ui/reviews/earned_page.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/Notification/notification_preferences_page.dart';
 import '../ui/pages/notification_test_page.dart';
@@ -94,8 +95,8 @@ class SeoNavigatorObserver extends NavigatorObserver {
     final path = uri.path;
     final isHome = path == '/' || path.isEmpty;
     final title = isHome
-        ? 'Agora – براندات مصرية محلية في مكان واحد'
-        : 'Agora';
+        ? 'MyAgora – براندات مصرية محلية في مكان واحد'
+        : 'MyAgora';
 
     // Batch SEO updates to reduce DOM manipulation
     SeoMetaHelper.setTitle(title);
@@ -112,7 +113,7 @@ class SeoNavigatorObserver extends NavigatorObserver {
       SeoMetaHelper.setJsonLd('website', {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
-        'name': 'Agora',
+        'name': 'MyAgora',
         'url': uri.origin,
         'potentialAction': {
           '@type': 'SearchAction',
@@ -233,6 +234,11 @@ bool isPublicAppPath(String path) {
       // A category's list, reached from the board. Public for the same
       // reason: browsing stores needs no account.
       path.startsWith('/Category/') ||
+      // How a place is earned, in general and for one business, and a
+      // store's reviews: read-only, linked from public pages.
+      path == '/earned' ||
+      (path.startsWith('/store/') &&
+          (path.endsWith('/reviews') || path.endsWith('/earned'))) ||
       path == '/Privacy' ||
       path == '/DetaliPage' ||
       // `/NotificationTest` was public. That page writes REAL notification
@@ -845,6 +851,24 @@ final routerProvider = Provider<GoRouter>((ref) {
             transitionsBuilder: _buildOptimizedTransition,
           );
         },
+      ),
+      GoRoute(
+        path: '/store/:storeId/earned',
+        name: 'StoreEarned',
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: ValueKey('storeEarned_${state.uri}'),
+          child: EarnedPage(storeId: state.pathParameters['storeId']),
+          transitionsBuilder: _buildOptimizedTransition,
+        ),
+      ),
+      GoRoute(
+        path: '/earned',
+        name: 'Earned',
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const EarnedPage(),
+          transitionsBuilder: _buildOptimizedTransition,
+        ),
       ),
       GoRoute(
         path: '/CartPage',

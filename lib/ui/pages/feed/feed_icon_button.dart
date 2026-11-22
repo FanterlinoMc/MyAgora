@@ -78,11 +78,13 @@ class _UnreadDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The theme's primary (plum in light, light plum in dark), not the dark
+    // signage `accent`, which is a pale pink on the light page.
     return Container(
       width: 6,
       height: 6,
-      decoration: const BoxDecoration(
-        color: AgoraTokens.accent,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary,
         shape: BoxShape.circle,
       ),
     );

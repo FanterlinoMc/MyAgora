@@ -41,6 +41,14 @@
 //        inset leaves 388 and a row's text column is 296; at 320 it is 284 and
 //        192. Every row is one fixed avatar and one `Expanded` column, so no
 //        width from 320 up can burst it.
+//
+// REDESIGN PASS, 2026-11-22 (`docs/design/redesign/screens/chat.html`)
+//   Same elements, same order, the prototype's look. Above 900 the rail and
+//   the pane sit in ONE white card (`MessagingSplit`: `surfaceContainerLow`,
+//   1px `outlineVariant`, r16) on the paper page, inset 32, so every width
+//   above is 66 less than the window: 900 → pane 493. Below 900 the rows sit
+//   in one bordered card with a rule between rows (`.ma-convlist`), and the
+//   rail's rows are separate rounded rows, the open one plum-tinted.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -165,26 +173,16 @@ class _ChatListState extends ConsumerState<ChatList> {
             return Scaffold(
               backgroundColor: theme.colorScheme.surface,
               body: SafeArea(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    ConversationRail(
-                      onOpen: _openConversation,
-                      onBack: _canGoBack ? _handleBack : null,
-                    ),
-                    VerticalDivider(
-                      width: AgoraTokens.hairlineWidth,
-                      thickness: AgoraTokens.hairlineWidth,
-                      color: AgoraTokens.hairlineOn(context),
-                    ),
-                    Expanded(
-                      child: MessagingNotice(
-                        icon: Icons.forum_outlined,
-                        title: l10n.chatPickConversation,
-                        body: l10n.chatPickConversationBody,
-                      ),
-                    ),
-                  ],
+                child: MessagingSplit(
+                  rail: ConversationRail(
+                    onOpen: _openConversation,
+                    onBack: _canGoBack ? _handleBack : null,
+                  ),
+                  pane: MessagingNotice(
+                    icon: Icons.forum_outlined,
+                    title: l10n.chatPickConversation,
+                    body: l10n.chatPickConversationBody,
+                  ),
                 ),
               ),
             );
@@ -215,10 +213,11 @@ class _ChatListState extends ConsumerState<ChatList> {
                 Expanded(
                   child: ConversationListView(
                     onOpen: _openConversation,
+                    framed: true,
                     padding: EdgeInsetsDirectional.fromSTEB(
-                      AgoraTokens.s10,
+                      AgoraTokens.mobilePageInset,
                       AgoraTokens.s14,
-                      AgoraTokens.s10,
+                      AgoraTokens.mobilePageInset,
                       AgoraTokens.s26 + MediaQuery.paddingOf(context).bottom,
                     ),
                   ),
@@ -292,11 +291,17 @@ class ConversationListView extends ConsumerWidget {
   /// where the conversation is a page rather than a pane.
   final String selectedRoomId;
 
+  /// The phone page's arrangement: every row inside one bordered card with a
+  /// rule between rows. The desktop rail leaves it off and draws separate
+  /// rounded rows, because the rail is already inside a card.
+  final bool framed;
+
   const ConversationListView({
     super.key,
     required this.onOpen,
     required this.padding,
     this.selectedRoomId = '',
+    this.framed = false,
   });
 
   @override
@@ -329,6 +334,63 @@ class ConversationListView extends ConsumerWidget {
             body: l10n.startConversationMessage,
             actionLabel: l10n.findStores,
             onAction: () => GoRouter.of(context).go('/'),
+            tinted: true,
+          );
+        }
+
+        if (framed) {
+          // One card, a rule between rows. A conversation list is short (each
+          // row already costs its own reads in `messageList`), so the rows
+          // are built together inside the card rather than lazily.
+          final ThemeData theme = Theme.of(context);
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(messageList),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: padding,
+              children: <Widget>[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AgoraTokens.r16),
+                    border: Border.all(
+                      color: AgoraTokens.hairlineOn(context),
+                      width: AgoraTokens.hairlineWidth,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (int index = 0; index < list.length; index++) ...<Widget>[
+                          if (index > 0)
+                            Divider(
+                              height: AgoraTokens.hairlineWidth,
+                              thickness: AgoraTokens.hairlineWidth,
+                              color: AgoraTokens.hairlineOn(context),
+                            ),
+                          ConversationRow(
+                            entry: list[index],
+                            flush: true,
+                            isSelected: selectedRoomId.isNotEmpty &&
+                                selectedRoomId == list[index].roomId,
+                            onTap: () => onOpen(
+                              list[index].toArgs(
+                                conversationNameLabel(
+                                  l10n,
+                                  list[index].rawName,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         }
 
@@ -343,11 +405,16 @@ class ConversationListView extends ConsumerWidget {
               // The title the reader sees. The stored name is left alone —
               // only a value that is an English *placeholder* is replaced.
               final String title = conversationNameLabel(l10n, entry.rawName);
-              return ConversationRow(
-                entry: entry,
-                isSelected:
-                    selectedRoomId.isNotEmpty && selectedRoomId == entry.roomId,
-                onTap: () => onOpen(entry.toArgs(title)),
+              // The rail's rows stand apart, a small gap between them
+              // (`.ch-rail .ma-convlist`), no rule.
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 4),
+                child: ConversationRow(
+                  entry: entry,
+                  isSelected: selectedRoomId.isNotEmpty &&
+                      selectedRoomId == entry.roomId,
+                  onTap: () => onOpen(entry.toArgs(title)),
+                ),
               );
             },
           ),
@@ -432,6 +499,53 @@ class ConversationRail extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The desktop messaging surface: the rail and the pane in one white card on
+/// the paper page, a 1px rule between them (the prototype's `.ch` above 900).
+///
+/// Drawn by this page and by `ChatPage` alike, so a conversation opened
+/// directly from a notification lands in the same card as the list.
+class MessagingSplit extends StatelessWidget {
+  final Widget rail;
+  final Widget pane;
+
+  const MessagingSplit({super.key, required this.rail, required this.pane});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final BorderRadius radius = BorderRadius.circular(AgoraTokens.r16);
+
+    return Padding(
+      padding: const EdgeInsets.all(AgoraTokens.webContentInset),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLow,
+          borderRadius: radius,
+          border: Border.all(
+            color: AgoraTokens.hairlineOn(context),
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              rail,
+              VerticalDivider(
+                width: AgoraTokens.hairlineWidth,
+                thickness: AgoraTokens.hairlineWidth,
+                color: AgoraTokens.hairlineOn(context),
+              ),
+              Expanded(child: pane),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -23,12 +23,13 @@ class StoreRankChip extends ConsumerWidget {
   /// The 1c variant: "rank badge 3×7 r6, 10/700", worn on a product's
   /// photograph in the search grid rather than beside a store name on a card.
   ///
-  /// Two things change with it, both forced by the surface. The fill goes
-  /// **opaque accent** — 2a's 16% tint is legible over a themed card and
-  /// invisible over an arbitrary product shot — and with a filled accent
-  /// surface the content becomes navy, never white (`AgoraTokens.onAccent`).
-  /// The category label also loses its 72px cap: the grid column is 135 wide
-  /// at 320dp, so the badge ellipsises against the column instead.
+  /// Since the 2026-11-22 redesign both variants are the rank pill
+  /// (`.ma-pill--rank`): `primaryContainer` fill with `onPrimaryContainer`
+  /// ink, never a gold or plum fill. That tint is opaque in both themes, so
+  /// it still holds up over a product photograph. What the dense variant
+  /// changes is size, and the category label loses its 72px cap: the grid
+  /// column is 135 wide at 320dp, so the badge ellipsises against the column
+  /// instead.
   final bool dense;
 
   const StoreRankChip({
@@ -49,8 +50,8 @@ class StoreRankChip extends ConsumerWidget {
     if (data == null) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
-    final onSurface = theme.colorScheme.onSurface;
-    final ink = dense ? AgoraTokens.onAccent : onSurface;
+    final scheme = theme.colorScheme;
+    final ink = scheme.onPrimaryContainer;
     final category = data.category;
 
     final rank = Text(
@@ -70,19 +71,16 @@ class StoreRankChip extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: AgoraTokens.localized(context, AgoraTokens.eyebrow10)
                 .copyWith(
-              color: dense ? ink : ink.withOpacity(0.7),
+              color: ink,
             ),
           );
 
     return Container(
       decoration: BoxDecoration(
-        // Accent-tinted rather than accent-filled: spec 2a reserves the one
-        // filled surface on the card for "Shop this post". The dense badge
-        // has no such card under it and must hold up over a photograph.
-        color:
-            dense ? AgoraTokens.accent : AgoraTokens.accent.withOpacity(0.16),
-        borderRadius:
-            BorderRadius.circular(dense ? AgoraTokens.r6 : AgoraTokens.r9),
+        // The rank pill: tinted, never filled, so the card's one filled
+        // primary stays its own action. Opaque, so it reads over a photo.
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
       ),
       padding: EdgeInsetsDirectional.symmetric(
         horizontal: dense ? 7 : 12,

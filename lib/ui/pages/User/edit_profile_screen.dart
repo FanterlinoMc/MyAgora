@@ -403,9 +403,10 @@ class _BackButton extends StatelessWidget {
             width: AgoraTokens.iconButton34,
             height: AgoraTokens.iconButton34,
             decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AgoraTokens.r10),
               border: Border.all(
-                color: AgoraTokens.hairlineOn(context),
+                color: theme.colorScheme.outline,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -453,7 +454,7 @@ class _PhotoRow extends ConsumerWidget {
 
     final Widget fallback = Container(
       alignment: Alignment.center,
-      color: theme.colorScheme.surfaceContainerHighest,
+      color: theme.colorScheme.surfaceContainer,
       child: initial.isEmpty
           ? Icon(
               Icons.person_outline_rounded,
@@ -545,13 +546,15 @@ class _ProfileField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final accent = AgoraTokens.accentOn(context);
+    final accent = theme.colorScheme.primary;
     final danger = theme.colorScheme.error;
 
+    // Redesign: the prototype's `.ma-input` — a `surface` field with a
+    // control edge (`outline`, 3:1), `primary` when focused.
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(_fieldRadius),
       borderSide: BorderSide(
-        color: AgoraTokens.hairlineOn(context),
+        color: theme.colorScheme.outline,
         width: AgoraTokens.hairlineWidth,
       ),
     );
@@ -588,7 +591,7 @@ class _ProfileField extends ConsumerWidget {
         ),
         isDense: true,
         filled: true,
-        fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+        fillColor: theme.colorScheme.surfaceContainerLow,
         constraints: const BoxConstraints(minHeight: AgoraTokens.textInputMin),
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: _fieldPadH,
@@ -626,6 +629,8 @@ class _SaveButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final label = ref.l((l) => l.save);
+    // Redesign: the page's one filled plum button.
+    final scheme = Theme.of(context).colorScheme;
 
     return Semantics(
       button: true,
@@ -636,8 +641,8 @@ class _SaveButton extends ConsumerWidget {
         child: ElevatedButton(
           onPressed: onPressed,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AgoraTokens.accent,
-            foregroundColor: AgoraTokens.onAccent,
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AgoraTokens.r14),
@@ -646,11 +651,11 @@ class _SaveButton extends ConsumerWidget {
           child: isSaving
               // Sized to the label's line so the button does not change
               // height the moment it starts working.
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: AgoraTokens.icon20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AgoraTokens.onAccent,
+                    color: scheme.onPrimary,
                   ),
                 )
               : Text(

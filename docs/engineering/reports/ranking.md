@@ -371,3 +371,164 @@ Append-only. One entry per task, newest entry at the bottom.
   - Accuracy is from 109 self-written reviews, not live data.
   - No analyze, build or test was run.
   - **Visible until the re-score lands:** `computeReviewAggregates` prefers a row's stored `keyPhrases`. The mention chips on 2c/4g (and on storefront's 4b) keep showing old-lexicon words for rows scored before this change, next to stems from rows analysed fresh. This is harmless and clears when the re-score SQL is applied; no code change.
+
+## 2026-11-22 — Redesign screens pass
+- **Built:** the review screens (2c phone, 4g desktop, 2d write sheet) and the rank chip now use the redesign's colour roles from the theme. Every element, its order and all behaviour stay as they were: Helpful/Love/Funny reactions with optimistic state, the helpful hint only where `earnsHelpfulBonus` holds, the freshness line only where `earnsFreshnessBonus` holds, bar-tap star filter, sort menu, mentions with `reviewsMentionsNote` on 4g, owner-only CTA hide, the three-step sheet and its validation. Copy is unchanged, so nothing claims that wording counts (w = 0), and monthly movers stay untouched and hidden.
+  - Cards: `surfaceContainerLow` with a 1px `outlineVariant` rule at r16, flat. This covers the overview card, the 4g review cards and the sheet surface.
+  - Stars use `tertiary` (the prototype's `--star`), replacing `accentOn` in the overview and review rows and `tierGold` in the sheet.
+  - Breakdown bars: a `surfaceContainer` rail with a line, filled in `primary`. A filtered-out row fades to 35%, and the active row's numeral and count turn `primary`.
+  - The one filled plum button per surface is `primary`/`onPrimary`: the 2c dock, the 4g column CTA, and the sheet's Next/Submit (spinner included). These used to be fixed `AgoraTokens.accent` with navy ink, which was light plum on paper.
+  - The 2c dock is now a flat card-surface bar with a 1px top rule. The bottom fade gradient was removed, since gradients are for photo scrims only.
+  - Reactions follow `.ma-helpful`: an outlined stadium on the card surface, and when pressed a `primaryContainer` fill with a `primary` edge and ink. They were a filled accent before.
+  - Filter pill, active star menu, Verified tag: `primaryContainer` with `primary` ink.
+  - Sort and star menus follow `.ma-select`: an `outline` edge at r12. The sheet inputs get an `outline` ring, with a `primary` focus ring.
+  - Muted text is `onSurfaceVariant`. "More" is underlined `primary`.
+  - `StoreRankChip`, both variants, is the rank pill: `primaryContainer`/`onPrimaryContainer`, pill radius. Before, `dense` was an opaque accent fill.
+- **Fixed:** none (restyle only).
+- **Planned:**
+  - **No "How a place is earned" screen exists.** There is no route and no general explainer page. The closest live surfaces are:
+    - discovery's `_WhyRankExplainer` card on the phone board (`lib/ui/pages/explore/discover_page.dart`, not ranking's) and the 3a rail's earns copy;
+    - for one business, `/store/:storeId/reviews` (`StoreReviewsOverview`, the score anatomy that `earned.html?for=business` is modelled on).
+  - **Proposed — needs CTO approval:**
+    - two routes in `router.dart`: `/earned` (general: lead line, five steps, an example behind a disclosure, the "doesn't count" chips) and `/store/:storeId/earned` (header with rank pill; `StoreReviewsOverview` without the bars as the card; "What the score is made of" rows built from `calculateExplainability`: the rating weight as a confidence meter, the recent-activity bonus, the helpful bonus, and "Nobody can pay for a place").
+    - ranking would build both as new files under `lib/ui/reviews/` (OWNERS entries needed). The strings would come from `docs/design/redesign/shared/copy.js` `earned.*` and `earned.html` `ea.*`. They are not requested yet, because nothing uses them.
+    - every per-row "How it earned its place" link (storefront, feed, discovery) would then point there.
+  - The "What the score is made of" terms were deliberately NOT added to 2c/4g, because one feature gets one home (BRIEF 1c.3).
+  - **Prototype details not built, and why:**
+    - The active breakdown row's `primaryContainer` fill (`.rv-bar[aria-pressed]`) was left out so the row heights stay unchanged. The active row is shown instead by its `primary` numeral and count and by the other bars fading.
+    - The star glyph beside each breakdown numeral (`.ma-breakdown__label`) was left out, because the 12 px numeral column has no room for it. A later layout pass could add it.
+    - The phone sort control uses the `.ma-select` style (an outlined control) rather than review.html's tinted `.rv-pill`, because `ReviewSortMenu` is shared by 2c and 4g. The tint stays for the "Showing N-star reviews" filter pill.
+    - The general explainer and the per-business `earned` view have no screen (see above).
+- **Needs from the lead:**
+  - No strings, tokens or routes for this batch.
+  - The route this task asks about is not needed yet. The proposed `/earned` and `/store/:storeId/earned` are described under Planned, pending CTO approval and a screen.
+  - `team_verify.sh --team ranking --list` includes `lib/ui/reviews/reviews_style.dart`. Its change (`ReviewsColors.background` hex) is the lead's own palette edit, not this pass. Stage it deliberately or leave it out of ranking's commit.
+- **Needs from other teams:** none. No signature changed (`StoreReviewsOverview`, `ReviewsOverviewMetrics`, `StoreRankChip`, `WriteReviewSheet.show`, `ReviewItem`, `ReviewSortMenu` all keep their parameters). For information:
+  - discovery's `_WhyRankExplainer` still uses `surfaceContainerHighest.withOpacity(0.4)`; the redesign card would be `surfaceContainerLow` plus an `outlineVariant` rule.
+  - storefront's 4b consumes `StoreReviewsOverview`/`computeReviewAggregates` and inherits the new card look.
+- **Needs from the CTO:** a decision on the proposed `/earned` and `/store/:storeId/earned` routes.
+- **Files touched:**
+  - `lib/ui/reviews/store_reviews_overview.dart`
+  - `lib/ui/reviews/store_reviews_page.dart`
+  - `lib/ui/reviews/reviews_list.dart`
+  - `lib/ui/reviews/review_item.dart`
+  - `lib/ui/reviews/web/store_reviews_desktop.dart`
+  - `lib/ui/reviews/write_review_sheet.dart`
+  - `lib/Widgets/store_rank_chip.dart`
+  - `docs/engineering/teams/ranking.md`
+  - `docs/engineering/reports/ranking.md`
+  - Not touched:
+    - `lib/ui/pages/review_page.dart` and `lib/ui/reviews/reviews_style.dart` are dead (no importer; `/ReviewPage` renders `ProfileView`). `reviews_style.dart` also carries the lead's uncommitted hex change.
+    - `review_form.dart` (dead) still uses `AgoraTokens.accent`.
+    - Movement arrows and movers UI belong to discovery.
+- **Verified:** `bash tool/team_verify.sh --team ranking <the 7 Dart files + map + report>`:
+  ```
+  ok    every file is ranking's
+  ok    7 Dart file(s) parse
+  ok    invisible characters: 9/9 files add none
+  ok    strings: 79 uses checked against 1921 AppLocalizations members, 0 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    428  total
+  PASS
+  ```
+  With no file arguments (the lead's form): `8 file(s) for ranking`, the same ok lines (`8 Dart file(s) parse`, `invisible characters: 8/8 files add none`), then `PASS`. The 8th file is `reviews_style.dart` (see Needs from the lead).
+  No raw hex was added. Each widget that now reads `Theme.of(context)` was checked for a `const` parent, and the three `const` constructors that became theme-dependent (`Icon` x2, the spinner `SizedBox`) were un-consted. CRLF line endings were preserved.
+  **Not verified:** analyze, build and rendering. Expected layout change: reaction buttons are now stadium-shaped with a 1px border, and the 2c dock bar is opaque, so taps on it no longer fall through to the review underneath. The list's bottom padding still equals the dock height.
+
+## 2026-11-22 — How a place is earned: `EarnedPage` (redesign earned.html)
+- **Built:** `lib/ui/reviews/earned_page.dart`. This builds what the previous entry proposed, which the lead approved.
+  - **`EarnedPage({super.key, this.storeId})`** is a `ConsumerWidget`. Its app bar has a back arrow: it pops, or calls `context.go('/')` when it cannot pop.
+    - **Phone and desktop:** below 900 the page is clamped to the 424 mobile frame. From 900 up, the general view is one 768 column, and the business view is a 396 card column beside the terms (1152 cap).
+    - **`storeId == null`, the general explainer:**
+      - The lead line.
+      - "How it works": five numbered steps in one card. Step 2's second line is "One five-star review can't buy the top spot."
+      - "See an example" behind a closed disclosure: Business A and Business B with the same five stars, one review against many. The weight bars use the formula's own confidence for 1 and 12 reviews, and the caption says it is an illustration.
+      - "What doesn't count" as chips: ads, payment, price, distance, orders, followers, engagement.
+    - **`storeId` set, one business:**
+      - **Header:** "How {business} earned its place", the rank pill `#n in {category}` (from `storeRankIndexProvider`, shown only when ranked), and an "Open {business}" link (`openStorefront`, which is discovery's).
+      - **Score card:** from `storeReviewsProvider` and `computeReviewAggregates`. It shows the name, average, stars, review count, the last-30-days line, and "freshness bonus earned" only where it is earned.
+        - **Write a review** is the page's one filled primary and is hidden only from this store's owner.
+        - **No reviews yet:** an empty state with the same write button.
+      - **"What the score is made of":** this store's own terms from `calculateExplainability`.
+        - The rating weight as a meter from "Few reviews" to "Many reviews", labelled "at full strength" from 9 reviews and "still building" below that. A "Only a few reviews so far" callout appears below 9.
+        - The recent-reviews term and the helpful-votes term, each with its real value (`+0.xx`) and a note.
+        - The sentiment term is not passed and not shown (weight 0).
+      - **Footer:** "Nobody can pay for a place", then the links "Read the reviews" and "How places are earned, in general".
+    - **States:** loading shows a spinner under the header. An error shows `ReviewsListMessage` with Retry.
+  - **`void openEarned(BuildContext context, {String? storeId})`** pushes `/earned` or `/store/<id>/earned`.
+- **Fixed:** none.
+- **Planned:**
+  - Point other teams' "How it earned its place" links at `openEarned` (storefront 2b/4b, feed cards, discovery's board hero and `_WhyRankExplainer`). Those files belong to those teams; see Needs from other teams.
+  - Not built from the prototype:
+    - the walk-through hint (`data-flow-step`), which is a prototype-only device;
+    - general mode's "See it for one business" link, because there is no business in context on `/earned`.
+- **Needs from the lead:**
+  - Routes, as you described: `/earned` (name `Earned`) → `EarnedPage()`, and `/store/:storeId/earned` (name `StoreEarned`) → `EarnedPage(storeId: state.pathParameters['storeId'])`. Both public.
+  - OWNERS: `lib/ui/reviews/earned_page.dart` → ranking. The gate already reports `ok 429 total`, so the existing `lib/ui/reviews/` rule may cover it. Please confirm.
+  - Strings (49 getters, all `get` unless parameters are shown; Egyptian Arabic from `copy.js` `earned.*` and `earned.html` `ea.*`):
+
+| getter | kind | en | ar | used at |
+|---|---|---|---|---|
+| earnedTitle | get | How a place is earned | المرتبة بتتكسب إزاي | app bar; business header fallback |
+| earnedAnswer | get | On MyAgora, a business is seen because of what its customers say. | على MyAgora، المكان بيبان باللي زباينه بيقولوه عنه. | general lead |
+| earnedStepsTitle | get | How it works | بيشتغل إزاي | general |
+| earnedStep1Title | get | Customers rate and review | الزباين بيقيّموا ويكتبوا مراجعات | step 1 |
+| earnedStep1Body | get | A business’s place in its category comes only from its customers’ ratings and reviews. | مرتبة المكان في قسمه جاية بس من تقييم ومراجعات زباينه. | step 1 |
+| earnedStep2Title | get | More reviews, more weight | مراجعات أكتر، وزن أكبر | step 2 |
+| earnedOneReview | get | One five-star review can’t buy the top spot. | مراجعة واحدة بخمس نجوم مش هتشتري المرتبة الأولى. | step 2; weight term note |
+| earnedStep3Title | get | Recent and helpful reviews add a little | المراجعات الجديدة والمفيدة بتزوّد شوية | step 3 |
+| earnedStep4Title | get | Nobody can pay for a place | محدش يقدر يشتري مرتبة | step 4; business footer |
+| earnedStep4Body | get | Not the business, not anyone. Money doesn’t enter it. | لا المكان ولا أي حد. الفلوس مالهاش دخل. | step 4 |
+| earnedStep5Title | get | Open to everyone | مكشوف لكل الناس | step 5 |
+| earnedStep5Body | get | Every business page shows how its place was built. | صفحة كل مكان بتوري مرتبته اتبنت إزاي. | step 5 (see Needs from other teams) |
+| earnedSeeExample | get | See an example | شوف مثال | disclosure |
+| earnedExampleA | get | Business A | المكان أ | example |
+| earnedExampleB | get | Business B | المكان ب | example |
+| earnedExampleSameRating | get | Same rating | نفس التقييم | example (screen reader) |
+| earnedExampleReviews | get | Reviews | المراجعات | example ("Reviews: One review") |
+| earnedExampleOneReview | get | One review | مراجعة واحدة | example |
+| earnedExampleManyReviews | get | Many reviews | مراجعات كتير | example |
+| earnedExampleLess | get | Counts for less, for now | بيتحسب أقل دلوقتي | example |
+| earnedExampleMore | get | Counts for more | بيتحسب أكتر | example |
+| earnedExampleCaption | get | An illustration, not real figures. | ده توضيح، مش أرقام حقيقية. | example |
+| earnedForWeight | get | How much the rating counts | التقييم بيتحسب قد إيه | example; weight term |
+| earnedNotCountTitle | get | What doesn’t count | اللي مش بيتحسب | general |
+| earnedNotCountAds | get | Ads | الإعلانات | chips |
+| earnedNotCountPayment | get | Payment of any kind | أي فلوس بتتدفع | chips |
+| earnedNotCountPrice | get | Price | السعر | chips |
+| earnedNotCountDistance | get | Distance | المسافة | chips |
+| earnedNotCountOrders | get | Orders | الطلبات | chips |
+| earnedNotCountFollowers | get | Social media followers | المتابعين على السوشيال ميديا | chips |
+| earnedNotCountEngagement | get | Likes, views or engagement | اللايكات والمشاهدات والتفاعل | chips |
+| earnedForTitle | (business) | How {business} earned its place | {business} وصل لمرتبته إزاي | business header |
+| earnedRankIn | (rank, category) — int, String | #{n} in {cat} | المرتبة #{n} في {cat} | rank pill; `{n}` Western digits |
+| earnedOpenBusiness | (business) | Open {business} | افتح {business} | header link |
+| earnedMadeOf | get | What the score is made of | النتيجة متكوّنة من إيه | terms title |
+| earnedFull | get | Rating counts at full strength | التقييم بيتحسب بوزنه كامل | weight term |
+| earnedBuilding | get | Rating still building | التقييم لسه بيتبني | weight term |
+| earnedScaleFew | get | Few reviews | مراجعات قليلة | weight meter |
+| earnedScaleMany | get | Many reviews | مراجعات كتير | weight meter |
+| earnedFewTitle | get | Only a few reviews so far | لسه المراجعات قليلة | callout (< 9 reviews) |
+| earnedFewBody | get | So its rating counts for less for now. | فتقييمه بيتحسب أقل دلوقتي. | callout |
+| earnedForRecent | get | Recent reviews | المراجعات الجديدة | recent term |
+| earnedActivityBonus | get | activity bonus | زيادة المراجعات الجديدة | recent term value label |
+| earnedRecentNote | get | Reviews from the last 30 days add a little. Old reviews never expire; a quiet business just misses the extra. | المراجعات اللي اتكتبت في آخر 30 يوم بتزوّد شوية. المراجعات القديمة عمرها ما بتنتهي، والمكان الهادي بس بيفوّت الزيادة. | recent term |
+| earnedForHelpful | get | Helpful votes | تصويتات مفيدة | helpful term |
+| earnedHelpfulBonus | get | helpful bonus | زيادة التصويت المفيد | helpful term value label |
+| earnedHelpfulNote | get | Reviews other customers mark helpful add a little. | المراجعات اللي زباين تانيين علّموا عليها إنها مفيدة بتزوّد شوية. | helpful term |
+| earnedReadReviews | get | Read the reviews | اقرا المراجعات | links |
+| earnedGeneralLink | get | How places are earned, in general | المرتبة بتتكسب إزاي عمومًا | links |
+
+  - Reused existing getters: `back`, `writeReview`, `noReviewsYet`, `reviewsBeTheFirst`, `rankedReviewCount`, `reviewsInLastThirtyDays`, `reviewsFreshnessBonusEarned`, `errorPrefix`.
+  - In `earnedRankIn`'s Arabic, `#{n}` sits inside RTL text. If it renders as `3#`, the existing U+200E treatment used in the ranking copy may be needed; that is the lead's call.
+- **Needs from other teams:**
+  - storefront, feed and discovery: point "How it earned its place" links at `openEarned(context, storeId: ...)`, importing `lib/ui/reviews/earned_page.dart`.
+  - Until storefront links its business page to the per-store view, step 5's "Every business page shows how its place was built" is only half true. Either add that link in this batch, or hold `earnedStep5Body` back.
+  - I call discovery's `openStorefront` (`storefront.dart`) and `localizedCategoryTitle`, read-only.
+- **Needs from the CTO:** none. The routes are already approved via the lead.
+- **Files touched:**
+  - `lib/ui/reviews/earned_page.dart` (new)
+  - `docs/engineering/teams/ranking.md`
+  - `docs/engineering/reports/ranking.md`
+- **Verified:** `bash tool/team_verify.sh --team ranking lib/ui/reviews/earned_page.dart`: `ok every file is ranking's`, `ok 1 Dart file(s) parse`, `ok invisible characters: 1/1 files add none`, `ok l10n: app_localizations.dart unchanged from HEAD`, `ok 429 total`. The only FAILs are the 49 missing getters requested above (`strings: 64 uses checked ..., 49 missing`; every row of the table), so the result is `FAIL` until you add them. No raw hex. CRLF.
+  **Not verified:** analyze (types, records `(String, String?)` on SDK >=3.0, imports), build and rendering.

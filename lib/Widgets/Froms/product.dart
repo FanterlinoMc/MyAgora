@@ -586,7 +586,7 @@ class _ProductState extends ConsumerState<AddProduct> {
     final hasMedia = _cachedMediaPath != null;
 
     return MerchantPanel(
-      borderColor: hasMedia ? AgoraTokens.accent : null,
+      borderColor: hasMedia ? Theme.of(context).colorScheme.primary : null,
       borderWidth: hasMedia ? AgoraTokens.focusRingWidth : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -668,24 +668,24 @@ class _ProductState extends ConsumerState<AddProduct> {
                 value: _hasOffer,
                 // Set through WidgetStateProperty rather than `activeColor`,
                 // which is deprecated on this Flutter. The thumb on a filled
-                // accent track is navy, never white — see [AgoraTokens.onAccent].
+                // plum track is white (onPrimary), as the redesign switch.
                 thumbColor: WidgetStateProperty.resolveWith(
                   (Set<WidgetState> states) =>
                       states.contains(WidgetState.selected)
-                          ? AgoraTokens.onAccent
+                          ? colorScheme.onPrimary
                           : colorScheme.onSurfaceVariant,
                 ),
                 trackColor: WidgetStateProperty.resolveWith(
                   (Set<WidgetState> states) =>
                       states.contains(WidgetState.selected)
-                          ? AgoraTokens.accent
-                          : colorScheme.surfaceContainerHighest,
+                          ? colorScheme.primary
+                          : colorScheme.surfaceContainer,
                 ),
                 trackOutlineColor: WidgetStateProperty.resolveWith(
                   (Set<WidgetState> states) =>
                       states.contains(WidgetState.selected)
-                          ? AgoraTokens.accent
-                          : AgoraTokens.hairlineOn(context),
+                          ? colorScheme.primary
+                          : colorScheme.outline,
                 ),
                 onChanged: (bool v) => setState(() => _hasOffer = v),
               ),

@@ -709,7 +709,9 @@ class MerchantTextField extends ConsumerWidget {
               ),
         isDense: true,
         filled: true,
-        fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+        // Redesign: inputs are white cards on the paper page, edged with the
+        // control line (outline, 3:1), plum when focused.
+        fillColor: colorScheme.surfaceContainerLow,
         constraints: BoxConstraints(minHeight: metrics.fieldMinHeight),
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: kMerchantFieldPadH,
@@ -717,8 +719,8 @@ class MerchantTextField extends ConsumerWidget {
         ),
         border: borderOf(
             AgoraTokens.hairlineOn(context), AgoraTokens.hairlineWidth),
-        enabledBorder: borderOf(
-            AgoraTokens.hairlineOn(context), AgoraTokens.hairlineWidth),
+        enabledBorder:
+            borderOf(colorScheme.outline, AgoraTokens.hairlineWidth),
         focusedBorder:
             borderOf(AgoraTokens.accentOn(context), AgoraTokens.focusRingWidth),
         errorBorder: borderOf(colorScheme.error, AgoraTokens.hairlineWidth),
@@ -858,10 +860,11 @@ class MerchantPanel extends StatelessWidget {
       curve: Curves.easeOut,
       padding: const EdgeInsets.all(kMerchantPanelPad),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
+        // A flat card: white (surfaceContainerLow) with a 1px line, no shadow.
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(kMerchantPanelRadius),
         border: Border.all(
-          color: borderColor ?? AgoraTokens.hairlineOn(context),
+          color: borderColor ?? colorScheme.outlineVariant,
           width: borderWidth ?? AgoraTokens.hairlineWidth,
         ),
       ),
@@ -920,9 +923,8 @@ class MerchantPanelHeader extends ConsumerWidget {
 
 /// One option in a single-select group.
 ///
-/// Selected it is a filled accent surface, so its label is
-/// [AgoraTokens.onAccent] — navy, never white; white on #4FB8F0 measures
-/// 2.22:1. The painted height is whatever the label needs and the minimum is
+/// Selected it is the plum tint (`primaryContainer`) with a plum edge and
+/// `onPrimaryContainer` label, as the redesign's selected chip. The painted height is whatever the label needs and the minimum is
 /// [AgoraTokens.minTarget]; the label is allowed to wrap, because `Wrap` hands
 /// a child the full column width and a long category at a raised text scale
 /// should take a second line inside the chip rather than overflow the row.
@@ -944,8 +946,11 @@ class MerchantChoiceChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final glyph = icon;
+    // Redesign: a selected chip is the plum tint with plum text and a plum
+    // edge (components.css .ma-chip.is-selected), never a filled plum: a form
+    // has one filled plum, its Save button.
     final Color foreground =
-        isSelected ? AgoraTokens.onAccent : colorScheme.onSurface;
+        isSelected ? colorScheme.onPrimaryContainer : colorScheme.onSurface;
 
     return Semantics(
       button: true,
@@ -966,13 +971,11 @@ class MerchantChoiceChip extends ConsumerWidget {
             alignment: AlignmentDirectional.center,
             decoration: BoxDecoration(
               color: isSelected
-                  ? AgoraTokens.accent
-                  : colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                  ? colorScheme.primaryContainer
+                  : colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AgoraTokens.pill),
               border: Border.all(
-                color: isSelected
-                    ? AgoraTokens.accent
-                    : AgoraTokens.hairlineOn(context),
+                color: isSelected ? colorScheme.primary : colorScheme.outline,
                 width: isSelected
                     ? AgoraTokens.focusRingWidth
                     : AgoraTokens.hairlineWidth,
@@ -1019,7 +1022,8 @@ class MerchantPanelAction extends ConsumerWidget {
   final VoidCallback? onPressed;
   final IconData? icon;
 
-  /// The filled variant. Its content is [AgoraTokens.onAccent].
+  /// The emphasised variant: the plum tint with plum content. Not a filled
+  /// plum, because it shares its page with [MerchantPrimaryButton].
   final bool isPrimary;
 
   final bool isDanger;
@@ -1031,7 +1035,9 @@ class MerchantPanelAction extends ConsumerWidget {
     final glyph = icon;
 
     final Color foreground = isPrimary
-        ? (isEnabled ? AgoraTokens.onAccent : colorScheme.onSurfaceVariant)
+        ? (isEnabled
+            ? colorScheme.onPrimaryContainer
+            : colorScheme.onSurfaceVariant)
         : isDanger
             ? colorScheme.error
             : isEnabled
@@ -1054,16 +1060,16 @@ class MerchantPanelAction extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isPrimary
                   ? (isEnabled
-                      ? AgoraTokens.accent
-                      : colorScheme.surfaceContainerHighest)
-                  : Colors.transparent,
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surfaceContainer)
+                  : colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AgoraTokens.r11),
               border: Border.all(
                 color: isPrimary
-                    ? Colors.transparent
+                    ? (isEnabled ? colorScheme.primary : Colors.transparent)
                     : isDanger
                         ? colorScheme.error.withOpacity(0.5)
-                        : AgoraTokens.hairlineOn(context),
+                        : colorScheme.outline,
               ),
             ),
             child: Row(
@@ -1116,10 +1122,10 @@ class MerchantPrimaryButton extends ConsumerWidget {
       child: ElevatedButton(
         onPressed: isBusy ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-          backgroundColor: AgoraTokens.accent,
-          foregroundColor: AgoraTokens.onAccent,
-          disabledBackgroundColor: colorScheme.surfaceContainerHighest,
+          // The page's one filled plum (redesign .ma-btn--primary).
+          backgroundColor: colorScheme.primary,
+          foregroundColor: colorScheme.onPrimary,
+          disabledBackgroundColor: colorScheme.surfaceContainer,
           disabledForegroundColor: colorScheme.onSurfaceVariant,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -1177,7 +1183,7 @@ class MerchantProgressLine extends ConsumerWidget {
           child: LinearProgressIndicator(
             value: hasValue ? value : null,
             minHeight: AgoraTokens.bar6,
-            backgroundColor: colorScheme.surfaceContainerHighest,
+            backgroundColor: colorScheme.surfaceContainer,
             valueColor:
                 AlwaysStoppedAnimation<Color>(AgoraTokens.accentOn(context)),
           ),

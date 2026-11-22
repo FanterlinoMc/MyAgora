@@ -420,7 +420,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
           hasScrollBody: false,
           child: Center(
             child: CircularProgressIndicator(
-              color: AgoraTokens.accentOn(context),
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
         ),
@@ -510,7 +510,9 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                 child: Text(
                   l10n.searchStoresMayBeIncomplete,
                   style: AgoraTokens.localized(context, _messageBodyStyle)
-                      .copyWith(color: AgoraTokens.supportInkOn(context)),
+                      .copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -533,7 +535,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                 child: Divider(
                   height: AgoraTokens.hairlineWidth,
                   thickness: AgoraTokens.hairlineWidth,
-                  color: AgoraTokens.ruleOn(context, 0.10),
+                  color: Theme.of(context).colorScheme.outlineVariant,
                   indent: AgoraTokens.mobilePageInset,
                   endIndent: AgoraTokens.mobilePageInset,
                 ),
@@ -621,8 +623,13 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     );
   }
 
-  static const TextStyle _messageTitleStyle =
-      TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35);
+  // Redesign `.sr-msg__title`: the heading face at semibold.
+  static const TextStyle _messageTitleStyle = TextStyle(
+    fontFamily: AgoraTokens.headingFamily,
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+    height: 1.35,
+  );
   static const TextStyle _messageBodyStyle =
       TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, height: 1.5);
 
@@ -656,7 +663,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                   body,
                   textAlign: TextAlign.center,
                   style: AgoraTokens.localized(context, _messageBodyStyle)
-                      .copyWith(color: AgoraTokens.supportInkOn(context)),
+                      .copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ],
               if (actions.isNotEmpty) ...<Widget>[
@@ -775,7 +782,7 @@ class _DesktopHeader extends ConsumerWidget {
                   onChanged: onQueryChanged,
                   onClear: onClearQuery,
                   minHeight: AgoraTokens.searchFieldWeb,
-                  radius: AgoraTokens.r11,
+                  radius: AgoraTokens.searchFieldWeb / 2,
                 ),
               ),
             ],
@@ -789,7 +796,10 @@ class _DesktopHeader extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: ref
                 .localizedStyle(AgoraTokens.title28)
-                .copyWith(color: colorScheme.onSurface),
+                .copyWith(
+              color: colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 6),
           ConstrainedBox(
@@ -872,11 +882,11 @@ class _TextAction extends StatelessWidget {
     return TextButton(
       onPressed: onTap,
       style: TextButton.styleFrom(
-        foregroundColor: AgoraTokens.accentOn(context),
+        foregroundColor: Theme.of(context).colorScheme.primary,
         minimumSize: const Size(kSearchHitTarget, kSearchHitTarget),
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
         ),
       ),
       child: Text(label, style: AgoraTokens.localized(context, _style)),
@@ -981,7 +991,7 @@ class _PagingFooterRowState extends State<_PagingFooterRow> {
     final l10n = AppLocalizations.of(context)!;
     final pages = widget.pages;
     final style = AgoraTokens.localized(context, _style)
-        .copyWith(color: AgoraTokens.supportInkOn(context));
+        .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
     final Widget? child;
     if (pages.moreError != null) {
@@ -1003,7 +1013,7 @@ class _PagingFooterRowState extends State<_PagingFooterRow> {
         height: 24,
         child: CircularProgressIndicator(
           strokeWidth: 2.5,
-          color: AgoraTokens.accentOn(context),
+          color: Theme.of(context).colorScheme.primary,
           semanticsLabel: l10n.loading,
         ),
       );

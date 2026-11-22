@@ -108,26 +108,29 @@ class _CloudButtonState extends State<CloudButton>
         );
         break;
       case CloudButtonState.success:
-        backgroundColor = Colors.green.withOpacity(0.8);
-        content = const Row(
+        // The green success role, with its on-role (light mint in dark mode,
+        // where white would fail).
+        backgroundColor = colorScheme.secondary;
+        content = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_rounded, color: Colors.white, size: 20),
+            Icon(Icons.check_rounded, color: colorScheme.onSecondary, size: 20),
           ],
         );
         break;
       case CloudButtonState.error:
-        backgroundColor = colorScheme.error.withOpacity(0.8);
-        content = const Row(
+        backgroundColor = colorScheme.error;
+        content = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
+            Icon(Icons.error_outline_rounded,
+                color: colorScheme.onError, size: 20),
           ],
         );
         break;
       case CloudButtonState.idle:
         backgroundColor =
-            widget.isPrimary ? colorScheme.primary : colorScheme.surface;
+            widget.isPrimary ? colorScheme.primary : colorScheme.surfaceContainerLow;
         content = Padding(
           padding: widget.height != null && widget.height! < 40
               ? const EdgeInsets.symmetric(horizontal: 8.0, vertical: 0)
@@ -167,21 +170,13 @@ class _CloudButtonState extends State<CloudButton>
               width: widget.width,
               height: widget.height ?? 54,
               decoration: BoxDecoration(
+                // Flat per the 2026-11-22 redesign: no shadow, and a 1px
+                // `outlineVariant` edge on the secondary button.
                 color: backgroundColor,
-                boxShadow: widget.isPrimary && isEnabled
-                    ? [
-                        BoxShadow(
-                          color: colorScheme.primary.withOpacity(0.2),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        )
-                      ]
-                    : [],
                 border:
                     !widget.isPrimary && widget.state == CloudButtonState.idle
                         ? Border.all(
-                            color: colorScheme.primary.withOpacity(0.2),
-                            width: 1.5)
+                            color: colorScheme.outlineVariant, width: 1)
                         : null,
               ),
               child: Material(

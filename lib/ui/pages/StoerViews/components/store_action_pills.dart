@@ -171,8 +171,10 @@ class _ActionPill extends ConsumerWidget {
     return Semantics(
       button: true,
       label: label,
+      // The redesign's chip: a white (`--surface`) fill with a control edge
+      // (`--line-strong`). Flat; no shadow.
       child: Material(
-        color: Colors.transparent,
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
         child: InkWell(
           onTap: onTap,
@@ -185,7 +187,7 @@ class _ActionPill extends ConsumerWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AgoraTokens.r11),
               border: Border.all(
-                color: AgoraTokens.hairlineOn(context),
+                color: theme.colorScheme.outline,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),

@@ -5,10 +5,11 @@
 //   takes the ranking score apart into the three terms an owner can actually
 //   move, each beside the ceiling it is climbing toward; and the action grid
 //   is last, because knowing what to do comes before the button that does it.
-// OWN-WORLD: The header band is navy in both themes — signage, like screen
-//   1a's band and 1d's store card, using the `ink` roles and the raw `accent`.
-//   Everything below it is on the themed page: `colorScheme` roles,
-//   `hairlineOn(context)`, `accentOn(context)`.
+// OWN-WORLD (redesign 2026-11-22, `docs/design/redesign/screens/
+//   owner-insights.html`): the whole screen is on the themed paper page. The
+//   identity header is a white card, the KPI tiles and the climb panel are
+//   quiet insets, the action grid is white cards with plum glyphs; every
+//   colour is a `colorScheme` role and nothing on the phone is a filled plum.
 // HONESTY: Nothing on this screen is a number nobody counted.
 //   · Rank comes from the board's `top_ranks` rows (`rankingStreamProvider`),
 //     which the server writes: `public.ranking_score` rescores a store when its
@@ -96,7 +97,7 @@ class _MobileDashboard extends ConsumerWidget {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       body: SafeArea(
-        // The navy band runs under the status bar and pads for it itself.
+        // The header card pads for the status bar itself.
         top: false,
         bottom: false,
         child: Center(
@@ -130,7 +131,7 @@ class _MobileDashboard extends ConsumerWidget {
   }
 }
 
-/// Everything below the navy band, on the themed page at the 18 inset.
+/// Everything below the header card, on the themed page at the 18 inset.
 class _DashboardBody extends ConsumerWidget {
   final StoreModel? store;
 

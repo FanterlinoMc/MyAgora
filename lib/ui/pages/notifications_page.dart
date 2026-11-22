@@ -15,9 +15,9 @@
 //   markers.
 //
 // OWN-WORLD: themed throughout — this is the account's own inbox inside the
-//   app's chrome, not signage. The one accent surface, the tint on an unread
-//   row and the dot on its glyph, follows `accentOn(context)` so it is a real
-//   colour on a light page as well as a dark one.
+//   app's chrome, not signage. The one plum surface, the tint on an unread
+//   row and the dot on its glyph, follows `colorScheme.primary` /
+//   `primaryContainer`, so it is a real colour in both themes.
 //
 // HONESTY — WHAT THIS APP ACTUALLY SENDS
 //   Five types reach a real sender, and those are the five this screen draws
@@ -124,6 +124,16 @@
 //        screen 2f uses on its own header, and for the same reason: an age
 //        sized by its content is a non-flexible child, so a long store name
 //        beside it would push the row past its width. Both ellipsise instead.
+//
+// REDESIGN PASS, 2026-11-22 (the palette of `docs/design/redesign/`; there is
+//   no prototype screen for notifications, so the chat screen's furniture is
+//   used). Same elements, same order. Every row is a flat white card
+//   (`surfaceContainerLow`, 1px `outlineVariant`, r14); an unread row is the
+//   plum tint (`primaryContainer`) with a plum glyph and dot, and its title
+//   stays bold, so unread is never colour alone. The filter rail is a white
+//   panel beside the paper pane; a checked filter is `primary` with an
+//   `onPrimary` tick, an unchecked one a control edge (`outline`). The sheet
+//   is a white card. Nothing here is the dark-signage `AgoraTokens.accent`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,7 +183,10 @@ class NotificationsPage extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const _FilterRail(),
+                  ColoredBox(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    child: const _FilterRail(),
+                  ),
                   VerticalDivider(
                     width: AgoraTokens.hairlineWidth,
                     thickness: AgoraTokens.hairlineWidth,
@@ -284,6 +297,8 @@ class _PageHeader extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AgoraTokens.s10),
+              // The glyph buttons carry their own 44 target, so they sit
+              // side by side with no gap of their own.
               MessagingIconButton(
                 icon: Icons.done_all_rounded,
                 tooltip: l10n.markAllAsRead,
@@ -295,7 +310,6 @@ class _PageHeader extends ConsumerWidget {
                         ref.read(notificationActionsProvider).markAllAsRead()
                     : null,
               ),
-              const SizedBox(width: AgoraTokens.s10),
               // What the reader is TOLD ABOUT, as opposed to the filters beside
               // it, which are what the list is SHOWING. Two different questions,
               // two different controls, and the screen behind this one says
@@ -306,7 +320,6 @@ class _PageHeader extends ConsumerWidget {
                 onTap: () => context.pushNamed('NotificationSettings'),
               ),
               if (showFilterButton) ...<Widget>[
-                const SizedBox(width: AgoraTokens.s10),
                 MessagingIconButton(
                   icon: Icons.filter_list_rounded,
                   tooltip: l10n.filters,
@@ -327,7 +340,7 @@ class _PageHeader extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: ref.localizedStyle(AgoraTokens.body125).copyWith(
                   color: unread > 0
-                      ? AgoraTokens.accentOn(context)
+                      ? theme.colorScheme.primary
                       : theme.colorScheme.onSurfaceVariant,
                 ),
           ),
@@ -351,7 +364,8 @@ class _PageHeader extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: theme.colorScheme.surface,
+      // A sheet is a card: white on the paper page.
+      backgroundColor: theme.colorScheme.surfaceContainerLow,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -411,6 +425,7 @@ class _NotificationList extends ConsumerWidget {
                     body: hasAnyAtAll
                         ? l10n.notificationsFilteredEmptyBody
                         : l10n.notificationsEmptyBody,
+                    tinted: true,
                   ),
                 ),
               ],
@@ -545,7 +560,6 @@ class _NotificationRow extends ConsumerWidget {
     final ThemeData theme = Theme.of(context);
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool isUnread = !notification.isRead;
-    final Color accent = AgoraTokens.accentOn(context);
     final String title = notificationTitleOf(l10n, notification);
     final String body = notificationBodyOf(l10n, notification);
     final String stamp = messagingAgoStamp(l10n, notification.createdAt);
@@ -573,17 +587,25 @@ class _NotificationRow extends ConsumerWidget {
         button: true,
         label: title,
         child: Material(
-          // The tint is the whole unread marker on the surface; the dot on the
-          // glyph box is the second half of it. No border: a `BoxDecoration`
-          // with one side and a radius is not uniform, and Flutter only
-          // tolerates that in release.
-          color: isUnread ? accent.withOpacity(0.07) : Colors.transparent,
-          borderRadius: BorderRadius.circular(AgoraTokens.r14),
+          // A flat card. The plum tint is the unread marker on the surface,
+          // the dot on the glyph box and the bold title the rest of it. The
+          // border is uniform on all four sides, so it may carry a radius.
+          color: isUnread
+              ? theme.colorScheme.primaryContainer
+              : theme.colorScheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AgoraTokens.r14),
+            side: BorderSide(
+              color: AgoraTokens.hairlineOn(context),
+              width: AgoraTokens.hairlineWidth,
+            ),
+          ),
           child: InkWell(
             onTap: () => ref
                 .read(notificationActionsProvider)
                 .openNotification(context, notification),
             borderRadius: BorderRadius.circular(AgoraTokens.r14),
+            hoverColor: AgoraTokens.controlSurfaceOn(context),
             child: ExcludeSemantics(
               child: Padding(
                 padding: const EdgeInsetsDirectional.symmetric(
@@ -679,10 +701,10 @@ class _NotificationRow extends ConsumerWidget {
 
 /// What kind of thing happened, and whether it is still waiting.
 ///
-/// One accent, not five invented hues: the system has exactly one, and the
-/// difference between an order and a message is carried by the glyph. A read
-/// notification's glyph is the muted role, so a full inbox does not read as a
-/// wall of accent.
+/// One plum, not five invented hues: the difference between an order and a
+/// message is carried by the glyph. An unread glyph is plum on the card colour
+/// (the row around it is plum-tinted); a read one is the muted role on the
+/// quiet fill, so a full inbox does not read as a wall of plum.
 class _TypeGlyph extends StatelessWidget {
   final NotificationType type;
   final bool isUnread;
@@ -697,9 +719,9 @@ class _TypeGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color accent = AgoraTokens.accentOn(context);
-    final Color foreground =
-        isUnread ? accent : theme.colorScheme.onSurfaceVariant;
+    final Color foreground = isUnread
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
 
     final Widget box = Container(
       width: AgoraTokens.iconBox44,
@@ -707,8 +729,8 @@ class _TypeGlyph extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: isUnread
-            ? accent.withOpacity(0.12)
-            : theme.colorScheme.surfaceContainerHighest,
+            ? theme.colorScheme.surfaceContainerLow
+            : AgoraTokens.controlSurfaceOn(context),
         borderRadius: BorderRadius.circular(AgoraTokens.r13),
       ),
       child: Icon(
@@ -734,10 +756,12 @@ class _TypeGlyph extends StatelessWidget {
               width: AgoraTokens.s10,
               height: AgoraTokens.s10,
               decoration: BoxDecoration(
-                color: AgoraTokens.accent,
+                color: theme.colorScheme.primary,
                 shape: BoxShape.circle,
+                // The ring is the unread row's own tint, so the dot reads as
+                // cut out of the row rather than stuck on it.
                 border: Border.all(
-                  color: theme.colorScheme.surface,
+                  color: theme.colorScheme.primaryContainer,
                   width: 2,
                 ),
               ),
@@ -900,7 +924,7 @@ class _ResetButton extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: ref
                 .localizedStyle(AgoraTokens.label13)
-                .copyWith(color: AgoraTokens.accentOn(context)),
+                .copyWith(color: Theme.of(context).colorScheme.primary),
           ),
         ),
       ),
@@ -924,7 +948,7 @@ class _FilterRow extends ConsumerWidget {
     final NotificationFilters filters = ref.watch(notificationFiltersProvider);
     final NotificationFiltersNotifier notifier =
         ref.read(notificationFiltersProvider.notifier);
-    final Color accent = AgoraTokens.accentOn(context);
+    final Color accent = theme.colorScheme.primary;
 
     final bool value;
     final String label;
@@ -993,10 +1017,12 @@ class _FilterRow extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: value ? accent : Colors.transparent,
                       borderRadius: BorderRadius.circular(AgoraTokens.r5),
+                      // A control edge, not a decorative rule: `outline`
+                      // holds 3:1 on the white rail where the rule would not.
                       border: value
                           ? null
                           : Border.all(
-                              color: AgoraTokens.hairlineOn(context),
+                              color: theme.colorScheme.outline,
                               width: AgoraTokens.hairlineWidth,
                             ),
                     ),
@@ -1004,7 +1030,7 @@ class _FilterRow extends ConsumerWidget {
                         ? Icon(
                             Icons.check_rounded,
                             size: AgoraTokens.icon13,
-                            color: theme.colorScheme.surface,
+                            color: theme.colorScheme.onPrimary,
                           )
                         : null,
                   ),

@@ -132,10 +132,12 @@ class _StatTile extends ConsumerWidget {
         _tilePadVertical,
       ),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
+        // The redesign's inset fill (`--surface-2`) with a 1px `--line`
+        // border: flat, no shadow.
+        color: theme.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r14),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -143,12 +145,15 @@ class _StatTile extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          // The redesign labels tiles in sentence case ("Rank", "Score"),
+          // small and medium weight, not a tracked capital eyebrow.
           Text(
-            AgoraTokens.isArabic(context) ? eyebrow : eyebrow.toUpperCase(),
+            eyebrow,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+            style: ref.localizedStyle(AgoraTokens.label12).copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
                 ),
           ),
           const SizedBox(height: 7),
@@ -276,7 +281,7 @@ class _ScoreTile extends ConsumerWidget {
             textDirection: TextDirection.ltr,
             maxLines: 1,
             style: AgoraTokens.numerals(AgoraTokens.numeral22)
-                .copyWith(color: AgoraTokens.accentOn(context)),
+                .copyWith(color: theme.colorScheme.primary),
           ),
         ],
       ),
@@ -369,7 +374,9 @@ class _MovementBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final climbed = delta > 0;
-    final color = climbed ? AgoraTokens.movementUp : AgoraTokens.movementDown;
+    // Success / danger roles; the movement constants are dark-page values.
+    final scheme = Theme.of(context).colorScheme;
+    final color = climbed ? scheme.secondary : scheme.error;
 
     return Row(
       mainAxisSize: MainAxisSize.min,

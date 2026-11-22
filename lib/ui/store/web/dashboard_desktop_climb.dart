@@ -153,6 +153,7 @@ class DashboardDesktopClimb extends ConsumerWidget {
       // Not a bonus, so no "+" — the rating itself at the weight the maths
       // currently gives it, the same reading 2h prints.
       value: dashboardScore(value.weightedRating),
+      bonus: false,
       cap: dashboardScore(DashboardStanding.ratingCap),
       fill: dashboardBarFill(value.weightedRating, DashboardStanding.ratingCap),
       note: l10n.dashboardRatingWeightNote(
@@ -176,6 +177,10 @@ class _TermRow extends ConsumerWidget {
   final double fill;
   final String? note;
 
+  /// A bonus figure ("+0.18") wears the success role, as the redesign's
+  /// `.oi-term__value`; the rating itself stays in the text colour.
+  final bool bonus;
+
   const _TermRow({
     required this.label,
     required this.fill,
@@ -183,6 +188,7 @@ class _TermRow extends ConsumerWidget {
     this.cap,
     this.word,
     this.note,
+    this.bonus = true,
   });
 
   @override
@@ -228,7 +234,7 @@ class _TermRow extends ConsumerWidget {
                         textAlign: TextAlign.end,
                         style:
                             ref.localizedStyle(AgoraTokens.label125).copyWith(
-                                  color: AgoraTokens.accentOn(context),
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                       )
                     : MediaQuery.withNoTextScaling(
@@ -243,7 +249,9 @@ class _TermRow extends ConsumerWidget {
                                   style: AgoraTokens.numerals(
                                     AgoraTokens.numeral17,
                                   ).copyWith(
-                                    color: theme.colorScheme.onSurface,
+                                    color: bonus
+                                        ? theme.colorScheme.secondary
+                                        : theme.colorScheme.onSurface,
                                   ),
                                 ),
                                 TextSpan(
@@ -310,8 +318,9 @@ class _Bar extends StatelessWidget {
         child: Stack(
           children: <Widget>[
             Positioned.fill(
+              // Redesign `.ma-bar`: the quiet inset as the track, plum fill.
               child: ColoredBox(
-                color: theme.colorScheme.surfaceContainerHighest,
+                color: theme.colorScheme.surfaceContainer,
               ),
             ),
             // Laid out from the reading edge, so a part-full bar starts at the
@@ -320,7 +329,7 @@ class _Bar extends StatelessWidget {
               child: FractionallySizedBox(
                 alignment: AlignmentDirectional.centerStart,
                 widthFactor: fill.clamp(0.0, 1.0),
-                child: ColoredBox(color: AgoraTokens.accentOn(context)),
+                child: ColoredBox(color: theme.colorScheme.primary),
               ),
             ),
           ],
@@ -346,16 +355,10 @@ class _Note extends ConsumerWidget {
         horizontal: _notePadHorizontal,
       ),
       decoration: BoxDecoration(
-        // A wash of the accent, not a fill: the text on it is body copy in the
-        // theme's own ink, and a filled accent would oblige navy text.
-        color: AgoraTokens.accent.withOpacity(
-          theme.brightness == Brightness.dark ? 0.10 : 0.08,
-        ),
+        // The plum tint, not a fill: the text on it is body copy in the
+        // theme's own ink (redesign `--primary-tint`).
+        color: theme.colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r12),
-        border: Border.all(
-          color: AgoraTokens.accentOn(context).withOpacity(0.25),
-          width: AgoraTokens.hairlineWidth,
-        ),
       ),
       child: Text(
         text,

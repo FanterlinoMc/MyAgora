@@ -102,12 +102,12 @@ class DashboardActions extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        // Sentence case, as the redesign's `.oi-eyebrow`.
         Text(
-          AgoraTokens.isArabic(context)
-              ? l10n.dashboardRunTheStore
-              : l10n.dashboardRunTheStore.toUpperCase(),
-          style: ref.localizedStyle(AgoraTokens.eyebrow11).copyWith(
+          l10n.dashboardRunTheStore,
+          style: ref.localizedStyle(AgoraTokens.label12).copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
               ),
         ),
         const SizedBox(height: 12),
@@ -192,6 +192,10 @@ class _ActionTile extends ConsumerWidget {
     final onSurface = enabled
         ? theme.colorScheme.onSurface
         : theme.colorScheme.onSurfaceVariant.withOpacity(0.5);
+    // Redesign `.oi-act .ma-icon`: the glyph is plum on a white card.
+    final glyphColor = enabled
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant.withOpacity(0.5);
 
     return Semantics(
       button: true,
@@ -203,7 +207,8 @@ class _ActionTile extends ConsumerWidget {
             )}',
       excludeSemantics: true,
       child: Material(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
+        // Redesign `.oi-act`: a flat white card with a 1px line.
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -221,7 +226,7 @@ class _ActionTile extends ConsumerWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AgoraTokens.r14),
               border: Border.all(
-                color: AgoraTokens.hairlineOn(context),
+                color: theme.colorScheme.outlineVariant,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -231,7 +236,7 @@ class _ActionTile extends ConsumerWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(action.icon, size: AgoraTokens.icon20, color: onSurface),
+                    Icon(action.icon, size: AgoraTokens.icon20, color: glyphColor),
                     if (action.badge != null) ...<Widget>[
                       const SizedBox(width: 6),
                       Flexible(child: _CountBadge(count: action.badge!)),
@@ -263,8 +268,8 @@ class _ActionTile extends ConsumerWidget {
 
 /// The count of orders still open, beside the glyph.
 ///
-/// Accent-filled with navy content, per the contrast rule the brief sets:
-/// white on #4FB8F0 measures 2.22:1 and navy on it 7.33:1.
+/// The plum tint with plum content (`primaryContainer` /
+/// `onPrimaryContainer`): a highlight, not a second filled plum.
 class _CountBadge extends StatelessWidget {
   final int count;
 
@@ -272,6 +277,7 @@ class _CountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return MediaQuery.withNoTextScaling(
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(
@@ -279,7 +285,7 @@ class _CountBadge extends StatelessWidget {
           vertical: 2,
         ),
         decoration: BoxDecoration(
-          color: AgoraTokens.accent,
+          color: colorScheme.primaryContainer,
           borderRadius: BorderRadius.circular(AgoraTokens.r6),
         ),
         child: Text(
@@ -288,7 +294,7 @@ class _CountBadge extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AgoraTokens.numerals(AgoraTokens.label12)
-              .copyWith(color: AgoraTokens.onAccent),
+              .copyWith(color: colorScheme.onPrimaryContainer),
         ),
       ),
     );

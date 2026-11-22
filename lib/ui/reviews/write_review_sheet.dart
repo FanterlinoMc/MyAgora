@@ -58,7 +58,7 @@ class WriteReviewSheet extends ConsumerStatefulWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: false,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       constraints: BoxConstraints(
         // Half the viewport is the floor, so a short window (a folded phone,
         // a browser with a toolbar) does not end up with a sheet of negative
@@ -253,7 +253,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                   overflow: TextOverflow.ellipsis,
                   style: ref
                       .localizedStyle(AgoraTokens.eyebrow11)
-                      .copyWith(color: AgoraTokens.accentOn(context)),
+                      .copyWith(color: colorScheme.primary),
                 ),
               ),
               const SizedBox(width: AgoraTokens.s10),
@@ -346,8 +346,8 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                   height: AgoraTokens.bar4,
                   decoration: BoxDecoration(
                     color: reached
-                        ? AgoraTokens.accentOn(context)
-                        : colorScheme.surfaceContainerHighest,
+                        ? colorScheme.primary
+                        : colorScheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(AgoraTokens.bar4 / 2),
                   ),
                 ),
@@ -407,7 +407,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                 icon: Icon(
                   filled ? Icons.star_rounded : Icons.star_border_rounded,
                   color: filled
-                      ? AgoraTokens.tierGold
+                      ? colorScheme.tertiary
                       : colorScheme.onSurfaceVariant,
                   size: AgoraTokens.icon24,
                   semanticLabel: l.ratingStarsLabel(value),
@@ -467,10 +467,10 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
         vertical: AgoraTokens.reviewRatingStripPadV,
       ),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+        color: colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r12),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -489,7 +489,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                         : Icons.star_border_rounded,
                     size: AgoraTokens.icon18,
                     color: i < _rating
-                        ? AgoraTokens.tierGold
+                        ? colorScheme.tertiary
                         : colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -506,7 +506,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                 onPressed:
                     _submitting ? null : () => setState(() => _step = 1),
                 style: TextButton.styleFrom(
-                  foregroundColor: AgoraTokens.accentOn(context),
+                  foregroundColor: colorScheme.primary,
                   padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: AgoraTokens.s10,
                   ),
@@ -547,7 +547,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
             controller: _titleController,
             textInputAction: TextInputAction.next,
             maxLength: 80,
-            cursorColor: AgoraTokens.accentOn(context),
+            cursorColor: colorScheme.primary,
             style: ref
                 .localizedStyle(AgoraTokens.body135)
                 .copyWith(color: colorScheme.onSurface),
@@ -584,7 +584,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
             // Hard limit, so the counter above now describes something real.
             maxLength: kMaxReviewLength,
             maxLengthEnforcement: MaxLengthEnforcement.enforced,
-            cursorColor: AgoraTokens.accentOn(context),
+            cursorColor: colorScheme.primary,
             style: ref
                 .localizedStyle(AgoraTokens.body135)
                 .copyWith(color: colorScheme.onSurface),
@@ -642,14 +642,14 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
           .localizedStyle(AgoraTokens.body135)
           .copyWith(color: colorScheme.onSurfaceVariant),
       filled: true,
-      fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      fillColor: colorScheme.surfaceContainerLow,
       // The counter lives on the label row above the field, where the spec
       // draws it; Material's built-in one would be a second, duplicate count.
       counterText: '',
-      border: ring(AgoraTokens.hairlineOn(context), restingRingWidth),
-      enabledBorder: ring(AgoraTokens.hairlineOn(context), restingRingWidth),
+      border: ring(colorScheme.outline, restingRingWidth),
+      enabledBorder: ring(colorScheme.outline, restingRingWidth),
       focusedBorder:
-          ring(AgoraTokens.accentOn(context), AgoraTokens.focusRingWidth),
+          ring(colorScheme.primary, AgoraTokens.focusRingWidth),
     );
   }
 
@@ -671,7 +671,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AgoraTokens.r12),
             border: Border.all(
-              color: AgoraTokens.hairlineOn(context),
+              color: colorScheme.outlineVariant,
               width: AgoraTokens.hairlineWidth,
             ),
           ),
@@ -729,7 +729,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
       decoration: BoxDecoration(
         border: BorderDirectional(
           top: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
+            color: colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -750,11 +750,11 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                     horizontal: AgoraTokens.s10,
                   ),
                   side: BorderSide(
-                    color: AgoraTokens.hairlineOn(context),
+                    color: colorScheme.outline,
                     width: AgoraTokens.hairlineWidth,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                    borderRadius: BorderRadius.circular(AgoraTokens.r12),
                   ),
                 ),
                 child: Text(
@@ -771,12 +771,12 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
             child: FilledButton(
               onPressed: (_submitting || !canAdvance) ? null : _next,
               style: FilledButton.styleFrom(
-                // Content on a filled accent surface is navy: white on
-                // #4FB8F0 measures 2.22:1, navy 7.33:1.
-                backgroundColor: AgoraTokens.accent,
-                foregroundColor: AgoraTokens.onAccent,
+                // The sheet's one filled primary: plum with white ink on
+                // paper, light plum with dark plum ink in dark.
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
                 disabledBackgroundColor:
-                    colorScheme.surfaceContainerHighest,
+                    colorScheme.surfaceContainerHigh,
                 disabledForegroundColor: colorScheme.onSurfaceVariant,
                 minimumSize:
                     const Size.fromHeight(AgoraTokens.primaryButtonMin),
@@ -784,16 +784,16 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                   horizontal: AgoraTokens.s10,
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
                 ),
               ),
               child: _submitting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: AgoraTokens.icon17,
                       height: AgoraTokens.icon17,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AgoraTokens.onAccent,
+                        color: colorScheme.onPrimary,
                       ),
                     )
                   : Text(

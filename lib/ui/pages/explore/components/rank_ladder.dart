@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../Widgets/design_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
+import '../web/ranked_desktop_kit.dart' show movementInk;
 import 'ranked_formatting.dart';
 import 'storefront.dart';
 
@@ -67,26 +68,42 @@ class RankLadder extends StatelessWidget {
         if (chasers.isEmpty)
           _NoChallengers(l10n: l10n)
         else
-          for (var i = 0; i < chasers.length; i++) ...<Widget>[
-            if (i > 0)
-              Divider(
-                height: AgoraTokens.hairlineWidth,
-                thickness: AgoraTokens.hairlineWidth,
-                // The themed hairline, not the spec's dark-page one: that is
-                // a light-blue overlay and would leave the ladder with no row
-                // separation at all in light theme.
-                color: AgoraTokens.hairlineOn(context),
-                indent: AgoraTokens.mobilePageInset,
-                endIndent: AgoraTokens.mobilePageInset,
+          // One flat card of rows (redesign `.rk-rowlist`): surface fill,
+          // 1px outline-variant edge, dividers between rows.
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AgoraTokens.mobilePageInset,
+            ),
+            child: Material(
+              color: colorScheme.surfaceContainerLow,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AgoraTokens.r16),
+                side: BorderSide(color: colorScheme.outlineVariant),
               ),
-            _LadderRow(store: chasers[i], l10n: l10n),
-          ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (var i = 0; i < chasers.length; i++) ...<Widget>[
+                    if (i > 0)
+                      Divider(
+                        height: AgoraTokens.hairlineWidth,
+                        thickness: AgoraTokens.hairlineWidth,
+                        color: colorScheme.outlineVariant,
+                      ),
+                    _LadderRow(store: chasers[i], l10n: l10n),
+                  ],
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
 }
 
-/// Pill chip — spec page 3: 7×12 pad, r999, 12/600.
+/// Count pill — the redesign's brand pill (`.ma-pill--brand`): the mint
+/// surface with ink.
 class _CountPill extends StatelessWidget {
   final String label;
 
@@ -97,18 +114,19 @@ class _CountPill extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.7),
+        color: colorScheme.secondaryContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.pill),
-        border: Border.all(color: AgoraTokens.hairlineOn(context)),
       ),
       child: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AgoraTokens.localized(context, AgoraTokens.label12)
-            .copyWith(color: colorScheme.onSurface),
+        style: AgoraTokens.localized(context, AgoraTokens.label12).copyWith(
+          color: colorScheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -151,10 +169,11 @@ class _LadderRow extends StatelessWidget {
       child: InkWell(
         onTap: () => openStorefront(context, store.profileId),
         child: Padding(
+          // Inside the card now, so the inset is the card's own padding.
           padding: const EdgeInsetsDirectional.fromSTEB(
-            AgoraTokens.mobilePageInset,
+            12,
             AgoraTokens.listRowPadMin,
-            AgoraTokens.mobilePageInset,
+            14,
             AgoraTokens.listRowPadMin,
           ),
           child: Row(
@@ -254,7 +273,7 @@ class _LadderRow extends StatelessWidget {
                       style:
                           AgoraTokens.numerals(AgoraTokens.numeral17).copyWith(
                         color: hasRating
-                            ? AgoraTokens.accentOn(context)
+                            ? colorScheme.primary
                             : colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -292,11 +311,11 @@ class _ScoreBar extends StatelessWidget {
           width: double.infinity,
           height: AgoraTokens.bar4,
           child: ColoredBox(
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.12),
+            color: Theme.of(context).colorScheme.outlineVariant,
             child: FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,
               widthFactor: value.clamp(0.0, 1.0),
-              child: ColoredBox(color: AgoraTokens.accentOn(context)),
+              child: ColoredBox(color: Theme.of(context).colorScheme.primary),
             ),
           ),
         ),
@@ -326,7 +345,7 @@ class _RowMovement extends StatelessWidget {
     }
 
     final climbed = delta > 0;
-    final color = climbed ? AgoraTokens.movementUp : AgoraTokens.movementDown;
+    final color = movementInk(context, climbing: climbed);
 
     return Row(
       mainAxisSize: MainAxisSize.min,

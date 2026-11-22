@@ -230,8 +230,11 @@ class _StoreOpeningHoursBlockState
               height: 8,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
+                // The redesign's success role (`secondary`): deep green on
+                // paper, mint on dark. `movementUp` is the dark-page mint
+                // and nearly vanishes on a light page.
                 color: line.isOpen
-                    ? AgoraTokens.movementUp
+                    ? theme.colorScheme.secondary
                     : theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
               ),
             )

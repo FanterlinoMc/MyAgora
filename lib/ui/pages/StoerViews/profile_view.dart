@@ -407,9 +407,9 @@ class _ProfileMessage extends ConsumerWidget {
               child: FilledButton(
                 onPressed: onRetry,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AgoraTokens.accent,
-                  // Navy on accent, never white.
-                  foregroundColor: AgoraTokens.onAccent,
+                  // The state's one primary action: plum with its own ink.
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AgoraTokens.r13),
                   ),

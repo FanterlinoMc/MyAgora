@@ -7,6 +7,7 @@ import '../providers/notification_provider.dart';
 import '../providers/onboarding_providers.dart';
 import '../ui/pages/User/owner_storefront_page.dart';
 import '../ui/pages/explore/discover_page.dart';
+import '../ui/pages/explore/home_page.dart';
 import '../ui/pages/near_me_page.dart';
 import 'design_tokens.dart';
 
@@ -29,8 +30,8 @@ import 'design_tokens.dart';
 class NaviBar extends ConsumerStatefulWidget {
   const NaviBar({super.key, this.initialTab});
 
-  /// The tab to open on, from `/?tab=`: `feed`, `near-me` or `you`. Anything
-  /// else, or null, opens on Ranked. Used by the retired `/Profile` link to
+  /// The tab to open on, from `/?tab=`: `ranked`, `feed`, `near-me` or
+  /// `you`. Anything else, or null, opens on Discover. Used by the retired `/Profile` link to
   /// land an owner on their Business tab (CTO, 2026-09-17).
   final String? initialTab;
 
@@ -39,7 +40,7 @@ class NaviBar extends ConsumerStatefulWidget {
 }
 
 class _NaviBarState extends ConsumerState<NaviBar> {
-  /// Opens on Ranked unless [NaviBar.initialTab] names another tab.
+  /// Opens on Discover unless [NaviBar.initialTab] names another tab.
   late int _selectedPage = _indexFor(widget.initialTab);
 
   /// Tabs that have been opened at least once — the web shell's pattern
@@ -64,10 +65,15 @@ class _NaviBarState extends ConsumerState<NaviBar> {
   /// swiping sideways between tabs, which the spec's bar never drew.
   late final Set<int> _visited = <int>{_selectedPage};
 
-  static const List<Widget> _pages = <Widget>[
-    DiscoverPage(), // Ranked
-    ShoppingFeed(), // Feed
-    NearMePage(), // Near me
+  /// MyAgora redesign (2026-11-22): five tabs, Discover · Ranked · Feed ·
+  /// Near me · You. Discover is the front door (BRIEF Part 1b/1c.4); its
+  /// links that lead to another tab switch tabs here instead of pushing a
+  /// second copy of that page.
+  late final List<Widget> _pages = <Widget>[
+    HomePage(onOpenTab: _openTab),
+    const DiscoverPage(), // Ranked
+    const ShoppingFeed(), // Feed
+    const NearMePage(), // Near me
     // You — screen 2g. Was `More()`, which returned `DiscoverPage()` and so
     // made this tab a duplicate of Ranked under the four-tab shell; then
     // WebProfile as a stopgap. more.dart is now an alias to YouPage, so the
@@ -78,8 +84,10 @@ class _NaviBarState extends ConsumerState<NaviBar> {
     // `YouPage` itself — and the owner's own storefront (2b/4b) for a store
     // owner, under a header carrying the dashboard, editing, and the account
     // page this tab used to be. See that file's contract.
-    OwnerStorefrontPage(), // You / Business
+    const OwnerStorefrontPage(), // You / Business
   ];
+
+  void _openTab(String tabId) => _onItemSelected(_indexFor(tabId));
 
   void _onItemSelected(int index) {
     if (index == _selectedPage) return;
@@ -91,12 +99,16 @@ class _NaviBarState extends ConsumerState<NaviBar> {
 
   static int _indexFor(String? tab) {
     switch (tab) {
-      case 'feed':
+      case 'ranked':
         return 1;
-      case 'near-me':
+      case 'feed':
         return 2;
-      case 'you':
+      case 'near-me':
+      case 'nearMe':
         return 3;
+      case 'you':
+      case 'account':
+        return 4;
       default:
         return 0;
     }
@@ -175,6 +187,7 @@ class _AgoraBottomNav extends ConsumerWidget {
         ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
 
     final items = <_NavItem>[
+      _NavItem(Icons.explore_rounded, ref.l((l) => l.navDiscover)),
       _NavItem(Icons.leaderboard_rounded, ref.l((l) => l.navRanked)),
       _NavItem(Icons.dynamic_feed_rounded, ref.l((l) => l.navFeed)),
       _NavItem(Icons.near_me_rounded, ref.l((l) => l.navNearMe)),
@@ -186,10 +199,11 @@ class _AgoraBottomNav extends ConsumerWidget {
     ];
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
         border: Border(
           top: BorderSide(
-            color: AgoraTokens.hairline,
+            color: AgoraTokens.hairlineOn(context),
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -243,11 +257,9 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // On a dark surface the accent carries selection; on light, navy does —
-    // white on #4FB8F0 is only 2.22:1 and would fail as a label colour.
-    final selectedColor = theme.brightness == Brightness.dark
-        ? AgoraTokens.accent
-        : AgoraTokens.navy;
+    // The redesign's selected state is plum: the theme's primary in both
+    // themes (#6B2D5C light, #E8B6DB dark).
+    final selectedColor = theme.colorScheme.primary;
     final color = selected
         ? selectedColor
         : theme.colorScheme.onSurface.withOpacity(0.55);
@@ -275,8 +287,8 @@ class _NavButton extends StatelessWidget {
                   '$badge',
                   style: AgoraTokens.numerals(AgoraTokens.label115),
                 ),
-                backgroundColor: AgoraTokens.accent,
-                textColor: AgoraTokens.onAccent,
+                backgroundColor: theme.colorScheme.primary,
+                textColor: theme.colorScheme.onPrimary,
                 child: icon,
               ),
             const SizedBox(height: 3),

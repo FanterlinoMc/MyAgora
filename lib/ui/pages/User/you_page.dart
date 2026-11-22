@@ -230,10 +230,13 @@ class _YouHeader extends ConsumerWidget {
               child: Container(
                 width: AgoraTokens.iconButton34,
                 height: AgoraTokens.iconButton34,
+                // Redesign: a control on the paper page — a white (`surface`)
+                // fill and a control edge (`outline`, 3:1), not a ghost rule.
                 decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(AgoraTokens.r10),
                   border: Border.all(
-                    color: AgoraTokens.hairlineOn(context),
+                    color: theme.colorScheme.outline,
                     width: AgoraTokens.hairlineWidth,
                   ),
                 ),
@@ -341,10 +344,13 @@ class _YouProfileCard extends ConsumerWidget {
       ],
     );
 
+    // Redesign: a flat card — `surface` (white on paper) with a 1px
+    // `outlineVariant` border, no shadow.
     final decoration = BoxDecoration(
+      color: theme.colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AgoraTokens.r18),
       border: Border.all(
-        color: AgoraTokens.hairlineOn(context),
+        color: theme.colorScheme.outlineVariant,
         width: AgoraTokens.hairlineWidth,
       ),
     );
@@ -409,7 +415,8 @@ class _YouAvatar extends StatelessWidget {
           width: AgoraTokens.avatar62,
           height: AgoraTokens.avatar62,
           alignment: Alignment.center,
-          color: theme.colorScheme.surfaceContainerHighest,
+          // The prototype's avatar: a `surface-2` disc.
+          color: theme.colorScheme.surfaceContainer,
           child: initial.isEmpty
               ? Icon(
                   Icons.person_outline_rounded,
@@ -461,6 +468,10 @@ class _EditChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Redesign: the prototype's `.ac-chip` — a `primary` outline and label,
+    // `primary-tint` under the press, never a fill.
+    final primary = Theme.of(context).colorScheme.primary;
+
     return Semantics(
       button: true,
       label: label,
@@ -469,6 +480,7 @@ class _EditChip extends ConsumerWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          highlightColor: Theme.of(context).colorScheme.primaryContainer,
           child: ExcludeSemantics(
             child: Container(
               padding: const EdgeInsets.symmetric(
@@ -478,7 +490,7 @@ class _EditChip extends ConsumerWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AgoraTokens.r9),
                 border: Border.all(
-                  color: AgoraTokens.accentOn(context),
+                  color: primary,
                   width: AgoraTokens.hairlineWidth,
                 ),
               ),
@@ -488,7 +500,7 @@ class _EditChip extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ref
                     .localizedStyle(AgoraTokens.label12)
-                    .copyWith(color: AgoraTokens.accentOn(context)),
+                    .copyWith(color: primary),
               ),
             ),
           ),
@@ -739,9 +751,10 @@ class _YouMessage extends ConsumerWidget {
                 height: AgoraTokens.primaryButtonMin,
                 child: ElevatedButton(
                   onPressed: onAction,
+                  // The state's one primary action: filled plum.
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AgoraTokens.accent,
-                    foregroundColor: AgoraTokens.onAccent,
+                    backgroundColor: theme.colorScheme.primary,
+                    foregroundColor: theme.colorScheme.onPrimary,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AgoraTokens.r14),

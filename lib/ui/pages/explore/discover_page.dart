@@ -3,10 +3,11 @@
 // THESIS: The ranking is the page. Stores are shopfronts on a street, not rows
 //   in a database, and the store at the top gets rendered as a building: its
 //   frontage fills the card and the rank is painted on it at 96/900.
-// OWN-WORLD: Navy #0D2136 and accent #4FB8F0 from AgoraTokens; hairline
-//   borders, no shadows, radius off the 9/11/13/16/18 scale. The hero's
-//   signage band is navy in both themes — a shop sign does not change colour
-//   when the room does.
+// OWN-WORLD (redesign 2026-11-22, BRIEF Part 1d): colours by theme role —
+//   paper page, white flat cards with a 1px outline-variant edge, plum
+//   primary for the selected and the one primary action, category chips on
+//   their own tints, rank pills instead of gold fills. No shadows, no
+//   gradients.
 // STORY: The visitor arrives with no target, sees who is winning right now and
 //   how much that score is actually worth, and opens a shop they had not heard
 //   of. Search is demoted to an icon because the ranking is the page.
@@ -30,6 +31,7 @@ import '../../../config/app_config.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/realtime_ranking_providers.dart';
+import '../../reviews/earned_page.dart' show openEarned;
 import 'category_page.dart';
 import 'category_theme.dart' show normalizeDiscoverCategory;
 import 'components/category_pills.dart';
@@ -359,10 +361,12 @@ class _WhyRankExplainer extends ConsumerWidget {
           vertical: _explainerPadVertical,
         ),
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+          // The redesign's quiet inset panel (`--surface-2`), flat, with
+          // the 1px card edge.
+          color: colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(AgoraTokens.r12),
           border: Border.all(
-            color: AgoraTokens.hairlineOn(context),
+            color: colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -380,6 +384,33 @@ class _WhyRankExplainer extends ConsumerWidget {
               l10n.rankedEarnsRating,
               style: AgoraTokens.localized(context, AgoraTokens.body13)
                   .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            // The board's one way into the full explanation (ranking's
+            // `earned_page.dart`); the rows open their stores instead.
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () => openEarned(context),
+              style: TextButton.styleFrom(
+                foregroundColor: colorScheme.primary,
+                minimumSize: const Size(44, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      l10n.homeHowEarnedLink,
+                      style: AgoraTokens.localized(
+                        context,
+                        AgoraTokens.title14,
+                      ).copyWith(color: colorScheme.primary),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right_rounded, size: 20),
+                ],
+              ),
             ),
           ],
         ),
@@ -441,21 +472,16 @@ class _ActiveControlsRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface.withOpacity(0.8),
+              color: Theme.of(context).colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outline.withOpacity(0.14),
-              ),
             ),
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.72),
-                  ),
+              style: AgoraTokens.localized(context, AgoraTokens.label125)
+                  .copyWith(
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
             ),
           ),
         ],
@@ -484,31 +510,27 @@ class _ControlChip extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          // The redesign's chip (`.ma-chip`): surface with a control edge;
+          // selected is the primary tint with a primary edge and ink.
           decoration: BoxDecoration(
             color: selected
-                ? Theme.of(context).colorScheme.primary.withOpacity(0.14)
-                : Theme.of(context)
-                    .colorScheme
-                    .surfaceVariant
-                    .withOpacity(0.34),
+                ? Theme.of(context).colorScheme.primaryContainer
+                : Theme.of(context).colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected
-                  ? Theme.of(context).colorScheme.primary.withOpacity(0.22)
-                  : Theme.of(context).colorScheme.outline.withOpacity(0.14),
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.outline,
             ),
           ),
           child: Text(
             label,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected
                       ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withOpacity(0.76),
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
           ),
         ),

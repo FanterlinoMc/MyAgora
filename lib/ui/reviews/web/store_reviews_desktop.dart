@@ -296,7 +296,8 @@ class _Split extends ConsumerWidget {
   }
 }
 
-/// "Write review CTA 48 h r12" — filled accent, navy content in both themes.
+/// "Write review CTA 48 h r12" — the page's one filled primary (redesign:
+/// plum with white ink on paper, light plum with dark plum ink in dark).
 class _WriteReviewButton extends ConsumerWidget {
   final VoidCallback onTap;
 
@@ -305,12 +306,13 @@ class _WriteReviewButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
 
     return Semantics(
       button: true,
       label: l10n.writeReview,
       child: Material(
-        color: AgoraTokens.accent,
+        color: scheme.primary,
         borderRadius: BorderRadius.circular(AgoraTokens.r12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -324,11 +326,10 @@ class _WriteReviewButton extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const Icon(
+                Icon(
                   Icons.rate_review_outlined,
                   size: AgoraTokens.icon17,
-                  // White on #4FB8F0 measures 2.22:1; navy measures 7.33:1.
-                  color: AgoraTokens.onAccent,
+                  color: scheme.onPrimary,
                 ),
                 const SizedBox(width: AgoraTokens.s10),
                 Flexible(
@@ -341,7 +342,7 @@ class _WriteReviewButton extends ConsumerWidget {
                       maxLines: 1,
                       style: ref
                           .localizedStyle(AgoraTokens.title15)
-                          .copyWith(color: AgoraTokens.onAccent),
+                          .copyWith(color: scheme.onPrimary),
                     ),
                   ),
                 ),
@@ -426,8 +427,9 @@ class _StarFilterMenu extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final active = star != null;
-    final foreground =
-        active ? AgoraTokens.accentOn(context) : colorScheme.onSurface;
+    // Redesign `.ma-select.is-active`: primary edge, tint and ink while a
+    // filter is on; a control edge (outline) otherwise.
+    final foreground = active ? colorScheme.primary : colorScheme.onSurface;
 
     return Semantics(
       label: active ? l10n.showingStarReviews(star!) : l10n.reviewsAllStars,
@@ -474,12 +476,12 @@ class _StarFilterMenu extends ConsumerWidget {
             vertical: 6,
           ),
           decoration: BoxDecoration(
-            color: active ? AgoraTokens.accentOn(context).withOpacity(0.1) : null,
-            borderRadius: BorderRadius.circular(AgoraTokens.r9),
+            color: active
+                ? colorScheme.primaryContainer
+                : colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AgoraTokens.r12),
             border: Border.all(
-              color: active
-                  ? AgoraTokens.accentOn(context).withOpacity(0.4)
-                  : AgoraTokens.hairlineOn(context),
+              color: active ? colorScheme.primary : colorScheme.outline,
               width: AgoraTokens.hairlineWidth,
             ),
           ),
@@ -506,7 +508,7 @@ class _StarFilterMenu extends ConsumerWidget {
               Icon(
                 Icons.expand_more_rounded,
                 size: AgoraTokens.icon15,
-                color: colorScheme.onSurface.withOpacity(0.6),
+                color: active ? colorScheme.primary : colorScheme.onSurfaceVariant,
               ),
             ],
           ),
@@ -564,10 +566,11 @@ class _ReviewCard extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.35),
-        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        // Redesign card: card surface, one 1px outlineVariant rule, flat.
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),

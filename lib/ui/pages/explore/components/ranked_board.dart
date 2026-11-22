@@ -51,6 +51,7 @@ class RankedBoard extends ConsumerWidget {
             RankedHeroStorefront(
               store: hero,
               distanceKm: storeDistanceKm(hero, delivery),
+              boardCategory: category,
             ),
             const SizedBox(height: AgoraTokens.s22),
             RankLadder(
@@ -92,9 +93,9 @@ class _BoardMessage extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(AgoraTokens.s18),
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+          color: colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(AgoraTokens.r16),
-          border: Border.all(color: AgoraTokens.hairlineOn(context)),
+          border: Border.all(color: colorScheme.outlineVariant),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,8 +141,7 @@ class _BoardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final block =
-        Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.6);
+    final block = Theme.of(context).colorScheme.surfaceContainer;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

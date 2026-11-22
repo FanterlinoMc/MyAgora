@@ -5,12 +5,11 @@
 //   the seller. The store's standing is therefore not a footer credit; it is the
 //   line under the price, in the same eye movement as the number being asked
 //   for.
-// OWN-WORLD: The store card is navy in both themes, like screen 1a's signage
-//   band and for the same reason — a shop sign does not change colour when the
-//   room does. Content on it uses the `ink` roles and the raw `accent`, whose
-//   contrast is measured against navy; `accentOn(context)` would resolve to
-//   #0166A0 in light and die there. The stat tiles below sit on the themed page
-//   and use `hairlineOn(context)` and `colorScheme.onSurface` instead.
+// OWN-WORLD: Since the 2026-11-22 redesign the store card is a flat themed
+//   card (the card fill, a 1px `outlineVariant` border, no shadow) rather than
+//   a navy sign: the redesign keeps dark surfaces for photographs only. Its
+//   rank is the rank pill (plum on the plum tint), as on 4b's card. The stat
+//   tiles below are the same inset tiles as 2b's.
 // HONESTY: There is no "#—". A store with no ranking row gets no rank line; a
 //   shopper with no location signal gets the store's city, not an invented
 //   distance; and a store with no reviews gets an em dash, not a zero dressed
@@ -59,8 +58,14 @@ class ProductStoreStanding extends ConsumerWidget {
     return Semantics(
       button: true,
       child: Material(
-        color: AgoraTokens.navy,
-        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AgoraTokens.r16),
+          side: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -81,7 +86,9 @@ class ProductStoreStanding extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: ref
                             .localizedStyle(AgoraTokens.title15)
-                            .copyWith(color: AgoraTokens.ink),
+                            .copyWith(
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
                       ),
                       const SizedBox(height: 4),
                       _StandingLine(storeId: product.storeId, store: store),
@@ -91,10 +98,10 @@ class ProductStoreStanding extends ConsumerWidget {
                 const SizedBox(width: AgoraTokens.s10),
                 // Declared `matchTextDirection: true`, so it points the way the
                 // reader is going in both languages.
-                const Icon(
+                Icon(
                   Icons.arrow_forward_rounded,
                   size: AgoraTokens.icon17,
-                  color: AgoraTokens.inkMuted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ],
             ),
@@ -123,6 +130,7 @@ class _StandingLine extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final category = store == null ? '' : storePrimaryCategory(store!);
 
     final standing = ref.watch(
@@ -140,7 +148,7 @@ class _StandingLine extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
         style: ref
             .localizedStyle(AgoraTokens.label115)
-            .copyWith(color: AgoraTokens.inkMuted),
+            .copyWith(color: colorScheme.onSurfaceVariant),
       );
     }
 
@@ -185,14 +193,25 @@ class _StandingLine extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(
-                  '#${latinInt(resolved.rank)}',
-                  // A rank is written left-to-right in both languages: "#3",
-                  // never "3#".
-                  textDirection: TextDirection.ltr,
-                  maxLines: 1,
-                  style: AgoraTokens.numerals(AgoraTokens.numeral17)
-                      .copyWith(color: AgoraTokens.accent),
+                // The rank pill (`.ma-pill--rank`): plum on the plum tint.
+                Container(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 8,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(AgoraTokens.pill),
+                  ),
+                  child: Text(
+                    '#${latinInt(resolved.rank)}',
+                    // A rank is written left-to-right in both languages:
+                    // "#3", never "3#".
+                    textDirection: TextDirection.ltr,
+                    maxLines: 1,
+                    style: AgoraTokens.numerals(AgoraTokens.numeral17)
+                        .copyWith(color: colorScheme.primary),
+                  ),
                 ),
                 if (delta != 0) ...<Widget>[
                   const SizedBox(width: 5),
@@ -209,7 +228,7 @@ class _StandingLine extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               style: ref
                   .localizedStyle(AgoraTokens.label115)
-                  .copyWith(color: AgoraTokens.inkMuted),
+                  .copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
         ],
@@ -228,7 +247,9 @@ class _MovementBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final climbed = delta > 0;
-    final color = climbed ? AgoraTokens.movementUp : AgoraTokens.movementDown;
+    // Success / danger roles; the movement constants are dark-page values.
+    final scheme = Theme.of(context).colorScheme;
+    final color = climbed ? scheme.secondary : scheme.error;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -323,7 +344,11 @@ class ProductStatTiles extends ConsumerWidget {
               caption: l10n.storeScoreEyebrow,
               child: value == null || !value.hasRating
                   ? const _DashValue()
-                  : _NumeralValue(text: latinScore(value.average)),
+                  : _NumeralValue(
+                      text: latinScore(value.average),
+                      // The score reads in plum, as on the store page.
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
             ),
           ),
           const SizedBox(width: _tileGap),
@@ -388,10 +413,11 @@ class _StatTile extends ConsumerWidget {
         AgoraTokens.listRowPadMin,
       ),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
+        // The redesign's inset tile: `--surface-2` with a 1px `--line`.
+        color: theme.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -402,8 +428,8 @@ class _StatTile extends ConsumerWidget {
           child,
           const SizedBox(height: 5),
           Text(
-            // Arabic is not a bicameral script, so it is left as written.
-            AgoraTokens.isArabic(context) ? caption : caption.toUpperCase(),
+            // Sentence case in both languages, as the redesign labels tiles.
+            caption,
             // Exactly one line, always. `IntrinsicHeight` above measures each
             // tile at unbounded width, where every caption is one line; a
             // caption that wrapped to two at 64px would overflow the height
@@ -411,8 +437,9 @@ class _StatTile extends ConsumerWidget {
             // and a raised text scale ellipsizes rather than bursting the row.
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+            style: ref.localizedStyle(AgoraTokens.label12).copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
                 ),
           ),
         ],
@@ -457,7 +484,10 @@ class _NumeralValue extends ConsumerWidget {
   final String text;
   final String? unit;
 
-  const _NumeralValue({required this.text, this.unit});
+  /// The value's ink; the page's text colour when null.
+  final Color? color;
+
+  const _NumeralValue({required this.text, this.unit, this.color});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -470,7 +500,7 @@ class _NumeralValue extends ConsumerWidget {
           textDirection: TextDirection.ltr,
           maxLines: 1,
           style: AgoraTokens.numerals(AgoraTokens.numeral22)
-              .copyWith(color: theme.colorScheme.onSurface),
+              .copyWith(color: color ?? theme.colorScheme.onSurface),
         ),
         if (unit != null) ...<Widget>[
           const SizedBox(width: 4),

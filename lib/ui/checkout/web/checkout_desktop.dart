@@ -402,7 +402,7 @@ class _Summary extends ConsumerWidget {
     return Container(
       padding: const EdgeInsetsDirectional.all(_summaryPad),
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r18),
         // A rule, not a shadow — the spec's "hairline 1px · no shadows".
         border: Border.all(color: AgoraTokens.hairlineOn(context)),

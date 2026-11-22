@@ -230,10 +230,12 @@ class _ProfileCard extends ConsumerWidget {
       ],
     );
 
+    // Redesign: a flat `surface` card with a 1px `outlineVariant` border.
     final decoration = BoxDecoration(
+      color: theme.colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AgoraTokens.r18),
       border: Border.all(
-        color: AgoraTokens.hairlineOn(context),
+        color: theme.colorScheme.outlineVariant,
         width: AgoraTokens.hairlineWidth,
       ),
     );
@@ -283,7 +285,9 @@ class _ProfileCard extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/EditProfilePage'),
-          child: Container(
+          // `Ink`, not `Container`: the card now has a fill, and `Ink` paints
+          // it on the Material so the press splash still shows above it.
+          child: Ink(
             padding: const EdgeInsetsDirectional.all(_profilePad),
             decoration: decoration,
             child: Row(
@@ -322,7 +326,8 @@ class _Avatar extends StatelessWidget {
 
     final Widget fallback = Container(
       alignment: Alignment.center,
-      color: theme.colorScheme.surfaceContainerHighest,
+      // The prototype's avatar: a `surface-2` disc.
+      color: theme.colorScheme.surfaceContainer,
       child: initial.isEmpty
           ? Icon(
               Icons.person_outline_rounded,
@@ -382,8 +387,10 @@ class _RailRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    // Redesign: the selected row is the prototype's `aria-current` row —
+    // `primary-tint` fill with `primary` content; the rest are ink.
     final ink =
-        selected ? AgoraTokens.accentOn(context) : theme.colorScheme.onSurface;
+        selected ? theme.colorScheme.primary : theme.colorScheme.onSurface;
     final value = count;
 
     final spoken = value == null
@@ -397,12 +404,14 @@ class _RailRow extends ConsumerWidget {
       excludeSemantics: true,
       child: Material(
         color: selected
-            ? AgoraTokens.accent.withOpacity(0.14)
+            ? theme.colorScheme.primaryContainer
             : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r10),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: selected ? null : onTap,
+          // The prototype's rail-row hover: `surface-2`.
+          hoverColor: theme.colorScheme.surfaceContainer,
           child: Padding(
             padding: const EdgeInsetsDirectional.symmetric(
               vertical: _rowPadVertical,
@@ -435,7 +444,7 @@ class _RailRow extends ConsumerWidget {
                       maxLines: 1,
                       style: AgoraTokens.numerals(AgoraTokens.label12).copyWith(
                         color: selected
-                            ? AgoraTokens.accentOn(context)
+                            ? theme.colorScheme.primary
                             : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -472,7 +481,7 @@ class _BusinessSwitch extends ConsumerWidget {
         Divider(
           height: AgoraTokens.hairlineWidth,
           thickness: AgoraTokens.hairlineWidth,
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
         ),
         const SizedBox(height: AgoraTokens.s10),
         _RailRow(
@@ -524,7 +533,7 @@ class _OpenStoreSwitch extends ConsumerWidget {
         Divider(
           height: AgoraTokens.hairlineWidth,
           thickness: AgoraTokens.hairlineWidth,
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
         ),
         const SizedBox(height: AgoraTokens.s10),
         _RailRow(

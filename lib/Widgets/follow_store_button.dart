@@ -45,9 +45,13 @@ class FollowStoreButton extends ConsumerWidget {
     final semanticLabel =
         ref.l((l) => isFollowing ? l.unfollowStore : l.followStore);
 
-    final onSurface = theme.colorScheme.onSurface;
+    // The redesign's colours by role (2026-11-22): Follow is an outlined pill
+    // with a primary label, like the other secondary controls; Following is
+    // a quiet filled pill in the muted ink, so the done state recedes.
+    final scheme = theme.colorScheme;
     final foreground =
-        isFollowing ? onSurface.withOpacity(0.62) : theme.colorScheme.onSurface;
+        isFollowing ? scheme.onSurfaceVariant : scheme.primary;
+    final radius = BorderRadius.circular(AgoraTokens.pill);
 
     return Semantics(
       button: true,
@@ -58,23 +62,19 @@ class FollowStoreButton extends ConsumerWidget {
         opacity: isPending ? 0.55 : 1,
         child: Material(
           color: isFollowing
-              ? onSurface.withOpacity(0.06)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+              ? scheme.surfaceContainer
+              : scheme.surfaceContainerLowest,
+          borderRadius: radius,
           child: InkWell(
             onTap: () => _toggle(context, ref),
-            borderRadius: BorderRadius.circular(AgoraTokens.r9),
+            borderRadius: radius,
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AgoraTokens.r9),
-                // `AgoraTokens.hairline` is the navy-surface rule; over a light
-                // themed page it computes to roughly 1.05:1 and the chip loses
-                // its outline entirely. Both of this button's homes — the feed
-                // card and the store profile — are themed surfaces.
-                // The two states are already told apart by the fill behind
-                // them, so the rule itself is the same weight in both.
+                borderRadius: radius,
+                // The theme's rule: the bare `hairline` constant is the
+                // dark-signage value and disappears on the light page.
                 border: Border.all(
-                  color: AgoraTokens.hairlineOn(context),
+                  color: isFollowing ? scheme.outlineVariant : scheme.outline,
                   width: AgoraTokens.hairlineWidth,
                 ),
               ),
@@ -96,9 +96,10 @@ class FollowStoreButton extends ConsumerWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ref
-                          .localizedStyle(AgoraTokens.label12)
-                          .copyWith(color: foreground),
+                      style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                            color: foreground,
+                            fontWeight: FontWeight.w600,
+                          ),
                     ),
                   ],
                 ],

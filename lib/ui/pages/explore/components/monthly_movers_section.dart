@@ -232,10 +232,10 @@ class _MonthlyMoverCard extends ConsumerWidget {
     final moveColor = climbing
         ? (theme.brightness == Brightness.dark
             ? const Color(0xFF6EE7A8)
-            : const Color(0xFF10693F))
+            : const Color(0xFF1E6B43))
         : (theme.brightness == Brightness.dark
             ? const Color(0xFFFF9B9B)
-            : const Color(0xFFB3261E));
+            : const Color(0xFFA3262F));
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),

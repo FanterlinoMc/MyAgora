@@ -59,18 +59,24 @@ class SearchResultCard extends ConsumerWidget {
     this.mediaHeight = AgoraTokens.productMedia186,
   });
 
-  static const TextStyle _titleStyle =
-      TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.35);
+  // Redesign (2026-11-22, `.sr-card__*`): the name in the heading face at
+  // semibold, the amount in the numeral face at semibold, unit and store
+  // line muted.
+  static const TextStyle _titleStyle = TextStyle(
+    fontFamily: AgoraTokens.headingFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.35,
+  );
   static const TextStyle _priceStyle = TextStyle(
     fontSize: 19,
-    fontWeight: FontWeight.w900,
+    fontWeight: FontWeight.w600,
     height: 1,
-    letterSpacing: -0.5,
   );
   static const TextStyle _unitStyle =
-      TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, height: 1);
+      TextStyle(fontSize: 12, fontWeight: FontWeight.w500, height: 1);
   static const TextStyle _storeStyle =
-      TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.3);
+      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, height: 1.3);
 
   static final NumberFormat _wholeFormat = NumberFormat.decimalPattern('en');
 
@@ -137,24 +143,30 @@ class SearchResultCard extends ConsumerWidget {
     final priceText = formatWholePrice(price);
     final store = storeLine(data);
 
-    final meta = AgoraTokens.metaInkOn(context);
+    final meta = colorScheme.onSurfaceVariant;
 
     return MergeSemantics(
       child: Semantics(
         button: true,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r14),
+          borderRadius: BorderRadius.circular(AgoraTokens.r16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              SizedBox(
+              // Redesign `.sr-media`: radius 16, the inset fill, and a 1px
+              // `outlineVariant` edge drawn over the photo.
+              Container(
                 height: mediaHeight,
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r16),
+                  border: Border.all(color: colorScheme.outlineVariant),
+                ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                  borderRadius: BorderRadius.circular(AgoraTokens.r16),
                   child: ColoredBox(
-                    color: AgoraTokens.placeholderFillOn(context),
+                    color: colorScheme.surfaceContainer,
                     child: Stack(
                       fit: StackFit.expand,
                       children: <Widget>[
@@ -162,9 +174,8 @@ class SearchResultCard extends ConsumerWidget {
                           imageUrl: photoUrl,
                           fit: BoxFit.cover,
                           borderRadius:
-                              BorderRadius.circular(AgoraTokens.r14),
-                          backgroundColor:
-                              AgoraTokens.placeholderFillOn(context),
+                              BorderRadius.circular(AgoraTokens.r16),
+                          backgroundColor: colorScheme.surfaceContainer,
                           placeholderIcon: Icons.photo_outlined,
                           errorIcon: Icons.broken_image_outlined,
                         ),
@@ -242,8 +253,9 @@ class SearchResultCard extends ConsumerWidget {
   }
 }
 
-/// "{n}% OFF" on the sale fill — spec 9a: "padding 4 9, radius 7, 700
-/// 10.5/1.3 white". White on `saleFill` measures about 5.4:1.
+/// "{n}% OFF" — spec 9a's "padding 4 9, radius 7, 700 10.5/1.3", in the
+/// redesign's sale role: `--danger` text on `--danger-tint`
+/// (`onErrorContainer` on `errorContainer`), 6.1:1 in light.
 class _DiscountBadge extends ConsumerWidget {
   final String label;
 
@@ -254,10 +266,11 @@ class _DiscountBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: AgoraTokens.saleFill,
+        color: colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(7),
       ),
       child: Text(
@@ -265,7 +278,9 @@ class _DiscountBadge extends ConsumerWidget {
         maxLines: 1,
         softWrap: false,
         overflow: TextOverflow.ellipsis,
-        style: ref.localizedStyle(_style).copyWith(color: Colors.white),
+        style: ref
+            .localizedStyle(_style)
+            .copyWith(color: colorScheme.onErrorContainer),
       ),
     );
   }
@@ -284,7 +299,7 @@ class SearchResultCardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = AgoraTokens.placeholderFillOn(context);
+    final fill = Theme.of(context).colorScheme.surfaceContainer;
     final scaler = MediaQuery.textScalerOf(context);
 
     Widget line(double fontSize, double lineHeight, double widthFactor) {
@@ -313,7 +328,7 @@ class SearchResultCardSkeleton extends StatelessWidget {
             height: mediaHeight,
             decoration: BoxDecoration(
               color: fill,
-              borderRadius: BorderRadius.circular(AgoraTokens.r14),
+              borderRadius: BorderRadius.circular(AgoraTokens.r16),
             ),
           ),
           const SizedBox(height: 10),

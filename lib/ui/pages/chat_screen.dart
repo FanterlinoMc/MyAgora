@@ -53,6 +53,17 @@
 //        glance.
 //   The composer at 320: 284 less a 46 send button and a 10 gap leaves 228 for
 //        the field, which is a field and not a label — it cannot overflow.
+//
+// REDESIGN PASS, 2026-11-22 (`docs/design/redesign/screens/chat.html`)
+//   Same elements, same order. Below 900 the conversation is one white card
+//   (`.ma-chat`: `surfaceContainerLow`, 1px `outlineVariant`, r16) inset 18 on
+//   the paper page: the header with a rule under it, the thread, the composer
+//   with a rule over it. Its inside is 14 narrower a side, so at the 424 frame
+//   the thread is 358 and a bubble 258; at 320, 254 and 183. Above 900 the
+//   pane sits in `MessagingSplit`'s card (chat_list.dart), the header and the
+//   composer drawn flat with the same two rules. The own bubble and the send
+//   button are `primary` with `onPrimary`; the field is the quiet fill with an
+//   `outline` focus edge in `primary`.
 
 import 'dart:async' show unawaited;
 
@@ -267,30 +278,20 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             return Scaffold(
               backgroundColor: theme.colorScheme.surface,
               body: SafeArea(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    ConversationRail(
-                      selectedRoomId: roomId,
-                      onOpen: _switchConversation,
-                      onBack: _handleBackNavigation,
-                    ),
-                    VerticalDivider(
-                      width: AgoraTokens.hairlineWidth,
-                      thickness: AgoraTokens.hairlineWidth,
-                      color: AgoraTokens.hairlineOn(context),
-                    ),
-                    Expanded(
-                      child: _ConversationPane(
-                        args: widget.args,
-                        roomId: roomId,
-                        messagePro: messagePro,
-                        isWide: true,
-                        showBack: false,
-                        state: this,
-                      ),
-                    ),
-                  ],
+                child: MessagingSplit(
+                  rail: ConversationRail(
+                    selectedRoomId: roomId,
+                    onOpen: _switchConversation,
+                    onBack: _handleBackNavigation,
+                  ),
+                  pane: _ConversationPane(
+                    args: widget.args,
+                    roomId: roomId,
+                    messagePro: messagePro,
+                    isWide: true,
+                    showBack: false,
+                    state: this,
+                  ),
                 ),
               ),
             );
@@ -418,6 +419,13 @@ class _ConversationPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
 
+    final ThemeData theme = Theme.of(context);
+    final Widget rule = Divider(
+      height: AgoraTokens.hairlineWidth,
+      thickness: AgoraTokens.hairlineWidth,
+      color: AgoraTokens.hairlineOn(context),
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final double inset =
@@ -429,37 +437,79 @@ class _ConversationPane extends ConsumerWidget {
             isWide && available > AgoraTokens.webReadingColumnMax
                 ? AgoraTokens.webReadingColumnMax
                 : available;
+        // On the phone the column is a card, and its rows sit 14 inside it.
+        final double innerPad = isWide ? 0 : AgoraTokens.s14;
+        final double innerWidth = content - innerPad * 2 - 2;
+        final double threadWidth = innerWidth <= 0 ? content : innerWidth;
+        final double bottomSafe = MediaQuery.paddingOf(context).bottom;
 
+        final Widget column = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsetsDirectional.symmetric(horizontal: innerPad),
+              child: _ConversationHeader(
+                args: args,
+                showBack: showBack,
+                onBack: state._handleBackNavigation,
+              ),
+            ),
+            rule,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsetsDirectional.symmetric(horizontal: innerPad),
+                child: roomId.isEmpty
+                    ? MessagingNotice(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        title: l10n.chatRoomUnavailable,
+                      )
+                    : _MessageThread(
+                        roomId: roomId,
+                        state: state,
+                        bubbleMaxWidth: threadWidth * _bubbleWidthFraction,
+                      ),
+              ),
+            ),
+            if (roomId.isNotEmpty) ...<Widget>[
+              rule,
+              Padding(
+                padding: EdgeInsetsDirectional.symmetric(horizontal: innerPad),
+                child: _Composer(
+                  roomId: roomId,
+                  messagePro: messagePro,
+                  state: state,
+                  // The phone card keeps the safe area outside itself.
+                  bottomInset: isWide ? bottomSafe : 0,
+                ),
+              ),
+            ],
+          ],
+        );
+
+        if (isWide) {
+          return Center(child: SizedBox(width: content, child: column));
+        }
+
+        final BorderRadius radius = BorderRadius.circular(AgoraTokens.r16);
         return Center(
           child: SizedBox(
             width: content,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                _ConversationHeader(
-                  args: args,
-                  showBack: showBack,
-                  onBack: state._handleBackNavigation,
-                ),
-                Expanded(
-                  child: roomId.isEmpty
-                      ? MessagingNotice(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          title: l10n.chatRoomUnavailable,
-                        )
-                      : _MessageThread(
-                          roomId: roomId,
-                          state: state,
-                          bubbleMaxWidth: content * _bubbleWidthFraction,
-                        ),
-                ),
-                if (roomId.isNotEmpty)
-                  _Composer(
-                    roomId: roomId,
-                    messagePro: messagePro,
-                    state: state,
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                top: AgoraTokens.s10,
+                bottom: AgoraTokens.s10 + bottomSafe,
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerLow,
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: AgoraTokens.hairlineOn(context),
+                    width: AgoraTokens.hairlineWidth,
                   ),
-              ],
+                ),
+                child: ClipRRect(borderRadius: radius, child: column),
+              ),
             ),
           ),
         );
@@ -699,10 +749,15 @@ class _Composer extends ConsumerWidget {
   final MessagesPro messagePro;
   final _ChatPageState state;
 
+  /// The system inset under the composer: the window's on the desktop pane,
+  /// none on the phone, where the card around it keeps the inset outside.
+  final double bottomInset;
+
   const _Composer({
     required this.roomId,
     required this.messagePro,
     required this.state,
+    required this.bottomInset,
   });
 
   @override
@@ -719,7 +774,7 @@ class _Composer extends ConsumerWidget {
     return Padding(
       padding: EdgeInsetsDirectional.only(
         top: AgoraTokens.s10,
-        bottom: AgoraTokens.s10 + MediaQuery.paddingOf(context).bottom,
+        bottom: AgoraTokens.s10 + bottomInset,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -741,19 +796,34 @@ class _Composer extends ConsumerWidget {
                     .localizedStyle(AgoraTokens.body135)
                     .copyWith(color: theme.colorScheme.onSurfaceVariant),
                 filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest,
+                // The prototype's composer: the quiet fill, a control edge,
+                // and the plum edge while typing.
+                fillColor: AgoraTokens.controlSurfaceOn(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AgoraTokens.r14),
-                  borderSide: BorderSide.none,
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.outline,
+                    width: AgoraTokens.hairlineWidth,
+                  ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AgoraTokens.r14),
-                  borderSide: BorderSide.none,
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.outline,
+                    width: AgoraTokens.hairlineWidth,
+                  ),
+                ),
+                disabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                  borderSide: BorderSide(
+                    color: AgoraTokens.hairlineOn(context),
+                    width: AgoraTokens.hairlineWidth,
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AgoraTokens.r14),
-                  borderSide: const BorderSide(
-                    color: AgoraTokens.accent,
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.primary,
                     width: AgoraTokens.focusRingWidth,
                   ),
                 ),
@@ -773,8 +843,8 @@ class _Composer extends ConsumerWidget {
               message: l10n.chatSendLabel,
               child: Material(
                 color: isBusy
-                    ? theme.colorScheme.surfaceContainerHighest
-                    : AgoraTokens.accent,
+                    ? AgoraTokens.controlSurfaceOn(context)
+                    : theme.colorScheme.primary,
                 borderRadius: BorderRadius.circular(AgoraTokens.r14),
                 child: InkWell(
                   onTap: isBusy ? null : send,
@@ -796,10 +866,10 @@ class _Composer extends ConsumerWidget {
                         // so `Icon` mirrors it under RTL by itself. It is not
                         // flipped here: a second, manual flip pointed it the
                         // wrong way in Arabic.
-                        : const Icon(
+                        : Icon(
                             Icons.send_rounded,
                             size: AgoraTokens.icon19,
-                            color: AgoraTokens.onAccent,
+                            color: theme.colorScheme.onPrimary,
                           ),
                   ),
                 ),

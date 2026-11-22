@@ -594,3 +594,202 @@ Append-only. The newest entry is at the bottom.
   - The compare row labelled "Open now" shows free-text hours when a store has no structured hours. All three Fashion stores are like that today.
   - Free-text hours such as "10 : 00am to 12 : 00am" get reordered in RTL, as they do elsewhere in the app.
 - **Commits:** `ff380dbb`, `20f69091`.
+
+## 2026-11-22 — Redesign screens pass
+
+- **Built:** Near me (9b / 8f / 4e) and Search (9a / 3b) restyled to `docs/design/redesign/screens/near-me.html` and `search.html`, at phone (<900) and desktop (>=900). This was presentation only. Every live element, its order, and every behaviour is unchanged: the list / band / full-map toggle, Hide and Show map, Open now, distance, Go, paging, Arabic folding, sort, filters, facets and the refusal listener. Colours now come from theme roles. Mapping: `--surface` is `surfaceContainerLow`, `--surface-2` is `surfaceContainer`, `--line` is `outlineVariant`, `--line-strong` is `outline`, `--text-muted` is `onSurfaceVariant`, `--primary-tint` is `primaryContainer`, `--brand-tint` is `secondaryContainer`, `--success` is `secondary`, `--star` is `tertiary`, and `--danger` / `--danger-tint` are `onErrorContainer` / `errorContainer`.
+  - `lib/ui/pages/near_me_page.dart`:
+    - Titles are in the Readex heading face at semibold; the subline is muted.
+    - The search button is a 40px icon button on the card surface with an outline edge. The name field is a pill.
+    - The map frame has an `outlineVariant` edge, and the placeholder uses the inset fill.
+    - Map pills sit on a solid card surface with an outline edge and a plum glyph. `pillBottom` stays at 30-7.5, which keeps Google's attribution visible.
+    - Show map is drawn as a secondary button.
+  - `lib/ui/pages/near_me/near_me_category_chips.dart`: chips are redesign `.ma-chip` pills (card surface, outline edge). Pressed is the plum tint with a plum edge and label plus a check. Counts are muted.
+  - `lib/ui/pages/near_me/near_me_pin.dart`: the selected or nearest pin is plum (`primary`), 20px; the others are mint (`AgoraTokens.accentSoft`), 14px. Each has a card-surface ring and a 1px `outline` edge. `NearMePinPalette` gains `edge`.
+  - `lib/ui/pages/near_me/near_me_store_list.dart`:
+    - The selected row takes the plum tint. Dividers are `outlineVariant`.
+    - The thumbnail is r16 on the inset fill.
+    - The name is in the heading face. The distance numeral is semibold, with a muted unit.
+    - Go is a secondary pill.
+    - `NearMeHoursText` shows a structured "open" line in `secondary` at medium weight. Free text is never coloured.
+  - `lib/ui/pages/near_me/near_me_no_location.dart`:
+    - The permission card sits on the card surface with an `outlineVariant` edge, r24. The location mark is in a mint-tint disc, and each reason icon in a plum-tint disc.
+    - "Use my location" is the screen's one filled plum button.
+    - The fallback rows are flat bordered cards. The place shows as a plain numeral with no tier fill, and the rating is in ink.
+    - The address sheet's field has an outline edge and turns plum on focus. Find is filled plum, with elevation 0.
+  - `lib/ui/pages/near_me/web/near_me_desktop_rail.dart`:
+    - The rail is on the card surface, with an `outlineVariant` end rule.
+    - The search field is a pill.
+    - Cards have an `outlineVariant` edge. The selected card takes the plum tint plus a 1px plum ring, drawn as a foreground decoration so the layout does not shift.
+  - `lib/ui/pages/near_me/web/near_me_desktop_map_overlay.dart`:
+    - Zoom and locate controls sit on the card surface with an outline edge, r12.
+    - The floating card is flat with an `outlineVariant` border and no shadow.
+    - "Open store" is filled plum and Directions is secondary. Disabled uses the inset fill with muted text.
+  - `lib/ui/pages/product discovery/components/search_header.dart`:
+    - The query field is a pill (radius = height/2) on the card surface, with an outline edge, a muted glyph and plum on focus.
+    - The count is muted at medium weight. The U+E000 / U+2066 / U+2069 escapes are untouched.
+    - The segment tray sits on the card surface with an outline edge. The selected half is plum tint with a plum label.
+  - `lib/ui/pages/product discovery/components/search_filter_bar.dart`:
+    - The sort chip is a pill with a sort glyph, the active-order label and a caret.
+    - The filter button is a 40x40 icon button with an outline edge. Its dot is plum with a card-surface ring, inside the top-end corner.
+    - Sheets use the card surface. The selected sort option is plum at semibold.
+  - `lib/ui/pages/product discovery/components/discovery_filters.dart`: the category, Open now and city chips were filled plum with elevation 2. They are now tint chips with a plum edge and elevation 0, so the sheet no longer shows several plum fills.
+  - `lib/ui/pages/product discovery/components/search_filter_rail.dart`:
+    - The end rule is `outlineVariant`. The title is semibold.
+    - The slider is plum.
+    - The checkbox and radio are plum with `onPrimary` marks. A checked row's label is plum at semibold.
+  - `lib/ui/pages/product discovery/components/search_result_card.dart`:
+    - Media is r16 on the inset fill, with a 1px `outlineVariant` edge over the photo.
+    - The name and price are in the heading face at semibold; the unit and store line are muted.
+    - The discount badge is `onErrorContainer` on `errorContainer`. `saleFill` and `Colors.white` are gone.
+  - `lib/ui/pages/product discovery/components/store_results.dart`:
+    - The logo is r12. The name is in the heading face.
+    - The rating gets a star in `tertiary` in front of the average. Still no rank on Search.
+  - `lib/ui/pages/product discovery/discovery_page.dart`:
+    - Store dividers are `outlineVariant`. Spinners are plum.
+    - Message titles are in the heading face at 17 semibold, with muted bodies.
+    - Text actions are plum, r12. The desktop field radius is height/2, and the desktop heading is semibold.
+- **Fixed:** none (presentation only).
+- **Planned:** prototype items that were not built, and why:
+  - The "Map placeholder: dots are not real positions" note is a prototype artefact; the live map is real.
+  - The phone title is not visually hidden; the live screen shows "Near me", and the brief says to keep live elements.
+  - The area `<select>`: live keeps its address sheet on native and no chooser on web (Geocoding API).
+  - The From/To price inputs: live keeps its range slider.
+  - The bordered desktop frame around the rail and map: live is full-bleed in the web shell.
+  - The floating card's overlay shadow: flat cards, per the brief.
+  - The Near me empty states' quiet actions, "Show everything nearby" (turns Open now off) and "Show all nearby" (clears the category). Live shows text only. These would be new controls with new strings and behaviour.
+  - `StorefrontFrontage`'s no-photo fill (Near me thumbnails, Search logos) should take the `--cat-*` category tint. It is our file (`explore/components/storefront.dart`), but deferred: it is dirty, and the parallel discovery pass owns the Ranked area. For the lead to assign.
+  - `product_card.dart` and `product_grid.dart` render Favourites only and were left alone.
+- **Needs from the lead:**
+  - No new strings: every label reuses an existing getter.
+  - No token, route or shell change. Colours with no exact theme role: none. The pins use `AgoraTokens.accentSoft` for mint, because no scheme role holds mint in light (`secondary` there is #1E6B43).
+- **Needs from other teams:** none.
+- **Needs from the CTO:** none.
+- **Files touched:** `lib/ui/pages/near_me_page.dart`, `lib/ui/pages/near_me/near_me_category_chips.dart`, `lib/ui/pages/near_me/near_me_no_location.dart`, `lib/ui/pages/near_me/near_me_pin.dart`, `lib/ui/pages/near_me/near_me_store_list.dart`, `lib/ui/pages/near_me/web/near_me_desktop_map_overlay.dart`, `lib/ui/pages/near_me/web/near_me_desktop_rail.dart`, `lib/ui/pages/product discovery/discovery_page.dart`, `lib/ui/pages/product discovery/components/discovery_filters.dart`, `lib/ui/pages/product discovery/components/search_filter_bar.dart`, `lib/ui/pages/product discovery/components/search_filter_rail.dart`, `lib/ui/pages/product discovery/components/search_header.dart`, `lib/ui/pages/product discovery/components/search_result_card.dart`, `lib/ui/pages/product discovery/components/store_results.dart`, `docs/engineering/teams/discovery.md`, `docs/engineering/reports/discovery.md`.
+- **Verified:** `bash tool/team_verify.sh --team discovery <the 14 files>`:
+  ```
+  ok    every file is discovery's
+  ok    14 Dart file(s) parse
+  ok    invisible characters: 14/14 files add none
+  ok    strings: 132 uses checked against 1921 AppLocalizations members, 0 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    428  total
+  PASS
+  ```
+  - A grep of the 14 files finds no `AgoraTokens.accent/accentOn/onAccent/ink*/hairline*/ruleOn/metaInkOn/supportInkOn/chipInkOn/controlSurfaceOn/raisedSurfaceOn/placeholderFillOn/qualifierInkOn/saleFill/tier*`, `Colors.white` or `Color(0x`. The one deliberate mint is the pin's `accentSoft`.
+  - CRLF files (`discovery_filters.dart`, `search_filter_rail.dart`) were edited CRLF-preserving and have no mixed endings.
+- **Not verified:**
+  - `flutter analyze` was not run (brief), so type or const slips would only show there. Constructors and parameters were checked by reading.
+  - Nothing was rendered. Overflow risk:
+    - The sort chip now carries two 16px glyphs. On the phone it is bounded by `chipMax` and the label ellipsises. On desktop the label sits in a `Flexible` only when bounded (a `LayoutBuilder`), because the desktop header places it after a `Spacer`. No ancestor asks for intrinsic sizes (no `Intrinsic*` under `product discovery/`).
+    - Near me chips gained a 16px check when pressed.
+    - The 8f reason rows' icon grew from 18 to a 28 disc.
+
+## 2026-11-22 — Redesign screens pass, part A (Discover home, Ranked, category tints)
+- **Built:**
+  - `lib/ui/pages/explore/home_page.dart` (new): `class HomePage extends ConsumerWidget`, `const HomePage({super.key, this.onOpenTab})`, `final void Function(String tabId)? onOpenTab;`. Phone below 900 is clamped to `mobileFrame.width`; desktop at 900 and up is a 1120-wide column. Sections, in order, all from real data:
+    - The order banner appears only while `getUserOrders` has an active order (`OrdersPartition.active`, newest `placedAt` first). It shows the store name, the status the business set, and "See your order". One order opens `/UserOrders?orderId=<id>`, which the route already focuses; several open `/UserOrders`. No ETA and no tracking copy.
+    - The tagline, the idea in one line, and "How a place is earned". The link calls ranking's `openEarned(context)` (`lib/ui/reviews/earned_page.dart`, untracked, built in this same pass). That opens `/earned`, which is not in `router.dart` yet. A search icon (phone only; the web shell's bar has the field) opens `/SearchScreen`.
+    - Every category except 'All' is an equal tile (`CategoryChip(expand: true)`), from the same `discoverCategoryThemes` source and order as the Ranked chips. A tile calls `openCategoryPage(context, key)`. No counts are shown.
+    - "Near you, open now":
+      - Without a location signal it shows a prompt card whose button calls `DeliveryFeeNotifier.getCurrentLocation`, the same call Near me makes. A failure is worded by `nearMeLocationIssueText`.
+      - With a location it uses `nearMeStoresProvider('All')`, then `filterNearMeOpenNow` at `DateTime.now()`. Only stores with a distance are kept, at most 5, nearest first. Each row shows the thumbnail, name, `nearMeRowMeta`, the structured-hours status line and the distance.
+      - If nothing is open it shows `nearMeOpenNowEmpty`. It never relabels the nearest stores as open.
+      - "View all" goes to the Near me tab.
+    - "What you can do here" has three cards:
+      - Compare goes to the Ranked tab, because Compare lives on a category page reached from the board.
+      - "Order for delivery or pickup" opens `/UserOrders`. Checkout really records `delivery` or `in_store`.
+      - Chat opens `/ChatList`.
+  - Category tints, in `lib/ui/pages/explore/category_theme.dart` (handed over by the brief; additive only, no field added to the const class):
+    - `Color? categoryTintFor(String? category, Brightness)` and `Color categoryTintOf(BuildContext, String?)`, plus `extension CategoryTint on CategoryTheme { Color? tintFor(Brightness) }`.
+    - There are 14 light values (BRIEF Part 1) and 14 dark values (`tokens.css`), keyed like `_categoryThemes`, with a case-folded second try ('Shopping'). 'All' has no tint and falls back to `surfaceContainer`. Ink on a tint is `colorScheme.onSurface` (`--on-cat`).
+    - They are used on the category page header, the chips, the home tiles and `StorefrontFrontage`'s no-photo fill. That fill is the item part B deferred to this pass.
+  - `CategoryChip` (`components/category_pills.dart`), used by the phone strip, the desktop wrap and the home tiles:
+    - Tint fill, category icon and name, 44 minimum height, no border.
+    - Selected keeps its tint and adds a 2px `primary` edge and a check.
+    - 'All' sits on the surface with an `outlineVariant` edge.
+    - `categoryPillsRowHeight` is still the one height source for the sticky band.
+  - `RankPlate`, `RankPill` and `heroRankPillLabel` (`components/storefront.dart`):
+    - The plate is a surface box with primary digits.
+    - The pill is a primary tint with primary text, reading "#1 in {category}". On the 'All' board it shows the tier word, because a place is per category.
+- **Fixed:** none as bugs. The Ranked restyle (BRIEF Part 1d colour mapping) changed:
+  - Both heroes, phone and desktop: navy band → white flat card with an `outlineVariant` edge; the accent 96/86 numeral → `RankPlate`; the gold tier chip → `RankPill`; the score is `primary` with a `tertiary` star; the confidence bar is an `outlineVariant` track with a `primary` fill.
+  - The photo scrim is removed, because nothing is printed on the photo any more.
+  - The desktop hero's stat tiles are themed, with bonuses in the success ink. It has exactly one filled primary button ("Open store"); Reviews is outlined.
+  - Ladders, phone and desktop, sit in one flat bordered card of rows. Scores are `primary`. The desktop silver chip became `RankPill` ("#2 in {category}"). The phone count pill is the brand (mint) pill.
+  - Movement colours (`HeroMovementLine`, the phone ladder, the category page's open dot) go through platform's `movementInk`. The dark-signage mint and pink measured about 1.9:1 on white.
+  - Mastheads, phone and desktop: the live dot is mint ringed in `secondary`, the eyebrow is `primary`, and the phone action buttons are 44 with an `outlineVariant` edge.
+  - Explainer, board message and skeletons: flat, `surfaceContainer` / `surfaceContainerLow`, with `outlineVariant`.
+  - Phone filter sheet chips are `.ma-chip`: surface with an `outline` edge, or selected primary tint with a primary edge. The active-filter chip is a primary tint.
+  - "Every store" grid cards are white (`surfaceContainerLow`) instead of the page colour. The favourite heart is `colorScheme.error` instead of `Colors.redAccent`.
+  - Category page: the header uses `categoryTintOf` with an `outlineVariant` edge; row cards are white; the picked edge is 2px `primary`; the rank plate digits are `primary`; `CategoryPageLink` is a white card with a primary chevron.
+  - All live data and behaviour are kept: board, ladder, explainer, the "Every store" grid on 'All', `CategoryPageLink` for one category, the sheet, desktop menus, See all, and the rail.
+  - "How a store earns its place" appears once per composition: `_WhyRankExplainer` on the phone, the rail panel on the desktop. Each now ends in the board's one "How a place is earned" link (`openEarned(context)`, getter `homeHowEarnedLink`, shared with Discover). Rows open their stores; there is no per-row link.
+- **Planned:**
+  - Not built from the prototype:
+    - The per-store "How it earned its place" link on the #1 hero (prototype `why()`). I left it out to keep one link per page; ranking's `openEarned(context, storeId:)` can serve it later.
+    - The prototype's "From local businesses" strip and the owner card. Part 1c drops them, and the brief's list does not include them.
+    - A horizontal near list. It is built vertical in one card, the safer layout for the 200% text rule.
+    - The prototype's "rk-every" line under the board. The live `CategoryPageLink` carries the same job with existing strings.
+  - **Navigation targets that need a tab switch** (via `onOpenTab`):
+    - `'ranked'` for Compare, with fallback `push('/Ranked')`.
+    - `'nearMe'` for "View all" in Near you, with fallback `push('/NearMe')`. A pushed `/NearMe` builds a second map.
+    - Routes pushed directly: `/UserOrders` (with `?orderId=`), `/ChatList`, `/SearchScreen`, `/Category/<cat>`, and `/earned` through `openEarned`. `/UserOrders` and `/ChatList` are not public paths, so a signed-out visitor is sent to sign-in with a return path, as elsewhere. The order banner never shows signed out.
+- **Needs from the lead:**
+  - **Route `/earned`** (ranking's `EarnedPage`) must be in `router.dart`, ideally public like `/Ranked`, before this batch ships. Discover and both Ranked compositions push it. If ranking's `earned_page.dart` does not land in this batch, `home_page.dart`, `discover_page.dart` and `ranked_desktop_rail.dart` will not compile: drop their `openEarned` imports.
+  - Add `HomePage` as the first tab of both shells (`navigation_bar.dart`, `tab.dart`). Pass `onOpenTab` mapping 'ranked', 'feed', 'nearMe' and 'account' to the shell's own tab ids, and add `lib/ui/pages/explore/home_page.dart` to `OWNERS` (it falls under `lib/ui/pages/explore/` → discovery already; the checker passes). Tab label: `navDiscover` below.
+  - Strings, ready to paste:
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `homeTagline` | get | Stay alive, stay local. | خلّيك عايش، خلّيك محلي. | home_page.dart `_Masthead` |
+    | `homeIdeaLine` | get | Here, a business is seen because of what its customers say, not because it paid for ads. | هنا المكان بيبان باللي زباينه بيقولوه عنه، مش عشان دفع في إعلانات. | `_Masthead` |
+    | `homeHowEarnedLink` | get | How a place is earned | المرتبة بتتكسب إزاي | `_Masthead` |
+    | `homeNearTitle` | get | Near you, open now | جنبك وفاتح دلوقتي | `_NearOpenNow` |
+    | `homeNearPromptTitle` | get | See what's open near you | شوف اللي فاتح جنبك | `_NearPrompt` |
+    | `homeNearPromptBody` | get | Share your location to list the closest places that are open right now. | شارك موقعك عشان نوريك أقرب الأماكن الفاتحة دلوقتي. | `_NearPrompt` |
+    | `homeDoTitle` | get | What you can do here | تقدر تعمل إيه هنا | `_WhatYouCanDo` |
+    | `homeDoCompareTitle` | get | Compare two places | قارن بين مكانين | `_WhatYouCanDo` |
+    | `homeDoCompareLine` | get | Pick a category, then put two places side by side. | اختار قسم، وحط مكانين جنب بعض. | `_WhatYouCanDo` |
+    | `homeDoOrderTitle` | get | Order for delivery or pickup | اطلب توصيل أو استلم بنفسك | `_WhatYouCanDo` |
+    | `homeDoOrderLine` | get | Order from one place and see the status it sets. | اطلب من مكان واحد وشوف الحالة اللي بيحددها. | `_WhatYouCanDo` |
+    | `homeDoChatTitle` | get | Chat with a business | كلّم المكان | `_WhatYouCanDo` |
+    | `homeDoChatLine` | get | Ask a business your question in a chat. | اسأل المكان اللي عايزه في شات. | `_WhatYouCanDo` |
+    | `homeOrderBannerTitle` | get | Your order | طلبك | `_OrderBanner` |
+    | `homeOrderBannerStatus` | (business, status) | {business}: {status} | {business}: {status} | `_OrderBanner` |
+    | `homeOrderBannerCta` | get | See your order | شوف طلبك | `_OrderBanner` |
+    | `homeOrderBannerCtaMany` | get | See your orders | شوف طلباتك | `_OrderBanner` |
+    | `navDiscover` | get | Discover | اكتشف | the shells' new first tab (lead) |
+
+  - Existing getters reused: `categories`, `viewAll`, `retry`, `rankedSearchTooltip`, `rankedGridErrorTitle`, `nearMeOpenNowEmpty`, `nearMeV2UseMyLocation`, `rankedRankHash`, `searchPromotedRankInCategory`, `rankedGoldTier`, `rankedSilverTier`. `categories` and `viewAll` are MSA in Arabic ("الفئات", "عرض الكل"); the prototype says "الأقسام" and "شوف الكل". The lead may retranslate them.
+  - Colours with no role: none. Every new colour is a theme role, except the 28 tint constants, which are data in `category_theme.dart` (as the category colours already were).
+- **Needs from other teams:**
+  - platform → `lib/ui/pages/explore/category_theme.dart`: I edited it additively, as the brief handed it over. Platform owns it; please review.
+  - platform → `lib/ui/pages/explore/web/ranked_desktop_kit.dart`:
+    - `RankedPanel` still fills with `surfaceContainerHighest.withOpacity(..)` and `hairlineOn`. The redesign card is `surfaceContainerLow` with an `outlineVariant` edge. The desktop rail ("Moving now", "How a store earns its place") and the board message use it.
+    - `RankedStatTile(onSignage: false)` fill: the same request.
+    - `RankedTierChip` (gold/silver) is no longer used by discovery; merchant, pos and storefront may still use it.
+  - storefront, feed → `StorefrontFrontage`'s no-photo fill is now the category tint with an `onSurface` icon. It is used by `store_profile_header.dart`, `store_profile_desktop*.dart`, `product_detail_*` and `feed_desktop_page.dart`. Look at those screens once rendered.
+  - ranking → `lib/ui/reviews/earned_page.dart`: I depend on `void openEarned(BuildContext context, {String? storeId})` as it stands in the tree.
+- **Needs from the CTO:** none.
+- **Files touched:** `lib/ui/pages/explore/home_page.dart` (new), `lib/ui/pages/explore/category_theme.dart`, `lib/ui/pages/explore/category_page.dart`, `lib/ui/pages/explore/discover_page.dart`, `lib/ui/pages/explore/components/category_pills.dart`, `lib/ui/pages/explore/components/storefront.dart`, `lib/ui/pages/explore/components/rank_ladder.dart`, `lib/ui/pages/explore/components/ranked_board.dart`, `lib/ui/pages/explore/components/ranked_masthead.dart`, `lib/ui/pages/explore/components/stores_grid.dart`, `lib/ui/pages/explore/web/ranked_desktop_page.dart`, `lib/ui/pages/explore/web/ranked_desktop_hero.dart`, `lib/ui/pages/explore/web/ranked_desktop_ladder.dart`, `lib/ui/pages/explore/web/ranked_desktop_rail.dart`, `docs/engineering/teams/discovery.md`, `docs/engineering/reports/discovery.md`. The lead's uncommitted scrim edits in `storefront.dart` and `ranked_desktop_hero.dart` were superseded: those scrims are removed.
+- **Verified:** `bash tool/team_verify.sh --team discovery <the 14 files>`:
+  ```
+  FAIL  lib/ui/pages/explore/category_theme.dart is not discovery's (fine only if the brief handed it over)   <- handed over by the brief
+  ok    14 Dart file(s) parse
+  ok    invisible characters: 14/14 files add none
+  FAIL  missing string getter ... x17 (homeDoChatLine, homeDoChatTitle, homeDoCompareLine, homeDoCompareTitle, homeDoOrderLine, homeDoOrderTitle, homeDoTitle, homeHowEarnedLink, homeIdeaLine, homeNearPromptBody, homeNearPromptTitle, homeNearTitle, homeOrderBannerCta, homeOrderBannerCtaMany, homeOrderBannerStatus, homeOrderBannerTitle, homeTagline)   <- all requested above
+  ok    strings: 179 uses checked against 1924 AppLocalizations members, 17 missing
+  ok    l10n: keys en 1949 -> 1952, ar 1993 -> 1996; Arabic characters 39260 -> 39295 (+35); parity en-only 11 -> 11, ar-only 55 -> 55   <- the lead's own l10n edits, not mine
+  ok    430  total
+  ```
+  - The 17 missing getters match the table row for row. `navDiscover` is for the shells and not used in my files.
+  - A grep of the Ranked files finds no `AgoraTokens.accent/ink*/navy/hairlineStrong/tierGold/onAccent`, `RankedTierChip`, `Colors.redAccent` or `LinearGradient`.
+  - CRLF files were edited CRLF-preserving (a Node script that normalises and restores).
+- **Not verified:**
+  - `flutter analyze` was not run (brief). Imports, named parameters and const use were checked by reading the callee files.
+  - Nothing was rendered. Overflow risks:
+    - The phone hero's plate (64 tall, hanging 28) and the band's new 40 top pad.
+    - The 44-tall chips in the sticky band (the height is derived, so the band follows).
+    - The desktop `_MetaLine` with two `Flexible`s inside the 220 name column.
+    - The home desktop "What you can do" row uses `IntrinsicHeight` over three cards.

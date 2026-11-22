@@ -89,11 +89,13 @@ class StoreDesktopCard extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s22),
+      // The redesign's flat card: the card fill (`--surface`, white on
+      // paper) with a 1px `--line` border, no shadow.
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r20),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -286,8 +288,11 @@ class _StandingChips extends ConsumerWidget {
         runSpacing: 7,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          if (gold) RankedTierChip(label: l10n.rankedGoldTier, gold: true),
-          if (silver) RankedTierChip(label: l10n.rankedSilverTier, gold: false),
+          // The redesign has no gold or silver fills: the tier keeps its
+          // words, on the quiet brand tint, and the rank itself is the rank
+          // pill (`.ma-pill--rank`: plum on the plum tint).
+          if (gold) _TierPill(label: l10n.rankedGoldTier),
+          if (silver) _TierPill(label: l10n.rankedSilverTier),
           Semantics(
             label: '${l10n.storeRankEyebrow} ${standing.rank}, $board',
             excludeSemantics: true,
@@ -297,12 +302,8 @@ class _StandingChips extends ConsumerWidget {
                 vertical: 5,
               ),
               decoration: BoxDecoration(
-                color: theme.colorScheme.onSurface.withOpacity(0.06),
+                color: theme.colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(AgoraTokens.pill),
-                border: Border.all(
-                  color: AgoraTokens.hairlineOn(context),
-                  width: AgoraTokens.hairlineWidth,
-                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -313,8 +314,8 @@ class _StandingChips extends ConsumerWidget {
                     maxLines: 1,
                     textDirection: TextDirection.ltr,
                     style: AgoraTokens.numerals(AgoraTokens.label12).copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.primary,
                     ),
                   ),
                   const SizedBox(width: 5),
@@ -324,7 +325,8 @@ class _StandingChips extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: ref.localizedStyle(AgoraTokens.label115).copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w600,
                           ),
                     ),
                   ),
@@ -333,6 +335,40 @@ class _StandingChips extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The board's tier words ("Gold tier", "Silver tier") as a quiet pill: the
+/// brand tint (`--brand-tint`) with ink on it. It replaced the gold and silver
+/// fills, which the redesign does not use.
+class _TierPill extends StatelessWidget {
+  final String label;
+
+  const _TierPill({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.s10,
+        vertical: 5,
+      ),
+      decoration: BoxDecoration(
+        color: colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AgoraTokens.localized(context, AgoraTokens.label115).copyWith(
+          color: colorScheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -392,7 +428,7 @@ class _StatRow extends ConsumerWidget {
         value: average != null ? latinScore(average) : '—',
         label: l10n.storeScoreTileLabel,
         valueColor: hasRating
-            ? AgoraTokens.accentOn(context)
+            ? theme.colorScheme.primary
             : theme.colorScheme.onSurfaceVariant,
       ),
       RankedStatTile(
@@ -463,20 +499,22 @@ class _CardButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    // Content on a filled accent surface is navy, never white.
+    // Filled is the card's one primary action (plum, `onPrimary` on it).
+    // The rest are the redesign's secondary button: card fill, control edge,
+    // plum label; "Following" sits back on the inset fill in quieter ink.
     final foreground = filled
-        ? AgoraTokens.onAccent
+        ? theme.colorScheme.onPrimary
         : (tinted
-            ? theme.colorScheme.onSurface.withOpacity(0.62)
-            : theme.colorScheme.onSurface);
+            ? theme.colorScheme.onSurfaceVariant
+            : theme.colorScheme.primary);
 
     final Color background;
     if (filled) {
-      background = AgoraTokens.accent;
+      background = theme.colorScheme.primary;
     } else if (tinted) {
-      background = theme.colorScheme.onSurface.withOpacity(0.06);
+      background = theme.colorScheme.surfaceContainer;
     } else {
-      background = Colors.transparent;
+      background = theme.colorScheme.surfaceContainerLow;
     }
 
     // No Semantics wrapper: the InkWell supplies the button and its tap
@@ -491,7 +529,9 @@ class _CardButton extends ConsumerWidget {
           side: filled
               ? BorderSide.none
               : BorderSide(
-                  color: AgoraTokens.hairlineOn(context),
+                  color: tinted
+                      ? theme.colorScheme.outlineVariant
+                      : theme.colorScheme.outline,
                   width: AgoraTokens.hairlineWidth,
                 ),
         ),
@@ -723,7 +763,7 @@ class _ReviewSummary extends ConsumerWidget {
                 child: TextButton(
                   onPressed: () => context.push('/store/$storeId/reviews'),
                   style: TextButton.styleFrom(
-                    foregroundColor: AgoraTokens.accentOn(context),
+                    foregroundColor: theme.colorScheme.primary,
                     minimumSize: const Size(0, AgoraTokens.minTarget),
                     padding: const EdgeInsetsDirectional.symmetric(
                       horizontal: 8,
@@ -756,7 +796,8 @@ class _AverageStars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final filled = AgoraTokens.accentOn(context);
+    // The redesign's star role (`--star`: amber on paper, gold on dark).
+    final filled = Theme.of(context).colorScheme.tertiary;
     final empty = Theme.of(context).colorScheme.onSurface.withOpacity(0.2);
 
     return FittedBox(
@@ -810,7 +851,8 @@ class _Mentions extends ConsumerWidget {
                 vertical: 5,
               ),
               decoration: BoxDecoration(
-                color: theme.colorScheme.onSurface.withOpacity(0.06),
+                // `.bz-mentions > li`: the inset fill, no border.
+                color: theme.colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(AgoraTokens.r8),
               ),
               child: Row(
@@ -831,7 +873,7 @@ class _Mentions extends ConsumerWidget {
                     latinInt(mention.reviews),
                     maxLines: 1,
                     style: AgoraTokens.numerals(AgoraTokens.label115).copyWith(
-                      color: theme.colorScheme.onSurface.withOpacity(0.55),
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

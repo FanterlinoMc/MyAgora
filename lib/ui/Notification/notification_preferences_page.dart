@@ -16,9 +16,16 @@
 //   sees it in the inbox would otherwise think the switch is broken.
 //
 // OWN-WORLD: themed throughout, never signage. `colorScheme` roles,
-//   `hairlineOn(context)` for the rules, `AgoraTokens.accent` with `onAccent`
-//   content on the one filled thing on the page (a switch that is on) — the
-//   account's own pages, 2g's rule.
+//   `hairlineOn(context)` for the rules, `primary` with `onPrimary` content on
+//   the one filled thing on the page (a switch that is on) — the account's own
+//   pages, 2g's rule.
+//
+// REDESIGN PASS, 2026-11-22 (the palette of `docs/design/redesign/`). Same
+//   rows, same order. Each band is a flat white card (`surfaceContainerLow`,
+//   1px `outlineVariant`, r16) under its title, with a rule between rows; the
+//   rows inside are square, inset 16. The switch is plum when on, a control
+//   edge (`outline`) when off; a clock is plum; the time sheet is a white card
+//   whose picked row wears the plum tint.
 //
 // HONESTY — WHAT A SWITCH HERE ACTUALLY DOES
 //   · It withholds the BANNER — the Android/iOS notification, or the browser
@@ -152,63 +159,61 @@ class _PreferencesBody extends ConsumerWidget {
         const _Masthead(),
         const SizedBox(height: AgoraTokens.s18),
         _BandTitle(label: l10n.notificationAlertsTitle),
-        const _Rule(),
-        _AlertRow(
-          kind: NotificationAlertKind.orderUpdates,
-          label: l10n.notificationAlertsMyOrders,
-          note: l10n.notificationAlertsMyOrdersNote,
-          value: preferences.orderUpdates,
+        _Band(
+          children: <Widget>[
+            _AlertRow(
+              kind: NotificationAlertKind.orderUpdates,
+              label: l10n.notificationAlertsMyOrders,
+              note: l10n.notificationAlertsMyOrdersNote,
+              value: preferences.orderUpdates,
+            ),
+            _AlertRow(
+              kind: NotificationAlertKind.storeOrders,
+              label: l10n.notificationAlertsStoreOrders,
+              note: l10n.notificationAlertsStoreOrdersNote,
+              value: preferences.storeOrders,
+            ),
+            _AlertRow(
+              kind: NotificationAlertKind.messages,
+              label: l10n.notificationAlertsMessages,
+              note: l10n.notificationAlertsMessagesNote,
+              value: preferences.messages,
+            ),
+            _AlertRow(
+              kind: NotificationAlertKind.cafeEvents,
+              label: l10n.notificationAlertsTables,
+              note: l10n.notificationAlertsTablesNote,
+              value: preferences.cafeEvents,
+            ),
+            _AlertRow(
+              kind: NotificationAlertKind.other,
+              label: l10n.notificationAlertsEverythingElse,
+              note: l10n.notificationAlertsEverythingElseNote,
+              value: preferences.other,
+            ),
+          ],
         ),
-        const _Rule(),
-        _AlertRow(
-          kind: NotificationAlertKind.storeOrders,
-          label: l10n.notificationAlertsStoreOrders,
-          note: l10n.notificationAlertsStoreOrdersNote,
-          value: preferences.storeOrders,
-        ),
-        const _Rule(),
-        _AlertRow(
-          kind: NotificationAlertKind.messages,
-          label: l10n.notificationAlertsMessages,
-          note: l10n.notificationAlertsMessagesNote,
-          value: preferences.messages,
-        ),
-        const _Rule(),
-        _AlertRow(
-          kind: NotificationAlertKind.cafeEvents,
-          label: l10n.notificationAlertsTables,
-          note: l10n.notificationAlertsTablesNote,
-          value: preferences.cafeEvents,
-        ),
-        const _Rule(),
-        _AlertRow(
-          kind: NotificationAlertKind.other,
-          label: l10n.notificationAlertsEverythingElse,
-          note: l10n.notificationAlertsEverythingElseNote,
-          value: preferences.other,
-        ),
-        const _Rule(),
         const SizedBox(height: AgoraTokens.s22),
         _BandTitle(label: l10n.notificationQuietHours),
-        const _Rule(),
-        _QuietSwitchRow(preferences: preferences),
-        if (preferences.quietHoursEnabled) ...<Widget>[
-          const _Rule(),
-          _QuietTimeRow(
-            endpoint: _QuietEndpoint.from,
-            label: l10n.notificationQuietFrom,
-            minute: preferences.quietFromMinute,
-            excluded: preferences.quietToMinute,
-          ),
-          const _Rule(),
-          _QuietTimeRow(
-            endpoint: _QuietEndpoint.to,
-            label: l10n.notificationQuietTo,
-            minute: preferences.quietToMinute,
-            excluded: preferences.quietFromMinute,
-          ),
-        ],
-        const _Rule(),
+        _Band(
+          children: <Widget>[
+            _QuietSwitchRow(preferences: preferences),
+            if (preferences.quietHoursEnabled) ...<Widget>[
+              _QuietTimeRow(
+                endpoint: _QuietEndpoint.from,
+                label: l10n.notificationQuietFrom,
+                minute: preferences.quietFromMinute,
+                excluded: preferences.quietToMinute,
+              ),
+              _QuietTimeRow(
+                endpoint: _QuietEndpoint.to,
+                label: l10n.notificationQuietTo,
+                minute: preferences.quietToMinute,
+                excluded: preferences.quietFromMinute,
+              ),
+            ],
+          ],
+        ),
         Padding(
           padding: const EdgeInsetsDirectional.only(
             top: AgoraTokens.s14,
@@ -311,6 +316,43 @@ class _BandTitle extends ConsumerWidget {
   }
 }
 
+/// One band: a flat white card, a rule between its rows.
+class _Band extends StatelessWidget {
+  final List<Widget> children;
+
+  const _Band({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final BorderRadius radius = BorderRadius.circular(AgoraTokens.r16);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: radius,
+        border: Border.all(
+          color: AgoraTokens.hairlineOn(context),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (int index = 0; index < children.length; index++) ...<Widget>[
+              if (index > 0) const _Rule(),
+              children[index],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Rule extends StatelessWidget {
   const _Rule();
 
@@ -397,16 +439,15 @@ class _ToggleRow extends ConsumerWidget {
     return MergeSemantics(
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AgoraTokens.r11),
         child: InkWell(
           // The whole row is the target: the switch alone is under
           // `minTarget` once its own padding is discounted.
           onTap: () => onChanged(!value),
-          borderRadius: BorderRadius.circular(AgoraTokens.r11),
+          hoverColor: AgoraTokens.controlSurfaceOn(context),
           child: Container(
             constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
             padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: AgoraTokens.s10,
+              horizontal: AgoraTokens.s16,
               vertical: AgoraTokens.s10,
             ),
             child: Row(
@@ -449,8 +490,8 @@ class _ToggleRow extends ConsumerWidget {
   }
 }
 
-/// The app's switch: accent when on, hairline when off — the same colours the
-/// merchant form's switch uses, so there is one switch in this app.
+/// The app's switch: plum when on (`primary`, an `onPrimary` thumb), a control
+/// edge when off (`outline`), in both themes.
 ///
 /// Its own semantics are left in place and merged with the label above it by
 /// `MergeSemantics`, so a screen reader hears one toggled control with a name.
@@ -469,18 +510,18 @@ class _AgoraSwitch extends StatelessWidget {
       onChanged: onChanged,
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? AgoraTokens.onAccent
-            : theme.colorScheme.onSurfaceVariant,
+            ? theme.colorScheme.onPrimary
+            : theme.colorScheme.outline,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? AgoraTokens.accent
-            : theme.colorScheme.surfaceContainerHighest,
+            ? theme.colorScheme.primary
+            : AgoraTokens.controlSurfaceOn(context),
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? AgoraTokens.accent
-            : AgoraTokens.hairlineOn(context),
+            ? theme.colorScheme.primary
+            : theme.colorScheme.outline,
       ),
     );
   }
@@ -517,16 +558,15 @@ class _QuietTimeRow extends ConsumerWidget {
       label: '$label ${formatOpeningMinute(minute)}',
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AgoraTokens.r11),
         child: InkWell(
           onTap: () => _pick(context, ref),
-          borderRadius: BorderRadius.circular(AgoraTokens.r11),
+          hoverColor: AgoraTokens.controlSurfaceOn(context),
           child: ExcludeSemantics(
             child: Container(
               constraints:
                   const BoxConstraints(minHeight: AgoraTokens.minTarget),
               padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: AgoraTokens.s10,
+                horizontal: AgoraTokens.s16,
                 vertical: AgoraTokens.s10,
               ),
               child: Row(
@@ -544,7 +584,7 @@ class _QuietTimeRow extends ConsumerWidget {
                   const SizedBox(width: AgoraTokens.s14),
                   _ClockText(
                     minute: minute,
-                    color: AgoraTokens.accentOn(context),
+                    color: theme.colorScheme.primary,
                   ),
                   const SizedBox(width: AgoraTokens.s10),
                   Icon(
@@ -564,7 +604,8 @@ class _QuietTimeRow extends ConsumerWidget {
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     final int? picked = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      // A sheet is a card: white on the paper page.
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -688,7 +729,11 @@ class _QuietTimeSheet extends ConsumerWidget {
                     button: true,
                     label: formatOpeningMinute(minute),
                     child: Material(
-                      color: Colors.transparent,
+                      // The picked time wears the plum tint, the prototype's
+                      // selected-row fill.
+                      color: isSelected
+                          ? theme.colorScheme.primaryContainer
+                          : Colors.transparent,
                       child: InkWell(
                         onTap: () => Navigator.of(context).pop(minute),
                         child: ExcludeSemantics(
@@ -706,7 +751,7 @@ class _QuietTimeSheet extends ConsumerWidget {
                                   child: _ClockText(
                                     minute: minute,
                                     color: isSelected
-                                        ? AgoraTokens.accentOn(context)
+                                        ? theme.colorScheme.primary
                                         : theme.colorScheme.onSurface,
                                   ),
                                 ),
@@ -714,7 +759,7 @@ class _QuietTimeSheet extends ConsumerWidget {
                                   Icon(
                                     Icons.check_rounded,
                                     size: AgoraTokens.icon18,
-                                    color: AgoraTokens.accentOn(context),
+                                    color: theme.colorScheme.primary,
                                   ),
                               ],
                             ),

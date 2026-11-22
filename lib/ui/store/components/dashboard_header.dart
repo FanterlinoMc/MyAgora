@@ -1,12 +1,14 @@
-// The navy header — spec 2h, "Navy header pad 16/18/18 · logo 46 r13".
+// The identity header — spec 2h, "header pad 16/18/18 · logo 46 r13".
 //
-// OWN-WORLD: navy in both themes, like screen 1a's signage band and 1d's store
-//   card, and for the same reason — this band is the sign over the door of the
-//   owner's own shop, and a sign does not change colour when the room does.
-//   Content on it uses the `ink` roles and the raw `accent`, whose contrast is
-//   measured against navy; `accentOn(context)` resolves to #0166A0 in light and
-//   would die here. Everything below the band is on the themed page and uses
-//   `hairlineOn(context)` instead.
+// REDESIGN (2026-11-22, `docs/design/redesign/screens/owner-insights.html`,
+//   `.oi-band`): the navy signage band became a flat card on the paper page —
+//   `surfaceContainerLow` (white in light), a 1px `outlineVariant` edge, no
+//   shadow — and every colour on it is a theme role (`onSurface`,
+//   `onSurfaceVariant`, `primary`). The monogram sits on the mint tint
+//   (`secondaryContainer`): the redesign puts the category's tint there, and
+//   there is no category-tint role yet. The prototype's shell draws "My
+//   business" and the way back to browsing; the live app has no owner shell, so
+//   the mode row stays, in the card.
 // HONESTY: "Switch to shopping" leaves the dashboard — that is all it claims,
 //   and that is exactly what it does. There is no reversible role switch in
 //   this codebase (screen 2g established this), so the control is a way out of
@@ -26,14 +28,15 @@ import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../../pages/explore/category_theme.dart' show localizedCategoryTitle;
 import 'dashboard_data.dart';
 
-/// Spec 2h: "Navy header pad 16/18/18" — 16 above the eyebrow, 18 at the
-/// sides, 18 below the identity row. Read as top/horizontal/bottom, the way
+/// Spec 2h: "header pad 16/18/18" — 16 above the eyebrow, 18 at the sides, 18
+/// below the identity row. Read as top/horizontal/bottom, the way
 /// `store_stat_tiles.dart` reads the spec's "pad 11/12" as vertical/horizontal.
 const double _headerPadTop = AgoraTokens.s16;
 const double _headerPadHorizontal = AgoraTokens.s18;
 const double _headerPadBottom = AgoraTokens.s18;
 
-/// BUSINESS MODE · Switch to shopping, then the store's own identity.
+/// BUSINESS MODE · Switch to shopping, then the store's own identity, in one
+/// card on the page.
 class DashboardHeader extends ConsumerWidget {
   final StoreModel? store;
 
@@ -41,26 +44,42 @@ class DashboardHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The band runs under the status bar, so its own padding has to clear it.
+    final colorScheme = Theme.of(context).colorScheme;
+    // The card sits below the status bar, so the page inset clears it.
     final topInset = MediaQuery.paddingOf(context).top;
 
-    return Container(
-      width: double.infinity,
-      color: AgoraTokens.navy,
+    return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
-        _headerPadHorizontal,
-        _headerPadTop + topInset,
-        _headerPadHorizontal,
-        _headerPadBottom,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s14 + topInset,
+        AgoraTokens.mobilePageInset,
+        0,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const _ModeRow(),
-          const SizedBox(height: AgoraTokens.s14),
-          _IdentityRow(store: store),
-        ],
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AgoraTokens.r20),
+          border: Border.all(
+            color: colorScheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          _headerPadHorizontal,
+          _headerPadTop,
+          _headerPadHorizontal,
+          _headerPadBottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const _ModeRow(),
+            const SizedBox(height: AgoraTokens.s14),
+            _IdentityRow(store: store),
+          ],
+        ),
       ),
     );
   }
@@ -73,13 +92,14 @@ class _ModeRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
     // Both children are flexible and the row is `spaceBetween`, which is what
     // keeps this row from being the screen's RenderFlex overflow. With the
     // eyebrow `Expanded` and the button unconstrained, the button's intrinsic
     // width wins the layout: at a 320 frame and a raised text scale "Switch to
-    // shopping" alone wants more than the 284 available, the eyebrow is handed
-    // zero, and the row bursts. Flexible on both means each shrinks and
+    // shopping" alone wants more than the space available, the eyebrow is
+    // handed zero, and the row bursts. Flexible on both means each shrinks and
     // ellipsizes instead, and `spaceBetween` still parks the button on the
     // reading edge at 424 where both fit at their natural size.
     //
@@ -92,15 +112,16 @@ class _ModeRow extends ConsumerWidget {
         Flexible(
           flex: 2,
           child: Text(
-            // Arabic is not a bicameral script, so it is left as written.
-            AgoraTokens.isArabic(context)
-                ? l10n.dashboardModeEyebrow
-                : l10n.dashboardModeEyebrow.toUpperCase(),
+            // Sentence case, as the redesign's eyebrows (`.oi-eyebrow`).
+            l10n.dashboardModeEyebrow,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: ref
-                .localizedStyle(AgoraTokens.eyebrow10)
-                .copyWith(color: AgoraTokens.accent),
+                .localizedStyle(AgoraTokens.label12)
+                .copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
           ),
         ),
         const SizedBox(width: AgoraTokens.s10),
@@ -123,6 +144,7 @@ class _LeaveBusinessMode extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Semantics(
       button: true,
@@ -144,10 +166,9 @@ class _LeaveBusinessMode extends ConsumerWidget {
             alignment: AlignmentDirectional.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AgoraTokens.r11),
-              // A plain hairline, not `hairlineOn(context)`: this rule sits on
-              // navy signage, which is the surface that overlay was drawn for.
+              // A quiet control: the redesign's secondary edge (outline).
               border: Border.all(
-                color: AgoraTokens.hairline,
+                color: colorScheme.outline,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -161,16 +182,16 @@ class _LeaveBusinessMode extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ref
                         .localizedStyle(AgoraTokens.label12)
-                        .copyWith(color: AgoraTokens.ink),
+                        .copyWith(color: colorScheme.primary),
                   ),
                 ),
                 const SizedBox(width: 6),
                 // Declared `matchTextDirection: true`, so it points the way the
                 // reader is going in both languages.
-                const Icon(
+                Icon(
                   Icons.arrow_forward_rounded,
                   size: AgoraTokens.icon15,
-                  color: AgoraTokens.inkMuted,
+                  color: colorScheme.primary,
                 ),
               ],
             ),
@@ -190,6 +211,7 @@ class _IdentityRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final resolved = store;
 
     // The store row arrives a beat after the page. Until it does the row holds
@@ -213,7 +235,7 @@ class _IdentityRow extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ref
                     .localizedStyle(AgoraTokens.title17)
-                    .copyWith(color: AgoraTokens.ink),
+                    .copyWith(color: colorScheme.onSurface),
               ),
               if (meta.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 3),
@@ -223,7 +245,7 @@ class _IdentityRow extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: AgoraTokens.inkMuted),
+                      .copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ],
             ],
@@ -250,12 +272,7 @@ class _IdentityRow extends ConsumerWidget {
   }
 }
 
-/// 46 square, r13 — the store's photograph, or its initial.
-///
-/// The monogram rather than a generic storefront glyph, and on navy rather
-/// than on the category tint `StorefrontFrontage` paints: that placeholder
-/// blends against `colorScheme.surfaceContainerHighest`, which is a light tile
-/// in the light theme and would sit on this navy band as a bright hole.
+/// 46 square, r13 — the store's photograph, or its initial on the mint tint.
 class _LogoTile extends StatelessWidget {
   final StoreModel? store;
 
@@ -263,25 +280,27 @@ class _LogoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final resolved = store;
     final url = resolved?.photoUrl.trim() ?? '';
     final initial = resolved == null ? '' : dashboardMonogram(resolved);
 
     final Widget fallback = Container(
-      color: AgoraTokens.accent.withOpacity(0.14),
+      color: colorScheme.secondaryContainer,
       alignment: Alignment.center,
       child: initial.isEmpty
-          ? const Icon(
+          ? Icon(
               Icons.storefront_outlined,
               size: AgoraTokens.icon21,
-              color: AgoraTokens.inkMuted,
+              color: colorScheme.onSecondaryContainer,
             )
           : Text(
               initial,
               // A monogram is a mark, not prose: it keeps its size at any text
               // scale so it cannot burst a 46px tile.
               textScaler: TextScaler.noScaling,
-              style: AgoraTokens.title20.copyWith(color: AgoraTokens.accent),
+              style: AgoraTokens.title20
+                  .copyWith(color: colorScheme.onSecondaryContainer),
             ),
     );
 

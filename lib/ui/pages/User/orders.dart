@@ -356,9 +356,10 @@ class _OrdersTabs extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsets.all(_tabTrayPad),
+      // The redesign's `.od-tray`: a `--surface-2` well.
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
       ),
       child: Row(
         children: <Widget>[
@@ -400,19 +401,34 @@ class _TabButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final foreground =
-        isSelected ? AgoraTokens.onAccent : theme.colorScheme.onSurfaceVariant;
+    // The selected segment is the card surface with a 1px plum ring and plum
+    // text (`.od-tray a[aria-current]`), not a plum fill: the screen keeps its
+    // one filled primary for an action.
+    final foreground = isSelected
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AgoraTokens.r8),
+      side: isSelected
+          ? BorderSide(
+              color: theme.colorScheme.primary,
+              width: AgoraTokens.hairlineWidth,
+            )
+          : BorderSide.none,
+    );
 
     return Semantics(
       button: true,
       selected: isSelected,
       label: '$label $count',
       child: Material(
-        color: isSelected ? AgoraTokens.accent : Colors.transparent,
-        borderRadius: BorderRadius.circular(AgoraTokens.r8),
+        color: isSelected
+            ? theme.colorScheme.surfaceContainerLow
+            : Colors.transparent,
+        shape: shape,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+          customBorder: shape,
           child: ExcludeSemantics(
             child: SizedBox(
               height: AgoraTokens.segmentedButtonHeight,
@@ -490,10 +506,21 @@ class _OrdersMessage extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(
-              Icons.receipt_long_outlined,
-              size: AgoraTokens.icon24,
-              color: theme.colorScheme.onSurfaceVariant,
+            // The redesign's `.ma-empty__icon`: a 64 mint-tint disc
+            // (`--brand-tint`) with the glyph in ink.
+            Container(
+              width: 64,
+              height: 64,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.colorScheme.secondaryContainer,
+              ),
+              child: Icon(
+                Icons.receipt_long_outlined,
+                size: 32,
+                color: theme.colorScheme.onSecondaryContainer,
+              ),
             ),
             const SizedBox(height: AgoraTokens.s18),
             Text(
@@ -518,8 +545,8 @@ class _OrdersMessage extends ConsumerWidget {
                 child: ElevatedButton(
                   onPressed: onAction,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AgoraTokens.accent,
-                    foregroundColor: AgoraTokens.onAccent,
+                    backgroundColor: theme.colorScheme.primary,
+                    foregroundColor: theme.colorScheme.onPrimary,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AgoraTokens.r14),

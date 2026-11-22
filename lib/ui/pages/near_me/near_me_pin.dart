@@ -8,13 +8,17 @@ import '../../../Widgets/design_tokens.dart';
 /// Near me's map pins (spec 9b): plain dots. Distance organises this screen,
 /// so a pin marks where a shop is and nothing about its standing.
 ///
-/// "Pins: selected/nearest 14px accent; others 12px accent-soft; every pin
-/// has a 2.5px bg-coloured ring so pins never merge against the tiles."
+/// Redesign (2026-11-22, `screens/near-me.html` `.nm-pin`): the selected or
+/// nearest shop is the larger plum dot, the rest a smaller mint dot. Every
+/// pin has a ring in the card surface and a 1px control edge outside it, so
+/// a pin never merges with the tiles (mint alone is pale on a light map).
 
-/// Spec 9b pin diameters, ring included.
-const double _primaryDiameter = 14;
-const double _secondaryDiameter = 12;
-const double _ringWidth = 2.5;
+/// Pin diameters, ring and edge included.
+const double _primaryDiameter = 20;
+const double _secondaryDiameter = 14;
+const double _primaryRing = 3;
+const double _secondaryRing = 2;
+const double _edgeWidth = 1;
 
 /// Everything that changes what a pin looks like. The cache key, so it names
 /// every input to the painting — the theme included, since the ring is the
@@ -49,19 +53,26 @@ class NearMePinPalette {
   final Color primary;
   final Color secondary;
   final Color ring;
+  final Color edge;
 
   const NearMePinPalette({
     required this.primary,
     required this.secondary,
     required this.ring,
+    required this.edge,
   });
 
   factory NearMePinPalette.of(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return NearMePinPalette(
-      primary: AgoraTokens.accent,
+      // Plum (light plum in dark) for the selected or nearest shop.
+      primary: colorScheme.primary,
+      // Mint, the brand surface colour, in both themes.
       secondary: AgoraTokens.accentSoft,
-      // The spec's `bg`: the page colour, which is the theme's surface.
-      ring: Theme.of(context).colorScheme.surface,
+      // The card surface, as the prototype's `--surface` ring.
+      ring: colorScheme.surfaceContainerLow,
+      // The control edge (`--line-strong`).
+      edge: colorScheme.outline,
     );
   }
 }
@@ -134,10 +145,17 @@ Future<BitmapDescriptor> _paint(
   final double radius = diameter / 2;
   final Offset centre = Offset(radius, radius);
 
-  canvas.drawCircle(centre, radius, Paint()..color = palette.ring);
+  final double ring = spec.primary ? _primaryRing : _secondaryRing;
+
+  canvas.drawCircle(centre, radius, Paint()..color = palette.edge);
   canvas.drawCircle(
     centre,
-    radius - _ringWidth,
+    radius - _edgeWidth,
+    Paint()..color = palette.ring,
+  );
+  canvas.drawCircle(
+    centre,
+    radius - _edgeWidth - ring,
     Paint()..color = spec.primary ? palette.primary : palette.secondary,
   );
 

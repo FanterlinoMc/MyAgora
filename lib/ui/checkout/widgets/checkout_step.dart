@@ -96,7 +96,7 @@ class CheckoutStep extends ConsumerWidget {
         horizontal: metrics.stepPadHorizontal,
       ),
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(metrics.stepRadius),
         border: Border.all(color: AgoraTokens.hairlineOn(context)),
       ),
@@ -157,19 +157,17 @@ class _StepBadge extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isComplete ? AgoraTokens.accent : Colors.transparent,
-          border: isComplete
-              ? null
-              : Border.all(color: AgoraTokens.hairlineOn(context)),
+          // The redesign's done step: a primary fill with an `onPrimary`
+          // check; an open step is an `outline` ring.
+          color: isComplete ? colorScheme.primary : Colors.transparent,
+          border: isComplete ? null : Border.all(color: colorScheme.outline),
         ),
         child: Center(
           child: isComplete
-              ? const Icon(
+              ? Icon(
                   Icons.check_rounded,
                   size: AgoraTokens.icon13,
-                  // Content on a filled accent surface is navy, never white:
-                  // white on #4FB8F0 measures 2.22:1.
-                  color: AgoraTokens.onAccent,
+                  color: colorScheme.onPrimary,
                 )
               // The circle is a fixed 22 because the step-row rhythm — 13/14
               // pad, r14, gap 10 — is measured around it, so a badge that grew

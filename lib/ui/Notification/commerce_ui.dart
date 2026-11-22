@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../Widgets/card.dart';
+import '../../Widgets/design_tokens.dart';
 import '../../Widgets/shimmer_loading.dart';
 import '../../Widgets/spacing.dart';
 import '../../Widgets/text_styles.dart';
@@ -734,31 +735,33 @@ class OrderCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                // The looks of commerce's `OrderStatusPill`
+                // (`orders_sections.dart`), mirrored rather than reused: that
+                // widget takes a `ShopperOrder`, and this card has only the
+                // raw status token.
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.small,
-                    vertical: AppSpacing.tiny,
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AgoraTokens.statusPillPadH,
+                    vertical: AgoraTokens.statusPillPadV,
                   ),
                   decoration: BoxDecoration(
-                    color: statusInfo.color.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: statusInfo.color.withOpacity(0.25),
-                    ),
+                    color: statusInfo.fill,
+                    borderRadius: BorderRadius.circular(AgoraTokens.pill),
+                    border: statusInfo.edge == null
+                        ? null
+                        : Border.all(
+                            color: statusInfo.edge!,
+                            width: AgoraTokens.hairlineWidth,
+                          ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(statusInfo.icon, size: 16, color: statusInfo.color),
-                      const SizedBox(width: AppSpacing.micro),
-                      Text(
-                        statusInfo.label,
-                        style: bodySmall.copyWith(
-                          color: statusInfo.color,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    statusInfo.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AgoraTokens.localized(
+                      context,
+                      AgoraTokens.title115,
+                    ).copyWith(color: statusInfo.color),
                   ),
                 ),
               ],
@@ -825,8 +828,7 @@ class OrderCard extends StatelessWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.all(AppSpacing.small),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceVariant
-                              .withOpacity(0.35),
+                          color: theme.colorScheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(AppRadius.medium),
                         ),
                         child: Text(
@@ -863,13 +865,21 @@ class OrderCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: FilledButton.icon(
+                  // Tonal, not filled: /OrderPage is a list, and the redesign
+                  // allows one filled plum button per screen. Tonal is still
+                  // the primary role (`primaryContainer` / `onPrimaryContainer`).
+                  child: FilledButton.tonalIcon(
                     onPressed: onPrimaryAction,
                     // Not a location crosshair: this button advances an order's
                     // recorded status ("Mark as preparing"). A tracking glyph
                     // beside it would imply tracking, which M-15/M-16 ban.
                     icon: const Icon(Icons.arrow_forward_rounded),
+                    // Explicit roles: M3's tonal default is
+                    // `secondaryContainer` (mint here), and the theme's filled
+                    // button style would otherwise apply to this variant too.
                     style: FilledButton.styleFrom(
+                      backgroundColor: theme.colorScheme.primaryContainer,
+                      foregroundColor: theme.colorScheme.onPrimaryContainer,
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AppRadius.button),
@@ -906,63 +916,58 @@ class OrderCard extends StatelessWidget {
     String rawStatus,
   ) {
     final normalized = rawStatus.trim().toLowerCase();
+    // Three looks, as `OrderStatusPill`: in flight (plum tint), settled
+    // (outline edge, muted), closed without delivery (error edge). The token
+    // sets follow `settledOrderStatuses` / `_closedWithoutDelivery` in
+    // `orders_data.dart`.
+    final scheme = theme.colorScheme;
+    final inFlight = _StatusPresentation(
+      label: '',
+      color: scheme.primary,
+      fill: scheme.primaryContainer,
+    );
+    final settled = _StatusPresentation(
+      label: '',
+      color: scheme.onSurfaceVariant,
+      edge: scheme.outline,
+    );
+    final closed = _StatusPresentation(
+      label: '',
+      color: scheme.error,
+      edge: scheme.error,
+    );
     switch (normalized) {
       case 'pending':
       case 'processing':
-        return _StatusPresentation(
-          label: localizations.processing,
-          icon: Icons.pending_actions_rounded,
-          color: Colors.amber.shade700,
-        );
+        return inFlight.withLabel(localizations.processing);
       case 'confirmed':
-        return _StatusPresentation(
-          label: localizations.confirmed,
-          icon: Icons.verified_rounded,
-          color: Colors.lightBlue.shade400,
-        );
+        return inFlight.withLabel(localizations.confirmed);
       // The rest of the ladder `order_fulfilment.dart` writes, plus the legacy
       // tokens rows can still carry. Same words as `orderStatusLabel` in
       // `orders_sections.dart`; duplicated rather than imported, because that
       // file sits above this one. Until now these fell to `default` and printed
       // the raw English token on /OrderPage.
       case 'preparing':
-        return _StatusPresentation(
-          label: localizations.ordersStatusPreparing,
-          icon: Icons.soup_kitchen_rounded,
-          color: Colors.orange.shade400,
-        );
+        return inFlight.withLabel(localizations.ordersStatusPreparing);
       case 'ready':
-        return _StatusPresentation(
-          label: localizations.arFixAOrderStatusReady,
-          icon: Icons.check_circle_outline_rounded,
-          color: Colors.teal.shade400,
-        );
+        return inFlight.withLabel(localizations.arFixAOrderStatusReady);
       case 'out_for_delivery':
       case 'shipped':
-        return _StatusPresentation(
-          label: localizations.ordersStatusOnTheWay,
-          icon: Icons.local_shipping_rounded,
-          color: Colors.indigo.shade300,
-        );
+        return inFlight.withLabel(localizations.ordersStatusOnTheWay);
       case 'delivered':
       case 'completed':
-        return _StatusPresentation(
-          label: localizations.delivered,
-          icon: Icons.inventory_2_rounded,
-          color: Colors.green.shade400,
-        );
+        return settled.withLabel(localizations.delivered);
       case 'cancelled':
       case 'canceled':
-        return _StatusPresentation(
-          label: localizations.cancelled,
-          icon: Icons.cancel_rounded,
-          color: theme.colorScheme.error,
-        );
+        return closed.withLabel(localizations.cancelled);
+      // Closed without delivery too, but with no word of their own here: the
+      // label stays the raw token, as before; only the look is settled.
+      case 'refunded':
+      case 'returned':
+        return closed.withLabel(rawStatus.trim());
       default:
-        return _StatusPresentation(
-          label: rawStatus.trim().isEmpty ? localizations.processing : rawStatus,
-          icon: Icons.info_outline_rounded,
-          color: theme.colorScheme.primary,
+        return inFlight.withLabel(
+          rawStatus.trim().isEmpty ? localizations.processing : rawStatus,
         );
     }
   }
@@ -1095,11 +1100,26 @@ class _ActionIconButtonState extends State<_ActionIconButton> {
 class _StatusPresentation {
   const _StatusPresentation({
     required this.label,
-    required this.icon,
     required this.color,
+    this.fill,
+    this.edge,
   });
 
   final String label;
-  final IconData icon;
+
+  /// Text colour.
   final Color color;
+
+  /// Pill fill; null for the outlined (settled, cancelled) looks.
+  final Color? fill;
+
+  /// Pill edge; null for the tinted in-flight look.
+  final Color? edge;
+
+  _StatusPresentation withLabel(String value) => _StatusPresentation(
+        label: value,
+        color: color,
+        fill: fill,
+        edge: edge,
+      );
 }

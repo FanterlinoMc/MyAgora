@@ -4,9 +4,9 @@
 //   with its headroom sits beside the orders queue, with the newest review
 //   underneath it, so the owner reads why the rank is what it is and what is
 //   waiting for them without switching screens.
-// OWN-WORLD: The side nav is 2h's navy header turned on its side — signage in
-//   both themes. Everything to its end is on the themed page and follows the
-//   theme, using 3a's "pad 18 r18" panel so the business side and the public
+// OWN-WORLD: The side nav is 2h's header card turned on its side — a white
+//   rail on the paper page since the 2026-11-22 redesign. Everything to its
+//   end is on the themed page and follows the theme, using 3a's "pad 18 r18" panel so the business side and the public
 //   board are visibly one product.
 // HONESTY: Every figure is sourced exactly as 2h sources it — the same
 //   providers, the same helpers — and the desktop additions (board size,
@@ -276,8 +276,9 @@ class _Masthead extends ConsumerWidget {
   }
 }
 
-/// A masthead action. The filled one is accent with navy content — white on
-/// #4FB8F0 measures 2.22:1 — in both themes.
+/// A masthead action. The filled one is the page's one plum button
+/// (`primary` / `onPrimary`, redesign `.ma-btn--primary`); the other is the
+/// outlined secondary (white card, `outline` edge, plum label).
 class _MastheadButton extends ConsumerWidget {
   final IconData icon;
   final String label;
@@ -294,17 +295,18 @@ class _MastheadButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final ink = filled ? AgoraTokens.onAccent : theme.colorScheme.onSurface;
+    final ink =
+        filled ? theme.colorScheme.onPrimary : theme.colorScheme.primary;
 
     return Material(
       color: filled
-          ? AgoraTokens.accent
-          : theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+          ? theme.colorScheme.primary
+          : theme.colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
         side: filled
             ? BorderSide.none
-            : BorderSide(color: AgoraTokens.hairlineOn(context)),
+            : BorderSide(color: theme.colorScheme.outline),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

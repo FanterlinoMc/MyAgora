@@ -65,12 +65,25 @@ const double _cardPadHorizontal = AgoraTokens.s16;
 /// Spec 2f: "Buttons 40 h r11 gap 10".
 const double _actionGap = AgoraTokens.s10;
 
-/// The rail between one stage's dot and the next, on the phone's vertical
-/// track. Short enough that five stages read as one run rather than a list.
-const double _stageConnectorHeight = 10;
+/// The redesign's step dot (`.ma-step__dot`, 2rem) and the parts of it.
+const double _stepDot = 32;
+const double _stepRing = 2;
+const double _stepCheck = 18;
 
-/// Dot to label on the vertical track.
-const double _stageLabelGap = AgoraTokens.s10;
+/// The current step's dot: a 2px primary ring, 4px of the surface it sits on,
+/// then a 6px primary ring around an 8px centre (`.ma-step.is-current`).
+const double _stepCurrentGap = 4;
+const double _stepCurrentInner = 6;
+
+/// The connector between two dots (2px), and the air under a vertical step
+/// (`.ma-step` padding-block-end, `--space-5`).
+const double _stepConnector = 2;
+const double _stepVerticalGap = 20;
+
+/// Dot to label: `--space-3` beside a vertical dot, `--space-2` under a
+/// horizontal one.
+const double _stepLabelGapVertical = 12;
+const double _stepLabelGapHorizontal = 8;
 
 // ── The track ───────────────────────────────────────────────────────────────
 
@@ -246,8 +259,11 @@ class OrderCard2f extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
+      // A flat white card on the paper page (redesign `.od-card`): the
+      // `--surface` role, a 1px `--line` border, r16, no shadow.
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
           color: AgoraTokens.hairlineOn(context),
           width: AgoraTokens.hairlineWidth,
@@ -350,7 +366,7 @@ class _CardHeader extends ConsumerWidget {
             // pill floating in the middle of the header.
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: _StatusPill(order: order),
+              child: OrderStatusPill(order: order),
             ),
           ),
         ],
@@ -359,16 +375,18 @@ class _CardHeader extends ConsumerWidget {
   }
 }
 
-/// The status, in the shopper's words.
+/// The status, in the shopper's words. Shared by 2f's card, 4f's card and
+/// 4f's compact row.
 ///
-/// An order still in flight wears the accent; one that arrived or was called
-/// off wears an outline, because its status is a fact rather than a thing to
-/// watch. Cancelled borrows `colorScheme.error` — a theme role, contrast-safe
-/// in both themes — rather than a red invented here.
-class _StatusPill extends ConsumerWidget {
+/// The redesign's `.od-pill`: an order still in flight wears the plum tint
+/// (`primaryContainer`, `primary` text); one that arrived wears a neutral
+/// outline (`outline`, muted text), because its status is a fact rather than
+/// a thing to watch; cancelled wears an outline in `colorScheme.error`. The
+/// word is always there.
+class OrderStatusPill extends ConsumerWidget {
   final ShopperOrder order;
 
-  const _StatusPill({required this.order});
+  const OrderStatusPill({super.key, required this.order});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -379,15 +397,19 @@ class _StatusPill extends ConsumerWidget {
 
     final Color foreground;
     final Color? fill;
+    final Color? edge;
     if (!order.settled) {
-      foreground = AgoraTokens.onAccent;
-      fill = AgoraTokens.accent;
+      foreground = theme.colorScheme.primary;
+      fill = theme.colorScheme.primaryContainer;
+      edge = null;
     } else if (isCancelled) {
       foreground = theme.colorScheme.error;
       fill = null;
+      edge = theme.colorScheme.error;
     } else {
       foreground = theme.colorScheme.onSurfaceVariant;
       fill = null;
+      edge = theme.colorScheme.outline;
     }
 
     return Container(
@@ -398,9 +420,9 @@ class _StatusPill extends ConsumerWidget {
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(AgoraTokens.pill),
-        border: fill == null
-            ? Border.all(color: foreground, width: AgoraTokens.hairlineWidth)
-            : null,
+        border: edge == null
+            ? null
+            : Border.all(color: edge, width: AgoraTokens.hairlineWidth),
       ),
       child: Text(
         label,
@@ -763,105 +785,320 @@ class _Track extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: AgoraTokens.s14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (var index = 0; index < track.stages.length; index++) ...<Widget>[
-            // The rail into a stage is lit when that stage has been reached.
-            if (index > 0)
-              _StageConnector(isLit: index <= track.reachedIndex),
-            _TrackStage(
-              label: orderTrackStageLabel(l10n, track.stages[index]),
-              isReached: index <= track.reachedIndex,
-            ),
-          ],
-        ],
+      child: OrderStatusSteps(
+        track: track,
+        dotBackground: theme.colorScheme.surfaceContainerLow,
       ),
     );
   }
 }
 
-/// The rail between two dots. Sized inside a [AgoraTokens.timelineDot]-wide
-/// column so it centres under the dot above it in both reading directions —
-/// the column is the leading child of the row, which mirrors with the locale.
-class _StageConnector extends StatelessWidget {
-  final bool isLit;
+/// How far one step of an [OrderTrack] has got.
+enum _StepState { done, current, upcoming }
 
-  const _StageConnector({required this.isLit});
+/// The redesign's order-status steps (`.ma-steps` in
+/// `docs/design/redesign/shared/components.css`), drawn from the statuses the
+/// business records and nothing else — [orderTrackOf] decides the stages and
+/// how far the order got; this widget only paints them.
+///
+/// A step before the reached one is done (a filled primary dot with a check);
+/// the reached one is current (a primary ring, bold label); the rest are
+/// upcoming (an `outline` ring, muted label). When the order reached the last
+/// stage (delivered, picked up) every step is done and none is current, as the
+/// prototype draws a finished order. Connectors are 2px, primary out of a done
+/// step and `outline` otherwise.
+///
+/// Status, not tracking (founder decision M-16): the labels are the ladder's
+/// own words, with no courier, no position and no estimate.
+///
+/// [direction] keeps each screen's live orientation: vertical on 2f's card
+/// and in the receipt sheet, where five labels side by side would truncate at
+/// 320; horizontal inside 4f's timeline block. [dotBackground] is the surface
+/// the steps sit on, so an upcoming dot and the current dot's inner ring read
+/// as holes in it rather than as a second colour.
+class OrderStatusSteps extends ConsumerWidget {
+  final OrderTrack track;
+  final Axis direction;
+  final Color? dotBackground;
+
+  const OrderStatusSteps({
+    super.key,
+    required this.track,
+    this.direction = Axis.vertical,
+    this.dotBackground,
+  });
+
+  _StepState _stateOf(int index) {
+    final last = track.stages.length - 1;
+    final allDone = track.reachedIndex >= last;
+    if (allDone || index < track.reachedIndex) return _StepState.done;
+    if (index == track.reachedIndex) return _StepState.current;
+    return _StepState.upcoming;
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        SizedBox(
-          width: AgoraTokens.timelineDot,
-          height: _stageConnectorHeight,
-          child: Center(
-            child: SizedBox(
-              width: AgoraTokens.timelineConnector,
-              height: _stageConnectorHeight,
-              child: ColoredBox(
-                color: isLit
-                    ? AgoraTokens.accentOn(context)
-                    : AgoraTokens.hairlineOn(context),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final background = dotBackground ?? theme.colorScheme.surfaceContainerLow;
+    final count = track.stages.length;
+
+    Color connectorAfter(int index) => _stateOf(index) == _StepState.done
+        ? theme.colorScheme.primary
+        : theme.colorScheme.outline;
+
+    if (direction == Axis.horizontal) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (var i = 0; i < count; i++)
+            Expanded(
+              child: _HorizontalStep(
+                label: orderTrackStageLabel(l10n, track.stages[i]),
+                state: _stateOf(i),
+                background: background,
+                leadingConnector: i == 0 ? null : connectorAfter(i - 1),
+                trailingConnector: i == count - 1 ? null : connectorAfter(i),
               ),
             ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (var i = 0; i < count; i++)
+          _VerticalStep(
+            label: orderTrackStageLabel(l10n, track.stages[i]),
+            state: _stateOf(i),
+            background: background,
+            connector: i == count - 1 ? null : connectorAfter(i),
           ),
-        ),
       ],
     );
   }
 }
 
-class _TrackStage extends ConsumerWidget {
+/// One step's dot, in its three states.
+class _StepDot extends StatelessWidget {
+  final _StepState state;
+  final Color background;
+
+  const _StepDot({required this.state, required this.background});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    switch (state) {
+      case _StepState.done:
+        return Container(
+          width: _stepDot,
+          height: _stepDot,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: scheme.primary,
+          ),
+          child: Icon(
+            Icons.check_rounded,
+            size: _stepCheck,
+            color: scheme.onPrimary,
+          ),
+        );
+      case _StepState.current:
+        return Container(
+          width: _stepDot,
+          height: _stepDot,
+          padding: const EdgeInsets.all(_stepCurrentGap),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: background,
+            border: Border.all(color: scheme.primary, width: _stepRing),
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: background,
+              border: Border.all(
+                color: scheme.primary,
+                width: _stepCurrentInner,
+              ),
+            ),
+          ),
+        );
+      case _StepState.upcoming:
+        return Container(
+          width: _stepDot,
+          height: _stepDot,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: background,
+            border: Border.all(color: scheme.outline, width: _stepRing),
+          ),
+        );
+    }
+  }
+}
+
+/// The label's colour and weight: done and current in `onSurface` (current
+/// bold), upcoming muted.
+TextStyle _stepLabelStyle(
+  BuildContext context,
+  TextStyle base,
+  _StepState state,
+) {
+  final scheme = Theme.of(context).colorScheme;
+  return base.copyWith(
+    color: state == _StepState.upcoming
+        ? scheme.onSurfaceVariant
+        : scheme.onSurface,
+    fontWeight:
+        state == _StepState.current ? FontWeight.w700 : FontWeight.w500,
+  );
+}
+
+/// A vertical step: the dot with its connector running down to the next one,
+/// and the label beside it.
+///
+/// `IntrinsicHeight` so the connector runs the full height of the row even
+/// when the label wraps to two lines; five short rows, so it is cheap.
+class _VerticalStep extends ConsumerWidget {
   final String label;
+  final _StepState state;
+  final Color background;
 
-  /// This stage has happened.
-  final bool isReached;
+  /// The connector down to the next step, or null on the last one.
+  final Color? connector;
 
-  const _TrackStage({required this.label, required this.isReached});
+  const _VerticalStep({
+    required this.label,
+    required this.state,
+    required this.background,
+    required this.connector,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final lit = AgoraTokens.accentOn(context);
-    final unlit = AgoraTokens.hairlineOn(context);
+    final line = connector;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Container(
-          width: AgoraTokens.timelineDot,
-          height: AgoraTokens.timelineDot,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isReached ? lit : Colors.transparent,
-            border: isReached
-                ? null
-                : Border.all(color: unlit, width: AgoraTokens.hairlineWidth),
-          ),
+    return Semantics(
+      label: label,
+      selected: state == _StepState.current,
+      excludeSemantics: true,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SizedBox(
+              width: _stepDot,
+              child: Column(
+                children: <Widget>[
+                  _StepDot(state: state, background: background),
+                  if (line != null)
+                    Expanded(
+                      child: Center(
+                        child: SizedBox(
+                          width: _stepConnector,
+                          child: ColoredBox(color: line),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: _stepLabelGapVertical),
+            // The only flexible child, against one 32 dot: the label absorbs
+            // every width from 320 up and the row cannot overflow.
+            Expanded(
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  top: 6,
+                  bottom: line == null ? 0 : _stepVerticalGap,
+                ),
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _stepLabelStyle(
+                    context,
+                    ref.localizedStyle(AgoraTokens.body135),
+                    state,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: _stageLabelGap),
-        // The only flexible child, against one 9px dot: the label absorbs
-        // every width from 320 up and the row cannot overflow.
-        Expanded(
-          child: Text(
+      ),
+    );
+  }
+}
+
+/// A horizontal step: half a connector either side of the dot, and the label
+/// centred under it. Equal `Expanded` stages, so no stage assumes a width —
+/// 76 each inside 4f's 380 block — and the label keeps 4f's 10.5 size, which
+/// "Preparing" needs to fit there.
+class _HorizontalStep extends ConsumerWidget {
+  final String label;
+  final _StepState state;
+  final Color background;
+  final Color? leadingConnector;
+  final Color? trailingConnector;
+
+  const _HorizontalStep({
+    required this.label,
+    required this.state,
+    required this.background,
+    required this.leadingConnector,
+    required this.trailingConnector,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    Widget half(Color? color) => Expanded(
+          child: Center(
+            child: SizedBox(
+              height: _stepConnector,
+              width: double.infinity,
+              child: color == null ? null : ColoredBox(color: color),
+            ),
+          ),
+        );
+
+    return Semantics(
+      label: label,
+      selected: state == _StepState.current,
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            height: _stepDot,
+            child: Row(
+              children: <Widget>[
+                half(leadingConnector),
+                _StepDot(state: state, background: background),
+                half(trailingConnector),
+              ],
+            ),
+          ),
+          const SizedBox(height: _stepLabelGapHorizontal),
+          Text(
             label,
+            textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(
-                  isReached ? AgoraTokens.label125 : AgoraTokens.body125,
-                )
-                .copyWith(
-                  color: isReached
-                      ? theme.colorScheme.onSurface
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
+            style: _stepLabelStyle(
+              context,
+              ref.localizedStyle(AgoraTokens.timelineLabel105),
+              state,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -898,9 +1135,12 @@ class _CardActions extends ConsumerWidget {
     if (isOwnStore) {
       leading = null;
     } else if (order.canReview) {
+      // Secondary, not the plum fill: a list of finished orders would
+      // otherwise carry one filled plum button per delivered card, against
+      // the redesign's one primary per screen.
       leading = _OrderAction(
+        icon: Icons.edit_outlined,
         label: l10n.writeReview,
-        isPrimary: true,
         // Screen 2d's own presentation — the 120 top inset, the r24 corner and
         // the 44×4 handle belong to the sheet's route, not to the widget, so a
         // call site that rolled its own lost all three.
@@ -1182,10 +1422,12 @@ class _OrderCancelActionState extends ConsumerState<OrderCancelAction> {
             padding: const EdgeInsetsDirectional.symmetric(
               horizontal: AgoraTokens.s10,
             ),
+            // The redesign's `.ma-btn--danger`: danger text and glyph, the
+            // ordinary `outline` control edge.
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AgoraTokens.r11),
               border: Border.all(
-                color: color,
+                color: Theme.of(context).colorScheme.outline,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -1272,31 +1514,33 @@ class _ShopperCancelDialog extends ConsumerWidget {
   }
 }
 
-/// Spec 2f: "Buttons 40 h r11". The primary is filled accent with navy
-/// content — see [AgoraTokens.onAccent] — and everything else is an outline.
+/// Spec 2f: "Buttons 40 h r11", in the redesign's roles: the primary is a
+/// plum fill (`primary` / `onPrimary`), and the secondary (`.ma-btn--secondary`)
+/// is plum text on the card surface with an `outline` edge.
 class _OrderAction extends ConsumerWidget {
   final IconData? icon;
   final String label;
-  final bool isPrimary;
+  /// Every order action is secondary today (one plum per screen); the
+  /// primary look is kept for when one is needed.
+  final bool isPrimary = false;
   final VoidCallback onTap;
 
   const _OrderAction({
     this.icon,
     required this.label,
-    this.isPrimary = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final foreground =
-        isPrimary ? AgoraTokens.onAccent : AgoraTokens.accentOn(context);
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = isPrimary ? scheme.onPrimary : scheme.primary;
 
     return Semantics(
       button: true,
       label: label,
       child: Material(
-        color: isPrimary ? AgoraTokens.accent : Colors.transparent,
+        color: isPrimary ? scheme.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
         child: InkWell(
           onTap: onTap,
@@ -1312,7 +1556,7 @@ class _OrderAction extends ConsumerWidget {
                 border: isPrimary
                     ? null
                     : Border.all(
-                        color: foreground,
+                        color: scheme.outline,
                         width: AgoraTokens.hairlineWidth,
                       ),
               ),
@@ -1366,7 +1610,8 @@ Future<void> showOrderDetailsSheet({
 
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: theme.colorScheme.surface,
+    // `--surface`: sheets sit on the card role, not the paper page.
+    backgroundColor: theme.colorScheme.surfaceContainerLow,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
@@ -1391,6 +1636,7 @@ class _OrderDetailsSheet extends ConsumerWidget {
       order.placedAt,
     );
     final money = OrderMoney.of(order);
+    final track = orderTrackOf(order);
     // The distance the fee was priced on, where the row recorded one. It is
     // the only explanation of the figure the schema actually holds, and it is
     // dropped rather than guessed when it is absent or zero.
@@ -1448,6 +1694,29 @@ class _OrderDetailsSheet extends ConsumerWidget {
                 label: l10n.ordersPaymentLabel,
                 value: orderPaymentLabel(l10n, order.paymentMethod),
               ),
+              // The redesign's Status section: the same steps as the card, on
+              // a `--surface-2` inset. A cancelled or closed order has no
+              // track, and the status row above already names it.
+              if (track != null) ...<Widget>[
+                const SizedBox(height: AgoraTokens.s14),
+                Text(
+                  eyebrowText(context, l10n.orderStatus),
+                  style: eyebrowStyle(context, ref)
+                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: AgoraTokens.s10),
+                Container(
+                  padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                  ),
+                  child: OrderStatusSteps(
+                    track: track,
+                    dotBackground: theme.colorScheme.surfaceContainer,
+                  ),
+                ),
+              ],
               if (order.items.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AgoraTokens.s14),
                 Text(

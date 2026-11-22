@@ -77,7 +77,7 @@ class ShowOrderSummary extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow,
         // A rule, not a shadow: the spec's system line is "hairline 1px · no
         // shadows".
         border: Border(
@@ -428,10 +428,10 @@ class CheckoutPlaceOrderButton extends ConsumerWidget {
       child: SizedBox(
         height: height,
         child: Material(
-          // A filled accent surface in both themes; the content on it is navy,
-          // never white — white on #4FB8F0 measures 2.22:1.
+          // The screen's one filled primary: plum with `onPrimary` content
+          // (white in light, deep plum on the light-plum fill in dark).
           color: enabled
-              ? AgoraTokens.accent
+              ? theme.colorScheme.primary
               : theme.disabledColor.withOpacity(0.2),
           borderRadius: BorderRadius.circular(AgoraTokens.r13),
           clipBehavior: Clip.antiAlias,
@@ -439,12 +439,14 @@ class CheckoutPlaceOrderButton extends ConsumerWidget {
             onTap: enabled ? onPressed : null,
             child: Center(
               child: isPlacing
-                  ? const SizedBox(
+                  // While placing the button is disabled, so the spinner sits
+                  // on the disabled fill and takes the muted ink.
+                  ? SizedBox(
                       width: AgoraTokens.icon19,
                       height: AgoraTokens.icon19,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AgoraTokens.onAccent,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     )
                   : Padding(
@@ -482,7 +484,7 @@ class CheckoutPlaceOrderButton extends ConsumerWidget {
                                   .localizedStyle(AgoraTokens.title15)
                                   .copyWith(
                                     color: enabled
-                                        ? AgoraTokens.onAccent
+                                        ? theme.colorScheme.onPrimary
                                         : theme.colorScheme.onSurface
                                             .withOpacity(isQueued ? 0.7 : 0.5),
                                   ),

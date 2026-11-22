@@ -22,9 +22,9 @@ import '../../../../Widgets/design_tokens.dart';
 Color movementInk(BuildContext context, {required bool climbing}) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   if (climbing) {
-    return dark ? AgoraTokens.movementUp : const Color(0xFF10693F);
+    return dark ? AgoraTokens.movementUp : const Color(0xFF1E6B43);
   }
-  return dark ? AgoraTokens.movementDown : const Color(0xFFB3261E);
+  return dark ? AgoraTokens.movementDown : const Color(0xFFA3262F);
 }
 
 /// A bonus term as the ranking's own arithmetic produces it: "+0.18".

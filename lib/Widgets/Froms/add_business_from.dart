@@ -1304,8 +1304,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       faint: colorScheme.onSurfaceVariant,
       danger: colorScheme.error,
       accent: AgoraTokens.accentOn(context),
-      hairline: AgoraTokens.hairlineOn(context),
-      fill: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+      // Redesign: rules are the line role (outlineVariant). The fill sits
+      // inside white panels (switch track, time buttons), so it is the quiet
+      // inset (surfaceContainer), never the panel's own white.
+      hairline: colorScheme.outlineVariant,
+      fill: colorScheme.surfaceContainer,
     );
   }
 
@@ -1477,19 +1480,25 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                   value: _hoursSameEveryDay,
                   onChanged: _setSameEveryDay,
                   thumbColor: WidgetStateProperty.resolveWith(
+                    // The light plum (onboarding canvas, dark theme) takes a
+                    // dark thumb; the themed plum takes onPrimary (white).
                     (states) => states.contains(WidgetState.selected)
-                        ? AgoraTokens.onAccent
+                        ? (ink.accent == AgoraTokens.accent
+                            ? AgoraTokens.onAccent
+                            : Theme.of(context).colorScheme.onPrimary)
                         : ink.muted,
                   ),
                   trackColor: WidgetStateProperty.resolveWith(
                     (states) => states.contains(WidgetState.selected)
-                        ? AgoraTokens.accent
+                        ? ink.accent
                         : ink.fill,
                   ),
                   trackOutlineColor: WidgetStateProperty.resolveWith(
+                    // Unselected: a control-strength edge (`onSurfaceVariant`
+                    // on the page, `inkFaint` on the dark canvas).
                     (states) => states.contains(WidgetState.selected)
-                        ? AgoraTokens.accent
-                        : ink.hairline,
+                        ? ink.accent
+                        : ink.faint,
                   ),
                 ),
               ],
@@ -2818,7 +2827,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       borderColor: isError || missing
           ? ink.danger
           : hasPin
-              ? AgoraTokens.accent
+              ? ink.accent
               : null,
       borderWidth: isError || missing || hasPin
           ? AgoraTokens.focusRingWidth
@@ -2926,7 +2935,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       borderColor: missing
           ? ink.danger
           : _hasMediaSelected
-              ? AgoraTokens.accent
+              ? ink.accent
               : null,
       borderWidth:
           missing || _hasMediaSelected ? AgoraTokens.focusRingWidth : null,

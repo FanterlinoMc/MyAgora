@@ -44,7 +44,8 @@ class StoreProfileSectionBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(storeProfileSectionProvider);
     final productLabel = ref.l((l) => l.products);
-    final feedLabel = ref.l((l) => l.feed);
+    // The redesign names this tab "Posts" (Arabic المنشورات, as before).
+    final feedLabel = ref.l((l) => l.storeTabPosts);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -246,16 +247,17 @@ class _CategoryTab extends ConsumerWidget {
         child: Center(
           widthFactor: 1,
           child: Material(
-            // Navy on accent, never white: white on #4FB8F0 measures 2.22:1.
+            // The redesign's chip: chosen is the plum tint with a plum edge
+            // and plum label (`.ma-chip.is-selected`), never a filled plum,
+            // which is kept for the page's one primary action. Unchosen is
+            // the card fill with a control edge.
             color: selected
-                ? AgoraTokens.accent
-                : colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                ? colorScheme.primaryContainer
+                : colorScheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AgoraTokens.r9),
               side: BorderSide(
-                color: selected
-                    ? AgoraTokens.accent
-                    : AgoraTokens.hairlineOn(context),
+                color: selected ? colorScheme.primary : colorScheme.outline,
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -281,8 +283,8 @@ class _CategoryTab extends ConsumerWidget {
                             .localizedStyle(AgoraTokens.label12)
                             .copyWith(
                               color: selected
-                                  ? AgoraTokens.onAccent
-                                  : colorScheme.onSurfaceVariant,
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurface,
                               fontWeight:
                                   selected ? FontWeight.w700 : FontWeight.w500,
                             ),
@@ -366,7 +368,7 @@ class _SectionTab extends ConsumerWidget {
                   height: AgoraTokens.tabUnderline,
                   decoration: BoxDecoration(
                     color: selected
-                        ? AgoraTokens.accentOn(context)
+                        ? theme.colorScheme.primary
                         : Colors.transparent,
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(AgoraTokens.tabUnderline),

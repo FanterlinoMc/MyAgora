@@ -83,12 +83,11 @@ class _Panel extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s18),
+      // Redesign `.oi-panel`: a flat white card with a 1px line.
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(
-          theme.brightness == Brightness.dark ? 0.35 : 0.5,
-        ),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r18),
-        border: Border.all(color: AgoraTokens.hairlineOn(context)),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,12 +97,14 @@ class _Panel extends ConsumerWidget {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  titleIsEyebrow ? ref.eyebrow(title) : title,
+                  // Sentence case, as the redesign's `.oi-eyebrow`.
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: titleIsEyebrow
-                      ? ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+                      ? ref.localizedStyle(AgoraTokens.label12).copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
                           )
                       : ref.localizedStyle(AgoraTokens.title17).copyWith(
                             color: theme.colorScheme.onSurface,
@@ -438,7 +439,11 @@ class _AcceptButtonState extends ConsumerState<_AcceptButton> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
+    // Redesign: Accept is the outlined secondary (`.ma-btn--secondary`), so
+    // a queue of pending orders never adds filled plums beside the masthead's
+    // Add product.
     return Semantics(
       button: true,
       enabled: !_busy,
@@ -461,18 +466,24 @@ class _AcceptButtonState extends ConsumerState<_AcceptButton> {
                   horizontal: _acceptPadHorizontal,
                 ),
                 decoration: BoxDecoration(
-                  color: _busy
-                      ? AgoraTokens.accent.withOpacity(0.5)
-                      : AgoraTokens.accent,
+                  color: colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                  border: Border.all(
+                    color: _busy
+                        ? colorScheme.outlineVariant
+                        : colorScheme.outline,
+                  ),
                 ),
                 child: Text(
                   l10n.dashboardAccept,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label12)
-                      .copyWith(color: AgoraTokens.onAccent),
+                  style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                        color: _busy
+                            ? colorScheme.onSurfaceVariant
+                            : colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ),
             ),
@@ -575,7 +586,8 @@ class _Stars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final filled = AgoraTokens.accentOn(context);
+    // Redesign `--star`, carried by the schemes as `tertiary`.
+    final filled = theme.colorScheme.tertiary;
     final empty = theme.colorScheme.onSurface.withOpacity(0.2);
 
     return Semantics(

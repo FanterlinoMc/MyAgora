@@ -60,7 +60,7 @@ class NearMeMapControls extends StatelessWidget {
                   height: AgoraTokens.icon17,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AgoraTokens.accentOn(context),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 )
               : const Icon(Icons.my_location_rounded),
@@ -86,15 +86,17 @@ class _MapControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(AgoraTokens.r11);
+    // Redesign `.nm-ctrls`: icon buttons on the card surface with a control
+    // edge, radius 12.
+    final radius = BorderRadius.circular(AgoraTokens.r12);
 
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: AgoraTokens.controlSurfaceOn(context),
+        color: colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: AgoraTokens.ruleOn(context, 0.18)),
+          side: BorderSide(color: colorScheme.outline),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -106,9 +108,7 @@ class _MapControl extends StatelessWidget {
               child: IconTheme.merge(
                 data: IconThemeData(
                   size: AgoraTokens.icon19,
-                  color: accent
-                      ? AgoraTokens.accentOn(context)
-                      : colorScheme.onSurface,
+                  color: accent ? colorScheme.primary : colorScheme.onSurface,
                 ),
                 child: child,
               ),
@@ -120,7 +120,10 @@ class _MapControl extends StatelessWidget {
   }
 }
 
-/// "Floating card 330 w pad 16 r18 · buttons 38 h r10".
+/// "Floating card 330 w pad 16 r18 · buttons 38 h r10", in the redesign's
+/// `.nm-float`: the card surface, a 1px `outlineVariant` border and no
+/// shadow (flat cards, 2026-11-22 pass); "Open store" is the screen's one
+/// filled plum button, "Directions" the secondary.
 ///
 /// Distance-first, like the rail: the store's name, "{category} · {address}",
 /// the owner's hours as written, its distance when there is a location signal,
@@ -152,9 +155,9 @@ class NearMeFloatingCard extends StatelessWidget {
       width: width,
       padding: const EdgeInsets.all(AgoraTokens.s16),
       decoration: BoxDecoration(
-        color: AgoraTokens.raisedSurfaceOn(context),
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r18),
-        border: Border.all(color: AgoraTokens.ruleOn(context, 0.16)),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,7 +172,11 @@ class NearMeFloatingCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AgoraTokens.localized(context, AgoraTokens.title17)
-                      .copyWith(color: colorScheme.onSurface),
+                      .copyWith(
+                    color: colorScheme.onSurface,
+                    fontFamily: AgoraTokens.headingFamily,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               if (distance != null) ...<Widget>[
@@ -182,7 +189,7 @@ class NearMeFloatingCard extends StatelessWidget {
                 tooltip: l10n.close,
                 visualDensity: VisualDensity.compact,
                 iconSize: AgoraTokens.icon17,
-                color: AgoraTokens.metaInkOn(context),
+                color: colorScheme.onSurfaceVariant,
                 icon: const Icon(Icons.close_rounded),
               ),
             ],
@@ -194,14 +201,14 @@ class NearMeFloatingCard extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AgoraTokens.localized(context, metaStyle)
-                  .copyWith(color: AgoraTokens.metaInkOn(context)),
+                  .copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ],
           const SizedBox(height: 2),
           NearMeHoursText(
             store: store,
             style: AgoraTokens.localized(context, metaStyle)
-                .copyWith(color: AgoraTokens.metaInkOn(context)),
+                .copyWith(color: colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: AgoraTokens.s14),
           Row(
@@ -249,19 +256,21 @@ class _CardButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(AgoraTokens.r10);
+    final radius = BorderRadius.circular(AgoraTokens.r12);
     final enabled = onPressed != null;
 
     return Material(
-      // Content on the filled accent is navy, never white (2.22:1).
+      // Redesign `.ma-btn--primary` / `--secondary`: plum with its own
+      // on-colour, or the card surface with a control edge and a plum label.
+      // Disabled is the inset fill with muted text (`.ma-btn:disabled`).
       color: filled
-          ? AgoraTokens.accent.withOpacity(enabled ? 1 : 0.4)
-          : Colors.transparent,
+          ? (enabled ? colorScheme.primary : colorScheme.surfaceContainer)
+          : colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: filled
             ? BorderSide.none
-            : BorderSide(color: AgoraTokens.ruleOn(context, 0.26)),
+            : BorderSide(color: colorScheme.outline),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -278,10 +287,12 @@ class _CardButton extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AgoraTokens.localized(context, AgoraTokens.label13)
                     .copyWith(
-                  color: filled
-                      ? AgoraTokens.onAccent
-                      : AgoraTokens.accentOn(context),
-                  fontWeight: FontWeight.w700,
+                  color: !enabled
+                      ? colorScheme.onSurfaceVariant
+                      : filled
+                          ? colorScheme.onPrimary
+                          : colorScheme.primary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

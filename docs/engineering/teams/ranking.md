@@ -13,6 +13,7 @@ Own the number the product is organised around: the ranking formula (Dart and SQ
 | `/store/:storeId/reviews` (name `storeReviews`, `router.dart`) | `lib/ui/reviews/store_reviews_page.dart` | Below 900 px: 2c, `ReviewsListPage` in a 424 frame with a docked "Write a review" CTA. At >= 900: 4g, `StoreReviewsDesktop` (fixed 396 score column + list). CTA hidden only for this store's owner. |
 | Pushed from: `store_action_pills.dart` (2b), `store_profile_desktop_card.dart` (4b), `product_text_view.dart`, `profile_textrow.dart`, `ranked_desktop_hero.dart` (3a), `dashboard_desktop_nav.dart`, `dashboard_desktop_orders.dart` (3c) | | |
 | `WriteReviewSheet.show(context, storeId:)` | `lib/ui/reviews/write_review_sheet.dart` | 2d: three-step modal sheet (rating, text, preview). Opened from 2c/4g CTA, `orders_sections.dart` (2f), `account_desktop_orders.dart` (4f). |
+| `/earned` (name `Earned`), `/store/:storeId/earned` (name `StoreEarned`) -- routes added by the lead; `openEarned(context, {storeId})` | `lib/ui/reviews/earned_page.dart` | "How a place is earned" (redesign `earned.html`). `EarnedPage(storeId: null)`: lead line, five steps, an example behind a disclosure, what doesn't count. With a store: header (name, rank pill from `storeRankIndexProvider`, Open link), score card (from `storeReviewsProvider` + `computeReviewAggregates`, Write a review), "What the score is made of" from `calculateExplainability` (no sentiment term). Phone clamped to 424; desktop 768 column / 396 card + terms. |
 | `StoreRankChip(storeId:)` | `lib/Widgets/store_rank_chip.dart` | `#3 FASHION` chip on feed cards, search product cards (`dense`), favourites. Renders nothing when unranked. |
 | `rankingStreamProvider(category)` | `lib/providers/realtime_ranking_providers.dart` | Not a screen: feeds the Ranked board, Near me, store profile standing, dashboards (see Providers). |
 | A review is inserted, edited or deleted, or a Helpful reaction changes | DB triggers `reviews_live_ranking_{insert,update,delete}` (`20260916_live_ranking_trigger.sql`) | The store's `top_ranks` rows are rescored and its categories re-ranked in the same transaction; realtime pushes the rows to every open board. |
@@ -78,8 +79,13 @@ One SQL copy scores the board; one Dart copy feeds breakdown screens. They must 
 - `lib/ui/reviews/web/store_reviews_desktop.dart` -- 4g split layout.
 - `lib/ui/reviews/write_review_sheet.dart` -- 2d; `kMaxReviewLength 500`, `kMinReviewLength 5`; `reviewToneNote` under the textarea and on the preview step.
 
+**How a place is earned**
+- `lib/ui/reviews/earned_page.dart` -- `EarnedPage`, `openEarned`. The one home for the explanation; other screens link to it with `openEarned`. Copy rule: no wording/sentiment claim while the weight is 0; per-store figures are that store's own terms, never caps as promises.
+
 **Rank display**
-- `lib/Widgets/store_rank_chip.dart` -- watches `storeRankIndexProvider` (owned by `feed`).
+- `lib/Widgets/store_rank_chip.dart` -- watches `storeRankIndexProvider` (owned by `feed`). Since the 2026-11-22 redesign both variants are the rank pill (`primaryContainer` / `onPrimaryContainer`, pill radius); `dense` changes size only.
+
+**Redesign colour roles (2026-11-22), used across 2c/2d/4g:** cards `surfaceContainerLow` + 1px `outlineVariant`, r16, flat; insets and bar rails `surfaceContainer`; stars `tertiary` (the prototype's `--star`); the one filled button per surface (`Write a review` dock/column CTA, the sheet's Next/Submit) `primary` / `onPrimary`; reactions, filter pill, active star menu `primaryContainer` with `primary` ink; controls `outline` edge; muted text `onSurfaceVariant`. The phone dock is a flat bar (no fade).
 
 ## Providers
 | Name | Type | Source | Watched by |

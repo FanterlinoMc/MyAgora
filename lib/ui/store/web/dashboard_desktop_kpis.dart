@@ -10,9 +10,8 @@
 //     arrow — never as "today". It degrades to no arrow when the RPC or its
 //     baseline month is absent, which is the case until
 //     `20260907_add_monthly_movers.sql` is applied.
-//   · The tier beside YOUR RANK follows 3a's public board: gold for first,
-//     silver for second and third, nothing below. The spec draws GOLD beside
-//     a #3, which the board itself would contradict.
+//   · No tier word beside YOUR RANK since the 2026-11-22 redesign, which has
+//     no gold or silver: the number is the place.
 //   · "of 42 stores in Fashion" is counted from the board the rank came from,
 //     not from the store's own category — see `dashboardBoardSizeProvider`.
 //   · Score is the plain mean of the store's own reviews, as on 2h, 2b and 2c.
@@ -137,15 +136,15 @@ class _Card extends ConsumerWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
 
+    // Redesign `.oi-kpi` at desktop: a flat white card (surfaceContainerLow)
+    // with a 1px line, a sentence-case label.
     final card = Container(
       padding: const EdgeInsetsDirectional.all(_cardPad),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(
-          theme.brightness == Brightness.dark ? 0.35 : 0.5,
-        ),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -154,11 +153,12 @@ class _Card extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            ref.eyebrow(eyebrow),
+            eyebrow,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+            style: ref.localizedStyle(AgoraTokens.label12).copyWith(
                   color: muted,
+                  fontWeight: FontWeight.w500,
                 ),
           ),
           const SizedBox(height: AgoraTokens.s10),
@@ -208,10 +208,9 @@ class _RankCard extends ConsumerWidget {
 
     final boardSize = ref.watch(dashboardBoardSizeProvider(standing.category));
     final board = dashboardBoardCaption(context, l10n, standing, boardSize);
-    final tier = dashboardTierLabel(l10n, standing.rank);
-    final eyebrow = tier == null
-        ? l10n.dashboardRankEyebrow
-        : '${l10n.dashboardRankEyebrow} · $tier';
+    // The redesign drops the tier word (no gold or silver anywhere): the
+    // number is the place.
+    final eyebrow = l10n.dashboardRankEyebrow;
 
     final climbed = delta > 0;
     final moved = delta == 0

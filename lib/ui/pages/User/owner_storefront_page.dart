@@ -180,10 +180,12 @@ class _OwnerHeader extends ConsumerWidget {
         return Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
+            // Redesign top bar: white (surfaceContainerLow) over the paper
+            // page, a 1px line under it.
+            color: theme.colorScheme.surfaceContainerLow,
             border: Border(
               bottom: BorderSide(
-                color: AgoraTokens.hairlineOn(context),
+                color: theme.colorScheme.outlineVariant,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -232,23 +234,18 @@ class _OwnerIdentity extends ConsumerWidget {
             vertical: AgoraTokens.statusPillPadV,
           ),
           decoration: BoxDecoration(
-            // A FILLED accent surface keeps `accent` in both themes, as the
-            // token's own doc says — `accentOn` is the accent shifted for
-            // *text* on a light page (#0166A0), and navy on that measures
-            // about 2.65:1, under the 4.5:1 this product commits to. Navy on
-            // `accent` is 7.33:1.
-            color: AgoraTokens.accent,
+            // Redesign: a status word is a tint pill (`.ma-pill`), here the
+            // mint tint with ink on it, never a filled colour.
+            color: theme.colorScheme.secondaryContainer,
             borderRadius: BorderRadius.circular(AgoraTokens.pill),
           ),
           child: Text(
             ref.l((l) => l.ownerStorefrontBadge),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            // On a filled accent surface the ink is navy. White measures
-            // 2.22:1 on #4FB8F0 and is not a legible label at any size.
             style: ref
                 .localizedStyle(AgoraTokens.label115)
-                .copyWith(color: AgoraTokens.onAccent),
+                .copyWith(color: theme.colorScheme.onSecondaryContainer),
           ),
         ),
         // No name, no line. `business_name` is the store's own word for
@@ -326,17 +323,19 @@ class _OwnerAction extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    // Filled: the page's one plum button (redesign `.ma-btn--primary`).
+    // Outlined: the secondary — white card, `outline` edge, plum label.
     final Color foreground =
-        filled ? AgoraTokens.onAccent : theme.colorScheme.onSurface;
+        filled ? theme.colorScheme.onPrimary : theme.colorScheme.primary;
 
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: Material(
-        // Filled: `accent` in both themes with navy ink (7.33:1). See the
-        // badge above for why this is not `accentOn`.
-        color: filled ? AgoraTokens.accent : Colors.transparent,
+        color: filled
+            ? theme.colorScheme.primary
+            : theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -354,7 +353,7 @@ class _OwnerAction extends ConsumerWidget {
                 : BoxDecoration(
                     borderRadius: BorderRadius.circular(AgoraTokens.r11),
                     border: Border.all(
-                      color: AgoraTokens.hairlineOn(context),
+                      color: theme.colorScheme.outline,
                       width: AgoraTokens.hairlineWidth,
                     ),
                   ),

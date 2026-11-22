@@ -28,7 +28,7 @@ class _StoreLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AgoraTokens.r11),
+      borderRadius: BorderRadius.circular(AgoraTokens.r12),
       child: SizedBox(
         width: AgoraTokens.logoTile42,
         height: AgoraTokens.logoTile42,
@@ -75,7 +75,7 @@ class StoreResultRow extends ConsumerWidget {
     // The store's review average, from `stores.rating` — review data, not a
     // ranking score — shown only when reviews back it.
     final hasRating = rating > 0 && result.store.reviewCount > 0;
-    final metaInk = AgoraTokens.metaInkOn(context);
+    final metaInk = colorScheme.onSurfaceVariant;
 
     // Counted at any price (feature 12). A "+" when the product scan behind
     // the count stopped at its cap, so the number is a floor. The number is
@@ -121,9 +121,14 @@ class StoreResultRow extends ConsumerWidget {
                         result.store.businessName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        // Redesign `.sr-biz__name`: the heading face.
                         style: ref
                             .localizedStyle(AgoraTokens.title15)
-                            .copyWith(color: colorScheme.onSurface),
+                            .copyWith(
+                          color: colorScheme.onSurface,
+                          fontFamily: AgoraTokens.headingFamily,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       if (meta.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 2),
@@ -143,19 +148,30 @@ class StoreResultRow extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: ref
                             .localizedStyle(AgoraTokens.label115)
-                            .copyWith(color: AgoraTokens.supportInkOn(context)),
+                            .copyWith(color: metaInk),
                       ),
                     ],
                   ),
                 ),
                 if (hasRating) ...<Widget>[
                   const SizedBox(width: AgoraTokens.s10),
+                  // Redesign `.sr-biz__rating`: a star in the star role
+                  // (`tertiary`), then the average in the numeral face.
+                  Icon(
+                    Icons.star_rounded,
+                    size: AgoraTokens.icon18,
+                    color: colorScheme.tertiary,
+                  ),
+                  const SizedBox(width: 4),
                   Text(
                     latinScore(rating),
                     maxLines: 1,
                     textDirection: TextDirection.ltr,
                     style: AgoraTokens.numerals(AgoraTokens.numeral17)
-                        .copyWith(color: colorScheme.onSurface),
+                        .copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ],

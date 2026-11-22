@@ -42,6 +42,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
 import '../category_page.dart' show CategoryPageLink;
 import '../category_theme.dart';
+import '../components/category_pills.dart' show CategoryChip;
 import '../components/ranked_formatting.dart';
 import '../components/stores_grid.dart';
 import '../discover_providers.dart';
@@ -128,6 +129,7 @@ class RankedDesktopPage extends ConsumerWidget {
                             stores: stores,
                             distanceKm:
                                 storeDistanceKm(stores.first, delivery),
+                            category: category,
                           );
                           final rail = RankedDesktopRail(
                             stores: stores,
@@ -199,19 +201,29 @@ class RankedDesktopPage extends ConsumerWidget {
 class _BoardColumn extends StatelessWidget {
   final List<RankedStoreWithMovement> stores;
   final double? distanceKm;
+  final String category;
 
-  const _BoardColumn({required this.stores, required this.distanceKm});
+  const _BoardColumn({
+    required this.stores,
+    required this.distanceKm,
+    required this.category,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        RankedDesktopHero(store: stores.first, distanceKm: distanceKm),
+        RankedDesktopHero(
+          store: stores.first,
+          distanceKm: distanceKm,
+          boardCategory: category,
+        ),
         const SizedBox(height: AgoraTokens.s26),
         RankedDesktopLadder(
           chasers: stores.skip(1).toList(growable: false),
           totalRanked: stores.length,
+          boardCategory: category,
         ),
       ],
     );
@@ -258,12 +270,16 @@ class _DesktopMasthead extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
+                  // The live dot: a mint fill ringed in the success role.
                   Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: AgoraTokens.accent,
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: colorScheme.brightness == Brightness.light
+                          ? colorScheme.secondaryContainer
+                          : colorScheme.secondary,
                       shape: BoxShape.circle,
+                      border: Border.all(color: colorScheme.secondary),
                     ),
                   ),
                   const SizedBox(width: 7),
@@ -277,7 +293,7 @@ class _DesktopMasthead extends ConsumerWidget {
                       style: AgoraTokens.localized(
                         context,
                         AgoraTokens.eyebrow10,
-                      ).copyWith(color: AgoraTokens.accent),
+                      ).copyWith(color: colorScheme.primary),
                     ),
                   ),
                 ],
@@ -403,9 +419,9 @@ class _MenuControl<T> extends StatelessWidget {
         ),
         padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 10, 8),
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+          color: colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(AgoraTokens.r11),
-          border: Border.all(color: AgoraTokens.hairlineOn(context)),
+          border: Border.all(color: colorScheme.outline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -440,54 +456,24 @@ class _DesktopCategoryPills extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
     final selected = ref.watch(selectedDiscoverCategoryProvider);
 
+    // The phone strip's chip (tint, icon, name; selected gains a primary
+    // edge and a check), wrapped instead of scrolled.
     return Wrap(
-      spacing: 7,
-      runSpacing: 7,
+      spacing: 8,
+      runSpacing: 8,
       children: <Widget>[
         for (final category in discoverCategoryThemes)
-          Material(
-            // A filled accent pill carries navy content, never white.
-            color: selected == category.key
-                ? AgoraTokens.accent
-                : colorScheme.surfaceContainerHighest.withOpacity(0.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AgoraTokens.r9),
-              side: BorderSide(
-                color: selected == category.key
-                    ? AgoraTokens.accent
-                    : AgoraTokens.hairlineOn(context),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: selected == category.key
-                  ? null
-                  : () => ref.read(rankedCategoryProvider.notifier).state =
-                      category.key,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                child: Text(
-                  // Label only. `category.key` is what the tap writes.
-                  localizedCategoryTitle(l10n, category.key),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AgoraTokens.localized(context, AgoraTokens.label125)
-                      .copyWith(
-                    color: selected == category.key
-                        ? AgoraTokens.onAccent
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight: selected == category.key
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
+          CategoryChip(
+            category: category,
+            selected: selected == category.key,
+            // `category.key` is what the tap writes; the label is translated.
+            onTap: () {
+              if (selected != category.key) {
+                ref.read(rankedCategoryProvider.notifier).state = category.key;
+              }
+            },
           ),
       ],
     );
@@ -582,8 +568,7 @@ class _BoardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final block =
-        Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.6);
+    final block = Theme.of(context).colorScheme.surfaceContainer;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

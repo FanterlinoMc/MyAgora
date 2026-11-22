@@ -60,16 +60,6 @@ String dashboardBoardCaption(
       : l10n.dashboardOfStoresIn(count, category);
 }
 
-/// The tier a rank earns, by the rule screen 3a's board already applies:
-/// first wears gold, the rest of the podium silver, and below third there is
-/// no tier to claim. The spec's drawing puts GOLD beside a #3; the board does
-/// not, and the owner's dashboard cannot award a tier the public board denies.
-String? dashboardTierLabel(AppLocalizations l10n, int rank) {
-  if (rank == 1) return l10n.rankedGoldTier;
-  if (rank == 2 || rank == 3) return l10n.rankedSilverTier;
-  return null;
-}
-
 /// One row of the orders queue.
 ///
 /// Read through `ShopperOrder.fromRow` so the reference, item count and goods

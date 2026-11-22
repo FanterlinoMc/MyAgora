@@ -5,10 +5,11 @@
 //   96/900 hanging off the image edge like a number painted on the building,
 //   and a quiet signage band underneath carries the name, the place, the score
 //   and what the score is worth.
-// OWN-WORLD: The band is navy #0D2136 in both themes. A shop sign does not
-//   change colour when the room does, and it is the one surface on the page
-//   that is not theme-driven — which is exactly why the rest of the page
-//   reads as chrome around it.
+// OWN-WORLD (redesign 2026-11-22, BRIEF Part 1d): a flat themed card with a
+//   1px outline-variant edge, no navy band and no gold fill. The rank plate
+//   is a surface box with primary digits; the #1 badge is the redesign's rank
+//   pill (primary tint, primary text). A store with no photo shows its
+//   category tint and icon.
 // STORY: The visitor sees who is winning, sees how much the rating is worth
 //   (86 reviews is not 7 reviews), and opens the shop.
 // HONESTY: Nothing here is rendered that cannot be sourced. No score means an
@@ -26,6 +27,7 @@ import '../../../../helpers/remote_image_decode.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
 import '../category_theme.dart';
+import '../web/ranked_desktop_kit.dart' show movementInk;
 import 'ranked_formatting.dart';
 
 /// Opens a store. The app reaches a storefront through `profile_direct`, keyed
@@ -52,8 +54,9 @@ void openStorefront(BuildContext context, String profileId) {
 
 /// The store's own photograph, filling whatever box it is given.
 ///
-/// A shop with no photo still gets a frontage — its category colour, muted,
-/// carrying the category mark. Never an empty grey rectangle.
+/// A shop with no photo still gets a frontage — its category tint (the
+/// redesign's flat `--cat-*` colour) carrying the category mark in ink. Never
+/// an empty grey rectangle.
 class StorefrontFrontage extends ConsumerWidget {
   final String? imageUrl;
   final String? category;
@@ -72,15 +75,12 @@ class StorefrontFrontage extends ConsumerWidget {
     final url = (imageUrl ?? '').trim();
 
     final placeholder = Container(
-      color: Color.alphaBlend(
-        categoryTheme.primaryColor.withOpacity(0.16),
-        Theme.of(context).colorScheme.surfaceContainerHighest,
-      ),
+      color: categoryTintOf(context, category),
       alignment: Alignment.center,
       child: Icon(
         categoryTheme.icon,
         size: iconSize,
-        color: categoryTheme.primaryColor.withOpacity(0.75),
+        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.85),
       ),
     );
 
@@ -176,28 +176,25 @@ class RankedHeroStorefront extends ConsumerWidget {
   /// meta line rather than showing a placeholder for it.
   final double? distanceKm;
 
+  /// The board's category (stored spelling), for the rank pill's
+  /// "#1 in {category}". Null or 'All' shows the tier word instead, since a
+  /// place is per category.
+  final String? boardCategory;
+
   const RankedHeroStorefront({
     super.key,
     required this.store,
     this.distanceKm,
+    this.boardCategory,
   });
 
-  /// Where Roboto puts the baseline inside the plate's line box.
-  ///
-  /// The box is 96 × the token's 0.9 leading = 86.4, but the digits sit on a
-  /// baseline about 79% of the way down it, with the remaining ~18px being
-  /// empty descent. Positioning the *box* against the frontage edge would
-  /// therefore leave the digits barely touching the seam; positioning the
-  /// baseline puts the glyph where the eye expects it.
-  static const double _plateBox = 96 * 0.9;
-  static const double _plateBaseline = _plateBox * 0.792;
+  /// The rank plate: a surface box of fixed height, so the band below can
+  /// clear it exactly. It hangs [_plateDrop] below the frontage's edge.
+  static const double _plateHeight = 64;
+  static const double _plateDrop = 28;
 
-  /// How far below the frontage's bottom edge the digits land. The band's
-  /// 22px top padding starts the store name 22 below that same edge, so 14
-  /// hangs the plate off the image while staying clear of the name.
-  static const double _plateDrop = 14;
-
-  static const double _bandTopPad = 22;
+  /// The band starts the store name below the hanging plate.
+  static const double _bandTopPad = _plateDrop + 12;
   static const double _bandSidePad = AgoraTokens.s16;
   static const double _bandBottomPad = 15;
 
@@ -225,11 +222,13 @@ class RankedHeroStorefront extends ConsumerWidget {
       // is no second, hand-written description to drift out of date.
       child: MergeSemantics(
         child: Material(
-          color: AgoraTokens.navy,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AgoraTokens.r18),
-            side: const BorderSide(color: AgoraTokens.hairlineStrong),
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
           child: InkWell(
             onTap: () => openStorefront(context, store.profileId),
@@ -242,7 +241,12 @@ class RankedHeroStorefront extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    _Frontage(store: store, isArabic: isArabic, l10n: l10n),
+                    _Frontage(
+                      store: store,
+                      isArabic: isArabic,
+                      l10n: l10n,
+                      boardCategory: boardCategory,
+                    ),
                     _SignageBand(
                       store: store,
                       l10n: l10n,
@@ -256,18 +260,17 @@ class RankedHeroStorefront extends ConsumerWidget {
                 // The rank plate paints last so it sits over both the
                 // frontage and the band it hangs into.
                 PositionedDirectional(
-                  start: 12,
+                  start: AgoraTokens.s16,
                   top: AgoraTokens.heroFrontageMobile +
                       _plateDrop -
-                      _plateBaseline,
-                  // A 96px display numeral is exempt from text scaling: at
-                  // 1.3× it would be 125px and burst the 172px frontage.
-                  // Every other string on this card scales normally.
+                      _plateHeight,
+                  // The display numeral is exempt from text scaling, so the
+                  // fixed plate always holds it. Every other string on this
+                  // card scales normally.
                   child: MediaQuery.withNoTextScaling(
-                    child: Text(
-                      latinInt(store.currentRank),
-                      style: AgoraTokens.numerals(AgoraTokens.numeral96)
-                          .copyWith(color: AgoraTokens.accent),
+                    child: RankPlate(
+                      rank: store.currentRank,
+                      height: _plateHeight,
                     ),
                   ),
                 ),
@@ -280,15 +283,99 @@ class RankedHeroStorefront extends ConsumerWidget {
   }
 }
 
+/// The hero's rank number on its own surface plate (redesign `.rk-plate`):
+/// surface fill, 1px edge, primary digits in Western numerals.
+class RankPlate extends StatelessWidget {
+  final int rank;
+  final double height;
+  final TextStyle numeralStyle;
+
+  const RankPlate({
+    super.key,
+    required this.rank,
+    required this.height,
+    this.numeralStyle = AgoraTokens.numeral52,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      height: height,
+      constraints: const BoxConstraints(minWidth: 72),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Text(
+        latinInt(rank),
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+        style: AgoraTokens.numerals(numeralStyle)
+            .copyWith(color: colorScheme.primary),
+      ),
+    );
+  }
+}
+
+/// The redesign's rank pill (`.ma-pill--rank`): primary tint, primary text.
+/// It replaces the old gold and silver tier fills.
+class RankPill extends StatelessWidget {
+  final String label;
+
+  const RankPill({super.key, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AgoraTokens.localized(context, AgoraTokens.label12).copyWith(
+          color: colorScheme.onPrimaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+/// "#1 in Pets" for a category board, or the tier word on the 'All' board,
+/// where a place is not per category.
+String heroRankPillLabel(
+  AppLocalizations l10n,
+  int rank,
+  String? boardCategory,
+) {
+  final category = normalizeDiscoverCategory(boardCategory);
+  if (category == 'All') {
+    return rank == 1 ? l10n.rankedGoldTier : l10n.rankedSilverTier;
+  }
+  return '${l10n.rankedRankHash(latinInt(rank))} '
+      '${l10n.searchPromotedRankInCategory(localizedCategoryTitle(l10n, category))}';
+}
+
 class _Frontage extends StatelessWidget {
   final RankedStoreWithMovement store;
   final bool isArabic;
   final AppLocalizations l10n;
+  final String? boardCategory;
 
   const _Frontage({
     required this.store,
     required this.isArabic,
     required this.l10n,
+    required this.boardCategory,
   });
 
   @override
@@ -306,62 +393,25 @@ class _Frontage extends StatelessWidget {
             // rather than sitting on it as a 24px afterthought.
             iconSize: AgoraTokens.icon24 * 1.5,
           ),
-          // A scrim, not a shadow: the 96/900 rank plate is accent-coloured
-          // and has to hold up over an arbitrary photograph, including a
-          // bright one. It spans roughly the lower half, where the plate sits,
-          // and clears the top of the frontage entirely. Vertical only, so it
-          // does not need mirroring.
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: <Color>[
-                  Color(0xF50D2136),
-                  Color(0xC20D2136),
-                  Color(0x000D2136),
-                ],
-                stops: <double>[0, 0.45, 0.85],
-              ),
-            ),
-          ),
+          // No scrim: nothing is printed on the photograph any more. The
+          // rank plate and the rank pill each carry their own surface.
           if (store.currentRank == 1)
             PositionedDirectional(
               top: AgoraTokens.s14,
               start: AgoraTokens.s14,
-              child: _TierChip(
-                label: l10n.rankedGoldTier,
-                isArabic: isArabic,
+              end: AgoraTokens.s14,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: RankPill(
+                  label: heroRankPillLabel(
+                    l10n,
+                    store.currentRank,
+                    boardCategory,
+                  ),
+                ),
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// Tier chip — spec page 3: 4–5 × 9–10 pad, r999, 10/700 caps.
-/// The fill is light, so the content is navy, never white.
-class _TierChip extends StatelessWidget {
-  final String label;
-  final bool isArabic;
-
-  const _TierChip({required this.label, required this.isArabic});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AgoraTokens.tierGold,
-        borderRadius: BorderRadius.circular(AgoraTokens.pill),
-      ),
-      child: Text(
-        isArabic ? label : label.toUpperCase(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AgoraTokens.localized(context, AgoraTokens.eyebrow10)
-            .copyWith(color: AgoraTokens.navy),
       ),
     );
   }
@@ -388,9 +438,10 @@ class _SignageBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isArabic = AgoraTokens.isArabic(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final nameStyle =
         AgoraTokens.localized(context, AgoraTokens.title20).copyWith(
-      color: AgoraTokens.ink,
+      color: colorScheme.onSurface,
       letterSpacing: isArabic ? null : -0.2,
     );
 
@@ -419,18 +470,28 @@ class _SignageBand extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AgoraTokens.localized(context, AgoraTokens.body125)
-                  .copyWith(color: AgoraTokens.inkMuted),
+                  .copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ],
           const SizedBox(height: AgoraTokens.s14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
+              if (hasRating) ...<Widget>[
+                Icon(
+                  Icons.star_rounded,
+                  size: AgoraTokens.icon22,
+                  color: colorScheme.tertiary,
+                ),
+                const SizedBox(width: 4),
+              ],
               Text(
                 hasRating ? latinScore(store.averageRating) : '—',
                 maxLines: 1,
                 style: AgoraTokens.numerals(AgoraTokens.numeral30).copyWith(
-                  color: hasRating ? AgoraTokens.accent : AgoraTokens.inkMuted,
+                  color: hasRating
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(width: 12),
@@ -444,7 +505,7 @@ class _SignageBand extends StatelessWidget {
                         style: AgoraTokens.localized(
                           context,
                           AgoraTokens.label115,
-                        ).copyWith(color: AgoraTokens.inkMuted),
+                        ).copyWith(color: colorScheme.onSurfaceVariant),
                       ),
               ),
             ],
@@ -468,7 +529,7 @@ class _SignageBand extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AgoraTokens.localized(context, AgoraTokens.label115)
-                      .copyWith(color: AgoraTokens.inkMuted),
+                      .copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ),
               if (store.reviewCount > 0) ...<Widget>[
@@ -484,7 +545,7 @@ class _SignageBand extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
                     style: AgoraTokens.localized(context, AgoraTokens.label115)
-                        .copyWith(color: AgoraTokens.ink),
+                        .copyWith(color: colorScheme.onSurface),
                   ),
                 ),
               ],
@@ -516,7 +577,7 @@ class HeroMovementLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labelStyle = AgoraTokens.localized(context, AgoraTokens.label115)
-        .copyWith(color: AgoraTokens.inkMuted);
+        .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
     if (store.rankDelta == 0) {
       return Text(
@@ -528,7 +589,9 @@ class HeroMovementLine extends StatelessWidget {
     }
 
     final climbed = store.rankDelta > 0;
-    final color = climbed ? AgoraTokens.movementUp : AgoraTokens.movementDown;
+    // The themed movement ink: the dark-signage mint and pink measure about
+    // 1.9:1 on a white card.
+    final color = movementInk(context, climbing: climbed);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -561,6 +624,7 @@ class HeroMovementLine extends StatelessWidget {
 }
 
 /// How much the ranking maths trusts this rating: 5h, radius half its height.
+/// Outline-variant track, primary fill (redesign `.ma-bar`).
 class _ConfidenceBar extends StatelessWidget {
   final double value;
 
@@ -573,11 +637,11 @@ class _ConfidenceBar extends StatelessWidget {
       child: Container(
         height: AgoraTokens.bar5,
         width: double.infinity,
-        color: AgoraTokens.ink.withOpacity(0.14),
+        color: Theme.of(context).colorScheme.outlineVariant,
         child: FractionallySizedBox(
           alignment: AlignmentDirectional.centerStart,
           widthFactor: value.clamp(0.0, 1.0),
-          child: const ColoredBox(color: AgoraTokens.accent),
+          child: ColoredBox(color: Theme.of(context).colorScheme.primary),
         ),
       ),
     );

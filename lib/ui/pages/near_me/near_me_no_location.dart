@@ -45,11 +45,12 @@ String? nearMeLocationIssueText(
   };
 }
 
+// Redesign `.nm-perm__head`: the heading face at semibold.
 const TextStyle _headline = TextStyle(
+  fontFamily: AgoraTokens.headingFamily,
   fontSize: 21,
-  fontWeight: FontWeight.w900,
-  height: 1.22,
-  letterSpacing: -0.7,
+  fontWeight: FontWeight.w600,
+  height: 1.25,
 );
 const TextStyle _reasonTitle = TextStyle(
   fontSize: 12.5,
@@ -62,8 +63,10 @@ const TextStyle _reasonLine = TextStyle(
   height: 1.45,
 );
 
-/// Spec 8f's permission card: margin 18 18 0 (the caller's), padding 20,
-/// radius 20, `surface-raised`, a `.16` border.
+/// Spec 8f's permission card, in the redesign's `.nm-perm`: margin 18 18 0
+/// (the caller's), padding 20, radius 24, the card surface and a 1px
+/// `outlineVariant` border, the mint-tint location mark, and the screen's
+/// one filled plum button ("Use my location").
 class NearMePermissionCard extends StatelessWidget {
   final VoidCallback onUseLocation;
   final bool isLocating;
@@ -87,14 +90,14 @@ class NearMePermissionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final accent = AgoraTokens.accentOn(context);
+    final accent = colorScheme.primary;
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AgoraTokens.raisedSurfaceOn(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AgoraTokens.ruleOn(context, 0.16)),
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,13 +110,13 @@ class NearMePermissionCard extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: AgoraTokens.accent.withOpacity(0.13),
-                  borderRadius: BorderRadius.circular(16),
+                  color: colorScheme.secondaryContainer,
+                  shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.my_location_rounded,
-                  size: 27,
-                  color: accent,
+                  size: 26,
+                  color: colorScheme.onSecondaryContainer,
                 ),
               ),
             ),
@@ -154,8 +157,8 @@ class NearMePermissionCard extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Material(
-            color: AgoraTokens.accent,
-            borderRadius: BorderRadius.circular(13),
+            color: colorScheme.primary,
+            borderRadius: BorderRadius.circular(AgoraTokens.r12),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: isLocating ? null : onUseLocation,
@@ -170,19 +173,19 @@ class NearMePermissionCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
                       if (isLocating)
-                        const SizedBox(
+                        SizedBox(
                           width: 19,
                           height: 19,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AgoraTokens.onAccent,
+                            color: colorScheme.onPrimary,
                           ),
                         )
                       else
-                        const Icon(
+                        Icon(
                           Icons.my_location_rounded,
                           size: 19,
-                          color: AgoraTokens.onAccent,
+                          color: colorScheme.onPrimary,
                         ),
                       const SizedBox(width: 8),
                       Flexible(
@@ -193,10 +196,10 @@ class NearMePermissionCard extends StatelessWidget {
                             context,
                             const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               height: 1.1,
                             ),
-                          ).copyWith(color: AgoraTokens.onAccent),
+                          ).copyWith(color: colorScheme.onPrimary),
                         ),
                       ),
                     ],
@@ -209,7 +212,7 @@ class NearMePermissionCard extends StatelessWidget {
             const SizedBox(height: 4),
             InkWell(
               onTap: onTypeAddress,
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(AgoraTokens.r12),
               child: ConstrainedBox(
                 // Spec 42 tall; the tap floor is 44.
                 constraints: const BoxConstraints(minHeight: nearMeHitTarget),
@@ -245,7 +248,7 @@ class NearMePermissionCard extends StatelessWidget {
                 issue!,
                 textAlign: TextAlign.center,
                 style: AgoraTokens.localized(context, _reasonLine)
-                    .copyWith(color: AgoraTokens.supportInkOn(context)),
+                    .copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -264,11 +267,23 @@ class _Reason extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return MergeSemantics(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 18, color: AgoraTokens.accentOn(context)),
+          // Redesign `.nm-reason__n`: the mark sits in a plum-tint disc.
+          ExcludeSemantics(
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 16, color: colorScheme.primary),
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -278,13 +293,13 @@ class _Reason extends StatelessWidget {
                 Text(
                   title,
                   style: AgoraTokens.localized(context, _reasonTitle)
-                      .copyWith(color: Theme.of(context).colorScheme.onSurface),
+                      .copyWith(color: colorScheme.onSurface),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   line,
                   style: AgoraTokens.localized(context, _reasonLine)
-                      .copyWith(color: AgoraTokens.supportInkOn(context)),
+                      .copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -320,6 +335,7 @@ class NearMeRankedFallback extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final isArabic = AgoraTokens.isArabic(context);
     final rankingAsync = ref.watch(rankingStreamProvider('All'));
     final top = (rankingAsync.valueOrNull ?? const <RankedStoreWithMovement>[])
@@ -334,7 +350,7 @@ class NearMeRankedFallback extends ConsumerWidget {
         height: 1,
         letterSpacing: 1.26, // .12em
       ),
-    ).copyWith(color: AgoraTokens.supportInkOn(context));
+    ).copyWith(color: colorScheme.onSurfaceVariant);
 
     Widget body;
     if (top.isNotEmpty) {
@@ -365,7 +381,7 @@ class NearMeRankedFallback extends ConsumerWidget {
                     ErrorMapper.mapFirebaseException(error),
                     textAlign: TextAlign.center,
                     style: AgoraTokens.localized(context, _reasonLine)
-                        .copyWith(color: AgoraTokens.supportInkOn(context)),
+                        .copyWith(color: colorScheme.onSurfaceVariant),
                   ),
                   TextButton(
                     onPressed: () =>
@@ -378,7 +394,7 @@ class NearMeRankedFallback extends ConsumerWidget {
                 l10n.rankedBoardEmptyBody,
                 textAlign: TextAlign.center,
                 style: AgoraTokens.localized(context, _reasonLine)
-                    .copyWith(color: AgoraTokens.supportInkOn(context)),
+                    .copyWith(color: colorScheme.onSurfaceVariant),
               ),
       );
     }
@@ -413,7 +429,7 @@ class NearMeRankedFallback extends ConsumerWidget {
                   fontWeight: FontWeight.w400,
                   height: 1,
                 ),
-              ).copyWith(color: AgoraTokens.qualifierInkOn(context)),
+              ).copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -440,13 +456,15 @@ class _FallbackRow extends StatelessWidget {
         localizedCategoryTitle(AppLocalizations.of(context)!, category),
       if (storePlace(store).isNotEmpty) storePlace(store),
     ].join(' · ');
-    final radius = BorderRadius.circular(AgoraTokens.r14);
+    final radius = BorderRadius.circular(AgoraTokens.r16);
 
+    // Redesign `.ma-rankrow` as a flat card: the card surface, a 1px
+    // `outlineVariant` border, the place in the numeral face (no tier fill).
     return Material(
-      color: AgoraTokens.raisedSurfaceOn(context),
+      color: colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: AgoraTokens.ruleOn(context, 0.16)),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -469,21 +487,21 @@ class _FallbackRow extends StatelessWidget {
                   style: AgoraTokens.numerals(
                     const TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                       height: 1,
                     ),
                   ).copyWith(
                     color: lead
                         ? colorScheme.onSurface
-                        : AgoraTokens.metaInkOn(context),
+                        : colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               ClipRRect(
-                borderRadius: BorderRadius.circular(AgoraTokens.r11),
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
                 child: ColoredBox(
-                  color: AgoraTokens.placeholderFillOn(context),
+                  color: colorScheme.surfaceContainer,
                   child: SizedBox(
                     width: 40,
                     height: 40,
@@ -507,9 +525,10 @@ class _FallbackRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AgoraTokens.localized(
                         context,
-                        TextStyle(
+                        const TextStyle(
+                          fontFamily: AgoraTokens.headingFamily,
                           fontSize: 13.5,
-                          fontWeight: lead ? FontWeight.w700 : FontWeight.w600,
+                          fontWeight: FontWeight.w600,
                           height: 1.2,
                         ),
                       ).copyWith(color: colorScheme.onSurface),
@@ -527,7 +546,7 @@ class _FallbackRow extends StatelessWidget {
                             fontWeight: FontWeight.w400,
                             height: 1.35,
                           ),
-                        ).copyWith(color: AgoraTokens.supportInkOn(context)),
+                        ).copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ],
@@ -543,13 +562,13 @@ class _FallbackRow extends StatelessWidget {
                 style: AgoraTokens.numerals(
                   const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w600,
                     height: 1,
                   ),
                 ).copyWith(
                   color: store.reviewCount > 0 && store.averageRating > 0
-                      ? AgoraTokens.accentOn(context)
-                      : AgoraTokens.metaInkOn(context),
+                      ? colorScheme.onSurface
+                      : colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -660,22 +679,26 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
               autofocus: true,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _submit(),
-              cursorColor: AgoraTokens.accentOn(context),
+              cursorColor: colorScheme.primary,
               style: AgoraTokens.localized(context, AgoraTokens.body135)
                   .copyWith(color: colorScheme.onSurface),
+              // Redesign `.ma-input`: the card surface, a control edge, plum
+              // when focused.
               decoration: InputDecoration(
                 hintText: l10n.nearMeV2AddressHint,
                 filled: true,
-                fillColor: AgoraTokens.controlSurfaceOn(context),
+                fillColor: colorScheme.surfaceContainerLow,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AgoraTokens.r12),
-                  borderSide:
-                      BorderSide(color: AgoraTokens.ruleOn(context, 0.20)),
+                  borderSide: BorderSide(color: colorScheme.outline),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AgoraTokens.r12),
-                  borderSide:
-                      BorderSide(color: AgoraTokens.ruleOn(context, 0.20)),
+                  borderSide: BorderSide(color: colorScheme.outline),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                  borderSide: BorderSide(color: colorScheme.primary),
                 ),
               ),
             ),
@@ -694,20 +717,21 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
             FilledButton(
               onPressed: delivery.isLoading ? null : _submit,
               style: FilledButton.styleFrom(
-                backgroundColor: AgoraTokens.accent,
-                foregroundColor: AgoraTokens.onAccent,
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                elevation: 0,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
                 ),
               ),
               child: delivery.isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 19,
                       height: 19,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AgoraTokens.onAccent,
+                        color: colorScheme.onPrimary,
                       ),
                     )
                   : Text(
@@ -725,7 +749,7 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
                         widget.onUseLocation!();
                       },
                 style: TextButton.styleFrom(
-                  foregroundColor: AgoraTokens.accentOn(context),
+                  foregroundColor: colorScheme.primary,
                   minimumSize: const Size.fromHeight(nearMeHitTarget),
                 ),
                 icon: const Icon(Icons.my_location_rounded, size: 17),

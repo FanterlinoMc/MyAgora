@@ -97,7 +97,10 @@ class ErrorHandler {
       builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.error_outline, color: Colors.red[700]),
+            Icon(
+              Icons.error_outline,
+              color: Theme.of(dialogContext).colorScheme.error,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -117,21 +120,26 @@ class ErrorHandler {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.1),
+                  color: Theme.of(dialogContext).colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                  border: Border.all(
+                    color: Theme.of(dialogContext).colorScheme.outlineVariant,
+                  ),
                 ),
                 child: Row(
                   children: [
                     Icon(Icons.lightbulb_outline,
-                        size: 20, color: Colors.blue[700]),
+                        size: 20,
+                        color: Theme.of(dialogContext).colorScheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         suggestion,
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.blue[900],
+                          color: Theme.of(dialogContext)
+                              .colorScheme
+                              .onPrimaryContainer,
                         ),
                       ),
                     ),
@@ -201,10 +209,12 @@ class ErrorHandler {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.error_outline,
-                  color: Colors.red,
-                  size: 64,
+                Builder(
+                  builder: (context) => Icon(
+                    Icons.error_outline,
+                    color: Theme.of(context).colorScheme.error,
+                    size: 64,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 Text(

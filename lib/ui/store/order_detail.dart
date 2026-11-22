@@ -39,7 +39,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../Widgets/adaptive_appbar.dart';
-import '../../Widgets/card.dart';
 import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
@@ -194,7 +193,10 @@ class _OrderDetailBody extends ConsumerWidget {
   }
 }
 
-/// The page's one card shell.
+/// The page's one card shell: the redesign's flat card — the `--surface`
+/// role, a 1px `--line` border, r16, no shadow and no hover scale (the
+/// shared `CloudCard` it replaces carried both, and none of these cards is
+/// tappable).
 class _Card extends StatelessWidget {
   final Widget child;
 
@@ -202,11 +204,17 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CloudCard(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
-        child: child,
+    return Container(
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(
+          color: AgoraTokens.hairlineOn(context),
+          width: AgoraTokens.hairlineWidth,
+        ),
       ),
+      child: child,
     );
   }
 }

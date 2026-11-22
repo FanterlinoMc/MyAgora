@@ -51,12 +51,17 @@ class RankedMasthead extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
+                    // The live dot: a mint fill (a surface colour, never
+                    // text) ringed in the success role so it holds on white.
                     Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AgoraTokens.accent,
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: colorScheme.brightness == Brightness.light
+                            ? colorScheme.secondaryContainer
+                            : colorScheme.secondary,
                         shape: BoxShape.circle,
+                        border: Border.all(color: colorScheme.secondary),
                       ),
                     ),
                     const SizedBox(width: 7),
@@ -68,7 +73,7 @@ class RankedMasthead extends StatelessWidget {
                         style: AgoraTokens.localized(
                           context,
                           AgoraTokens.eyebrow10,
-                        ).copyWith(color: AgoraTokens.accent),
+                        ).copyWith(color: colorScheme.primary),
                       ),
                     ),
                   ],
@@ -143,19 +148,18 @@ class _MastheadAction extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.6),
+        color: colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AgoraTokens.r13),
-          side: BorderSide(color: AgoraTokens.hairlineOn(context)),
+          side: BorderSide(color: colorScheme.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
           child: SizedBox(
-            // The spec's minimum target, not Material's 48: the masthead
-            // actions are secondary to the board itself.
-            width: AgoraTokens.minTarget,
-            height: AgoraTokens.minTarget,
+            // The redesign's minimum tap target.
+            width: AgoraTokens.iconBox44,
+            height: AgoraTokens.iconBox44,
             child: Icon(
               icon,
               size: AgoraTokens.icon19,

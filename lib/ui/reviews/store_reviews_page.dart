@@ -1,10 +1,10 @@
 // DIRECTION CONTRACT — the reviews page shell (spec 2c)
 //
-// THESIS: One job, so one action. "Write a review" is docked at 50 h r13 over
-//   the spec's bottom fade — a scrim rather than an opaque bar, so the list
-//   reads as continuing underneath it instead of ending at it. The list is
-//   padded by exactly the dock's height, so the last review can always be
-//   scrolled clear.
+// THESIS: One job, so one action. "Write a review" is docked at 50 h on a
+//   flat bar (redesign 2026-11-22, `.rv-dock`: the card surface with a 1px
+//   top rule; the spec's bottom fade went, because gradients are kept for
+//   photo scrims). The list is padded by exactly the dock's height, so the
+//   last review can always be scrolled clear.
 // OWN-WORLD: the 424 frame the spec was drawn at is a clamp, not a fixed
 //   width: `SizedBox` still honours incoming constraints, so this is
 //   min(424, viewport) — a no-op on a 320 phone. The desktop composition is
@@ -33,9 +33,6 @@ import '../Notification/favorite_heart_button.dart';
 import 'reviews_list.dart';
 import 'web/store_reviews_desktop.dart';
 import 'write_review_sheet.dart';
-
-/// Spec 2c: "CTA 50 h r13 over a 40% bottom fade."
-const double _fadeOpacity = 0.4;
 
 class StoreReviewsPage extends ConsumerWidget {
   final String storeId;
@@ -197,11 +194,12 @@ class StoreReviewsPage extends ConsumerWidget {
   }
 }
 
-/// The docked CTA and the fade it sits on.
+/// The docked CTA and the bar it sits on.
 ///
-/// The scrim is a gradient to the page surface rather than a solid bar: the
-/// spec asks for a fade so the list reads as continuing under the action, and
-/// an opaque bar would say the page ends here.
+/// Redesign (`.rv-dock`): a flat bar on the page surface with one 1px rule
+/// along its top edge, no fade (gradients are for photo scrims only). The
+/// button is the screen's one filled primary: plum with white ink on paper,
+/// light plum with dark plum ink in dark.
 class _WriteReviewDock extends ConsumerWidget {
   final double bottomInset;
   final VoidCallback onTap;
@@ -212,11 +210,8 @@ class _WriteReviewDock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final surface = theme.colorScheme.surface;
+    final scheme = theme.colorScheme;
 
-    // No `IgnorePointer` and no `GestureDetector` around the scrim: a
-    // `DecoratedBox` does not absorb hits, so taps that miss the button fall
-    // through to the review underneath, which is what a fade should do.
     return Container(
       padding: EdgeInsetsDirectional.fromSTEB(
         AgoraTokens.mobilePageInset,
@@ -225,23 +220,20 @@ class _WriteReviewDock extends ConsumerWidget {
         AgoraTokens.s14 + bottomInset,
       ),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            surface.withOpacity(0),
-            surface.withOpacity(_fadeOpacity),
-            surface,
-          ],
-          stops: const <double>[0, 0.4, 1],
+        color: scheme.surfaceContainerLow,
+        border: Border(
+          top: BorderSide(
+            color: scheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
         ),
       ),
       child: Semantics(
         button: true,
         label: l10n.writeReview,
         child: Material(
-          color: AgoraTokens.accent,
-          borderRadius: BorderRadius.circular(AgoraTokens.r13),
+          color: scheme.primary,
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -254,12 +246,10 @@ class _WriteReviewDock extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.rate_review_outlined,
                     size: AgoraTokens.icon17,
-                    // Navy on accent, never white: white on #4FB8F0
-                    // measures 2.22:1.
-                    color: AgoraTokens.onAccent,
+                    color: scheme.onPrimary,
                   ),
                   const SizedBox(width: AgoraTokens.s10),
                   Flexible(
@@ -273,7 +263,7 @@ class _WriteReviewDock extends ConsumerWidget {
                         maxLines: 1,
                         style: ref
                             .localizedStyle(AgoraTokens.title15)
-                            .copyWith(color: AgoraTokens.onAccent),
+                            .copyWith(color: scheme.onPrimary),
                       ),
                     ),
                   ),

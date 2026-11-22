@@ -8,12 +8,14 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../Widgets/follow_store_button.dart';
 import '../../../config/app_config.dart';
 import '../../../helpers/localization_helper.dart';
+import '../../../helpers/remote_image_decode.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/feed_providers.dart';
 import '../../../providers/notification_provider.dart';
 import '../../../providers/store_follows_provider.dart';
 import '../../categroise/views/enhanced_feed.dart';
-import '../explore/category_theme.dart' show localizedCategoryTitle;
+import '../explore/category_theme.dart'
+    show categoryTintOf, localizedCategoryTitle;
 import '../explore/components/storefront.dart';
 import '../explore/monthly_movers_provider.dart';
 import 'feed_icon_button.dart';
@@ -217,31 +219,27 @@ class _RailNavItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final onSurface = theme.colorScheme.onSurface;
-    final foreground = selected ? onSurface : onSurface.withOpacity(0.62);
+    final scheme = Theme.of(context).colorScheme;
+    final onSurface = scheme.onSurface;
+    // The prototype's rail item (`.fd-railitem`): muted until selected, then
+    // the primary tint with a primary rule and primary label, the same
+    // treatment the phone's tab chips get.
+    final foreground = selected ? scheme.primary : scheme.onSurfaceVariant;
 
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? onSurface.withOpacity(0.08) : Colors.transparent,
-        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        color: selected ? scheme.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r11),
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AgoraTokens.r11),
-              // The themed rule, matching the panels beside it. The bare
-              // `hairlineStrong` is drawn for a navy surface and vanishes over
-              // a light page — survivable on the mobile tab chip, which also
-              // has a fill, but this rail should not be the one place in the
-              // composition whose rule disappears in light.
+              borderRadius: BorderRadius.circular(AgoraTokens.r12),
               border: Border.all(
-                color: selected
-                    ? AgoraTokens.hairlineOn(context)
-                    : Colors.transparent,
+                color: selected ? scheme.primary : Colors.transparent,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -261,9 +259,11 @@ class _RailNavItem extends ConsumerWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label125)
-                        .copyWith(color: foreground),
+                    style: ref.localizedStyle(AgoraTokens.label125).copyWith(
+                          color: foreground,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
                   ),
                 ),
                 if (count != null) ...<Widget>[
@@ -594,8 +594,11 @@ class _RankTransition extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Success / danger by role (BRIEF 1d: movementUp/Down -> --success /
+    // --danger). The two movement constants are dark-signage values: mint and
+    // pale red are illegible as text on the light page.
     final movement =
-        climbing ? AgoraTokens.movementUp : AgoraTokens.movementDown;
+        climbing ? theme.colorScheme.secondary : theme.colorScheme.error;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -749,8 +752,8 @@ class _NewStoreRow extends ConsumerWidget {
 
 // ── Rail furniture ──────────────────────────────────────────────────────────
 
-/// Spec 4d: "panels pad 18 r18". Hairline and no fill, like every other card in
-/// the redesign.
+/// A rail panel in the redesign's flat card (`.fd-panel`): pad 16, the card
+/// surface, a 1px `outlineVariant` rule, r16.
 class _RailPanel extends ConsumerWidget {
   final String title;
   final String? subtitle;
@@ -767,11 +770,13 @@ class _RailPanel extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(AgoraTokens.s18),
+      padding: const EdgeInsets.all(AgoraTokens.s16),
+      // The prototype's `.fd-panel`: card surface, 1px `outlineVariant`, r16.
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -873,8 +878,10 @@ class _StoreAvatar extends StatelessWidget {
     // loading states used to be a bare grey disc, so a store whose photo URL
     // was dead lost its identity here while the same store kept its monogram
     // everywhere else — and a blank disc reads as the feed being broken.
+    // On the store's first category's tint, as every business avatar in the
+    // redesign (`.ma-avatar--biz`).
     final Widget fallback = Container(
-      color: theme.colorScheme.onSurface.withOpacity(0.08),
+      color: categoryTintOf(context, store.categories.split(',').first.trim()),
       alignment: Alignment.center,
       child: Text(
         monogram,
@@ -883,7 +890,7 @@ class _StoreAvatar extends StatelessWidget {
         // an invented glyph.
         textScaler: TextScaler.noScaling,
         style: AgoraTokens.title14.copyWith(
-          color: theme.colorScheme.onSurface.withOpacity(0.5),
+          color: theme.colorScheme.onSurface,
         ),
       ),
     );
@@ -894,11 +901,15 @@ class _StoreAvatar extends StatelessWidget {
         height: size,
         child: photo.isEmpty
             ? fallback
+            // Store photos are often full camera images: decoded at the
+            // avatar's box, not at 4608 px. See `remote_image_decode.dart`.
             : CachedNetworkImage(
                 imageUrl: photo,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
+                memCacheWidth: coverDecodeWidth(context, size, size),
+                imageRenderMethodForWeb: remoteImageWebRender,
                 placeholder: (context, url) => fallback,
                 errorWidget: (context, url, error) => fallback,
               ),

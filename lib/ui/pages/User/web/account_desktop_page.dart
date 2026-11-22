@@ -100,7 +100,7 @@ class _AccountDesktopPageState extends ConsumerState<AccountDesktopPage> {
             VerticalDivider(
               width: AgoraTokens.hairlineWidth,
               thickness: AgoraTokens.hairlineWidth,
-              color: AgoraTokens.hairlineOn(context),
+              color: theme.colorScheme.outlineVariant,
             ),
             Expanded(
               child: _OrdersPane(
@@ -291,9 +291,10 @@ class _BackButton extends StatelessWidget {
             width: AgoraTokens.iconButton34,
             height: AgoraTokens.iconButton34,
             decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AgoraTokens.r10),
               border: Border.all(
-                color: AgoraTokens.hairlineOn(context),
+                color: theme.colorScheme.outline,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -380,11 +381,17 @@ class _OrdersTabs extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final language = ref.currentLanguage;
 
+    // Redesign: the prototype's `.ma-segmented` — a `surface` tray with a
+    // control edge (`outline`), the selected segment `primary-tint`.
     return Container(
       padding: const EdgeInsets.all(AgoraTokens.segmentedTrayPad),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        border: Border.all(
+          color: theme.colorScheme.outline,
+          width: AgoraTokens.hairlineWidth,
+        ),
       ),
       child: Row(
         children: <Widget>[
@@ -426,8 +433,9 @@ class _TabButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final foreground =
-        isSelected ? AgoraTokens.onAccent : theme.colorScheme.onSurfaceVariant;
+    final foreground = isSelected
+        ? theme.colorScheme.onPrimaryContainer
+        : theme.colorScheme.onSurfaceVariant;
     final style = ref.localizedStyle(AgoraTokens.label13).copyWith(
           color: foreground,
         );
@@ -438,7 +446,8 @@ class _TabButton extends ConsumerWidget {
       label: '$label $count',
       excludeSemantics: true,
       child: Material(
-        color: isSelected ? AgoraTokens.accent : Colors.transparent,
+        color:
+            isSelected ? theme.colorScheme.primaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r8),
         child: InkWell(
           onTap: onTap,
@@ -523,8 +532,8 @@ class _PaneMessage extends ConsumerWidget {
                   child: ElevatedButton(
                     onPressed: onAction,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AgoraTokens.accent,
-                      foregroundColor: AgoraTokens.onAccent,
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(AgoraTokens.r14),

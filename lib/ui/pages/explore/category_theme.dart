@@ -83,6 +83,77 @@ String localizedCategoryTitle(AppLocalizations l10n, String? category) {
   return l10n.categoryLabel(_normalizeCategoryKey(category));
 }
 
+/// The category's flat tint (redesign `--cat-*`, BRIEF Part 1 and
+/// `docs/design/redesign/shared/tokens.css`): a surface for chips, tiles and
+/// the category page header. Text and icons on it are
+/// `colorScheme.onSurface` (the prototype's `--on-cat`) in both themes.
+///
+/// 'All' and a category with no entry have no tint of their own and get
+/// `colorScheme.surfaceContainer` (the prototype's `--surface-2`), so a caller
+/// that has a [BuildContext] should prefer [categoryTintOf].
+Color? categoryTintFor(String? category, Brightness brightness) {
+  final key = _normalizeCategoryKey(category);
+  final table =
+      brightness == Brightness.dark ? _categoryTintsDark : _categoryTintsLight;
+  final exact = table[key];
+  if (exact != null) return exact;
+  // 'Shopping' and 'shopping' are one category; the theme table only knows
+  // the lowercase spelling, so case is folded here as a second try.
+  final lower = key.toLowerCase();
+  for (final entry in table.entries) {
+    if (entry.key.toLowerCase() == lower) return entry.value;
+  }
+  return null;
+}
+
+/// [categoryTintFor] on the current theme, falling back to the theme's
+/// `surfaceContainer` for 'All' and unknown categories.
+Color categoryTintOf(BuildContext context, String? category) {
+  final theme = Theme.of(context);
+  return categoryTintFor(category, theme.brightness) ??
+      theme.colorScheme.surfaceContainer;
+}
+
+extension CategoryTint on CategoryTheme {
+  /// This category's tint for [brightness], or null for 'All'.
+  Color? tintFor(Brightness brightness) => categoryTintFor(key, brightness);
+}
+
+// Keyed exactly like `_categoryThemes` (note the lowercase 'shopping').
+const Map<String, Color> _categoryTintsLight = <String, Color>{
+  'Active Life': Color(0xFFD2F1F4),
+  'Art & Entertainment': Color(0xFFE3DEFF),
+  'Beauty & Spa': Color(0xFFFFD9E1),
+  'Cinema': Color(0xFFD9E8FF),
+  'Coffee Shops': Color(0xFFFFE1B0),
+  'Event Planning & Services': Color(0xFFF9D7F2),
+  'Fashion': Color(0xFFFFDCC9),
+  'Health & Medical': Color(0xFFD6F5E6),
+  'Home Services': Color(0xFFDDEBD0),
+  'Hotels & Travel': Color(0xFFFFE9B8),
+  'Local & Flavor': Color(0xFFFFD9C2),
+  'Pets': Color(0xFFE6F0C8),
+  'shopping': Color(0xFFCFE9FF),
+  'Tech Stores': Color(0xFFE0E4EA),
+};
+
+const Map<String, Color> _categoryTintsDark = <String, Color>{
+  'Active Life': Color(0xFF253E41),
+  'Art & Entertainment': Color(0xFF282343),
+  'Beauty & Spa': Color(0xFF43232A),
+  'Cinema': Color(0xFF233043),
+  'Coffee Shops': Color(0xFF433723),
+  'Event Planning & Services': Color(0xFF43233D),
+  'Fashion': Color(0xFF432E23),
+  'Health & Medical': Color(0xFF254133),
+  'Home Services': Color(0xFF333C2A),
+  'Hotels & Travel': Color(0xFF433923),
+  'Local & Flavor': Color(0xFF432F23),
+  'Pets': Color(0xFF3A4026),
+  'shopping': Color(0xFF233443),
+  'Tech Stores': Color(0xFF2F3237),
+};
+
 List<CategoryTheme> get discoverCategoryThemes {
   return discoverCategoryOrder
       .map((key) => _categoryThemes[key] ?? _categoryThemes['All']!)

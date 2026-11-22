@@ -458,3 +458,46 @@ Append-only. The newest entry is at the bottom.
   - Every string is reached through a variable typed `AppLocalizations`, so the gate sees all 54 uses; no visible string in either new file is a Dart literal.
 - **Noted, not a defect:** on an unmigrated database the availability probe makes `SupabaseDBService.rpc` log one `RPC delete_my_account failed` error line per app run. That is the shared rpc helper's logging, not a user-visible failure.
 - **Not verified:** anything at runtime, and anything the gate does not check — type errors, argument shapes and imports (no analyze was run; `FilledButton`, `CheckboxListTile`, `MediaQuery.sizeOf` and `ProviderContainer.invalidate` are used as the rest of the tree uses them). Also not verified: that the RPC behaves as read (it is not applied, and no SQL was run); the four refusal paths signed-in; that the captured `ScaffoldMessenger` really outlives the `go('/SignInPage')` on both shells (it is `MaterialApp`'s, above the router, which is why it was captured); rendering at 320 and in Arabic, including the longest block (`deleteAccountGoesBody`) inside the sheet's 86%-height cap; and whether the probe's one extra RPC per app run is noticeable from Egypt (~250-400 ms, off the critical path).
+
+## 2026-11-22 — Redesign screens pass
+- **Built:** Account (2g phone, 4f desktop), Settings, Edit profile and Favourites are restyled to the redesign palette by role. Layout, copy and element order are unchanged except one reorder on the 2g tile grid.
+  - `lib/ui/pages/User/you_page.dart`: the profile card is a flat `surfaceContainerLow` card with a 1px `outlineVariant` border. The settings icon button gets a `surface` fill and an `outline` edge. The avatar fallback is `surfaceContainer`. The Edit chip is a `primary` outline with a `primaryContainer` press. The error-state Retry is filled `primary`/`onPrimary`; it was the dark-signage `accent`/`onAccent`.
+  - `lib/ui/pages/User/you_sections.dart`: the tile grid now reads **Orders · Chats / Favourites · Cart**. Orders leads Account (BRIEF Part 1b, and the prototype's door order). Favourites and Cart are kept. Tiles are `surfaceContainerLow` on the Material, so the splash still draws, with an `outlineVariant` border and `primary` icons. The reviews callout is `surfaceContainer` with a `primary` numeral. Settings rules are `outlineVariant`. Rows hover `primaryContainer`, and sign out hovers `errorContainer`. The choice sheet is `surfaceContainerLow`, and its current option is `primary` and semibold.
+  - `lib/ui/pages/User/web/account_desktop_rail.dart`: the profile card gets a fill and an `outlineVariant` border. The shopper card uses `Ink` so its splash shows. The selected Orders row is `primaryContainer` with `primary`, replacing `AgoraTokens.accent` at 14%. Rows hover `surfaceContainer`. The avatar disc is `surfaceContainer`, and the foot dividers are `outlineVariant`.
+  - `lib/ui/pages/User/web/account_desktop_page.dart`: the Active/Completed tray is a `surface` tray with an `outline` edge. Its selected segment is `primaryContainer`/`onPrimaryContainer`, replacing the light-plum fill with navy text. The rail rule is `outlineVariant`. The back button gets a `surface` fill and an `outline` edge. The pane's retry is filled `primary`.
+  - `lib/ui/pages/User/settings_page.dart`: the back button gets a `surface` fill and an `outline` edge. The header comment is updated.
+  - `lib/ui/pages/User/edit_profile_screen.dart`: fields are `surfaceContainerLow` with an `outline` edge and a `primary` focus ring, as the prototype's `.ma-input` is. Save is filled `primary`/`onPrimary`, and its spinner is `onPrimary`; the subtree is no longer `const`. The back button and the avatar fallback are restyled the same way.
+  - `lib/ui/pages/User/favorite.dart`: the Products/Stores tray and its selected segment are restyled as on 4f. The empty-state action is filled `primary`. The back button and store rules are restyled. The header comment is updated.
+  - `lib/ui/pages/User/user_profile.dart` (legacy `/FreeUser`): the one raw hex, `Color(0xFF374151)` on the quick-action labels, is now `colorScheme.onSurface`. It was near-invisible in dark.
+  - Part 1b rows: **nothing added**. The live page already has Orders (2g tile → `/UserOrders`; 4f rail row, selected, first), Chats (2g tile and 4f rail row → `/ChatList`), and the owner's switch into My business (2g `_BusinessRow`, 4f `_BusinessSwitch` → `/Dashboard`).
+- **Fixed:** the filled buttons and selected segments on themed account pages used `AgoraTokens.accent`/`onAccent`, which are dark-signage values: light plum #E8B6DB with navy text. On the paper page that is not the redesign's plum primary. They now use theme roles, so they are correct in both themes.
+- **Splash screens (CTO: keep them, palette only), what I found.** No change was needed, and none was made.
+  - `onboarding_scaffold.dart`, `role_selection_screen.dart`, `sign_in_page.dart`, `user_profile_form.dart`, `auth_callback_page.dart`, `customer_setup_screen.dart` and `store_setup_screen.dart` render only through the signage tokens: `onboardingCanvas`, `onboardingPanel`, `surfaceDark`, `ink`, `inkMuted`, `accent`, `onAccent`, `hairline`, `hairlineStrong`, `movementDown`/`inkDanger`. All of these already hold the new dark-green and light-plum values.
+  - They contain no `Colors.blue*`, no old-palette hex (#4FB8F0, #0166A0, #020817, #04101F, #0A0E12, #121820, #141C24), no gradients other than the Google G (left alone, with its white tile), no images or assets, and no shadows.
+  - Every `ElevatedButton`, `TextButton`, progress indicator and dialog on them sets explicit signage colours, so none inherits the light theme's plum on the dark canvas. The text field sets `cursorColor`.
+  - Deliberately not moved to `colorScheme`: onboarding is fixed dark signage in both themes. Light-theme plum #6B2D5C on #0A1A12 would be about 2:1.
+  - Stale comments only, not rendered: several say "white on #4FB8F0 is 2.22:1" (sign_in_page.dart `_SignInActions`, role_selection_screen.dart both CTAs, user_profile_form.dart, auth_callback_page.dart). I left them as they are, since the brief says layout and copy must not change. They could be reworded in a later cleanup.
+  - Merchant's `lib/Widgets/Froms/add_business_from.dart` (the store-setup form) was grepped read-only. It has no raw `Color(0x`, `Colors.blue*`, gradient or shadow.
+- **Not built, and why:**
+  - The prototype drops Favourites and Cart from Account. I kept both, because the brief's rule 2 is to remove no working feature.
+  - The prototype's 4f pane beside the rail is Settings. The live 4f pane is Orders, with Settings as a rail row to `/Settings`. I kept the live layout (BRIEF Part 1d).
+  - The prototype puts the desktop Settings rows inside a white bordered card. `/Settings` keeps its flat ruled list, because wrapping it would restructure the ListView. I can add this if you want it.
+  - Radii are left at the live values (r15 tiles, r18 cards, r9 chip, r10 icon buttons, r11/r8 trays) instead of the prototype's 16/12/pill, to keep geometry unchanged.
+  - The prototype's 44px tap height on the Edit chip is not applied; the live chip is 7×11 padding.
+  - The store mark in Favourites keeps a neutral `surfaceContainerHighest` fallback rather than a category tint. The favourite store row's data is not read for its category here.
+- **Planned:** none
+- **Needs from the lead:** none. No new strings, tokens, routes or shared-file edits. Every role used exists in `AgoraTokens.lightScheme`/`darkScheme`.
+- **Needs from other teams:** none
+- **Needs from the CTO:** none
+- **Files touched:** `lib/ui/pages/User/you_page.dart`, `lib/ui/pages/User/you_sections.dart`, `lib/ui/pages/User/web/account_desktop_rail.dart`, `lib/ui/pages/User/web/account_desktop_page.dart`, `lib/ui/pages/User/settings_page.dart`, `lib/ui/pages/User/edit_profile_screen.dart`, `lib/ui/pages/User/favorite.dart`, `lib/ui/pages/User/user_profile.dart`, `docs/engineering/teams/accounts.md` (a note on the roles in Rules and traps), and this report.
+- **Verified:** `bash tool/team_verify.sh --team accounts <the 8 files>`:
+  - `ok every file is accounts's`
+  - `ok 8 Dart file(s) parse`
+  - `ok invisible characters: 8/8 files add none`
+  - `ok strings: 141 uses checked against 1921 AppLocalizations members, 0 missing`
+  - `ok l10n: app_localizations.dart unchanged from HEAD`
+  - `ok 428 total`
+  - `PASS`
+
+  By reading: `theme`/`Theme.of(context)` is in scope at every swapped site. `Ink(padding:, decoration:, child:)` and `InkWell(hoverColor:, highlightColor:)` exist as named parameters. The one `const` subtree that now reads a runtime colour (edit profile's Save spinner) had its `const` removed.
+- **Not verified:** analyze, build and rendering were not run (per the brief). Not checked: visual contrast on device, the tile reorder at 320 px in Arabic (the row structure is unchanged), and the hover colours (web only).

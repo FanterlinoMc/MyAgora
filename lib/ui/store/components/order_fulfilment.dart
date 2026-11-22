@@ -43,6 +43,7 @@ import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/notification_provider.dart';
 import '../../../providers/repository_providers.dart';
+import '../../pages/User/orders_data.dart' show settledOrderStatuses;
 import '../../pages/User/orders_sections.dart' show orderStatusLabel;
 import 'dashboard_data.dart' show dashboardOrdersProvider;
 
@@ -414,6 +415,40 @@ class _CancelOrderDialog extends ConsumerWidget {
 
 // ── The two controls ────────────────────────────────────────────────────────
 
+/// The redesign's three status-pill looks (`.od-pill`), the same split the
+/// shopper's 2f pill makes: in progress is the plum tint with plum text, a
+/// settled order a neutral `outline` edge with muted text, and one that closed
+/// without a delivery (cancelled, refunded, returned — `ShopperOrder.isCancelled`'s
+/// set) an outline in the error role. Paint only; the word is always
+/// `storeOrderStatusLabel`.
+({Color? fill, Color? edge, Color ink}) _statusPillPaint(
+  ColorScheme scheme,
+  String status,
+) {
+  if (status == 'cancelled' ||
+      status == 'canceled' ||
+      status == 'refunded' ||
+      status == 'returned') {
+    return (fill: null, edge: scheme.error, ink: scheme.error);
+  }
+  if (settledOrderStatuses.contains(status)) {
+    return (fill: null, edge: scheme.outline, ink: scheme.onSurfaceVariant);
+  }
+  return (fill: scheme.primaryContainer, edge: null, ink: scheme.primary);
+}
+
+BoxDecoration _statusPillDecoration(ColorScheme scheme, String status) {
+  final paint = _statusPillPaint(scheme, status);
+  final edge = paint.edge;
+  return BoxDecoration(
+    color: paint.fill,
+    borderRadius: BorderRadius.circular(AgoraTokens.pill),
+    border: edge == null
+        ? null
+        : Border.all(color: edge, width: AgoraTokens.hairlineWidth),
+  );
+}
+
 /// Screen 3c's trailing control: the order's real status, and — when the
 /// signed-in owner can move it — a menu of the steps it can take.
 ///
@@ -465,15 +500,13 @@ class _StoreOrderStatusPillState extends ConsumerState<StoreOrderStatusPill> {
     final transitions =
         widget.canManage ? target.transitions : const <String>[];
 
+    final ink = _statusPillPaint(theme.colorScheme, target.status).ink;
     final pill = Container(
       padding: const EdgeInsetsDirectional.symmetric(
         vertical: AgoraTokens.statusPillPadV,
         horizontal: AgoraTokens.statusPillPadH,
       ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AgoraTokens.pill),
-      ),
+      decoration: _statusPillDecoration(theme.colorScheme, target.status),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -484,7 +517,7 @@ class _StoreOrderStatusPillState extends ConsumerState<StoreOrderStatusPill> {
               overflow: TextOverflow.ellipsis,
               style: ref
                   .localizedStyle(AgoraTokens.title115)
-                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  .copyWith(color: ink),
             ),
           ),
           if (transitions.isNotEmpty) ...<Widget>[
@@ -492,8 +525,7 @@ class _StoreOrderStatusPillState extends ConsumerState<StoreOrderStatusPill> {
             Icon(
               Icons.expand_more_rounded,
               size: AgoraTokens.icon13,
-              color: theme.colorScheme.onSurfaceVariant
-                  .withOpacity(_busy ? 0.4 : 1),
+              color: ink.withOpacity(_busy ? 0.4 : 1),
             ),
           ],
         ],
@@ -600,18 +632,19 @@ class _StoreOrderLadderState extends ConsumerState<StoreOrderLadder> {
                   vertical: AgoraTokens.statusPillPadV,
                   horizontal: AgoraTokens.statusPillPadH,
                 ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AgoraTokens.pill),
-                ),
+                decoration:
+                    _statusPillDecoration(theme.colorScheme, target.status),
                 child: Text(
                   storeOrderStatusLabel(l10n, target.status, target.type),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
-                  style: ref
-                      .localizedStyle(AgoraTokens.title115)
-                      .copyWith(color: theme.colorScheme.onSurface),
+                  style: ref.localizedStyle(AgoraTokens.title115).copyWith(
+                        color: _statusPillPaint(
+                          theme.colorScheme,
+                          target.status,
+                        ).ink,
+                      ),
                 ),
               ),
             ),
@@ -645,10 +678,9 @@ class _StoreOrderLadderState extends ConsumerState<StoreOrderLadder> {
   }
 }
 
-/// One rung. The advance is the accent-filled pill — navy content on accent,
-/// the rule every filled accent surface in this redesign follows — and cancel
-/// is an outline in the error role, so the destructive step never wears the
-/// brand.
+/// One rung. The advance is the page's one filled primary (plum, `onPrimary`
+/// content); cancel is the redesign's danger button — error text on an
+/// `outline` edge — so the destructive step never wears the brand.
 class _LadderButton extends ConsumerWidget {
   final String label;
   final bool destructive;
@@ -671,7 +703,7 @@ class _LadderButton extends ConsumerWidget {
         style: OutlinedButton.styleFrom(
           foregroundColor: theme.colorScheme.error,
           minimumSize: const Size(0, AgoraTokens.secondaryButtonMin),
-          side: BorderSide(color: theme.colorScheme.error.withOpacity(0.6)),
+          side: BorderSide(color: theme.colorScheme.outline),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AgoraTokens.r9),
           ),
@@ -685,8 +717,8 @@ class _LadderButton extends ConsumerWidget {
     return FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: AgoraTokens.accent,
-        foregroundColor: AgoraTokens.onAccent,
+        backgroundColor: theme.colorScheme.primary,
+        foregroundColor: theme.colorScheme.onPrimary,
         minimumSize: const Size(0, AgoraTokens.secondaryButtonMin),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AgoraTokens.r9),

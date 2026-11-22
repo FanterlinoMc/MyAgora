@@ -73,12 +73,11 @@ class ProductFulfilmentChip extends ConsumerWidget {
         horizontal: 12,
         vertical: 7,
       ),
+      // Mint as a surface only: the brand tint (`--brand-tint`) with ink on
+      // it, no border.
       decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r9),
-        border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
-          width: AgoraTokens.hairlineWidth,
-        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -86,7 +85,7 @@ class ProductFulfilmentChip extends ConsumerWidget {
           Icon(
             inStore ? Icons.storefront_outlined : Icons.local_shipping_outlined,
             size: AgoraTokens.icon15,
-            color: theme.colorScheme.onSurfaceVariant,
+            color: theme.colorScheme.onSecondaryContainer,
           ),
           const SizedBox(width: 7),
           Flexible(
@@ -95,7 +94,7 @@ class ProductFulfilmentChip extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: ref.localizedStyle(AgoraTokens.label125).copyWith(
-                    color: theme.colorScheme.onSurface,
+                    color: theme.colorScheme.onSecondaryContainer,
                   ),
             ),
           ),

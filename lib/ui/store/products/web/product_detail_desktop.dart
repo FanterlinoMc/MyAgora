@@ -180,11 +180,12 @@ class _Breadcrumb extends ConsumerWidget {
           child: Semantics(
             button: true,
             label: l10n.back,
+            // An icon control: the card fill with a control edge.
             child: Material(
-              color: Colors.transparent,
+              color: colorScheme.surfaceContainerLow,
               shape: CircleBorder(
                 side: BorderSide(
-                  color: AgoraTokens.hairlineOn(context),
+                  color: colorScheme.outline,
                   width: AgoraTokens.hairlineWidth,
                 ),
               ),
@@ -535,19 +536,18 @@ class _ActionButton extends ConsumerWidget {
 
     final Color background;
     final Color foreground;
+    // 1d's dock rule: filled is the page's one primary action (plum with
+    // `onPrimary`); the other is the secondary (card fill, control edge, plum
+    // label). Disabled, both take the inset fill and muted ink.
     if (filled) {
-      // Navy on accent, never white: white on #4FB8F0 measures 2.22:1.
-      background = enabled
-          ? AgoraTokens.accent
-          : colorScheme.onSurface.withOpacity(0.12);
-      foreground = enabled
-          ? AgoraTokens.onAccent
-          : colorScheme.onSurface.withOpacity(0.45);
+      background =
+          enabled ? colorScheme.primary : colorScheme.surfaceContainer;
+      foreground =
+          enabled ? colorScheme.onPrimary : colorScheme.onSurfaceVariant;
     } else {
-      background = Colors.transparent;
-      foreground = enabled
-          ? colorScheme.onSurface
-          : colorScheme.onSurface.withOpacity(0.45);
+      background =
+          enabled ? colorScheme.surfaceContainerLow : colorScheme.surfaceContainer;
+      foreground = enabled ? colorScheme.primary : colorScheme.onSurfaceVariant;
     }
 
     return Semantics(
@@ -558,10 +558,12 @@ class _ActionButton extends ConsumerWidget {
         color: background,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AgoraTokens.r13),
-          side: filled
+          side: filled && enabled
               ? BorderSide.none
               : BorderSide(
-                  color: AgoraTokens.hairlineOn(context),
+                  color: enabled
+                      ? colorScheme.outline
+                      : colorScheme.outlineVariant,
                   width: AgoraTokens.hairlineWidth,
                 ),
         ),
@@ -840,7 +842,7 @@ class _AllProductsLink extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colour = AgoraTokens.accentOn(context);
+    final colour = Theme.of(context).colorScheme.primary;
 
     return Align(
       alignment: AlignmentDirectional.centerEnd,

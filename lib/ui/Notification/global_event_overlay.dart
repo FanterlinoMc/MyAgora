@@ -39,25 +39,32 @@ class _GlobalEventOverlayState extends ConsumerState<GlobalEventOverlay> {
 
     final colorScheme = Theme.of(context).colorScheme;
     
-    // Choose color based on notification type
+    // Palette roles, the same pairs as `SnackBarHelper`: success the green
+    // `secondary`, error `error`, warning the amber `tertiary`, info the M3
+    // snackbar default `inverseSurface`. Content is always the on-role.
     Color backgroundColor;
+    Color foregroundColor;
     IconData icon;
-    
+
     switch (event.type) {
       case NotificationType.success:
-        backgroundColor = Colors.green.shade700;
+        backgroundColor = colorScheme.secondary;
+        foregroundColor = colorScheme.onSecondary;
         icon = Icons.check_circle_outline;
         break;
       case NotificationType.error:
         backgroundColor = colorScheme.error;
+        foregroundColor = colorScheme.onError;
         icon = Icons.error_outline;
         break;
       case NotificationType.warning:
-        backgroundColor = Colors.orange.shade800;
+        backgroundColor = colorScheme.tertiary;
+        foregroundColor = colorScheme.onTertiary;
         icon = Icons.warning_amber_outlined;
         break;
       case NotificationType.info:
-        backgroundColor = colorScheme.secondary;
+        backgroundColor = colorScheme.inverseSurface;
+        foregroundColor = colorScheme.onInverseSurface;
         icon = Icons.info_outline;
         break;
     }
@@ -67,19 +74,20 @@ class _GlobalEventOverlayState extends ConsumerState<GlobalEventOverlay> {
       SnackBar(
         content: Row(
           children: [
-            Icon(icon, color: Colors.white, size: 20),
+            Icon(icon, color: foregroundColor, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 event.message,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: foregroundColor),
               ),
             ),
           ],
         ),
         backgroundColor: backgroundColor,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.all(12),
         duration: const Duration(seconds: 3),
       ),

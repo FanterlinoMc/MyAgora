@@ -11,10 +11,15 @@
 //
 // OWN-WORLD: messaging is the account's correspondence inside the app's
 //   chrome, so it is theme-driven throughout — `colorScheme` roles,
-//   `hairlineOn(context)`, `accentOn(context)`. Nothing here is signage. The
-//   one filled accent surface, the sender's own bubble, carries
-//   `AgoraTokens.onAccent` (navy) content, never white: white on #4FB8F0
-//   measures 2.22:1.
+//   `hairlineOn(context)`, `accentOn(context)`. Nothing here is signage.
+//   Since the 2026-11-22 redesign pass the filled surfaces (the sender's own
+//   bubble, the unread badge, the notice's one button) are
+//   `colorScheme.primary` with `onPrimary` content: plum #6B2D5C with white on
+//   the light paper page, light plum with dark plum in dark. Cards are
+//   `surfaceContainerLow` with a 1px `outlineVariant` border; quiet fills
+//   (the other side's bubble, the composer, the avatar monogram) are
+//   `AgoraTokens.controlSurfaceOn(context)`; a selected row is
+//   `primaryContainer`. Never the dark-signage `AgoraTokens.accent`.
 //
 // HONESTY:
 //   · `streams_providers.dart` writes English placeholders into conversation
@@ -408,11 +413,16 @@ class ConversationRow extends ConsumerWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  /// True when the row sits inside the phone list's card, which draws the
+  /// corners and the rules between rows; the row itself is then square.
+  final bool flush;
+
   const ConversationRow({
     super.key,
     required this.entry,
     required this.onTap,
     this.isSelected = false,
+    this.flush = false,
   });
 
   @override
@@ -425,23 +435,29 @@ class ConversationRow extends ConsumerWidget {
     final bool isUnread = entry.unreadCount > 0;
     final bool isFavorited = entry.storeId.isNotEmpty &&
         ref.watch(favoriteStoreIdsProvider).contains(entry.storeId);
+    final BorderRadius radius = flush
+        ? BorderRadius.zero
+        : BorderRadius.circular(AgoraTokens.r14);
 
     return Semantics(
       button: true,
       selected: isSelected,
       label: name,
       child: Material(
+        // The open conversation wears the plum tint, the prototype's
+        // `.ma-convrow.is-active`; every other row is the card it sits on.
         color: isSelected
-            ? theme.colorScheme.surfaceContainerHighest.withOpacity(0.6)
+            ? theme.colorScheme.primaryContainer
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(AgoraTokens.r14),
+        borderRadius: radius,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r14),
+          borderRadius: radius,
+          hoverColor: AgoraTokens.controlSurfaceOn(context),
           child: ExcludeSemantics(
             child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: AgoraTokens.s10,
+              padding: EdgeInsetsDirectional.symmetric(
+                horizontal: flush ? AgoraTokens.s16 : AgoraTokens.s10,
                 vertical: AgoraTokens.listRowPadSheet,
               ),
               child: Row(
@@ -567,7 +583,7 @@ class ConversationAvatar extends StatelessWidget {
           width: size,
           height: size,
           alignment: Alignment.center,
-          color: theme.colorScheme.surfaceContainerHighest,
+          color: AgoraTokens.controlSurfaceOn(context),
           child: initial.isEmpty
               ? Icon(
                   Icons.storefront_outlined,
@@ -578,7 +594,7 @@ class ConversationAvatar extends StatelessWidget {
                   initial.toUpperCase(),
                   maxLines: 1,
                   style: AgoraTokens.title17.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
         );
@@ -618,7 +634,7 @@ class ConversationAvatar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
+                color: theme.colorScheme.surfaceContainerLow,
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -634,11 +650,12 @@ class ConversationAvatar extends StatelessWidget {
   }
 }
 
-/// An unread count, on the system's one filled accent surface.
+/// An unread count: the prototype's `.ma-countbadge`, a plum pill.
 ///
-/// Navy content on accent — [AgoraTokens.onAccent] — for the reason that token
-/// documents. The figure keeps Western digits and does not grow with the text
-/// setting: a badge that grew could push the preview beside it off the row.
+/// `primary` with `onPrimary` content, so it is plum with white on the light
+/// page and light plum with dark plum in dark. The figure keeps Western digits
+/// and does not grow with the text setting: a badge that grew could push the
+/// preview beside it off the row.
 class UnreadBadge extends StatelessWidget {
   final int count;
 
@@ -646,6 +663,8 @@ class UnreadBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
     return MediaQuery.withNoTextScaling(
       child: Container(
         constraints: const BoxConstraints(minWidth: AgoraTokens.checkBadge22),
@@ -653,7 +672,7 @@ class UnreadBadge extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: AgoraTokens.accent,
+          color: scheme.primary,
           borderRadius: BorderRadius.circular(AgoraTokens.pill),
         ),
         child: Text(
@@ -661,7 +680,7 @@ class UnreadBadge extends StatelessWidget {
           maxLines: 1,
           textDirection: TextDirection.ltr,
           style: AgoraTokens.numerals(AgoraTokens.label115)
-              .copyWith(color: AgoraTokens.onAccent),
+              .copyWith(color: scheme.onPrimary),
         ),
       ),
     );
@@ -701,14 +720,17 @@ class ChatBubble extends ConsumerWidget {
     final TextDirection direction =
         messageTextDirection(message) ?? Directionality.of(context);
 
-    final Color background =
-        isMine ? AgoraTokens.accent : theme.colorScheme.surfaceContainerHighest;
+    // The prototype's `.ma-bubble--me` / `--them`: plum with white for the
+    // sender, the quiet fill for the other side.
+    final Color background = isMine
+        ? theme.colorScheme.primary
+        : AgoraTokens.controlSurfaceOn(context);
     final Color foreground =
-        isMine ? AgoraTokens.onAccent : theme.colorScheme.onSurface;
-    // On the accent fill the theme's muted role would be a second invented
-    // colour; navy at 70% stays above 5:1 on #4FB8F0.
+        isMine ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
+    // On the plum fill the theme's muted role would be a second invented
+    // colour; `onPrimary` at 80% keeps the clock legible and quieter.
     final Color mutedForeground = isMine
-        ? AgoraTokens.onAccent.withOpacity(0.7)
+        ? theme.colorScheme.onPrimary.withOpacity(0.8)
         : theme.colorScheme.onSurfaceVariant;
 
     return Align(
@@ -800,6 +822,11 @@ class MessagingNotice extends ConsumerWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// The empty state's look (the prototype's `.ma-empty__icon`): the glyph in
+  /// a plum-tinted disc. Off for the quieter notices — "pick a conversation",
+  /// a failure, an empty thread — whose glyph stays a plain muted icon.
+  final bool tinted;
+
   const MessagingNotice({
     super.key,
     required this.icon,
@@ -807,6 +834,7 @@ class MessagingNotice extends ConsumerWidget {
     this.body,
     this.actionLabel,
     this.onAction,
+    this.tinted = false,
   });
 
   @override
@@ -822,11 +850,27 @@ class MessagingNotice extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(
-              icon,
-              size: AgoraTokens.icon24,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            if (tinted)
+              Container(
+                width: AgoraTokens.avatar62,
+                height: AgoraTokens.avatar62,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: AgoraTokens.icon24,
+                  color: theme.colorScheme.primary,
+                ),
+              )
+            else
+              Icon(
+                icon,
+                size: AgoraTokens.icon24,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             const SizedBox(height: AgoraTokens.s18),
             Text(
               title,
@@ -851,14 +895,35 @@ class MessagingNotice extends ConsumerWidget {
                 height: AgoraTokens.primaryButtonMin,
                 child: ElevatedButton(
                   onPressed: action,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AgoraTokens.accent,
-                    foregroundColor: AgoraTokens.onAccent,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AgoraTokens.r14),
-                    ),
-                  ),
+                  // Only the empty state's invitation is the screen's filled
+                  // plum button. A failure's "Try again" is outlined: it can
+                  // sit beside the always-filled send button, and a page gets
+                  // one filled primary at most.
+                  style: tinted
+                      ? ElevatedButton.styleFrom(
+                          backgroundColor: theme.colorScheme.primary,
+                          foregroundColor: theme.colorScheme.onPrimary,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(AgoraTokens.r14),
+                          ),
+                        )
+                      : ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          foregroundColor: theme.colorScheme.primary,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          side: BorderSide(
+                            color: theme.colorScheme.outline,
+                            width: AgoraTokens.hairlineWidth,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(AgoraTokens.r14),
+                          ),
+                        ),
                   child: Text(
                     label,
                     maxLines: 1,
@@ -875,7 +940,8 @@ class MessagingNotice extends ConsumerWidget {
   }
 }
 
-/// A square glyph button on a page — the system's "icon buttons 34 r10".
+/// A glyph button on a page — the prototype's `.ma-iconbtn`: no border, no
+/// fill, a 44 target, and the quiet fill on hover and press.
 class MessagingIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -901,26 +967,22 @@ class MessagingIconButton extends StatelessWidget {
         message: tooltip,
         child: Material(
           color: Colors.transparent,
+          borderRadius: BorderRadius.circular(AgoraTokens.r10),
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(AgoraTokens.r10),
+            hoverColor: AgoraTokens.controlSurfaceOn(context),
+            highlightColor: AgoraTokens.controlSurfaceOn(context),
             child: Container(
-              width: AgoraTokens.iconButton34,
-              height: AgoraTokens.iconButton34,
+              width: AgoraTokens.iconBox44,
+              height: AgoraTokens.iconBox44,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AgoraTokens.r10),
-                border: Border.all(
-                  color: AgoraTokens.hairlineOn(context),
-                  width: AgoraTokens.hairlineWidth,
-                ),
-              ),
               child: Icon(
                 icon,
-                size: AgoraTokens.icon19,
+                size: AgoraTokens.icon20,
                 color: isEnabled
-                    ? theme.colorScheme.onSurfaceVariant
-                    : theme.colorScheme.onSurfaceVariant.withOpacity(0.35),
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSurfaceVariant.withOpacity(0.38),
               ),
             ),
           ),

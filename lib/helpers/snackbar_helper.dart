@@ -81,7 +81,7 @@ class SnackBarHelper {
         backgroundColor: backgroundColor,
         duration: duration,
         behavior: SnackBarBehavior.floating,
-        elevation: 6,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
@@ -143,29 +143,34 @@ class SnackBarHelper {
     );
   }
 
+  // Palette roles only (redesign 2026-11-22): success is the green family
+  // (`secondary`), error is `error`, warning is the amber `tertiary`, and info
+  // is the M3 snackbar default (`inverseSurface`) so it never reads as a
+  // second success. Every foreground is the matching on-role, because in dark
+  // mode `secondary` and `tertiary` are light fills and white text fails.
   static Color _getBackgroundColor(ColorScheme cs, SnackBarType type) {
     switch (type) {
       case SnackBarType.success:
-        return const Color(0xFF2E7D32); // Darker green for comfort
+        return cs.secondary;
       case SnackBarType.error:
-        return cs.errorContainer.withOpacity(0.95);
+        return cs.error;
       case SnackBarType.warning:
-        return Colors.orange.shade800;
+        return cs.tertiary;
       case SnackBarType.info:
-        return cs.secondaryContainer.withOpacity(0.95);
+        return cs.inverseSurface;
     }
   }
 
   static Color _getForegroundColor(ColorScheme cs, SnackBarType type) {
     switch (type) {
       case SnackBarType.success:
-        return Colors.white;
+        return cs.onSecondary;
       case SnackBarType.error:
-        return cs.onErrorContainer;
+        return cs.onError;
       case SnackBarType.warning:
-        return Colors.white;
+        return cs.onTertiary;
       case SnackBarType.info:
-        return cs.onSecondaryContainer;
+        return cs.onInverseSurface;
     }
   }
 

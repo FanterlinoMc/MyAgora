@@ -83,7 +83,7 @@ class ReviewsOverviewMetrics {
       AgoraTokens.s16,
     ),
     cardPad: AgoraTokens.s18,
-    cardRadius: AgoraTokens.r18,
+    cardRadius: AgoraTokens.r16,
     average: AgoraTokens.numeral44,
     averageTracking: -2.5,
     starSize: AgoraTokens.icon19,
@@ -98,7 +98,7 @@ class ReviewsOverviewMetrics {
   static const ReviewsOverviewMetrics desktop = ReviewsOverviewMetrics._(
     outerPadding: EdgeInsetsDirectional.zero,
     cardPad: AgoraTokens.s22,
-    cardRadius: AgoraTokens.r20,
+    cardRadius: AgoraTokens.r16,
     average: AgoraTokens.numeral52,
     averageTracking: -3,
     starSize: AgoraTokens.icon22,
@@ -148,11 +148,13 @@ class StoreReviewsOverview extends ConsumerWidget {
       padding: metrics.outerPadding,
       child: Container(
         padding: EdgeInsetsDirectional.all(metrics.cardPad),
+        // Redesign card: the card surface (white on paper) with one 1px
+        // outlineVariant rule, flat — no tint, no shadow.
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
+          color: theme.colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(metrics.cardRadius),
           border: Border.all(
-            color: AgoraTokens.hairlineOn(context),
+            color: theme.colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -202,7 +204,7 @@ class StoreReviewsOverview extends ConsumerWidget {
                     Divider(
                       height: AgoraTokens.hairlineWidth,
                       thickness: AgoraTokens.hairlineWidth,
-                      color: AgoraTokens.hairlineOn(context),
+                      color: theme.colorScheme.outlineVariant,
                     ),
                     const SizedBox(height: AgoraTokens.s14),
                     if (metrics.explainsMentions) ...<Widget>[
@@ -228,8 +230,7 @@ class StoreReviewsOverview extends ConsumerWidget {
                         style: ref
                             .localizedStyle(AgoraTokens.label115)
                             .copyWith(
-                              color:
-                                  theme.colorScheme.onSurface.withOpacity(0.6),
+                              color: theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w400,
                             ),
                       ),
@@ -253,7 +254,7 @@ class _Headline extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final muted = theme.colorScheme.onSurface.withOpacity(0.66);
+    final muted = theme.colorScheme.onSurfaceVariant;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,8 +310,9 @@ class _AverageStars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final filled = AgoraTokens.accentOn(context);
-    final empty = theme.colorScheme.onSurface.withOpacity(0.2);
+    // The theme's star role (`tertiary`, the redesign's `--star`).
+    final filled = theme.colorScheme.tertiary;
+    final empty = theme.colorScheme.outline.withOpacity(0.55);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -345,7 +347,8 @@ class _FreshnessNote extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final accent = AgoraTokens.accentOn(context);
+    // Redesign `.rv-fresh`: primary ink, medium weight.
+    final accent = Theme.of(context).colorScheme.primary;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -361,7 +364,7 @@ class _FreshnessNote extends ConsumerWidget {
             l10n.reviewsFreshnessBonusEarned,
             style: ref
                 .localizedStyle(AgoraTokens.label115)
-                .copyWith(color: accent),
+                .copyWith(color: accent, fontWeight: FontWeight.w500),
           ),
         ),
       ],
@@ -413,8 +416,8 @@ class _Breakdown extends ConsumerWidget {
                       latinInt(star),
                       style: AgoraTokens.numerals(AgoraTokens.label12).copyWith(
                         color: activeStar == star
-                            ? AgoraTokens.accentOn(context)
-                            : theme.colorScheme.onSurface.withOpacity(0.7),
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurface,
                       ),
                     ),
                   ),
@@ -439,7 +442,11 @@ class _Breakdown extends ConsumerWidget {
                       latinInt(aggregates.breakdown[star] ?? 0),
                       textAlign: TextAlign.end,
                       style: AgoraTokens.numerals(AgoraTokens.label12).copyWith(
-                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                        // `.ma-breakdown__count`: muted, and primary on the
+                        // row that is filtering the list.
+                        color: activeStar == star
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -476,17 +483,26 @@ class _Bar extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
+      // Redesign `.ma-bar`: an inset rail with a 1px line, filled in the
+      // primary; rows a filter has set aside fade to 35%.
       child: Container(
         height: height,
-        color: theme.colorScheme.onSurface.withOpacity(0.08),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(
+            color: theme.colorScheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: FractionallySizedBox(
             widthFactor: fraction.clamp(0.0, 1.0),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AgoraTokens.accentOn(context)
-                    .withOpacity(emphasised ? 0.9 : 0.35),
+                color: theme.colorScheme.primary
+                    .withOpacity(emphasised ? 1 : 0.35),
                 borderRadius: BorderRadius.circular(radius),
               ),
             ),
@@ -529,8 +545,8 @@ class _Mentions extends ConsumerWidget {
                   vertical: _chipPadVertical,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurface.withOpacity(0.06),
-                  borderRadius: BorderRadius.circular(AgoraTokens.r8),
+                  color: theme.colorScheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(AgoraTokens.r6),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -546,7 +562,7 @@ class _Mentions extends ConsumerWidget {
                       latinInt(mention.reviews),
                       style:
                           AgoraTokens.numerals(AgoraTokens.label115).copyWith(
-                        color: theme.colorScheme.onSurface.withOpacity(0.55),
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -576,7 +592,7 @@ class _EmptyOverview extends ConsumerWidget {
         Icon(
           Icons.rate_review_outlined,
           size: AgoraTokens.icon24,
-          color: theme.colorScheme.onSurface.withOpacity(0.35),
+          color: theme.colorScheme.onSurfaceVariant,
         ),
         const SizedBox(height: AgoraTokens.s10),
         Text(
@@ -589,7 +605,7 @@ class _EmptyOverview extends ConsumerWidget {
         Text(
           l10n.reviewsBeTheFirst,
           style: ref.localizedStyle(AgoraTokens.body135).copyWith(
-                color: theme.colorScheme.onSurface.withOpacity(0.66),
+                color: theme.colorScheme.onSurfaceVariant,
               ),
         ),
       ],

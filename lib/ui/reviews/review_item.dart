@@ -215,7 +215,7 @@ class _ReviewHeader extends ConsumerWidget {
                   Text(
                     _relativeTime(ref, review.createdAt),
                     style: ref.localizedStyle(AgoraTokens.label11).copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.6),
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                   ),
                   if (review.isVerified) const _VerifiedBadge(),
@@ -273,7 +273,8 @@ class _Avatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.6),
+        // Redesign avatar: the quiet inset fill, with a muted monogram.
+        color: theme.colorScheme.surfaceContainer,
         shape: BoxShape.circle,
         border: Border.all(
           color: AgoraTokens.hairlineOn(context),
@@ -289,7 +290,7 @@ class _Avatar extends StatelessWidget {
           : Text(
               name.isEmpty ? '·' : name.characters.first.toUpperCase(),
               style: AgoraTokens.label13.copyWith(
-                color: theme.colorScheme.onSurface.withOpacity(0.7),
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
     );
@@ -304,7 +305,8 @@ class _VerifiedBadge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final color = AgoraTokens.accentOn(context);
+    // Redesign tag: primary ink on the primary tint.
+    final color = theme.colorScheme.primary;
 
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(
@@ -312,7 +314,7 @@ class _VerifiedBadge extends ConsumerWidget {
         vertical: 2,
       ),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: theme.colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r6),
       ),
       child: Row(
@@ -333,6 +335,9 @@ class _VerifiedBadge extends ConsumerWidget {
 }
 
 /// The rating as stars. Vertical symmetry, so nothing here mirrors.
+///
+/// Stars wear the theme's star role (`tertiary`, the redesign's `--star`),
+/// never the primary.
 class _Stars extends StatelessWidget {
   final int rating;
   final double size;
@@ -342,8 +347,8 @@ class _Stars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final filled = AgoraTokens.accentOn(context);
-    final empty = theme.colorScheme.onSurface.withOpacity(0.2);
+    final filled = theme.colorScheme.tertiary;
+    final empty = theme.colorScheme.outline.withOpacity(0.55);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -381,7 +386,7 @@ class _ReviewBody extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final style = ref.localizedStyle(AgoraTokens.body135).copyWith(
-          color: theme.colorScheme.onSurface.withOpacity(0.82),
+          color: theme.colorScheme.onSurface,
         );
 
     return LayoutBuilder(
@@ -418,7 +423,9 @@ class _ReviewBody extends ConsumerWidget {
                     child: Text(
                       l10n.more,
                       style: ref.localizedStyle(AgoraTokens.label12).copyWith(
-                            color: AgoraTokens.accentOn(context),
+                            color: theme.colorScheme.primary,
+                            decoration: TextDecoration.underline,
+                            decorationColor: theme.colorScheme.primary,
                           ),
                     ),
                   ),
@@ -494,7 +501,7 @@ class _Reactions extends ConsumerWidget {
     final hint = Text(
       l10n.reviewHelpfulLiftsRank,
       style: ref.localizedStyle(AgoraTokens.label11).copyWith(
-            color: theme.colorScheme.onSurface.withOpacity(0.6),
+            color: theme.colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w400,
           ),
     );
@@ -589,10 +596,13 @@ class _ReactionButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final accent = AgoraTokens.accentOn(context);
+    // Redesign `.ma-helpful`: an outlined pill on the card surface; pressed
+    // is the primary tint with a primary edge and ink. Never a filled
+    // primary: the screen's one filled plum button is "Write a review".
+    final scheme = theme.colorScheme;
     final foreground = isActive
-        ? AgoraTokens.onAccent
-        : theme.colorScheme.onSurface.withOpacity(onTap == null ? 0.4 : 0.72);
+        ? scheme.primary
+        : scheme.onSurface.withOpacity(onTap == null ? 0.45 : 1);
 
     return Semantics(
       button: true,
@@ -602,10 +612,15 @@ class _ReactionButton extends ConsumerWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
         child: Material(
-          color: isActive
-              ? AgoraTokens.accent
-              : theme.colorScheme.surfaceContainerHighest.withOpacity(0.45),
-          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          color: isActive ? scheme.primaryContainer : scheme.surfaceContainerLow,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: isActive
+                  ? scheme.primary
+                  : scheme.outline.withOpacity(onTap == null ? 0.4 : 1),
+              width: AgoraTokens.hairlineWidth,
+            ),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -620,7 +635,7 @@ class _ReactionButton extends ConsumerWidget {
                   Icon(
                     isActive ? activeIcon : icon,
                     size: AgoraTokens.icon15,
-                    color: isActive ? AgoraTokens.onAccent : foreground,
+                    color: foreground,
                   ),
                   if (showLabel) ...<Widget>[
                     const SizedBox(width: 6),

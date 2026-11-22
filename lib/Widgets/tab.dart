@@ -13,6 +13,7 @@ import '../providers/onboarding_providers.dart';
 import '../ui/pages/User/owner_storefront_page.dart';
 import '../ui/pages/User/you_data.dart';
 import '../ui/pages/explore/discover_page.dart';
+import '../ui/pages/explore/home_page.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/shopping_feed.dart';
@@ -78,10 +79,10 @@ class MyTab extends ConsumerStatefulWidget {
 
 /// The five destinations, in bar order. Nothing is orphaned: three are named
 /// in the nav, one is the search field, one is the trailing account control.
-enum _Destination { ranked, feed, nearMe, search, account }
+enum _Destination { discover, ranked, feed, nearMe, search, account }
 
 class _MyTabState extends ConsumerState<MyTab> {
-  /// Opens on Ranked, like the mobile shell, unless [MyTab.initialTab] names
+  /// Opens on Discover, like the mobile shell, unless [MyTab.initialTab] names
   /// another destination.
   late _Destination _selected = _destinationFor(widget.initialTab);
 
@@ -97,16 +98,19 @@ class _MyTabState extends ConsumerState<MyTab> {
   /// the session afterwards.
   late final Set<_Destination> _visited = <_Destination>{_selected};
 
-  static const List<Widget> _pages = <Widget>[
-    DiscoverPage(), // Ranked — screens 1a / 3a.
-    ShoppingFeed(), // Feed — 2a / 4d.
-    NearMePage(), // Near me — 1e / 4e.
-    DiscoveryPage(), // Search — 1c / 3b, reached from the bar's field.
+  /// Order follows [_Destination]. Discover (MyAgora redesign, 2026-11-22)
+  /// is the front door; its links to another tab switch tabs here.
+  late final List<Widget> _pages = <Widget>[
+    HomePage(onOpenTab: (id) => _select(_destinationFor(id))),
+    const DiscoverPage(), // Ranked — screens 1a / 3a.
+    const ShoppingFeed(), // Feed — 2a / 4d.
+    const NearMePage(), // Near me — 1e / 4e.
+    const DiscoveryPage(), // Search — 1c / 3b, reached from the bar's field.
     // You / Business — reached from the trailing control. 2g / 4f for a
     // shopper; for a store owner, their own storefront (4b here, 2b under the
     // breakpoint) with an owner's header over it. See
     // `owner_storefront_page.dart`.
-    OwnerStorefrontPage(),
+    const OwnerStorefrontPage(),
   ];
 
   void _select(_Destination destination) {
@@ -119,16 +123,20 @@ class _MyTabState extends ConsumerState<MyTab> {
 
   static _Destination _destinationFor(String? tab) {
     switch (tab) {
+      case 'ranked':
+        return _Destination.ranked;
       case 'feed':
         return _Destination.feed;
       case 'near-me':
+      case 'nearMe':
         return _Destination.nearMe;
       case 'search':
         return _Destination.search;
       case 'you':
+      case 'account':
         return _Destination.account;
       default:
-        return _Destination.ranked;
+        return _Destination.discover;
     }
   }
 
@@ -261,7 +269,7 @@ class _WebTopBar extends ConsumerWidget {
                   // any of this being told about direction.
                   child: Row(
                     children: <Widget>[
-                      _Wordmark(onTap: () => onSelect(_Destination.ranked)),
+                      _Wordmark(onTap: () => onSelect(_Destination.discover)),
                       const SizedBox(width: AgoraTokens.s26),
                       Expanded(
                         child: Row(
@@ -364,6 +372,7 @@ class _NavRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Map<_Destination, String> labels = <_Destination, String>{
+      _Destination.discover: ref.l((l) => l.navDiscover),
       _Destination.ranked: ref.l((l) => l.navRanked),
       _Destination.feed: ref.l((l) => l.navFeed),
       _Destination.nearMe: ref.l((l) => l.navNearMe),
@@ -446,8 +455,7 @@ class _NavLabel extends ConsumerWidget {
 /// On a dark surface the accent carries it; on a light one navy does — the
 /// accent measures about 2:1 as text on a light page, which is the same
 /// reasoning the mobile shell's nav buttons carry.
-Color _selectionColor(ThemeData theme) =>
-    theme.brightness == Brightness.dark ? AgoraTokens.accent : AgoraTokens.navy;
+Color _selectionColor(ThemeData theme) => theme.colorScheme.primary;
 
 /// The spec's "search 440max × 38 r11", showing the live query when there is
 /// one — 3b draws the bar holding "oversized tee" while its results are on
@@ -649,7 +657,7 @@ class _LanguageOption extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s10),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isSelected ? AgoraTokens.accent : Colors.transparent,
+              color: isSelected ? theme.colorScheme.primary : Colors.transparent,
               borderRadius: BorderRadius.circular(AgoraTokens.r8),
             ),
             child: Text(
@@ -659,7 +667,7 @@ class _LanguageOption extends ConsumerWidget {
                 fontFamily: fontFamily,
                 // Navy on the accent, never white: white on #4FB8F0 is 2.22:1.
                 color: isSelected
-                    ? AgoraTokens.onAccent
+                    ? theme.colorScheme.onPrimary
                     : theme.colorScheme.onSurface.withOpacity(0.6),
               ),
             ),
@@ -880,9 +888,11 @@ class _MaybeBadge extends StatelessWidget {
         '$value',
         style: AgoraTokens.numerals(AgoraTokens.label115),
       ),
-      backgroundColor: isAccent ? AgoraTokens.accent : theme.colorScheme.error,
+      backgroundColor:
+          isAccent ? theme.colorScheme.primary : theme.colorScheme.error,
       // Navy on the accent; the theme's own onError on the error colour.
-      textColor: isAccent ? AgoraTokens.onAccent : theme.colorScheme.onError,
+      textColor:
+          isAccent ? theme.colorScheme.onPrimary : theme.colorScheme.onError,
       child: child,
     );
   }

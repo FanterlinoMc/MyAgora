@@ -107,13 +107,15 @@ class _KpiTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
+    // Redesign `.oi-kpi`: the quiet inset fill (surface-2 →
+    // `surfaceContainer`) with a 1px line, and a sentence-case label.
     final tile = Container(
       padding: const EdgeInsetsDirectional.all(_tilePad),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
+        color: theme.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r15),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -122,15 +124,16 @@ class _KpiTile extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            AgoraTokens.isArabic(context) ? eyebrow : eyebrow.toUpperCase(),
+            eyebrow,
             // Exactly one line. `IntrinsicHeight` measures each tile at
             // unbounded width, where every eyebrow is one line; one that
             // wrapped to two at 65px would overflow the height the row was
             // sized to.
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+            style: ref.localizedStyle(AgoraTokens.label12).copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
                 ),
           ),
           const SizedBox(height: 7),
@@ -346,7 +349,10 @@ class _MovementBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final climbed = delta > 0;
-    final color = climbed ? AgoraTokens.movementUp : AgoraTokens.movementDown;
+    // Redesign `--success` / `--danger`, which the schemes carry as
+    // `secondary` / `error` in both themes.
+    final colorScheme = Theme.of(context).colorScheme;
+    final color = climbed ? colorScheme.secondary : colorScheme.error;
 
     return Row(
       mainAxisSize: MainAxisSize.min,

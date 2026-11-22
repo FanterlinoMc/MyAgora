@@ -46,7 +46,7 @@ IconData _forwardChevron(BuildContext context) => Icons.chevron_right_rounded;
 
 // ── Tile grid ───────────────────────────────────────────────────────────────
 
-/// Favourites · Orders · Cart · Chats — the four places the old Discover menu
+/// Orders · Chats · Favourites · Cart — the four places the old Discover menu
 /// used to hide, promoted to the first thing under your name.
 ///
 /// Built as two `Row`s of `Expanded` tiles rather than a `GridView`: a grid
@@ -69,8 +69,26 @@ class YouTileGrid extends ConsumerWidget {
     final cart = ref.watch(youCartItemCountProvider);
     final chats = ref.watch(youUnreadChatCountProvider);
 
+    // Redesign (BRIEF Part 1b): Orders lives in Account and leads it, with
+    // Chats beside it — the prototype's first two doors. Favourites and Cart
+    // stay (no working feature is removed) as the second row.
     return Column(
       children: <Widget>[
+        _TileRow(
+          start: _YouTile(
+            icon: Icons.receipt_long_outlined,
+            label: l10n.orders,
+            subtitle: subtitle(orders, l10n.youOrdersActiveCount),
+            route: '/UserOrders',
+          ),
+          end: _YouTile(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: l10n.chats,
+            subtitle: subtitle(chats, l10n.youChatsCount),
+            route: '/ChatList',
+          ),
+        ),
+        const SizedBox(height: _tileGap),
         _TileRow(
           start: _YouTile(
             icon: Icons.favorite_outline_rounded,
@@ -79,25 +97,10 @@ class YouTileGrid extends ConsumerWidget {
             route: '/FavoritePage',
           ),
           end: _YouTile(
-            icon: Icons.receipt_long_outlined,
-            label: l10n.orders,
-            subtitle: subtitle(orders, l10n.youOrdersActiveCount),
-            route: '/UserOrders',
-          ),
-        ),
-        const SizedBox(height: _tileGap),
-        _TileRow(
-          start: _YouTile(
             icon: Icons.shopping_bag_outlined,
             label: l10n.cart,
             subtitle: subtitle(cart, l10n.youCartCount),
             route: '/CartPage',
-          ),
-          end: _YouTile(
-            icon: Icons.chat_bubble_outline_rounded,
-            label: l10n.chats,
-            subtitle: subtitle(chats, l10n.youChatsCount),
-            route: '/ChatList',
           ),
         ),
       ],
@@ -160,8 +163,12 @@ class _YouTile extends ConsumerWidget {
     return Semantics(
       button: true,
       label: line == null ? label : '$label, $line',
+      // Redesign: a flat `surface` tile (white on paper) with a 1px
+      // `outlineVariant` border. The fill sits on the Material so the ink
+      // splash draws above it.
       child: Material(
-        color: Colors.transparent,
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r15),
         child: InkWell(
           onTap: () => context.push(route),
           borderRadius: BorderRadius.circular(AgoraTokens.r15),
@@ -174,7 +181,7 @@ class _YouTile extends ConsumerWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AgoraTokens.r15),
                 border: Border.all(
-                  color: AgoraTokens.hairlineOn(context),
+                  color: theme.colorScheme.outlineVariant,
                   width: AgoraTokens.hairlineWidth,
                 ),
               ),
@@ -185,7 +192,7 @@ class _YouTile extends ConsumerWidget {
                   Icon(
                     icon,
                     size: AgoraTokens.icon21,
-                    color: AgoraTokens.accentOn(context),
+                    color: theme.colorScheme.primary,
                   ),
                   const SizedBox(height: AgoraTokens.s10),
                   Text(
@@ -263,11 +270,13 @@ class YouReviewsCallout extends ConsumerWidget {
         vertical: _calloutPadVertical,
         horizontal: _calloutPadHorizontal,
       ),
+      // Redesign: the prototype's `.ac-callout` — a `surface-2` inset with
+      // a 1px `outlineVariant` border.
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+        color: theme.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r15),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -297,7 +306,7 @@ class YouReviewsCallout extends ConsumerWidget {
                     textDirection: TextDirection.ltr,
                     maxLines: 1,
                     style: AgoraTokens.numerals(AgoraTokens.numeral17)
-                        .copyWith(color: AgoraTokens.accentOn(context)),
+                        .copyWith(color: theme.colorScheme.primary),
                   ),
                 ),
               ],
@@ -357,6 +366,11 @@ class YouSettingsRow extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
+          // Redesign: rows wash `primary-tint` under the pointer, and sign out
+          // `danger-tint`.
+          hoverColor: isDestructive
+              ? theme.colorScheme.errorContainer
+              : theme.colorScheme.primaryContainer,
           child: ExcludeSemantics(
             child: Padding(
               padding: const EdgeInsets.symmetric(
@@ -434,10 +448,11 @@ class YouSettingsRule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Redesign: the prototype's `--line`, at full strength in both themes.
     return Divider(
       height: AgoraTokens.hairlineWidth,
       thickness: AgoraTokens.hairlineWidth,
-      color: AgoraTokens.hairlineOn(context),
+      color: Theme.of(context).colorScheme.outlineVariant,
     );
   }
 }
@@ -549,7 +564,8 @@ Future<T?> showYouChoiceSheet<T>({
 
   return showModalBottomSheet<T>(
     context: context,
-    backgroundColor: theme.colorScheme.surface,
+    // Redesign: sheets sit on `surface` (white in light), the card role.
+    backgroundColor: theme.colorScheme.surfaceContainerLow,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AgoraTokens.sheetTopRadius),
@@ -629,8 +645,12 @@ class _ChoiceRow<T> extends ConsumerWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      // The prototype's current option: `primary`, semibold.
                       style: ref.localizedStyle(AgoraTokens.body145).copyWith(
-                            color: theme.colorScheme.onSurface,
+                            color: isSelected
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurface,
+                            fontWeight: isSelected ? FontWeight.w600 : null,
                           ),
                     ),
                   ),
@@ -638,7 +658,7 @@ class _ChoiceRow<T> extends ConsumerWidget {
                     Icon(
                       Icons.check_rounded,
                       size: AgoraTokens.icon19,
-                      color: AgoraTokens.accentOn(context),
+                      color: theme.colorScheme.primary,
                     ),
                 ],
               ),

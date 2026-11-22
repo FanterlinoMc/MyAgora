@@ -303,7 +303,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
                 ),
           isDense: true,
           filled: true,
-          fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+          fillColor: colorScheme.surfaceContainerLow,
           contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
           border: OutlineInputBorder(
             borderRadius: radius,
@@ -311,7 +311,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: radius,
-            borderSide: BorderSide(color: AgoraTokens.hairlineOn(context)),
+            borderSide: BorderSide(color: colorScheme.outline),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: radius,
@@ -626,7 +626,7 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
-            color: colorScheme.surface,
+            color: colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(AgoraTokens.r16),
             border: Border.all(
               color: _isHovering
@@ -811,9 +811,9 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
 
 /// The offer word on a product's media.
 ///
-/// A filled accent surface, so the word on it is [AgoraTokens.onAccent] —
-/// navy. It was `Colors.red` with white text behind a blur, which is neither a
-/// system colour nor a legible pair.
+/// The redesign's discount badge: `--danger` on `--danger-tint`
+/// (`onErrorContainer` on `errorContainer`). It was `Colors.red` with white
+/// text behind a blur, which is neither a system colour nor a legible pair.
 class _OfferBadge extends ConsumerWidget {
   const _OfferBadge({required this.text});
 
@@ -821,13 +821,14 @@ class _OfferBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AgoraTokens.statusPillPadH,
         vertical: AgoraTokens.statusPillPadV,
       ),
       decoration: BoxDecoration(
-        color: AgoraTokens.accent,
+        color: colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.pill),
       ),
       child: Text(
@@ -836,7 +837,7 @@ class _OfferBadge extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
         style: ref
             .localizedStyle(AgoraTokens.title115)
-            .copyWith(color: AgoraTokens.onAccent),
+            .copyWith(color: colorScheme.onErrorContainer),
       ),
     );
   }
@@ -902,7 +903,7 @@ class _SkeletonCard extends StatelessWidget {
         height: height,
         width: width,
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+          color: colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(AgoraTokens.r5),
         ),
       );
@@ -910,7 +911,7 @@ class _SkeletonCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(color: AgoraTokens.hairlineOn(context)),
       ),
@@ -921,7 +922,7 @@ class _SkeletonCard extends StatelessWidget {
           children: <Widget>[
             Container(
               height: mediaHeight,
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+              color: colorScheme.surfaceContainer,
             ),
             Padding(
               padding: const EdgeInsets.all(kMerchantControlGap),
@@ -1284,7 +1285,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     final hasStoredPhoto = (widget.product.photoUrl ?? '').isNotEmpty;
 
     return MerchantPanel(
-      borderColor: hasNewMedia ? AgoraTokens.accent : null,
+      borderColor: hasNewMedia ? Theme.of(context).colorScheme.primary : null,
       borderWidth: hasNewMedia ? AgoraTokens.focusRingWidth : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1366,20 +1367,20 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
                 thumbColor: WidgetStateProperty.resolveWith(
                   (Set<WidgetState> states) =>
                       states.contains(WidgetState.selected)
-                          ? AgoraTokens.onAccent
+                          ? colorScheme.onPrimary
                           : colorScheme.onSurfaceVariant,
                 ),
                 trackColor: WidgetStateProperty.resolveWith(
                   (Set<WidgetState> states) =>
                       states.contains(WidgetState.selected)
-                          ? AgoraTokens.accent
-                          : colorScheme.surfaceContainerHighest,
+                          ? colorScheme.primary
+                          : colorScheme.surfaceContainer,
                 ),
                 trackOutlineColor: WidgetStateProperty.resolveWith(
                   (Set<WidgetState> states) =>
                       states.contains(WidgetState.selected)
-                          ? AgoraTokens.accent
-                          : AgoraTokens.hairlineOn(context),
+                          ? colorScheme.primary
+                          : colorScheme.outline,
                 ),
                 onChanged: (bool v) => setState(() => _hasOffer = v),
               ),

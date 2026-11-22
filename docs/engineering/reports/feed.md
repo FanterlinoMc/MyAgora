@@ -393,3 +393,89 @@ Append-only. One entry per task, newest entry at the bottom.
   PASS
   ```
 - **Not verified:** not run. No analyze, build or device test: a real network failure, the Retry button, and a failed preload were not reproduced. Whether a failed web `<video>` ever reports a non-autoplay error that recovers by itself (which this now replaces) is not measured.
+
+## 2026-11-22 — Redesign screens pass
+- **Built:** the Feed (2a phone, 4d desktop), the post card, and the composer's and owner menu's own colours, restyled to the redesign. Colours come from theme roles, cards are flat with 1px `outlineVariant` rules, and no card carries a filled plum button. The live layout, element order and every working feature are kept: likes, Follow, the Following tab, the bell, search, and the owner menu.
+  - Tabs (`shopping_feed.dart` `_TabChip`; desktop `_RailNavItem`). The tab chips are pills on the card surface. The selected tab is `primaryContainer` with a `primary` rule and a semibold `primary` label. Chips are at least 44 tall and the strip is 52.
+  - Tabs kept: For you · Following · Top ranked. **This is a call for the lead.** The brief says "For you · Top ranked, if the live feed has equivalent modes". Read literally, that means two tabs, since both modes exist. I kept Following because the prototype dropped it only along with Follow, Follow stays (CTO, today), and brief rule 2 says remove no working feature. Without the tab, Follow would only fill the desktop rail. Dropping it is a one-line change in `_FeedTabs` (`shopping_feed.dart`) and in `_FeedLeftRail` (`feed_desktop_page.dart`). Following copy is unchanged (M-15).
+  - Post card, phone and desktop (`enhanced_feed.dart` `EnhancedFeedPost`):
+    - **How it earned its place ›.** New `_HowEarnedLink` under the business line. It opens `/store/<storeId>/reviews`, the spec 2c score page. It appears only when `storeRankIndexProvider` holds the store, the same condition that shows the rank chip, and it reads from that one subscription.
+    - **Avatar fallback.** When the store has no photo, the avatar is now the store's initial on its category tint (`categoryTintOf`).
+    - **Category in the meta line.** It now goes through `localizedCategoryTitle` (known issue 13, half fixed).
+    - **Colour swaps.** The stream divider is `outlineVariant`; it was the dark `hairline` and was all but invisible on the light page. Media, failure and offline placeholders are `surfaceContainer`. The duration chip is `inverseSurface`/`onInverseSurface`, the prototype's ink pill. Caption text is `onSurface`, and "more" is a semibold, underlined `primary` link.
+  - Actions row (`post_actions_row.dart`, rewritten), in this order:
+    - The heart and its count stay. Liked is `primary`, replacing the raw `0xFFE53935`.
+    - **Share** is a quiet button with the word.
+    - **Chat** is new. It goes through storefront's `openStoreChat`, so the feed opens the same room the store page does, and a signed-out tap goes to sign-in. It is hidden on the owner's own post and on a post with no store id.
+    - **See what it offers** is an outlined secondary button that replaces the filled "Shop this post". It opens the same `/p/<storeId>`.
+    - Layout: one line at 480 px and wider (the desktop card, offer at the end). Narrower, the row wraps, so no label ellipsizes or overflows on a 320 phone or in Arabic.
+    - New param `showChat` (default true).
+    - Share, Chat, the offer button and the how-earned link each carry their tap in `Semantics(onTap:)`, so screen readers can activate them.
+  - Desktop rails (`feed_desktop_page.dart`):
+    - `_RailPanel` is a `surfaceContainerLow` card, r16, `outlineVariant`.
+    - `_StoreAvatar` falls back to a monogram on the category tint. It now decodes at the box (`coverDecodeWidth` + `remoteImageWebRender`), which fixes known issue 14.
+    - `_RankTransition` is coloured `secondary`/`error`. Its old movement constants are illegible on light. It sits behind the monthly-movers flag, which is off.
+  - `FollowStoreButton` is restyled: Follow is an outlined pill with a `primary` label; Following is a quiet `surfaceContainer` pill. Its behaviour is unchanged.
+  - The unread dot (`feed_icon_button.dart`) is `primary`.
+  - Composer (`post_from.dart`): the media panel's ready border is `primary`. It was `AgoraTokens.accent`, a pale pink on light. The frame and button are merchant's.
+  - Caption dialog: Save is the theme's primary/onPrimary. In the Following empty state, the CTA is now the theme's primary (it was `accent`/`onAccent`).
+  - Reels and image viewer, which are drawn on black in both themes:
+    - The reel heart was `onSurface`, so it vanished in light. It is now white, and `accent` when liked.
+    - The viewer's raw red heart and the offline `Colors.blue` button are now `accent`/`onAccent`.
+- **Fixed:** the stream divider and the reel heart were invisible in the light theme, because dark-signage constants were used on a themed or black surface. The desktop rail avatars decoded full camera photos (known issue 14). The meta line printed the raw English category in Arabic (known issue 13, half fixed).
+- **Planned:**
+  - Fold the relative-time plurals (the rest of known issue 13) into `_countPhrase` once the lead adds plural keys.
+  - Remove the reel overlay's non-control "Follow" label (known issue 12), which still does nothing.
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `feedHowEarned` | get | How it earned its place | وصل لمرتبته إزاي | `enhanced_feed.dart` `_HowEarnedLink` |
+  | `feedSeeWhatItOffers` | get | See what it offers | شوف بيقدّم إيه | `post_actions_row.dart` `PostActionsRow` |
+
+  **Both files fail to compile until these two getters exist.**
+  - Commit this batch together with your uncommitted edit to `lib/ui/pages/explore/category_theme.dart`. It adds `categoryTintOf`, which `enhanced_feed.dart` and `feed_desktop_page.dart` now import; without it they do not compile.
+  - `router.dart` `isPublicAppPath`: please make `/store/<id>/reviews` public, for example `path.startsWith('/store/') && path.endsWith('/reviews')`. It is read-only browsing like `/Ranked`. Until then a signed-out tap on "How it earned its place" goes to sign-in. The store page's Reviews pill behaves the same way today.
+- **Needs from other teams:**
+  - ranking → `lib/Widgets/store_rank_chip.dart` → restyle the chip as the redesign's rank pill.
+    - Pill radius, `primaryContainer` fill, `primary` text (today it is a 16% `AgoraTokens.accent` tint at r9).
+    - Show "#n in {category}", with the category through `localizedCategoryTitle`. Today it prints the raw `category.toUpperCase()`, which is English in Arabic.
+    - It is used on feed, search and favourites cards, so the change belongs in that one widget, not a feed-local copy.
+  - storefront → `profile_feed.dart`, `profile_feed_view.dart`, `store_profile_desktop_catalogue.dart`:
+    - Their `EnhancedFeedPost` rows now show Chat, How it earned its place, and See what it offers. On the store's own page these repeat that page's Chat pill and Reviews pill, and the offer link points at the page itself.
+    - Say whether you want an opt-out. Feed would add `EnhancedFeedPost.showStoreLinks` (default true) for you to pass false.
+    - `FollowStoreButton` restyles your header chip too.
+  - merchant → `merchant_form_parts.dart`: `MerchantPrimaryButton` and the selected chips still fill with `AgoraTokens.accent` (light plum) and navy content. On the light theme the composer's Post button should be `colorScheme.primary`/`onPrimary`.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `lib/ui/pages/shopping_feed.dart`
+  - `lib/ui/pages/feed/feed_post_list.dart`
+  - `lib/ui/pages/feed/feed_desktop_page.dart`
+  - `lib/ui/pages/feed/feed_icon_button.dart`
+  - `lib/ui/categroise/views/enhanced_feed.dart`
+  - `lib/ui/categroise/views/post_actions_row.dart`
+  - `lib/Widgets/follow_store_button.dart`
+  - `lib/Widgets/Froms/post_from.dart`
+  - `docs/engineering/teams/feed.md`
+  - `docs/engineering/reports/feed.md`
+- **Not built, and why:**
+  - **Prototype play button and Video badge:** the live feed autoplays muted when the post is visible, and tapping opens reels.
+  - **Removing the bell:** the prototype drops it, but it is a working feature.
+  - **The prototype's 3-line caption clamp:** the live 2-line clamp is kept.
+  - **The top rule above the actions:** left out.
+  - **Rank pill restyle:** ranking's file.
+  - **Composer layout:** already matches the prototype (title + line, Photo or video with Required, What to say with preview, the Post button with a progress line). The frame belongs to merchant.
+  - **Colours without a role:** none are left on the themed feed screens. The reels and image viewer are fixed-dark surfaces and still use `Colors.black`, `Colors.white`, `Colors.white70` and `Colors.grey`. They are left as they are, because no theme role is fixed-dark in both themes. Only the raw red, the blue and the vanishing heart were swapped, to `AgoraTokens.accent`/`onAccent` and white.
+- **Verified:** `bash tool/team_verify.sh --team feed <the 8 Dart files> docs/engineering/teams/feed.md`:
+  ```
+  ok    every file is feed's
+  ok    8 Dart file(s) parse
+  ok    invisible characters: 9/9 files add none
+  FAIL  missing string getter `feedHowEarned`, used at lib/ui/categroise/views/enhanced_feed.dart:1241
+  FAIL  missing string getter `feedSeeWhatItOffers`, used at lib/ui/categroise/views/post_actions_row.dart:70
+  ok    strings: 117 uses checked against 1921 AppLocalizations members, 2 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    428  total
+  FAIL
+  ```
+  The two FAILs are the getters requested above.
+- **Not verified:** no analyze, build or render. Width fit was checked by arithmetic only: the phone actions wrap below 480, and the header grows about 28 px when ranked. Chat from a post and the how-earned link were not run signed in or signed out.

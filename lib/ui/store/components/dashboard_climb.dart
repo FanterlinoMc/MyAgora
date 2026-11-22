@@ -66,11 +66,12 @@ class DashboardClimbPanel extends ConsumerWidget {
         vertical: _panelPadVertical,
         horizontal: _panelPadHorizontal,
       ),
+      // Redesign `.oi-climb`: the quiet inset fill with a 1px line.
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
+        color: theme.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -116,6 +117,7 @@ class DashboardClimbPanel extends ConsumerWidget {
           // weight the maths currently gives it, and printing "+3.10" beside
           // a SCORE tile reading 4.1 would look like a contradiction.
           value: dashboardScore(value.weightedRating),
+          bonus: false,
           cap: dashboardScore(DashboardStanding.ratingCap),
           fill: dashboardBarFill(
             value.weightedRating,
@@ -163,12 +165,17 @@ class _TermRow extends ConsumerWidget {
   /// An extra line under the bar, for the term that needs one.
   final String? note;
 
+  /// A bonus figure ("+0.18") wears the success role, as the redesign's
+  /// `.oi-term__value`; the rating itself stays in the text colour.
+  final bool bonus;
+
   const _TermRow({
     required this.label,
     required this.value,
     required this.cap,
     required this.fill,
     this.note,
+    this.bonus = true,
   });
 
   @override
@@ -210,7 +217,11 @@ class _TermRow extends ConsumerWidget {
                       TextSpan(
                         text: value,
                         style: AgoraTokens.numerals(AgoraTokens.numeral17)
-                            .copyWith(color: theme.colorScheme.onSurface),
+                            .copyWith(
+                          color: bonus
+                              ? theme.colorScheme.secondary
+                              : theme.colorScheme.onSurface,
+                        ),
                       ),
                       TextSpan(
                         text: ' ${l10n.dashboardOfWord} ',
@@ -272,8 +283,10 @@ class _TermBar extends StatelessWidget {
         child: Stack(
           children: <Widget>[
             Positioned.fill(
+              // Redesign `.oi-term .ma-bar`: the card colour as the track
+              // inside the inset panel, the plum as the fill.
               child: ColoredBox(
-                color: theme.colorScheme.surfaceContainerHighest,
+                color: theme.colorScheme.surfaceContainerLow,
               ),
             ),
             // A fraction of the track, laid out from the reading edge, so a
@@ -282,7 +295,7 @@ class _TermBar extends StatelessWidget {
               child: FractionallySizedBox(
                 alignment: AlignmentDirectional.centerStart,
                 widthFactor: fill.clamp(0.0, 1.0),
-                child: ColoredBox(color: AgoraTokens.accentOn(context)),
+                child: ColoredBox(color: theme.colorScheme.primary),
               ),
             ),
           ],

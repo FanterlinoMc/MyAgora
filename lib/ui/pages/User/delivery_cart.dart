@@ -16,9 +16,9 @@
 // OWN-WORLD: a page inside the app's chrome, so theme-driven throughout —
 //   `colorScheme` roles, `hairlineOn(context)`, `accentOn(context)`. The fixed
 //   navy and dark canvases belong to signage (1a) and onboarding (2i). The one
-//   filled accent surface is the Checkout button, whose content is
-//   [AgoraTokens.onAccent] (navy) and never white — white on #4FB8F0 is
-//   2.22:1.
+//   filled primary is the Checkout button (`primary` / `onPrimary`, the
+//   redesign's plum). Cards and the pinned bar are the `--surface` role
+//   (`surfaceContainerLow`), white on the paper page, with 1px rules.
 //
 // HONESTY — THE FIGURE ON THIS PAGE IS A SUBTOTAL AND SAYS SO.
 //   The screen this replaces printed "Total Price: 1,140.00 EGP" and captioned
@@ -676,7 +676,7 @@ class _CartPageState extends ConsumerState<CartPage> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         // A rule, not a shadow — the spec's system line is "hairline 1px · no
         // shadows".
         border: Border(
@@ -809,7 +809,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                     child: Container(
                       padding: const EdgeInsetsDirectional.all(_summaryPad),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
+                        color: Theme.of(context).colorScheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(AgoraTokens.r18),
                         border: Border.all(
                           color: AgoraTokens.hairlineOn(context),
@@ -1060,7 +1060,7 @@ class _CartItemCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsetsDirectional.all(_itemCardPad),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(color: AgoraTokens.hairlineOn(context)),
       ),
@@ -1489,10 +1489,10 @@ class _CheckoutButton extends ConsumerWidget {
       child: SizedBox(
         height: height,
         child: Material(
-          // A filled accent surface in both themes; the content on it is navy,
-          // never white — white on #4FB8F0 measures 2.22:1.
+          // The screen's one filled primary: plum with `onPrimary` content
+          // (white in light, deep plum on the light-plum fill in dark).
           color: enabled
-              ? AgoraTokens.accent
+              ? theme.colorScheme.primary
               : theme.disabledColor.withOpacity(0.2),
           borderRadius: BorderRadius.circular(AgoraTokens.r13),
           clipBehavior: Clip.antiAlias,
@@ -1516,7 +1516,7 @@ class _CheckoutButton extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: ref.localizedStyle(AgoraTokens.title15).copyWith(
                           color: enabled
-                              ? AgoraTokens.onAccent
+                              ? theme.colorScheme.onPrimary
                               : theme.colorScheme.onSurface.withOpacity(0.5),
                         ),
                   ),

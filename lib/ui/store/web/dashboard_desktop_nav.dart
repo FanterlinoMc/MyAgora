@@ -1,15 +1,22 @@
 // The side nav — spec 3c, "Side nav 236 w · rows pad 10/11 r10 · icon 19".
 //
-// OWN-WORLD: navy in both themes, the same sign over the door that screen 2h's
-//   header band is. On desktop the band turns on its side: the store's own
-//   identity at the top, the ways into running it underneath. Content uses
-//   the `ink` roles and the raw `accent`, whose contrast is measured on navy.
+// OWN-WORLD (redesign 2026-11-22, `owner-insights.html` and the prototype's
+//   owner side nav): a white rail (`surfaceContainerLow`) with a 1px
+//   `outlineVariant` edge on its end side, theme roles throughout; the
+//   selected row is the plum tint. The rows the prototype's owner nav names
+//   (Page · What you offer · Orders · Insights) come first, in its order and
+//   with its labels, where the live app has the screen: Page is the store
+//   form, What you offer the product manager (`/EditProduct`, owner-scoped via
+//   `productRow`), Insights this dashboard. Posts & chat has no owner screen
+//   to open (see below), so it is not drawn. The live rows the owner nav does
+//   not name (Reviews, Analytics, Tables) follow.
 // HONESTY: Every row goes somewhere that exists and works for this owner.
 //   The spec draws seven rows; two of them have nowhere real to go and are
 //   not drawn:
 //   · Products — `/ProductView` watches `allProductsStreamProvider`, the whole
 //     marketplace's catalogue, not this store's. A row labelled "Products"
-//     landing on everybody's products would be a lie with a route.
+//     landing on everybody's products would be a lie with a route. (Since
+//     2026-11-22 "What you offer" opens the owner-scoped manager instead.)
 //   · Posts — only `/AddPost` exists; there is no list of a store's own posts
 //     to manage. The header's "New post" button already reaches `/AddPost`.
 //   Tables is gated on the store's own category, exactly as 2h's action grid
@@ -63,16 +70,30 @@ class DashboardDesktopNav extends ConsumerWidget {
     final resolved = store;
 
     final rows = <_NavRow>[
+      // The spec's "Settings", then 2h's "Edit profile": the store's own
+      // page and form (`/Settings` is the app's settings, not the store's).
       _NavRow(
-        icon: Icons.space_dashboard_outlined,
-        label: l10n.dashboardOverview,
-        selected: true,
+        icon: Icons.storefront_outlined,
+        label: l10n.ownerNavPage,
+        onTap: () => context.push('/EditStoreProfilePage'),
+      ),
+      // The owner's own catalogue: `productRow` reads the signed-in owner's
+      // store, never the marketplace (unlike the retired `/ProductView`).
+      _NavRow(
+        icon: Icons.inventory_2_outlined,
+        label: l10n.ownerNavOffer,
+        onTap: () => context.push('/EditProduct'),
       ),
       _NavRow(
         icon: Icons.receipt_long_outlined,
         label: l10n.orders,
         badge: (openOrders ?? 0) > 0 ? openOrders : null,
         onTap: () => context.push('/OrderPage'),
+      ),
+      _NavRow(
+        icon: Icons.insights_outlined,
+        label: l10n.ownerNavInsights,
+        selected: true,
       ),
       // The store's own reviews — screen 2c, keyed on the store id. Only once
       // the store has resolved; a row that opens an empty store id's reviews
@@ -90,7 +111,7 @@ class DashboardDesktopNav extends ConsumerWidget {
       // `/AnalyticsDashboard` reads its store id from `extra` and renders a
       // sign-in frame when that is empty — the same gate 2h applies.
       _NavRow(
-        icon: Icons.insights_outlined,
+        icon: Icons.bar_chart_rounded,
         label: l10n.dashboardAnalytics,
         onTap: resolved == null
             ? null
@@ -102,19 +123,21 @@ class DashboardDesktopNav extends ConsumerWidget {
           label: l10n.dashboardTables,
           onTap: () => context.push('/ManageTables'),
         ),
-      // The spec's "Settings". What it can honestly mean here is the store's
-      // own profile — `/Settings` is the app's settings, not the store's — so
-      // it takes 2h's label for the same destination.
-      _NavRow(
-        icon: Icons.storefront_outlined,
-        label: l10n.dashboardEditProfile,
-        onTap: () => context.push('/EditStoreProfilePage'),
-      ),
     ];
+
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
       width: AgoraTokens.webSideNavWidth,
-      color: AgoraTokens.navy,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        border: BorderDirectional(
+          end: BorderSide(
+            color: colorScheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+      ),
       // A column that holds its bottom row at the foot of the viewport, and
       // scrolls instead of overflowing when a raised text scale makes the
       // rows taller than a short window.
@@ -168,6 +191,7 @@ class _Wordmark extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,18 +204,20 @@ class _Wordmark extends ConsumerWidget {
           // The wordmark is Latin in both languages, so it keeps its Latin
           // size rather than taking the Arabic step down.
           style: AgoraTokens.title20.copyWith(
-            color: AgoraTokens.ink,
+            color: colorScheme.onSurface,
             fontWeight: FontWeight.w900,
           ),
         ),
         const SizedBox(height: 3),
         Text(
-          ref.eyebrow(l10n.dashboardModeEyebrow),
+          // Sentence case, as the redesign's eyebrows.
+          l10n.dashboardModeEyebrow,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: ref
-              .localizedStyle(AgoraTokens.eyebrow10)
-              .copyWith(color: AgoraTokens.accent),
+          style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
         ),
       ],
     );
@@ -207,6 +233,7 @@ class _Identity extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final resolved = store;
     final name = resolved == null ? '' : resolved.businessName.trim();
     final meta = resolved == null
@@ -232,7 +259,7 @@ class _Identity extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ref
                     .localizedStyle(AgoraTokens.title14)
-                    .copyWith(color: AgoraTokens.ink),
+                    .copyWith(color: colorScheme.onSurface),
               ),
               if (meta.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 2),
@@ -242,7 +269,7 @@ class _Identity extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
-                      .copyWith(color: AgoraTokens.inkMuted),
+                      .copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ],
             ],
@@ -261,24 +288,28 @@ class _LogoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final resolved = store;
     final url = resolved?.photoUrl.trim() ?? '';
     final initial = resolved == null ? '' : dashboardMonogram(resolved);
 
+    // The mint tint; the redesign wants the category's tint, which has no
+    // role yet.
     final Widget fallback = Container(
-      color: AgoraTokens.accent.withOpacity(0.14),
+      color: colorScheme.secondaryContainer,
       alignment: Alignment.center,
       child: initial.isEmpty
-          ? const Icon(
+          ? Icon(
               Icons.storefront_outlined,
               size: AgoraTokens.icon19,
-              color: AgoraTokens.inkMuted,
+              color: colorScheme.onSecondaryContainer,
             )
           : Text(
               initial,
               // A mark, not prose: it cannot burst a 42px tile at any scale.
               textScaler: TextScaler.noScaling,
-              style: AgoraTokens.title17.copyWith(color: AgoraTokens.accent),
+              style: AgoraTokens.title17
+                  .copyWith(color: colorScheme.onSecondaryContainer),
             ),
     );
 
@@ -306,10 +337,9 @@ class _LogoTile extends StatelessWidget {
 
 /// One row: a 19px glyph, the label, and an optional count.
 ///
-/// The selected row is tinted rather than filled: a filled accent row would
-/// need navy content, and navy text on the navy rail beside it would read as
-/// a hole. A 14% accent wash with the raw accent on top keeps the contrast
-/// measured on navy.
+/// The selected row is the plum tint with plum content (`primaryContainer`
+/// / `onPrimaryContainer`), as the redesign's selected side-nav item; the
+/// page's one filled plum is the masthead's Add product.
 class _NavRow extends ConsumerWidget {
   final IconData icon;
   final String label;
@@ -331,10 +361,13 @@ class _NavRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final enabled = selected || onTap != null;
     final ink = selected
-        ? AgoraTokens.accent
-        : (enabled ? AgoraTokens.ink : AgoraTokens.inkFaint);
+        ? colorScheme.onPrimaryContainer
+        : (enabled
+            ? colorScheme.onSurface
+            : colorScheme.onSurfaceVariant.withOpacity(0.6));
 
     return Semantics(
       button: !selected,
@@ -345,9 +378,7 @@ class _NavRow extends ConsumerWidget {
           : '$label, ${l10n.dashboardOpenOrders(dashboardCount(badge!))}',
       excludeSemantics: true,
       child: Material(
-        color: selected
-            ? AgoraTokens.accent.withOpacity(0.14)
-            : Colors.transparent,
+        color: selected ? colorScheme.primaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r10),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -386,7 +417,7 @@ class _NavRow extends ConsumerWidget {
   }
 }
 
-/// Accent-filled with navy content — white on #4FB8F0 measures 2.22:1.
+/// The plum tint with plum content: a highlight, not a second filled plum.
 class _CountBadge extends StatelessWidget {
   final int count;
 
@@ -394,6 +425,7 @@ class _CountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return MediaQuery.withNoTextScaling(
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(
@@ -401,15 +433,16 @@ class _CountBadge extends StatelessWidget {
           vertical: 2,
         ),
         decoration: BoxDecoration(
-          color: AgoraTokens.accent,
+          color: colorScheme.primaryContainer,
           borderRadius: BorderRadius.circular(AgoraTokens.pill),
+          border: Border.all(color: colorScheme.primary),
         ),
         child: Text(
           dashboardCount(count),
           textDirection: TextDirection.ltr,
           maxLines: 1,
           style: AgoraTokens.numerals(AgoraTokens.label12)
-              .copyWith(color: AgoraTokens.onAccent),
+              .copyWith(color: colorScheme.onPrimaryContainer),
         ),
       ),
     );
