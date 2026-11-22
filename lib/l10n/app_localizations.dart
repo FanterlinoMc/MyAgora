@@ -1815,6 +1815,24 @@ class AppLocalizations {
       'categoryPageHoursUnknown': 'Hours not listed',
       'categoryPageLocationOff': 'Location is off',
       'categoryPageNoMatch': 'No stores match these filters',
+      'settingsColorTheme': 'Colour theme',
+      'colorThemeNote': 'Choose the colours the app uses. Each one works in light and dark.',
+      'colorThemeMyAgora': 'MyAgora',
+      'colorThemeNile': 'Nile',
+      'colorThemeGarden': 'Garden',
+      'colorThemeSunset': 'Sunset',
+      'colorThemeRose': 'Rose',
+      'colorThemeDesert': 'Desert',
+      'colorThemeLavender': 'Lavender',
+      'colorThemeGraphite': 'Graphite',
+      'colorThemeCustom': 'Your colour',
+      'colorThemeCustomTitle': 'Make your own',
+      'colorThemeCustomNote': 'Slide to pick a colour. The app builds matching light and dark colours from it.',
+      'colorThemeHue': 'Colour',
+      'colorThemeUseCustom': 'Use this colour',
+      'colorThemeReset': 'Back to MyAgora colours',
+      'colorThemeSignInNote': 'The welcome and sign-in screens keep MyAgora\'s colours.',
+      'colorThemeSelected': '{name}, selected',
       'compareInComparison': 'In compare',
       'discoverNewTitle': 'New on MyAgora',
       'discoverJoined': 'Joined {when}',
@@ -4782,6 +4800,24 @@ class AppLocalizations {
       'categoryPageHoursUnknown': 'المواعيد غير مذكورة',
       'categoryPageLocationOff': 'الموقع غير مفعّل',
       'categoryPageNoMatch': 'لا توجد متاجر تطابق هذه التصفية',
+      'settingsColorTheme': 'ألوان التطبيق',
+      'colorThemeNote': 'اختار ألوان التطبيق. كل اختيار شغال في الوضع الفاتح والغامق.',
+      'colorThemeMyAgora': 'MyAgora',
+      'colorThemeNile': 'النيل',
+      'colorThemeGarden': 'جنينة',
+      'colorThemeSunset': 'غروب',
+      'colorThemeRose': 'ورد',
+      'colorThemeDesert': 'صحرا',
+      'colorThemeLavender': 'لافندر',
+      'colorThemeGraphite': 'رصاصي',
+      'colorThemeCustom': 'لونك',
+      'colorThemeCustomTitle': 'اعمل ألوانك',
+      'colorThemeCustomNote': 'حرّك واختار لون، والتطبيق هيعمل منه ألوان فاتحة وغامقة متناسقة.',
+      'colorThemeHue': 'اللون',
+      'colorThemeUseCustom': 'استخدم اللون ده',
+      'colorThemeReset': 'ارجع لألوان MyAgora',
+      'colorThemeSignInNote': 'شاشات الترحيب وتسجيل الدخول بتفضل بألوان MyAgora.',
+      'colorThemeSelected': '{name}، متختار',
       'compareInComparison': 'في المقارنة',
       'discoverNewTitle': 'جديد على أجورا',
       'discoverJoined': 'انضم {when}',
@@ -7554,6 +7590,25 @@ class AppLocalizations {
   String compareTrayPicked(int count, String formattedCount) =>
       _countPhrase('compareTrayPicked', count, formattedCount);
   String get categoryPageNoMatch => _translate('categoryPageNoMatch');
+  String get settingsColorTheme => _translate('settingsColorTheme');
+  String get colorThemeNote => _translate('colorThemeNote');
+  String get colorThemeMyAgora => _translate('colorThemeMyAgora');
+  String get colorThemeNile => _translate('colorThemeNile');
+  String get colorThemeGarden => _translate('colorThemeGarden');
+  String get colorThemeSunset => _translate('colorThemeSunset');
+  String get colorThemeRose => _translate('colorThemeRose');
+  String get colorThemeDesert => _translate('colorThemeDesert');
+  String get colorThemeLavender => _translate('colorThemeLavender');
+  String get colorThemeGraphite => _translate('colorThemeGraphite');
+  String get colorThemeCustom => _translate('colorThemeCustom');
+  String get colorThemeCustomTitle => _translate('colorThemeCustomTitle');
+  String get colorThemeCustomNote => _translate('colorThemeCustomNote');
+  String get colorThemeHue => _translate('colorThemeHue');
+  String get colorThemeUseCustom => _translate('colorThemeUseCustom');
+  String get colorThemeReset => _translate('colorThemeReset');
+  String get colorThemeSignInNote => _translate('colorThemeSignInNote');
+  String colorThemeSelected(String name) =>
+      _translate('colorThemeSelected').replaceAll('{name}', name);
   String get compareInComparison => _translate('compareInComparison');
   String get discoverNewTitle => _translate('discoverNewTitle');
   String discoverJoined(String when) =>

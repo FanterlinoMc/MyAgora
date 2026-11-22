@@ -69,6 +69,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/onboarding_providers.dart';
 import '../../../providers/theme_provider.dart';
+import 'color_theme_sheet.dart';
 import 'delete_account.dart';
 import 'you_data.dart';
 import 'you_sections.dart';
@@ -178,6 +179,15 @@ class _SettingsBody extends ConsumerWidget {
           label: l10n.theme,
           value: _themeLabel(l10n, themeMode),
           onTap: () => _pickTheme(context, ref, themeMode),
+        ),
+        const YouSettingsRule(),
+        // The colour theme: ready-made palettes and the shopper's own colour
+        // (`color_theme_sheet.dart`); applies live, in light and dark.
+        YouSettingsRow(
+          icon: Icons.palette_outlined,
+          label: l10n.settingsColorTheme,
+          value: colorThemeName(l10n, ref.watch(paletteProvider)),
+          onTap: () => showColorThemeSheet(context),
         ),
         const YouSettingsRule(),
         // What we tell you about: per-kind switches and quiet hours

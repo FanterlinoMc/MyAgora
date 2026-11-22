@@ -202,6 +202,11 @@ class _MyAppState extends ConsumerState<MyApp> {
     // Watch for language changes
     final currentLocale = ref.watch(languageProvider);
     final themeMode = ref.watch(themeProvider);
+    // The colour theme from Settings. The default palette returns
+    // AgoraTokens.lightScheme / darkScheme unchanged.
+    final palette = ref.watch(paletteProvider).palette;
+    final lightScheme = palette.scheme(Brightness.light);
+    final darkScheme = palette.scheme(Brightness.dark);
     // Positive tracking pulls Arabic's joined letters apart, so button labels
     // carry none in Arabic (same rule as AgoraTokens.arabic()).
     final buttonLetterSpacing =
@@ -223,9 +228,9 @@ class _MyAppState extends ConsumerState<MyApp> {
         locale: currentLocale, // Use the current locale from provider
         theme: ThemeData(
           useMaterial3: true,
-          colorScheme: AgoraTokens.lightScheme,
+          colorScheme: lightScheme,
           brightness: Brightness.light,
-          scaffoldBackgroundColor: AgoraTokens.lightScheme.surface,
+          scaffoldBackgroundColor: lightScheme.surface,
           // Per-locale brand face. Alexandria was referenced by styles for
           // years but never applied app-wide: the font was not registered in
           // pubspec (fixed 576fce6a) and this theme set no family, so Arabic
@@ -261,7 +266,7 @@ class _MyAppState extends ConsumerState<MyApp> {
               minimumSize: const Size(0, 48),
               side: BorderSide(
                 width: 1.5,
-                color: AgoraTokens.accentLight.withOpacity(0.3),
+                color: lightScheme.primary.withOpacity(0.3),
               ),
               textStyle: TextStyle(
                 fontWeight: FontWeight.w600,
@@ -303,8 +308,8 @@ class _MyAppState extends ConsumerState<MyApp> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: AgoraTokens.accentLight,
+              borderSide: BorderSide(
+                color: lightScheme.primary,
                 width: 2,
               ),
             ),
@@ -335,7 +340,7 @@ class _MyAppState extends ConsumerState<MyApp> {
         darkTheme: ThemeData(
           brightness: Brightness.dark,
           useMaterial3: true,
-          colorScheme: AgoraTokens.darkScheme,
+          colorScheme: darkScheme,
           // Same family as the light theme above.
           fontFamily: AgoraTokens.bodyFamily,
           fontFamilyFallback: const [AgoraTokens.headingFamily, 'Roboto'],
@@ -387,7 +392,7 @@ class _MyAppState extends ConsumerState<MyApp> {
             elevation: 0,
             clipBehavior: Clip.antiAlias,
             surfaceTintColor: Colors.transparent,
-            color: AgoraTokens.surfaceDark,
+            color: darkScheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(
@@ -410,7 +415,7 @@ class _MyAppState extends ConsumerState<MyApp> {
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
-                color: AgoraTokens.accent.withOpacity(0.8),
+                color: darkScheme.primary.withOpacity(0.8),
                 width: 2,
               ),
             ),
@@ -420,28 +425,28 @@ class _MyAppState extends ConsumerState<MyApp> {
             ),
           ),
           // Dialog theme for dark mode
-          dialogTheme: const DialogThemeData(
-            shape: RoundedRectangleBorder(
+          dialogTheme: DialogThemeData(
+            shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.all(Radius.circular(16)),
             ),
             elevation: 8,
-            backgroundColor: AgoraTokens.surfaceDark,
+            backgroundColor: darkScheme.surfaceContainerLow,
           ),
           // Bottom sheet theme for dark mode
-          bottomSheetTheme: const BottomSheetThemeData(
-            shape: RoundedRectangleBorder(
+          bottomSheetTheme: BottomSheetThemeData(
+            shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(
                 top: Radius.circular(24),
               ),
             ),
             clipBehavior: Clip.antiAlias,
-            backgroundColor: AgoraTokens.surfaceDark,
+            backgroundColor: darkScheme.surfaceContainerLow,
           ),
-          scaffoldBackgroundColor: AgoraTokens.pageDark,
-          cardColor: AgoraTokens.surfaceDark,
+          scaffoldBackgroundColor: darkScheme.surface,
+          cardColor: darkScheme.surfaceContainerLow,
           textTheme: const TextTheme().apply(
-            bodyColor: AgoraTokens.ink,
-            displayColor: AgoraTokens.ink,
+            bodyColor: darkScheme.onSurface,
+            displayColor: darkScheme.onSurface,
           ),
           visualDensity: VisualDensity.adaptivePlatformDensity,
         ),
