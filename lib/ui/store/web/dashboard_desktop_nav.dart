@@ -5,20 +5,17 @@
 //   `outlineVariant` edge on its end side, theme roles throughout; the
 //   selected row is the plum tint. The rows the prototype's owner nav names
 //   (Page · What you offer · Orders · Insights) come first, in its order and
-//   with its labels, where the live app has the screen: Page is the store
-//   form, What you offer the product manager (`/EditProduct`, owner-scoped via
-//   `productRow`), Insights this dashboard. Posts & chat has no owner screen
-//   to open (see below), so it is not drawn. The live rows the owner nav does
-//   not name (Reviews, Analytics, Tables) follow.
+//   with its labels (Page · What you offer · Orders · Posts & chat ·
+//   Insights): Page is the store form, What you offer the product manager
+//   (`/EditProduct`, owner-scoped via `productRow`), Posts & chat the owner's
+//   posts and conversations (`/OwnerPosts`, `owner_posts_page.dart`, which
+//   draws this rail too, with its own row selected), Insights this dashboard.
+//   The live rows the owner nav does not name (Reviews, Analytics, Tables)
+//   follow.
 // HONESTY: Every row goes somewhere that exists and works for this owner.
-//   The spec draws seven rows; two of them have nowhere real to go and are
-//   not drawn:
 //   · Products — `/ProductView` watches `allProductsStreamProvider`, the whole
-//     marketplace's catalogue, not this store's. A row labelled "Products"
-//     landing on everybody's products would be a lie with a route. (Since
-//     2026-11-22 "What you offer" opens the owner-scoped manager instead.)
-//   · Posts — only `/AddPost` exists; there is no list of a store's own posts
-//     to manage. The header's "New post" button already reaches `/AddPost`.
+//     marketplace's catalogue, not this store's, so it is not drawn. "What
+//     you offer" opens the owner-scoped manager instead.
 //   Tables is gated on the store's own category, exactly as 2h's action grid
 //   gates it. Analytics is not in the spec's nav but is kept: 2h's grid offers
 //   it, and dropping it here would make desktop the one place an owner could
@@ -50,6 +47,9 @@ const double _rowPadHorizontal = 11;
 /// anchoring a full-width band.
 const double _logoTile = AgoraTokens.logoTile42;
 
+/// The owner screens that draw this rail, so it can mark where the owner is.
+enum DashboardNavDestination { insights, posts }
+
 class DashboardDesktopNav extends ConsumerWidget {
   final StoreModel? store;
 
@@ -58,16 +58,21 @@ class DashboardDesktopNav extends ConsumerWidget {
   /// counted.
   final int? openOrders;
 
+  /// The screen drawing the rail; its row is selected and inert.
+  final DashboardNavDestination current;
+
   const DashboardDesktopNav({
     super.key,
     required this.store,
     required this.openOrders,
+    this.current = DashboardNavDestination.insights,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final resolved = store;
+    final onPosts = current == DashboardNavDestination.posts;
 
     final rows = <_NavRow>[
       // The spec's "Settings", then 2h's "Edit profile": the store's own
@@ -91,9 +96,27 @@ class DashboardDesktopNav extends ConsumerWidget {
         onTap: () => context.push('/OrderPage'),
       ),
       _NavRow(
+        icon: Icons.forum_outlined,
+        label: l10n.ownerPostsTitle,
+        selected: onPosts,
+        onTap: onPosts ? null : () => context.push('/OwnerPosts'),
+      ),
+      _NavRow(
         icon: Icons.insights_outlined,
         label: l10n.ownerNavInsights,
-        selected: true,
+        selected: !onPosts,
+        // `/OwnerPosts` is opened from this dashboard (this rail, 2h's grid),
+        // so going back is a pop; a cold link to it has nothing beneath and
+        // goes to the dashboard instead.
+        onTap: !onPosts
+            ? null
+            : () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  context.go('/Dashboard');
+                }
+              },
       ),
       // The store's own reviews — screen 2c, keyed on the store id. Only once
       // the store has resolved; a row that opens an empty store id's reviews
@@ -166,8 +189,10 @@ class DashboardDesktopNav extends ConsumerWidget {
                     // Pops when there is something beneath; `/Dashboard` is
                     // also directly routable, and on a cold open it goes home
                     // instead. The same pair of outcomes 2h's header carries.
+                    // On Posts & chat, pushed over the dashboard, a pop would
+                    // land in business mode again, so it goes home.
                     onTap: () {
-                      if (Navigator.of(context).canPop()) {
+                      if (!onPosts && Navigator.of(context).canPop()) {
                         Navigator.of(context).pop();
                       } else {
                         context.go('/');

@@ -42,6 +42,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../components/dashboard_data.dart';
+import '../components/dashboard_selling.dart';
 import 'dashboard_desktop_climb.dart';
 import 'dashboard_desktop_kpis.dart';
 import 'dashboard_desktop_nav.dart';
@@ -185,6 +186,10 @@ class _Content extends ConsumerWidget {
                     const SizedBox(height: AgoraTokens.s18),
                     queue,
                   ],
+                  // The redesign's Insights section, full width under the
+                  // split, from the same order stream as the queue.
+                  const SizedBox(height: AgoraTokens.s26),
+                  DashboardSelling(orders: orders, storeId: storeId),
                 ],
               ),
             ),

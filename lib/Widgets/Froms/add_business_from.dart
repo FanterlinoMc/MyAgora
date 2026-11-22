@@ -107,6 +107,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../Models/opening_hours.dart';
+import '../../config/store_sub_types.dart';
 import '../../core/constants/store_categories.dart';
 import '../../core/utils/store_type_resolver.dart' as resolver;
 import '../../features/onboarding/onboarding_scaffold.dart';
@@ -343,6 +344,20 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// What the current save did with the hours. Read by the success message.
   OpeningHoursSaveOutcome? _hoursOutcome;
 
+  /// The owner's sub-type pick (`stores.sub_type`, `lib/config/
+  /// store_sub_types.dart`), or null. Prefilled only when the stored value
+  /// belongs to the store's category (`subTypeBelongsTo`), and dropped when
+  /// the owner chooses a category it does not belong to.
+  String? _subTypeId;
+
+  /// The pick the form was opened with, so an unchanged value is not
+  /// rewritten (and an unmigrated database is not asked on every save).
+  String? _initialSubTypeId;
+
+  /// What the current save did with the sub-type. Read by the success
+  /// message, after the hours' own note.
+  OpeningHoursSaveOutcome? _subTypeOutcome;
+
   final _phoneFocus = FocusNode();
   final _addressFocus = FocusNode();
   final _cityFocus = FocusNode();
@@ -481,6 +496,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       _descriptionController.text = model.description;
       _descriptionOwned = true;
       _prefillOpeningHours(model.openingHours);
+      _prefillSubType(model.subType, model.categories);
       _finalMediaUrl = model.photoUrl;
       _hasMediaSelected = model.photoUrl.isNotEmpty;
     });
@@ -520,6 +536,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       // the store's hours on save.
       final snapshotHours = OpeningHours.tryParse(data['opening_hours']);
       if (snapshotHours != null) _prefillOpeningHours(snapshotHours);
+      // Absent before `20261122_store_sub_type.sql`; then nothing is shown.
+      _prefillSubType(
+        data['sub_type']?.toString(),
+        (data['category'] ?? data['categories'] ?? '').toString(),
+      );
       _finalMediaUrl = data['photo_url'] ?? data['photoUrl'] ?? '';
       _hasMediaSelected = (_finalMediaUrl ?? '').isNotEmpty;
     });
@@ -745,6 +766,27 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   void _chooseCategory(StoreManager store, String token) {
     ref.read(selectedCategoryProvider.notifier).state = token;
     store.changeCategorise(token);
+    // A sub-type belongs to one category; a pick from another one is dropped.
+    if (_subTypeId != null && !subTypeBelongsTo(_subTypeId, token)) {
+      setState(() => _subTypeId = null);
+    }
+  }
+
+  /// Called inside the populate methods' `setState`. Shows the stored value
+  /// only when it is a known sub-type of the store's category; anything else
+  /// (no column yet, an id this build does not know, a stale pick) shows
+  /// nothing and is left as stored unless the owner picks.
+  void _prefillSubType(String? stored, String categories) {
+    final shown = subTypeBelongsTo(stored, categories)
+        ? subTypeById(stored)?.id
+        : null;
+    _subTypeId = shown;
+    _initialSubTypeId = shown;
+  }
+
+  /// Tapping the picked chip again clears the pick.
+  void _chooseSubType(StoreSubType type) {
+    setState(() => _subTypeId = _subTypeId == type.id ? null : type.id);
   }
 
   /// The pin panel's sentence for the current location state.
@@ -1670,6 +1712,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     _updateStatus(l10n.validatingForm);
     if (!_submitted && mounted) setState(() => _submitted = true);
     _hoursOutcome = null;
+    _subTypeOutcome = null;
     _syncControllerToStore(store);
 
     final currentValues = {
@@ -1785,6 +1828,17 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         _hoursOutcome = await store.saveOpeningHours(
           storeId: saveResult.store.id,
           hours: _openingHoursValue,
+        );
+      }
+
+      // 3c. The sub-type, only when the owner changed it, by the same rule
+      // as the hours: its own write once the row exists (`toMap` omits a
+      // null sub-type, so a clear needs it), never throwing, never blocking
+      // the save; a database without `stores.sub_type` is told quietly.
+      if (_subTypeId != _initialSubTypeId) {
+        _subTypeOutcome = await store.saveSubType(
+          storeId: saveResult.store.id,
+          subTypeId: _subTypeId,
         );
       }
 
@@ -1914,6 +1968,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         _initialOpeningHours = _openingHoursValue;
         _hoursLoaded = true;
       }
+      if (_subTypeOutcome == OpeningHoursSaveOutcome.saved) {
+        _initialSubTypeId = _subTypeId;
+      }
       _mediaUploaderKey++;
       _cachedMediaPath = null;
       _cachedFileName = null;
@@ -1958,6 +2015,20 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         _hoursOutcome == OpeningHoursSaveOutcome.notMigrated
             ? l10n.storeHoursNotSavedYet
             : l10n.storeHoursSaveFailed,
+        duration: const Duration(seconds: 6),
+      );
+      return;
+    }
+    // The same for the sub-type. When both failed the hours note is the one
+    // shown: one snackbar replaces the other, and an unmigrated database is
+    // the usual cause of both.
+    if (_subTypeOutcome == OpeningHoursSaveOutcome.notMigrated ||
+        _subTypeOutcome == OpeningHoursSaveOutcome.failed) {
+      SnackBarHelper.warning(
+        context,
+        _subTypeOutcome == OpeningHoursSaveOutcome.notMigrated
+            ? l10n.storeSubTypeNotSavedYet
+            : l10n.storeSubTypeSaveFailed,
         duration: const Duration(seconds: 6),
       );
       return;
@@ -2793,8 +2864,57 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 .copyWith(color: ink.danger),
           ),
         ],
+        ..._buildSubTypePicker(pass, selected),
       ],
     );
+  }
+
+  /// The store's kind within its category (Pets → Food, Grooming, Vets …),
+  /// optional, under the category chips in both compositions. Hidden when the
+  /// chosen category has no sub-types (or none is chosen yet). Tapping the
+  /// picked chip clears it. Saved after the row, by `_handleProcess` step 3c.
+  List<Widget> _buildSubTypePicker(_FormPass pass, String categories) {
+    final options = subTypesForStoreCategories(categories);
+    if (options.isEmpty) return const <Widget>[];
+    final l10n = pass.l10n;
+    final ink = _formInk(pass.onboarding);
+    final language = AppLocalizations.of(context)!.deviceLanguage;
+
+    return <Widget>[
+      const SizedBox(height: AgoraTokens.s18),
+      _controlHeading(
+        ink,
+        label: l10n.storeSubTypeLabel,
+        marker: l10n.storeSetupOptional,
+        isMissing: false,
+      ),
+      const SizedBox(height: 6),
+      Text(
+        l10n.storeSubTypeNote,
+        style: ref
+            .localizedStyle(AgoraTokens.footnote115)
+            .copyWith(color: ink.muted),
+      ),
+      const SizedBox(height: AgoraTokens.s14),
+      Wrap(
+        spacing: AgoraTokens.s10,
+        runSpacing: AgoraTokens.s10,
+        children: <Widget>[
+          for (final type in options)
+            pass.onboarding
+                ? _CategoryChip(
+                    label: subTypeLabel(type, language),
+                    isSelected: type.id == _subTypeId,
+                    onTap: () => _chooseSubType(type),
+                  )
+                : MerchantChoiceChip(
+                    label: subTypeLabel(type, language),
+                    isSelected: type.id == _subTypeId,
+                    onTap: () => _chooseSubType(type),
+                  ),
+        ],
+      ),
+    ];
   }
 
   /// What the pin is for, and what it costs to skip it.

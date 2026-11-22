@@ -705,3 +705,35 @@ Append-only. Newest entry at the bottom.
   ```
   No money, stock, status-ladder, RPC or provider code was touched; `orderTrackOf`, `orderStatusLabel`, `OrderMoney`, `OrderAmount`, `MoneyText` and every public signature are unchanged. The deliberate U+200E in `account_desktop_orders.dart` is untouched (the gate reports no invisible-character change). No new `withOpacity`: one was replaced one-for-one (the 3c pill's chevron) and three were dropped (the 2f tray, 4f's timeline block, the ladder's cancel edge).
 - **Not verified:** no `flutter analyze` or build (not allowed this pass), so type errors are checked only by reading. The places to look first are the Dart 3 record return of `_statusPillPaint`, the exhaustive `switch` in `_StepDot.build`, and `IntrinsicHeight` in `_VerticalStep`. Nothing was rendered: the step dot sizes, the 76px horizontal stages in Arabic, and the vertical card height on a 320 phone (32px dots × 5 plus 20px gaps make the 2f card taller than before) need a look on a device in both themes.
+
+## 2026-11-22 — Redesign screens pass: the shopper's order page
+- **Built:** the shopper's order details as their own page, `ShopperOrderPage` (`lib/ui/pages/User/order_page.dart`, constructor `const ShopperOrderPage({super.key, required String orderId})`), from the redesign's `orders.html` order-details view. Phone (<900: 2f's 424 frame, 2f's header with back + "Order details", one flat card) and desktop (>=900: one card at max 760 under its own back heading, steps horizontal as in 4f). The body is `OrderDetailsContent` in `orders_sections.dart`: the old receipt sheet's rows moved over unchanged (reference, placed, status, address, payment, steps, items, money via `OrderMoney`/`OrderAmount`, cancel), plus a store row on top (the name, then Chat, or Write a review once delivered, on its own full-width line, because beside the name "Write a review" ellipsised even at 424; under 2f's card rule: hidden with no real store and on the shopper's own store), a status pill instead of the bare word, a Pickup row naming the store on an in-store order, and the card's closed sentence where a cancelled order has no steps. Loading by id uses the shopper's own live stream `getUserOrders` and picks the row by id. It does not use `OrderRepository.getOrderById`, which filters by id alone, so a store owner opening a link to an order at their store would get the shopper's view, Cancel included. From the list the stream is cached, so the page draws at once; a cold link subscribes fresh. A status change or the shopper's own cancel redraws the page (no pop on cancel). An unknown id, another account's order or a signed-out visit shows "not found" with a My orders button (`go('/UserOrders')`). Back is `canPop ? pop : go('/UserOrders')`. 2f's Details, 4f's Details (`_openDetails`) and 2f's `?orderId=` focus now call `openShopperOrderPage` (path built once by `shopperOrderPath`). The focus still waits for the snapshot to hold the id and switches tab, then pushes the page over the list, so back lands on the list. The bottom sheet (`showOrderDetailsSheet`, `_OrderDetailsSheet`) is deleted. 2f's private `_openChat` is now the public `openOrderStoreChat`.
+- **Fixed:** none
+- **Planned:** fold 4f's private copy of the chat call into `openOrderStoreChat` (dropping it now would leave imports to prove unused without analyze).
+- **Needs from the lead:**
+  - Route `/UserOrders/:orderId`, name `ShopperOrder`, building `ShopperOrderPage(orderId: state.pathParameters['orderId'] ?? '')` (import `../ui/pages/User/order_page.dart`). Until it lands, every Details button pushes a path with no route.
+  - **`/UserOrders?orderId=`: do not redirect.** `UserOrders` now pushes the page itself once the snapshot holds the id, so back returns to the list. A redirect would leave nothing under the page, and the notifications that route to `UserOrders` use the same path. A redirect would still work, but it would lose that.
+  - Sign-in: nothing to add. The router's guard is an allow-list (`isPublicAppPath`), so `/UserOrders/<id>` is protected by default and is sent to sign-in with its return path. Keep it off that list.
+  - OWNERS row: `lib/ui/pages/User/order_page.dart  commerce` (the directory default gives it to accounts, hence the lane FAIL below).
+  - Strings:
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `orderPageNotFoundTitle` | get | We couldn't find this order | مش لاقيين الطلب ده | order_page.dart `_OrderState` |
+    | `orderPageNotFoundBody` | get | It may belong to another account, or it was removed. All your orders are in My orders. | ممكن يكون تبع حساب تاني أو اتشال. كل طلباتك موجودة في طلباتي. | order_page.dart `_OrderState` |
+- **Needs from other teams:** none
+- **Needs from the CTO:** none
+- **Not built from the prototype:** the category pill beside the store name (`ShopperOrder` carries no category), and the link on the store name (the order row has no route-ready store reference that this pass checked). The desktop page has no account rail: `AccountDesktopPage` is accounts', and the page stands alone like checkout. No raw hex; every colour is a theme role.
+- **Files touched:** `lib/ui/pages/User/order_page.dart` (new), `lib/ui/pages/User/orders_sections.dart`, `lib/ui/pages/User/orders.dart`, `lib/ui/pages/User/web/account_desktop_orders.dart`, `docs/engineering/teams/commerce.md`, `docs/engineering/reports/commerce.md`
+- **Verified:** `bash tool/team_verify.sh --team commerce` on the four Dart files:
+  ```
+  FAIL  lib/ui/pages/User/order_page.dart is not commerce's (fine only if the brief handed it over)
+  ok    4 Dart file(s) parse
+  ok    invisible characters: 4/4 files add none
+  FAIL  missing string getter `orderPageNotFoundBody`, used at lib/ui/pages/User/order_page.dart:325
+  FAIL  missing string getter `orderPageNotFoundTitle`, used at lib/ui/pages/User/order_page.dart:324
+  ok    strings: 99 uses checked against 1994 AppLocalizations members, 2 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    437  total
+  ```
+  The three FAILs are the requested OWNERS row and the two requested strings. `showOrderDetailsSheet` has no reference left in `lib/` (grep). No money, stock, status or RPC code changed: `OrderMoney`, `OrderCancelAction`'s write and `orderTrackOf` are untouched, and only `onCancelled` (now unused) lost its caller.
+- **Not verified:** no analyze or build (not allowed this pass), so types and imports were checked by reading only. Nothing was rendered: the store row at 320 in Arabic (the name on two lines, then the full-width action), the horizontal steps inside the 760 card, and the not-found state need a look on a device. The cold-link path depends on the lead's route and on the router's existing sign-in redirect, neither of which this pass could exercise. A cold link opened while the session is still restoring is untested: `getUserOrders` emits an empty snapshot while `userId` is null, so if it does not rebuild once auth resolves, the page would stay on "not found". The list shows "no orders yet" in the same case today, so this is not a regression.

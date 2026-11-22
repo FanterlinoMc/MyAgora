@@ -477,6 +477,30 @@ class StoreManager extends ChangeNotifier {
     }
   }
 
+  /// Writes only `stores.sub_type` for [storeId]; [subTypeId] null clears it
+  /// (the only way to clear it: `StoreModel.toMap` omits a null sub-type).
+  ///
+  /// Never throws, for the reason [saveOpeningHours] gives: the store form
+  /// calls this after the row is saved, inside a save whose failure handler
+  /// deletes a store created in the same attempt. `false` from the repository
+  /// means `stores.sub_type` does not exist yet
+  /// (`20261122_store_sub_type.sql` not applied).
+  Future<OpeningHoursSaveOutcome> saveSubType({
+    required String storeId,
+    required String? subTypeId,
+  }) async {
+    try {
+      final written =
+          await StoreRepository().updateSubType(storeId, subTypeId);
+      if (!written) return OpeningHoursSaveOutcome.notMigrated;
+      _ref.read(eventBusProvider).emit(StoreUpdatedEvent(storeId));
+      return OpeningHoursSaveOutcome.saved;
+    } catch (e) {
+      AppLogger.error('Failed to save store sub-type: $e');
+      return OpeningHoursSaveOutcome.failed;
+    }
+  }
+
   Future<StoreModel> updateStorePhoto({
     required String storeId,
     required String photoUrl,

@@ -1216,3 +1216,36 @@ This entry is the lead's, not the agent's.
 - **Needs from the CTO:** none
 - **Files touched:** `lib/ui/Notification/commerce_ui.dart`, `lib/Widgets/card.dart`, `lib/Widgets/button.dart`, `lib/ui/Notification/global_event_overlay.dart`, `lib/helpers/error_handler.dart`, `lib/helpers/snackbar_helper.dart`, `lib/helpers/media_uploader.dart`, `docs/engineering/reports/platform.md`
 - **Verified:** `bash tool/team_verify.sh --team platform` over the 7 Dart files: `ok every file is platform's` · `ok 7 Dart file(s) parse` · `ok invisible characters: 7/7 files add none` · `ok strings: 22 uses checked against 1921 AppLocalizations members, 0 missing` · `ok l10n: app_localizations.dart unchanged from HEAD` · `ok 430 total` · `PASS`. Every role used (`onTertiary`, `onInverseSurface`, `surfaceContainer*`) was read in both `lightScheme` and `darkScheme`. `design_tokens.dart` has no top-level names that could clash with `text_styles.dart`. **Not verified:** analyze (the brief forbids it, so type errors beyond parse are checked by reading only), and nothing was rendered.
+
+## 2026-11-22 — Redesign screens pass: shells (side nav, owner mode)
+- **Built:**
+  - `lib/Widgets/tab.dart` (desktop, >=900; handed over for this task): the top bar is replaced by the prototype's start-side nav (`.ma-sidenav`). It holds the MyAgora wordmark and the CUSTOMER_NAV order Discover · Ranked · Feed · Search · Near me · Orders · Chat · Account. Account reads Business for owners and carries the unread badge. Orders and Chat push `/UserOrders` and `/ChatList`; the other six are kept `IndexedStack` pages with the visited set and `TickerMode` pausing. The nav collapses to icons with tooltips, and the viewer's choice is kept in SharedPreferences `agora_sidenav_collapsed`. It is forced to icons below a 1156 viewport (900 + 256), so expanding never squeezes a desktop page under its breakpoint. The content box gets a `MediaQuery` with its own width, so a page's `AgoraTokens.isWeb` answers for the space it has: at a 900–972 viewport that is the phone composition rather than an overflowing desktop one. A slim top strip keeps the search affordance (unchanged), EN/ع and the cart with its badge. `?tab=` still maps ranked/feed/near-me/search/you; HomePage `onOpenTab` still switches tabs. The side nav is on the right in Arabic by construction (Row).
+  - Owner mode in both shells: new `lib/providers/owner_mode_provider.dart` (`ownerModeProvider`, `StateProvider<bool>`, default false, session-only). When it is on for a `completedStoreOwner`, the shell shows its Account page (`OwnerStorefrontPage`) as the owner's **Page** and draws the owner nav: What you offer → `/EditProduct`, Orders → `/OrderPage`, Posts & chat → `/OwnerPosts`, Insights → `/Dashboard` (pushed; `Dashboard` takes route `extra`, so it is not embedded). Desktop: a "My business" context line on the brand tint (`secondaryContainer`), with "Back to browsing" in the foot (plum). Outside owner mode an owner gets a "My business" entry in the foot, which is the desktop way in. Phone (`lib/Widgets/navigation_bar.dart`): the owner bottom bar of five, under a "My business · Back to browsing" strip that sits on the bar, not over the page, so page headers keep their top inset. Leaving owner mode returns to the tab that was open.
+  - Phone bar: shared `_BarFrame` (surfaceContainerLow, outlineVariant rule), plus the prototype's 3px plum active mark on the selected item.
+- **Fixed:** none
+- **Planned:** none
+- **Needs from the lead:**
+  - OWNERS: `lib/providers/owner_mode_provider.dart` → platform (the gate's owners check passed, so a glob may already cover it; confirm).
+  - Router: a `GoRoute` `/OwnerPosts` → merchant's `OwnerPostsPage` (`lib/ui/store/owner_posts_page.dart`). Until it exists, the owner nav's Posts & chat push fails.
+  - Strings:
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | navMyBusiness | get | My business | شغلي | tab.dart `_SideNav` foot, `_OwnerContextLine`; navigation_bar.dart `_OwnerContextStrip` |
+    | navBackToShopping | get | Back to browsing | ارجع للتصفح | tab.dart `_SideNav` foot; navigation_bar.dart `_OwnerContextStrip` |
+    | navOwnerPosts | get | Posts & chat | المنشورات والشات | tab.dart `_SideNav`; navigation_bar.dart `_OwnerBottomNav` |
+    | navCollapse | get | Collapse menu | صغّر القايمة | tab.dart `_SideNav` foot |
+    | navExpand | get | Expand menu | كبّر القايمة | tab.dart `_SideNav` foot |
+  - Existing getters reused: `navDiscover`, `navRanked`, `navFeed`, `navNearMe`, `navYou`, `navBusiness`, `searchAction` (Search / بحث), `myOrders` (My orders / طلباتي), `chats` (Chats / المحادثات), `orders`, `ownerNavPage`, `ownerNavOffer`, `ownerNavInsights`.
+- **Needs from other teams:**
+  - accounts → `lib/ui/pages/User/you_page.dart` `_BusinessRow` (and `web/account_desktop_rail.dart`, `youSwitchToBusiness`): today they push `/Dashboard`. To enter owner mode on the phone they should call `ref.read(ownerModeProvider.notifier).state = true;` (import `package:myagoraz/providers/owner_mode_provider.dart`), with or without the push. The phone shell has no clean hook of its own.
+  - merchant → `owner_storefront_page.dart` owner header: it may offer the same switch.
+- **Needs from the CTO:** none
+- **Files touched:** `lib/Widgets/tab.dart`, `lib/Widgets/navigation_bar.dart`, `lib/providers/owner_mode_provider.dart` (new), `docs/engineering/teams/platform.md`, `docs/engineering/reports/platform.md`
+- **Verified:** `bash tool/team_verify.sh --team platform lib/Widgets/tab.dart lib/Widgets/navigation_bar.dart lib/providers/owner_mode_provider.dart`:
+  - `FAIL lib/Widgets/tab.dart is not platform's` and `FAIL lib/Widgets/navigation_bar.dart is not platform's`: both handed over by the brief.
+  - `ok 3 Dart file(s) parse` · `ok invisible characters: 3/3 files add none`
+  - `FAIL missing string getter` for `navBackToShopping`, `navCollapse`, `navExpand`, `navMyBusiness`, `navOwnerPosts`: the five requested above.
+  - `ok strings: 34 uses checked against 1994 AppLocalizations members, 5 missing` · `ok l10n: app_localizations.dart unchanged from HEAD` · `ok 435 total`
+  - Constructor and named parameters were checked by reading: `SharedPreferences` (a dependency), `AppLogger.warning(String, [error])`, `BorderDirectional` as a `BoxBorder`, and `EdgeInsetsDirectional.symmetric`.
+- **Not verified:** analyze, and nothing was rendered. Risks are side-nav overflow at a raised text scale (labels wrap to 2 lines, the list scrolls), and desktop pages that read the window width some way other than `MediaQuery`.
+- **Not built:** the prototype's theme switch (no live feature to keep); the side-nav width animation (instant, because the content `MediaQuery` would rebuild every kept page on every frame); a mobile owner strip at the top (it sits above the bottom bar instead, see Built).

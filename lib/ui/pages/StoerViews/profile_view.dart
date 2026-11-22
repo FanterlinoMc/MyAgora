@@ -29,6 +29,7 @@ import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import 'components/store_action_pills.dart';
 import 'components/store_opening_hours.dart';
+import 'components/store_order.dart';
 import 'components/store_products_grid.dart';
 import 'components/store_profile_header.dart';
 import 'components/store_profile_sections.dart';
@@ -186,9 +187,17 @@ class _StoreProfile extends ConsumerWidget {
     final barHeight = _sectionBarHeight(context);
     final bandHeight =
         showCategories ? StoreCategoryTabs.bandHeight(context, ref) : 0.0;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
 
-    return LayoutBuilder(
+    // business.html's ordering pieces: an Add on each tile, and "Your order"
+    // once this store's goods are in the cart. Neither for the owner.
+    final ordering = storeTakesTileOrders(ref, store);
+    final orderSummary = storeOrderStripSummary(ref, store);
+    // While the strip shows, it sits under the scroll view and owns the
+    // safe area, so the scroll view must not pay the inset a second time.
+    final bottomInset = orderSummary == null ? safeBottom : 0.0;
+
+    final scrollView = LayoutBuilder(
       builder: (context, constraints) {
         // With the tabs showing, the grid is at least the viewport less the
         // pinned header, so changing category never drags the header off
@@ -229,6 +238,19 @@ class _StoreProfile extends ConsumerWidget {
                 child: SizedBox(height: AgoraTokens.s16),
               ),
               SliverToBoxAdapter(child: StoreStatTiles(store: store)),
+              // "How it earned its place", under the rank it explains; absent
+              // (with its padding) when the store holds no rank.
+              SliverToBoxAdapter(
+                child: StoreEarnedLink(
+                  store: store,
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AgoraTokens.mobilePageInset,
+                    6,
+                    AgoraTokens.mobilePageInset,
+                    0,
+                  ),
+                ),
+              ),
               const SliverToBoxAdapter(
                 child: SizedBox(height: AgoraTokens.s14),
               ),
@@ -251,6 +273,7 @@ class _StoreProfile extends ConsumerWidget {
                 StoreProductsSliver(
                   storeId: store.id,
                   minExtent: gridMinExtent,
+                  ordering: ordering,
                 )
               else
                 ProfileFeedSliver(store: store),
@@ -261,6 +284,22 @@ class _StoreProfile extends ConsumerWidget {
           ),
         );
       },
+    );
+
+    // Always this Column, so the scroll view stays the same element (and
+    // keeps its offset) when the strip comes or goes. The strip sits below it
+    // inside the 424 frame, not in the Scaffold's bottom bar (which would run
+    // the full width up to 899). The LayoutBuilder is inside the Expanded, so
+    // `gridMinExtent` measures the real viewport.
+    return Column(
+      children: <Widget>[
+        Expanded(child: scrollView),
+        if (orderSummary != null)
+          StoreOrderStrip(
+            summary: orderSummary,
+            bottomPadding: 8 + safeBottom,
+          ),
+      ],
     );
   }
 

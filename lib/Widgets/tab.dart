@@ -3,13 +3,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
+import '../helpers/app_logger.dart';
 import '../helpers/localization_helper.dart';
 import '../helpers/streams_providers.dart';
 import '../providers/language_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/onboarding_providers.dart';
+import '../providers/owner_mode_provider.dart';
 import '../ui/pages/User/owner_storefront_page.dart';
 import '../ui/pages/User/you_data.dart';
 import '../ui/pages/explore/discover_page.dart';
@@ -19,67 +22,78 @@ import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/shopping_feed.dart';
 import 'design_tokens.dart';
 
-/// Web app shell for the 2026-09 redesign — the top bar every desktop screen
-/// (3a, 3b, 3c, 4a–4h) is drawn under and none of them built, because the
-/// shell is not theirs.
-///
-/// The spec draws one bar and repeats it on every desktop page:
+/// Web app shell, MyAgora redesign (2026-11-22): the prototype's side
+/// navigation (`docs/design/redesign/shared/shell.js`, `.ma-sidenav`) plus a
+/// slim top strip.
 ///
 /// ```
-/// Agora · Ranked · Feed · Near me · [ Search stores and products ] · EN · ع · 🛒2 · You
+/// | MyAgora        | [ Search products and stores ]          EN ع  bag |
+/// | Discover       |                                                   |
+/// | Ranked         |                 the open page                     |
+/// | Feed           |                                                   |
+/// | Search  ...    |                                                   |
+/// | << Collapse    |                                                   |
 /// ```
 ///
-/// Measurements: "Top bar (web) 64 h · nav 13.5/700 · underline 3" (page 3)
-/// and "search 440max × 38 r11" (3a). It renders from
-/// [AgoraTokens.webBreakpoint] (900) up; below it `router.dart` builds the
-/// mobile shell (`navigation_bar.dart`) instead.
+/// It renders from [AgoraTokens.webBreakpoint] (900) up; below it
+/// `router.dart` builds the phone shell (`navigation_bar.dart`) instead.
 ///
-/// ## What changed, and why — these are product changes, not restyling
-///
-/// * **Every label was a hard-coded English string.** 'Agora Hub', 'Agora
-///   Explore', 'Agora Feed', 'Agora Nearby', 'Agora Discover' — an Arabic
-///   reader got an English navigation bar over an Arabic page. The bar now
-///   speaks the product's own vocabulary through the *same* l10n keys the
-///   mobile shell uses: `navRanked`, `navFeed`, `navNearMe`, `navYou`. One set
-///   of names for one set of places.
-/// * **Ranked leads and the shell opens on it.** The old bar opened on index 2
-///   (the feed) and reached the ranking board from a tab called "Agora
-///   Discover" — the product's signature surface, named after nothing and
-///   found last. CLAUDE.md records the consequence: "No route opens the web
-///   shell's Ranked tab; the shell starts on Feed." It opens on Ranked now, the
-///   way the mobile shell and every desktop frame in the spec do.
-/// * **Search stops being a tab and becomes the bar's field**, per the spec.
-///   The destination is not deleted — [DiscoveryPage] *is* screen 3b, the
-///   desktop search surface, and `/SearchScreen` is a thin wrapper around the
-///   same widget. The field selects it.
-/// * **You moves to the end of the bar**, where the spec puts it ("Your name"
-///   on 4f, "Business" on 3a), keeping the store-owner label swap the old bar
-///   had and the unread badge that sat on it.
-///
-/// ## Why the field in the bar is a button and not a `TextField`
-///
-/// There is one search surface and one query provider. [DiscoveryPage] owns the
-/// controller and seeds it from [discoverySearchQueryProvider] in `initState`,
-/// which runs once. A second editable field in the bar would either fight that
-/// controller or silently drift from it the moment either side was typed into.
-/// So the bar carries a field-*shaped* button that shows the live query and
-/// hands the reader to the page that owns it — which is what "the search field
-/// goes to the existing search surface" means when the surface already has a
-/// field of its own.
+/// * **Every customer destination, in the prototype's CUSTOMER_NAV order:**
+///   Discover · Ranked · Feed · Search · Near me · Orders · Chat · Account.
+///   Six are kept pages of the [IndexedStack]; Orders and Chat push their
+///   existing routes (`/UserOrders`, `/ChatList`), so `?tab=` names only the
+///   six.
+/// * **Account says Business to a store owner** and opens their own
+///   storefront ([OwnerStorefrontPage]), with the unread badge on it, as the
+///   old bar's trailing control did.
+/// * **Collapsible to icons**, remembered per viewer in SharedPreferences
+///   ([_collapsedPrefKey]). It is forced to icons while the viewport is too
+///   narrow to give the page 900 beside the expanded nav, so expanding never
+///   squeezes a desktop page under its own breakpoint.
+/// * **The page is told its real width.** The content box gets a
+///   [MediaQuery] whose width is the box's, so a page's
+///   `AgoraTokens.isWeb(context)` answers for the space it actually has, not
+///   for the window. Between a 900 and ~973 viewport that is the phone
+///   composition, which fits, rather than a desktop one that would overflow.
+/// * **Owner mode** ([ownerModeProvider], store owners only) swaps the list
+///   for the owner's: Page · What you offer · Orders · Posts & chat ·
+///   Insights, under a "My business" context line, with "Back to browsing" in
+///   the foot. Page is the storefront this shell already keeps; the rest push
+///   `/EditProduct`, `/OrderPage`, `/OwnerPosts` and `/Dashboard`.
+/// * **The top strip keeps the old bar's tools:** the search field (a button
+///   onto the one search surface — see [_SearchAffordance]), EN / ع, and the
+///   cart with its count. The side nav sits on the start side, so in Arabic it
+///   is on the right, by construction: the shell is a [Row].
 class MyTab extends ConsumerStatefulWidget {
   const MyTab({super.key, this.initialTab});
 
-  /// The destination to open on, from `/?tab=`: `feed`, `near-me`, `search` or
-  /// `you`. Anything else, or null, opens on Ranked (CTO, 2026-09-17).
+  /// The destination to open on, from `/?tab=`: `ranked`, `feed`, `near-me`,
+  /// `search` or `you`. Anything else, or null, opens on Discover.
   final String? initialTab;
 
   @override
   ConsumerState<MyTab> createState() => _MyTabState();
 }
 
-/// The five destinations, in bar order. Nothing is orphaned: three are named
-/// in the nav, one is the search field, one is the trailing account control.
-enum _Destination { discover, ranked, feed, nearMe, search, account }
+/// The six in-shell destinations, in side-nav order. Orders and Chat sit
+/// between Near me and Account in the nav but are pushed routes.
+enum _Destination { discover, ranked, feed, search, nearMe, account }
+
+/// The prototype's `--sidenav-w` (16rem) and `--sidenav-w-collapsed`
+/// (4.5rem).
+const double _navExpandedWidth = 256;
+const double _navCollapsedWidth = 72;
+
+/// The prototype's `--tap`: every row of the side nav is at least this tall.
+const double _navItemMinHeight = 44;
+
+/// The narrowest viewport at which the nav may be expanded: the page beside
+/// it still gets the 900 its desktop composition is drawn for.
+const double _expandMinViewport =
+    AgoraTokens.webBreakpoint + _navExpandedWidth;
+
+/// SharedPreferences key for the viewer's collapsed choice.
+const String _collapsedPrefKey = 'agora_sidenav_collapsed';
 
 class _MyTabState extends ConsumerState<MyTab> {
   /// Opens on Discover, like the mobile shell, unless [MyTab.initialTab] names
@@ -88,30 +102,61 @@ class _MyTabState extends ConsumerState<MyTab> {
 
   /// Destinations that have been opened at least once.
   ///
-  /// [IndexedStack] retains the state of every page it holds — which is the
-  /// point, and strictly better than the `TabBarView` this replaced, whose
-  /// offscreen children are disposed. But it also *builds* all of them, and
-  /// four of these five pages start work on their first build: a map and a
-  /// location request, a video feed, two Supabase queries. Building them all
-  /// because the shell opened is a cold-start cost nobody asked for, so a page
-  /// is a placeholder until it is first visited and retained for the rest of
-  /// the session afterwards.
+  /// [IndexedStack] retains the state of every page it holds, but it also
+  /// *builds* all of them, and most of these pages start work on their first
+  /// build: a map and a location request, a video feed, Supabase queries. So
+  /// a page is a placeholder until it is first visited and retained for the
+  /// rest of the session afterwards.
   late final Set<_Destination> _visited = <_Destination>{_selected};
 
-  /// Order follows [_Destination]. Discover (MyAgora redesign, 2026-11-22)
-  /// is the front door; its links to another tab switch tabs here.
+  /// The viewer's choice; the nav may still be drawn collapsed when the
+  /// window is too narrow (see [_expandMinViewport]).
+  bool _collapsed = false;
+
+  /// Order follows [_Destination]. Discover is the front door; its links to
+  /// another tab switch tabs here.
   late final List<Widget> _pages = <Widget>[
     HomePage(onOpenTab: (id) => _select(_destinationFor(id))),
     const DiscoverPage(), // Ranked — screens 1a / 3a.
     const ShoppingFeed(), // Feed — 2a / 4d.
+    const DiscoveryPage(), // Search — 1c / 3b.
     const NearMePage(), // Near me — 1e / 4e.
-    const DiscoveryPage(), // Search — 1c / 3b, reached from the bar's field.
-    // You / Business — reached from the trailing control. 2g / 4f for a
-    // shopper; for a store owner, their own storefront (4b here, 2b under the
-    // breakpoint) with an owner's header over it. See
-    // `owner_storefront_page.dart`.
+    // Account / Business: 2g / 4f for a shopper; for a store owner, their own
+    // storefront with an owner's header over it, which is also the owner
+    // nav's Page. See `owner_storefront_page.dart`.
     const OwnerStorefrontPage(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCollapsed();
+  }
+
+  Future<void> _loadCollapsed() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final bool stored = prefs.getBool(_collapsedPrefKey) ?? false;
+      if (mounted && stored != _collapsed) {
+        setState(() => _collapsed = stored);
+      }
+    } catch (e) {
+      // No storage (private mode): the nav opens expanded, which is the
+      // default anyway.
+      AppLogger.warning('Side nav: could not read the collapsed choice: $e');
+    }
+  }
+
+  Future<void> _toggleCollapsed() async {
+    final bool next = !_collapsed;
+    setState(() => _collapsed = next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_collapsedPrefKey, next);
+    } catch (e) {
+      AppLogger.warning('Side nav: could not store the collapsed choice: $e');
+    }
+  }
 
   void _select(_Destination destination) {
     if (destination == _selected) return;
@@ -152,164 +197,527 @@ class _MyTabState extends ConsumerState<MyTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // Owner mode only for an owner who switched into it; the owner's Page is
+    // the Account page this shell already keeps, so it is shown, and leaving
+    // owner mode returns to whatever was open before.
+    final bool isStoreOwner = ref.watch(onboardingStateProvider) ==
+        AppOnboardingStep.completedStoreOwner;
+    final bool ownerMode = isStoreOwner && ref.watch(ownerModeProvider);
+    final _Destination shown = ownerMode ? _Destination.account : _selected;
+    _visited.add(shown);
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
-      body: Column(
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final bool roomToExpand = constraints.maxWidth >= _expandMinViewport;
+          final bool collapsed = _collapsed || !roomToExpand;
+          final double navWidth =
+              collapsed ? _navCollapsedWidth : _navExpandedWidth;
+          final double contentWidth =
+              math.max(0, constraints.maxWidth - navWidth);
+          final MediaQueryData media = MediaQuery.of(context);
+
+          // A Row reverses in Arabic, so the nav lands on the right there.
+          return Row(
+            children: <Widget>[
+              _SideNav(
+                width: navWidth,
+                collapsed: collapsed,
+                canToggle: roomToExpand,
+                onToggle: _toggleCollapsed,
+                ownerMode: ownerMode,
+                isStoreOwner: isStoreOwner,
+                selected: _selected,
+                onSelect: _select,
+              ),
+              Expanded(
+                child: Column(
+                  children: <Widget>[
+                    _TopStrip(
+                      ownerMode: ownerMode,
+                      searchSelected: shown == _Destination.search,
+                      onSearch: () => _select(_Destination.search),
+                    ),
+                    Expanded(
+                      child: MediaQuery(
+                        data: media.copyWith(
+                          size: Size(contentWidth, media.size.height),
+                        ),
+                        child: IndexedStack(
+                          // The pages are Scaffolds; without this they would
+                          // be sized by the smallest child, a placeholder.
+                          sizing: StackFit.expand,
+                          index: shown.index,
+                          children: <Widget>[
+                            for (final destination in _Destination.values)
+                              _visited.contains(destination)
+                                  // Paused while hidden, as in the mobile
+                                  // shell: animations stop and Near me drops
+                                  // its map (it reads TickerMode).
+                                  ? TickerMode(
+                                      enabled: destination == shown,
+                                      child: _pages[destination.index],
+                                    )
+                                  : const SizedBox.shrink(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The side nav (`.ma-sidenav`): surfaceContainerLow, a 1px outlineVariant
+/// rule on its end edge, the wordmark, the list, and a foot holding the exit
+/// (owner mode), the way into My business (owners outside it) and the
+/// collapse control.
+///
+/// Width changes are instant rather than animated: the page beside it is told
+/// its width (see [MyTab]), and animating that would rebuild every kept page
+/// on every frame.
+class _SideNav extends ConsumerWidget {
+  final double width;
+  final bool collapsed;
+  final bool canToggle;
+  final VoidCallback onToggle;
+  final bool ownerMode;
+  final bool isStoreOwner;
+  final _Destination selected;
+  final ValueChanged<_Destination> onSelect;
+
+  const _SideNav({
+    required this.width,
+    required this.collapsed,
+    required this.canToggle,
+    required this.onToggle,
+    required this.ownerMode,
+    required this.isStoreOwner,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+
+    // The unread badge rides Account (or the owner's Page), keyed on the
+    // destination rather than its label, as on the old bar. `valueOrNull ??
+    // 0` keeps a failed or pending read silent.
+    final int unread =
+        ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
+    final int? badge = unread > 0 ? unread : null;
+
+    final List<Widget> items = ownerMode
+        ? <Widget>[
+            _SideNavItem(
+              icon: Icons.storefront_rounded,
+              label: ref.l((l) => l.ownerNavPage),
+              selected: true,
+              collapsed: collapsed,
+              badgeCount: badge,
+              onTap: () {},
+            ),
+            _SideNavItem(
+              icon: Icons.inventory_2_outlined,
+              label: ref.l((l) => l.ownerNavOffer),
+              selected: false,
+              collapsed: collapsed,
+              onTap: () => context.push('/EditProduct'),
+            ),
+            _SideNavItem(
+              icon: Icons.receipt_long_outlined,
+              label: ref.l((l) => l.orders),
+              selected: false,
+              collapsed: collapsed,
+              onTap: () => context.push('/OrderPage'),
+            ),
+            _SideNavItem(
+              icon: Icons.forum_outlined,
+              label: ref.l((l) => l.navOwnerPosts),
+              selected: false,
+              collapsed: collapsed,
+              onTap: () => context.push('/OwnerPosts'),
+            ),
+            _SideNavItem(
+              icon: Icons.insights_outlined,
+              label: ref.l((l) => l.ownerNavInsights),
+              selected: false,
+              collapsed: collapsed,
+              onTap: () => context.push('/Dashboard'),
+            ),
+          ]
+        : <Widget>[
+            _destinationItem(ref, _Destination.discover,
+                Icons.explore_rounded, ref.l((l) => l.navDiscover)),
+            _destinationItem(ref, _Destination.ranked,
+                Icons.leaderboard_rounded, ref.l((l) => l.navRanked)),
+            _destinationItem(ref, _Destination.feed,
+                Icons.dynamic_feed_rounded, ref.l((l) => l.navFeed)),
+            _destinationItem(ref, _Destination.search, Icons.search_rounded,
+                ref.l((l) => l.searchAction)),
+            _destinationItem(ref, _Destination.nearMe,
+                Icons.near_me_rounded, ref.l((l) => l.navNearMe)),
+            _SideNavItem(
+              icon: Icons.receipt_long_outlined,
+              label: ref.l((l) => l.myOrders),
+              selected: false,
+              collapsed: collapsed,
+              onTap: () => context.push('/UserOrders'),
+            ),
+            _SideNavItem(
+              icon: Icons.chat_bubble_outline_rounded,
+              label: ref.l((l) => l.chats),
+              selected: false,
+              collapsed: collapsed,
+              onTap: () => context.push('/ChatList'),
+            ),
+            _destinationItem(
+              ref,
+              _Destination.account,
+              isStoreOwner ? Icons.store_rounded : Icons.person_rounded,
+              isStoreOwner
+                  ? ref.l((l) => l.navBusiness)
+                  : ref.l((l) => l.navYou),
+              badgeCount: badge,
+            ),
+          ];
+
+    final List<Widget> foot = <Widget>[
+      if (ownerMode)
+        _SideNavItem(
+          icon: Icons.arrow_back_rounded,
+          label: ref.l((l) => l.navBackToShopping),
+          selected: false,
+          collapsed: collapsed,
+          color: scheme.primary,
+          onTap: () => ref.read(ownerModeProvider.notifier).state = false,
+        )
+      else if (isStoreOwner)
+        _SideNavItem(
+          icon: Icons.storefront_outlined,
+          label: ref.l((l) => l.navMyBusiness),
+          selected: false,
+          collapsed: collapsed,
+          onTap: () => ref.read(ownerModeProvider.notifier).state = true,
+        ),
+      if (canToggle)
+        _SideNavItem(
+          // The chevrons follow the reading direction (matchTextDirection):
+          // "collapse" points at the start edge the panel folds toward.
+          icon: collapsed
+              ? Icons.chevron_right_rounded
+              : Icons.chevron_left_rounded,
+          label: collapsed
+              ? ref.l((l) => l.navExpand)
+              : ref.l((l) => l.navCollapse),
+          selected: false,
+          collapsed: collapsed,
+          onTap: onToggle,
+        ),
+    ];
+
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        border: BorderDirectional(
+          end: BorderSide(
+            color: scheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+      ),
+      padding: EdgeInsetsDirectional.symmetric(
+        horizontal: collapsed ? AgoraTokens.s10 : AgoraTokens.s14,
+        vertical: AgoraTokens.s16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          _WebTopBar(selected: _selected, onSelect: _select),
+          // The head keeps its height when the wordmark is hidden, so the
+          // list does not jump when the nav collapses.
+          SizedBox(
+            height: _navItemMinHeight,
+            child: collapsed
+                ? const SizedBox.shrink()
+                : Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _Wordmark(
+                      onTap: ownerMode
+                          // The prototype's owner home is Insights.
+                          ? () => context.push('/Dashboard')
+                          : () => onSelect(_Destination.discover),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          if (ownerMode) _OwnerContextLine(collapsed: collapsed),
+          // Scrolls rather than overflows on a short window.
           Expanded(
-            child: IndexedStack(
-              // The pages are Scaffolds; without this they would be sized by
-              // the smallest child, which is a placeholder.
-              sizing: StackFit.expand,
-              index: _selected.index,
-              children: <Widget>[
-                for (final destination in _Destination.values)
-                  _visited.contains(destination)
-                      // Paused while hidden, as in the mobile shell: animations
-                      // stop and Near me drops its map (it reads TickerMode).
-                      ? TickerMode(
-                          enabled: destination == _selected,
-                          child: _pages[destination.index],
-                        )
-                      : const SizedBox.shrink(),
-              ],
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: items,
             ),
           ),
+          if (foot.isNotEmpty)
+            Container(
+              padding: const EdgeInsetsDirectional.only(top: AgoraTokens.s10),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    color: scheme.outlineVariant,
+                    width: AgoraTokens.hairlineWidth,
+                  ),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: foot,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _destinationItem(
+    WidgetRef ref,
+    _Destination destination,
+    IconData icon,
+    String label, {
+    int? badgeCount,
+  }) {
+    return _SideNavItem(
+      icon: icon,
+      label: label,
+      selected: destination == selected,
+      collapsed: collapsed,
+      badgeCount: badgeCount,
+      onTap: () => onSelect(destination),
+    );
+  }
+}
+
+/// One row of the side nav (`.ma-sidenav__item`): 44 tall, r12, the selected
+/// row on the plum tint (primaryContainer) in plum. Collapsed, the word moves
+/// into a tooltip and stays the row's semantic label.
+class _SideNavItem extends ConsumerWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool collapsed;
+  final VoidCallback onTap;
+  final int? badgeCount;
+
+  /// Foreground for an unselected row, when it is not the default ink (the
+  /// owner's exit is drawn in plum, `.ma-sidenav__exit`).
+  final Color? color;
+
+  const _SideNavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.collapsed,
+    required this.onTap,
+    this.badgeCount,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final Color foreground =
+        selected ? scheme.primary : (color ?? scheme.onSurface);
+
+    final Widget glyph = _MaybeBadge(
+      count: badgeCount,
+      isAccent: false,
+      child: Icon(icon, size: AgoraTokens.icon22, color: foreground),
+    );
+
+    final Widget content = collapsed
+        ? Center(child: glyph)
+        : Row(
+            children: <Widget>[
+              glyph,
+              const SizedBox(width: AgoraTokens.s14),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref.localizedStyle(AgoraTokens.body145).copyWith(
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        height: 1.3,
+                        color: foreground,
+                      ),
+                ),
+              ),
+            ],
+          );
+
+    final Widget row = Material(
+      color: selected ? scheme.primaryContainer : Colors.transparent,
+      borderRadius: BorderRadius.circular(AgoraTokens.r12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _navItemMinHeight),
+          child: Padding(
+            padding: collapsed
+                ? const EdgeInsets.symmetric(vertical: AgoraTokens.s10)
+                : const EdgeInsetsDirectional.symmetric(
+                    horizontal: AgoraTokens.s14,
+                    vertical: AgoraTokens.s10,
+                  ),
+            child: content,
+          ),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        child: collapsed ? Tooltip(message: label, child: row) : row,
+      ),
+    );
+  }
+}
+
+/// "My business" on the brand tint (`.ma-sidenav__context`): which space the
+/// owner is in.
+class _OwnerContextLine extends ConsumerWidget {
+  final bool collapsed;
+
+  const _OwnerContextLine({required this.collapsed});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final String label = ref.l((l) => l.navMyBusiness);
+    final Widget glyph = Icon(
+      Icons.storefront_rounded,
+      size: AgoraTokens.icon20,
+      color: scheme.onSecondaryContainer,
+    );
+
+    final Widget line = Container(
+      constraints: const BoxConstraints(minHeight: _navItemMinHeight),
+      padding: collapsed
+          ? EdgeInsets.zero
+          : const EdgeInsetsDirectional.symmetric(
+              horizontal: AgoraTokens.s14,
+            ),
+      alignment: collapsed
+          ? Alignment.center
+          : AlignmentDirectional.centerStart,
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
+      ),
+      child: collapsed
+          ? glyph
+          : Row(
+              children: <Widget>[
+                glyph,
+                const SizedBox(width: AgoraTokens.s14),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref.localizedStyle(AgoraTokens.body145).copyWith(
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                          color: scheme.onSecondaryContainer,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AgoraTokens.s10),
+      child: Semantics(
+        label: label,
+        excludeSemantics: true,
+        child: collapsed ? Tooltip(message: label, child: line) : line,
+      ),
+    );
+  }
+}
+
+/// The slim strip over the page: the search field (customer only), EN / ع,
+/// and the cart (customer only). 64 high plus a 1px rule.
+class _TopStrip extends StatelessWidget {
+  final bool ownerMode;
+  final bool searchSelected;
+  final VoidCallback onSearch;
+
+  const _TopStrip({
+    required this.ownerMode,
+    required this.searchSelected,
+    required this.onSearch,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      height: AgoraTokens.webTopBarHeight + AgoraTokens.hairlineWidth,
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.webContentInset,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        border: Border(
+          bottom: BorderSide(
+            color: scheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: ownerMode
+                ? const SizedBox.shrink()
+                : _SearchAffordance(
+                    selected: searchSelected,
+                    onTap: onSearch,
+                  ),
+          ),
+          const SizedBox(width: AgoraTokens.s16),
+          const _LanguageToggle(),
+          if (!ownerMode) ...<Widget>[
+            const SizedBox(width: AgoraTokens.s14),
+            const _CartButton(),
+          ],
         ],
       ),
     );
   }
 }
 
-/// The bar itself: 64 high plus a 1px rule, content on the spine.
-///
-/// Layout, and why it cannot overflow. The outer row has exactly one flexible
-/// child — the middle band, which holds the destinations and the search field
-/// — so the only way to overflow the bar is for the wordmark, the trailing
-/// controls and their two gaps to exceed the content width on their own. At
-/// 900, the narrowest viewport this shell renders at, the content width is 836
-/// and those fixed parts measure about 115 + 42 + 182 = 339 at 1×. Text scaling
-/// moves only the type: at 3× the wordmark is ~305 and the trailing cluster
-/// ~220, which is 567 — still 269 clear, and the band gets that. Everything
-/// else gives way first, in this order:
-///
-/// 1. the search field shrinks from its 440 maximum toward
-///    [AgoraTokens.searchFieldWebMin];
-/// 2. below that floor it collapses to a glyph button — the same destination,
-///    no longer drawn as a field;
-/// 3. the account control drops its word and keeps its glyph, below a content
-///    width of [AgoraTokens.webSpineMin];
-/// 4. the three destinations are last. They are never dropped and never
-///    abbreviated: if Arabic at a raised text scale makes their words wider
-///    than the nav's half of the band, the row scrolls. Be honest about what
-///    that costs — a horizontally scrolling row inside a 64px bar has no
-///    visible affordance on desktop, so a destination pushed past the edge is
-///    reachable by trackpad or shift+wheel and by nothing else. It is the last
-///    resort of the four and does not arise in English at any width this shell
-///    renders at (three labels measure about 210 against a 248 allotment at
-///    900, the tightest case).
-///
-/// Worked widths, content = min(viewport, 1376) − 64, band split evenly
-/// between the nav (which takes ~210 for three English words and leaves the
-/// rest as slack) and the field:
-///
-/// | viewport | content | trailing | band | field |
-/// |---|---|---|---|---|
-/// | 1440 | 1312 | 227 | 928 | 440, its maximum |
-/// | 1272 | 1208 | 227 | 824 | 412 |
-/// | 1024 | 960 | 182 | 621 | 310 |
-/// | 900 | 836 | 182 | 497 | 248 |
-///
-/// The slack at 1440 falls between the field and the trailing controls, which
-/// is exactly how the spec draws it. The account keeps its word from a 1264
-/// viewport up (content 1200) and is a glyph below that, which is why the
-/// trailing column has two figures.
-class _WebTopBar extends ConsumerWidget {
-  final _Destination selected;
-  final ValueChanged<_Destination> onSelect;
-
-  const _WebTopBar({required this.selected, required this.onSelect});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        // The system is hairlines, not elevation — the mobile shell's rule,
-        // the same way round. `hairlineOn` rather than `hairline`: the spec's
-        // rgba(143,203,238,.14) is drawn for a dark page and computes to about
-        // 1.05:1 on a light one, where it would simply not be there.
-        border: Border(
-          bottom: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
-            width: AgoraTokens.hairlineWidth,
-          ),
-        ),
-      ),
-      child: SizedBox(
-        height: AgoraTokens.webTopBarHeight,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final double barWidth =
-                math.min(constraints.maxWidth, AgoraTokens.webSpineMax);
-            final double contentWidth =
-                barWidth - AgoraTokens.webContentInset * 2;
-
-            return Center(
-              child: SizedBox(
-                width: barWidth,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: AgoraTokens.webContentInset,
-                  ),
-                  // A Row reverses in Arabic, so the whole bar mirrors without
-                  // any of this being told about direction.
-                  child: Row(
-                    children: <Widget>[
-                      _Wordmark(onTap: () => onSelect(_Destination.discover)),
-                      const SizedBox(width: AgoraTokens.s26),
-                      Expanded(
-                        child: Row(
-                          children: <Widget>[
-                            Flexible(
-                              child: _NavRow(
-                                selected: selected,
-                                onSelect: onSelect,
-                              ),
-                            ),
-                            const SizedBox(width: AgoraTokens.s22),
-                            Expanded(
-                              child: _SearchAffordance(
-                                selected: selected == _Destination.search,
-                                onTap: () => onSelect(_Destination.search),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: AgoraTokens.s16),
-                      _TrailingControls(
-                        selected: selected,
-                        onSelect: onSelect,
-                        showAccountLabel:
-                            contentWidth >= AgoraTokens.webSpineMin,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// "Agora" ([AppConfig.appName]), which is a name and is not translated.
+/// [AppConfig.appName], which is a name and is not translated.
 class _Wordmark extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -325,10 +733,13 @@ class _Wordmark extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AgoraTokens.r8),
         child: const Padding(
-          padding: EdgeInsets.all(AgoraTokens.s10),
+          padding: EdgeInsets.symmetric(
+            horizontal: AgoraTokens.s10,
+            vertical: 4,
+          ),
           // The mark is Latin in both languages: it keeps its Latin size
           // rather than taking the Arabic step down, and it reads
-          // left-to-right on a mirrored bar.
+          // left-to-right on a mirrored nav.
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: _WordmarkText(),
@@ -351,100 +762,6 @@ class _WordmarkText extends StatelessWidget {
       style: AgoraTokens.title20.copyWith(
         fontWeight: FontWeight.w900,
         color: Theme.of(context).colorScheme.onSurface,
-      ),
-    );
-  }
-}
-
-/// Ranked · Feed · Near me — the spec's three named destinations, 13.5/700
-/// with a 3px underline under the selected one.
-///
-/// Scrollable as a last resort. A destination's name is the one thing in this
-/// bar that must never be abbreviated, so when Arabic at a raised text scale
-/// asks for more width than the band has, the row scrolls instead of
-/// ellipsing "بالقرب مني" or dropping Near me.
-class _NavRow extends ConsumerWidget {
-  final _Destination selected;
-  final ValueChanged<_Destination> onSelect;
-
-  const _NavRow({required this.selected, required this.onSelect});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final Map<_Destination, String> labels = <_Destination, String>{
-      _Destination.discover: ref.l((l) => l.navDiscover),
-      _Destination.ranked: ref.l((l) => l.navRanked),
-      _Destination.feed: ref.l((l) => l.navFeed),
-      _Destination.nearMe: ref.l((l) => l.navNearMe),
-    };
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const ClampingScrollPhysics(),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final MapEntry<_Destination, String> entry in labels.entries)
-            _NavLabel(
-              label: entry.value,
-              selected: selected == entry.key,
-              onTap: () => onSelect(entry.key),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NavLabel extends ConsumerWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _NavLabel({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final Color color = selected
-        ? _selectionColor(theme)
-        : theme.colorScheme.onSurface.withOpacity(0.6);
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        // The item sizes to its word: inside the scrollable row its width is
-        // unbounded, so the underline is a border on this box rather than a
-        // child of a Column — a bare Container in an unbounded row lays out
-        // 0 wide, which is an underline nobody would ever see.
-        child: Container(
-          height: AgoraTokens.webTopBarHeight,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s14),
-          decoration: BoxDecoration(
-            // The spec's 3px underline, at the foot of the bar so the selected
-            // destination is marked by the bar's own edge.
-            border: Border(
-              bottom: BorderSide(
-                color: selected ? _selectionColor(theme) : Colors.transparent,
-                width: AgoraTokens.tabUnderline,
-              ),
-            ),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
-            style:
-                ref.localizedStyle(AgoraTokens.title135).copyWith(color: color),
-          ),
-        ),
       ),
     );
   }
@@ -564,38 +881,6 @@ class _SearchAffordance extends ConsumerWidget {
   }
 }
 
-/// EN · ع · cart · account. Fixed width: this is the cluster the flexible
-/// parts of the bar give way to.
-class _TrailingControls extends StatelessWidget {
-  final _Destination selected;
-  final ValueChanged<_Destination> onSelect;
-  final bool showAccountLabel;
-
-  const _TrailingControls({
-    required this.selected,
-    required this.onSelect,
-    required this.showAccountLabel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        const _LanguageToggle(),
-        const SizedBox(width: AgoraTokens.s14),
-        const _CartButton(),
-        const SizedBox(width: AgoraTokens.s14),
-        _AccountControl(
-          selected: selected == _Destination.account,
-          showLabel: showAccountLabel,
-          onTap: () => onSelect(_Destination.account),
-        ),
-      ],
-    );
-  }
-}
-
 /// EN / ع on the real [languageProvider] — the same control screen 4h's role
 /// selection carries, so the two cannot disagree about what switching means.
 class _LanguageToggle extends StatelessWidget {
@@ -700,108 +985,6 @@ class _CartButton extends ConsumerWidget {
       badgeCount: count != null && count > 0 ? count : null,
       badgeIsAccent: true,
       onTap: () => context.push('/CartPage'),
-    );
-  }
-}
-
-/// You — or Business, when the reader owns a store.
-///
-/// The old bar swapped this label for a store owner and left the destination
-/// alone. The destination now follows the word: the user asked for the
-/// storefront to be an owner's main profile, so behind "Business" is that
-/// owner's own storefront, and behind "You" is the account page, unchanged.
-/// [OwnerStorefrontPage] is the single place that branch is made — this
-/// control does not know which it opened, and neither shell does.
-///
-/// Ownership is still [onboardingStateProvider], the app's single source of
-/// truth for where a user should be — `dashboardStoreProvider` was considered
-/// and rejected for the *label*: it fetches a store row, so it answers "which
-/// store" and not "is this reader an owner", and it would make the bar wait on
-/// a network read to decide a word. (The page behind the word does read it,
-/// because "which store" is precisely the question it has to answer.)
-///
-/// The unread badge that sat on the old first tab sits here, still keyed on
-/// position rather than on the label — the bug that fix was for (a store
-/// owner's tab was called "Business Hub", so a label comparison never matched
-/// and owners never saw an unread count) is exactly the bug a renamed label
-/// would reintroduce.
-class _AccountControl extends ConsumerWidget {
-  final bool selected;
-  final bool showLabel;
-  final VoidCallback onTap;
-
-  const _AccountControl({
-    required this.selected,
-    required this.showLabel,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final bool isStoreOwner = ref.watch(onboardingStateProvider) ==
-        AppOnboardingStep.completedStoreOwner;
-    final String label =
-        isStoreOwner ? ref.l((l) => l.navBusiness) : ref.l((l) => l.navYou);
-    final int unread =
-        ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
-
-    if (!showLabel) {
-      return _BarIconButton(
-        icon: isStoreOwner ? Icons.store_rounded : Icons.person_rounded,
-        tooltip: label,
-        selected: selected,
-        badgeCount: unread > 0 ? unread : null,
-        onTap: onTap,
-      );
-    }
-
-    final Color color = selected
-        ? _selectionColor(theme)
-        : theme.colorScheme.onSurface.withOpacity(0.6);
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r10),
-          child: Container(
-            height: AgoraTokens.iconButton34,
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: AgoraTokens.s10,
-            ),
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _MaybeBadge(
-                  count: unread > 0 ? unread : null,
-                  isAccent: false,
-                  child: Icon(
-                    isStoreOwner ? Icons.store_rounded : Icons.person_rounded,
-                    size: AgoraTokens.icon19,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(width: AgoraTokens.s10),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.title135)
-                      .copyWith(color: color),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

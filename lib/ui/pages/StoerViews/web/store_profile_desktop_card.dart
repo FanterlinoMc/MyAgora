@@ -51,7 +51,9 @@ import '../../explore/components/storefront.dart' show StoreLogoMark;
 import '../../explore/web/ranked_desktop_kit.dart';
 import '../components/store_action_pills.dart' show openStoreChat;
 import '../components/store_opening_hours.dart';
+import '../components/store_order.dart' show storeOrderStripSummary;
 import '../components/store_profile_data.dart';
+import '../components/store_stat_tiles.dart' show StoreEarnedLink;
 
 /// Spec 4b: "buttons 44 h / 42 h r12" — the chat action, then Follow and
 /// Share beneath it. Both sit inside the spec's secondary band (40–48); they
@@ -86,6 +88,7 @@ class StoreDesktopCard extends ConsumerWidget {
     // the same average and count, so they are read off the same aggregate.
     final aggregates =
         reviews == null ? null : computeReviewAggregates(reviews);
+    final orderStripShowing = storeOrderStripSummary(ref, store) != null;
 
     return Container(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s22),
@@ -138,8 +141,14 @@ class StoreDesktopCard extends ConsumerWidget {
           // Held until the reviews stream settles, so the tier chip — which
           // reads the review count — arrives with the rank chip instead of
           // sliding in beside it a frame later.
-          if (aggregates != null || reviewsAsync.hasError)
+          if (aggregates != null || reviewsAsync.hasError) ...<Widget>[
             _StandingChips(store: store, reviewCount: aggregates?.count),
+            // Beside the rank pill it explains; nothing when unranked.
+            StoreEarnedLink(
+              store: store,
+              padding: const EdgeInsetsDirectional.only(top: 4),
+            ),
+          ],
           const SizedBox(height: AgoraTokens.s18),
           _StatRow(
             store: store,
@@ -153,7 +162,10 @@ class StoreDesktopCard extends ConsumerWidget {
           if (!viewerOwnsStore(ref, store)) ...<Widget>[
             _CardButton(
               height: _primaryActionHeight,
-              filled: true,
+              // The card's one primary, except while "Your order" shows under
+              // the catalogue: then the strip's Cart is the page's primary
+              // (business.html demotes its order button the same way).
+              filled: !orderStripShowing,
               icon: Icons.chat_bubble_outline_rounded,
               label: ref.l((l) => l.storeChatWithStore),
               onTap: () => openStoreChat(context, ref, store),

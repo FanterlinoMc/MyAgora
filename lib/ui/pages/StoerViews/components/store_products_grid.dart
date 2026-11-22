@@ -27,6 +27,7 @@ import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../store/products/components/product_detail_data.dart'
     show productCategoryLabel;
+import 'store_order.dart';
 import 'store_profile_data.dart';
 
 /// Active products for [storeId], newest listing order as the repository
@@ -112,10 +113,16 @@ class StoreProductsSliver extends ConsumerWidget {
   /// up to the store's identity. The extra room is added as bottom padding.
   final double minExtent;
 
+  /// Whether each tile carries its order slot (Add, Added or "Out of stock").
+  /// The page decides, from `storeTakesTileOrders`: never on the owner's own
+  /// shop or a store known to be refusing orders.
+  final bool ordering;
+
   const StoreProductsSliver({
     super.key,
     required this.storeId,
     this.minExtent = 0,
+    this.ordering = false,
   });
 
   @override
@@ -159,7 +166,7 @@ class StoreProductsSliver extends ConsumerWidget {
         // Never empty: the categories come from these products, and a key
         // that no longer matches reads as All.
         final visible = storeCatalogueFiltered(products, category: category);
-        final tileExtent = _tileExtent(context, ref);
+        final tileExtent = _tileExtent(context, ref, ordering: ordering);
         final rows = (visible.length / AgoraTokens.mobileGridColumns).ceil();
         final gridExtent = AgoraTokens.s14 +
             tileExtent * rows +
@@ -185,7 +192,10 @@ class StoreProductsSliver extends ConsumerWidget {
               mainAxisExtent: tileExtent,
             ),
             delegate: SliverChildBuilderDelegate(
-              (context, index) => _ProductTile(product: visible[index]),
+              (context, index) => _ProductTile(
+                product: visible[index],
+                ordering: ordering,
+              ),
               childCount: visible.length,
             ),
           ),
@@ -200,7 +210,11 @@ class StoreProductsSliver extends ConsumerWidget {
   /// in Alexandria, which is *taller* than the Latin line it replaces, and the
   /// user's text scale moves both. A hardcoded extent overflows one of those
   /// combinations.
-  static double _tileExtent(BuildContext context, WidgetRef ref) {
+  static double _tileExtent(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool ordering,
+  }) {
     final scaler = MediaQuery.textScalerOf(context);
 
     double lineOf(TextStyle style) =>
@@ -213,7 +227,8 @@ class StoreProductsSliver extends ConsumerWidget {
         lineOf(ref.localizedStyle(AgoraTokens.label125)) +
         _nameToPrice +
         lineOf(AgoraTokens.numerals(AgoraTokens.title15)) +
-        _tileSlack;
+        _tileSlack +
+        storeTileOrderExtent(ordering: ordering);
   }
 }
 
@@ -225,18 +240,21 @@ const double _nameToPrice = 4;
 /// produces can round a fraction above the taller of the two.
 const double _tileSlack = 2;
 
-/// Media 122 r14, a one-line name, and the price.
+/// Media 122 r14, a one-line name, the price, and (with [ordering]) the
+/// order slot. The slot is a sibling of the tile's own tap target, not inside
+/// it, so the two taps and their semantics stay apart.
 class _ProductTile extends ConsumerWidget {
   final ProductModel product;
+  final bool ordering;
 
-  const _ProductTile({required this.product});
+  const _ProductTile({required this.product, required this.ordering});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
 
-    return Semantics(
+    final tile = Semantics(
       button: true,
       label: product.name,
       child: InkWell(
@@ -293,6 +311,17 @@ class _ProductTile extends ConsumerWidget {
           ],
         ),
       ),
+    );
+
+    if (!ordering) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        tile,
+        const SizedBox(height: storeTileOrderGap),
+        StoreTileOrderSlot(product: product),
+      ],
     );
   }
 }

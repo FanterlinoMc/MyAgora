@@ -697,7 +697,6 @@ class _NearMePageState extends ConsumerState<NearMePage>
     required VoidCallback onRetry,
   }) {
     final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
     final notifier = ref.read(nearMeProvider.notifier);
     final bottom = MediaQuery.paddingOf(context).bottom;
 
@@ -777,17 +776,12 @@ class _NearMePageState extends ConsumerState<NearMePage>
                           ),
                           onRetry: onRetry,
                         )
-                      : Text(
-                          state.searchQuery.trim().isNotEmpty
-                              ? l10n.nearMeV2NoNameMatch
-                              : state.openNow
-                                  ? l10n.nearMeOpenNowEmpty
-                                  : l10n.rankedBoardEmptyBody,
-                          textAlign: TextAlign.center,
-                          style: AgoraTokens.localized(
-                            context,
-                            AgoraTokens.body135,
-                          ).copyWith(color: colorScheme.onSurfaceVariant),
+                      : NearMeEmptyMessage(
+                          searching: state.searchQuery.trim().isNotEmpty,
+                          openNow: state.openNow,
+                          activeCategory: activeCategory,
+                          onOpenNowOff: () => notifier.setOpenNow(false),
+                          onShowAllCategories: () => notifier.setCategory(null),
                         ),
             ),
           ),

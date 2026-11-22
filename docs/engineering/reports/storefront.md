@@ -821,3 +821,111 @@ Append-only. The newest entry goes at the bottom.
     - The stat-tile captions changed from 10px uppercase to 12px sentence case inside `IntrinsicHeight` rows (2b's tiles and `ProductStatTiles`). Check for ellipsis or overflow at the 320 frame in Arabic at 1.3× text.
     - Contrast of `primary` text on `primaryContainer` and `onSecondaryContainer` on `secondaryContainer` was not measured in the app. It is taken from the prototype's token notes (8.08:1 and 13.48:1 in light).
     - One process note: early on I wrote a helper to the shared scratchpad path `scratchpad/rep.py`, which another session may also have been using. All my later helpers are under `scratchpad/storefront_tools/`.
+
+## 2026-11-22 — Redesign follow-up: ordering from the business page, the earned link
+- **Built:**
+    - **Per-tile Add on 2b and 4b** (CTO-approved from `docs/design/redesign/screens/business.html`). New file `lib/ui/pages/StoerViews/components/store_order.dart`, covered by the directory line in OWNERS.
+        - Add calls product detail's own `addProductToCart`. Nothing in the cart path is duplicated: the sign-in route, the duplicate check, `addToCartSafe`, the in-flight guard and every snackbar come from product detail. That includes the one-store rule's existing `productCartOtherStore` message with its Cart action.
+        - A product already in this store's cart lines shows "Added" (check icon, selected-chip fill), and tapping it opens `/CartPage`.
+        - Gates follow product detail. A sold-out product (`productIsSoldOut`) shows `outOfStock` text and no button. A store known to be inactive (`productStoreRefusesOrders`, never opening hours) gets no order slot, and neither does the owner (`viewerOwnsStore`). The tile tap still opens product detail in every case.
+        - The slot sits beside the tile's tap target, not inside it, so the two taps and their semantics stay apart. Both `_tileExtent`s add the slot's 8 + 44.
+    - **"Your order" strip** (`StoreOrderStrip`, `storeCartSummaryProvider`).
+        - It reads commerce's realtime `getCart` stream, filters this store's lines, and sums them through `CheckoutLine.from` exactly as the cart page does (Σ quantity, Σ `lineTotal`).
+        - It shows the title, the subtotal (Western digits, LTR), "Subtotal, N items" (existing `checkoutSubtotalItems` / `checkoutItemCount`), and one filled primary button, `cart`, which pushes `/CartPage`. Delivery or pickup is still chosen there, so the strip is not pickup-only.
+        - 2b: the strip sits under the scroll view inside the 424 frame and takes over the bottom safe area.
+        - 4b: the strip sits under the catalogue at its width. While it shows, the card's Chat drops to secondary, so the page keeps one primary.
+        - It is hidden for the owner, when signed out (`getCart` is empty), and when the cart has no line from this store.
+    - **"How it earned its place"** (`StoreEarnedLink` in `components/store_stat_tiles.dart`).
+        - It reuses `feedHowEarned` and calls `openEarned(context, storeId: id)`.
+        - It is drawn only when `storeRankStandingProvider` has a standing, so it appears exactly with the rank tile or pill.
+        - 2b: under the stat tiles. 4b: under the card's standing chips.
+- **Fixed:** `addProductToCart` refreshed only `getProductDetailById` on `out_of_stock` / `product_missing`, so a store-page tile would have kept offering Add. That branch now also invalidates `getProductsFamily`. Nothing else in the money path changed.
+- **Planned:** none.
+- **Needs from the lead:** five strings, in the redesign's wording (`business.html` `bz.*`, `copy.js` `business.addToOrder`):
+
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `storeAddToOrder` | get | Add | ضيف | `store_order.dart` `StoreTileOrderSlot` |
+  | `storeAddedToOrder` | get | Added | اتضاف | same |
+  | `storeAddItemLabel` | `(item)` | Add {item} to your order | ضيف {item} لطلبك | same (semantics label) |
+  | `storeItemInOrderLabel` | `(item)` | {item} is in your order. Opens your cart. | {item} في طلبك. بيفتح السلة. | same (semantics label) |
+  | `storeOrderTitle` | get | Your order | طلبك | `store_order.dart` `StoreOrderStrip` |
+
+- **Needs from other teams:**
+    - **feed** → `lib/ui/categroise/views/enhanced_feed.dart`: `EnhancedFeedPost` has no `showStoreLinks` flag. Its constructor takes only `post`, `allPosts`, `currentIndex`, `showDivider` and `variant`. So on the store's own Posts tab (2b `ProfileFeedSliver`, 4b `StoreDesktopFeedSliver`), each row still carries its own links to the store the reader is already on. On the store's own page the post header repeats what the page already shows: `StoreRankChip`, `_HowEarnedLink` and `FollowStoreButton` (the post header row in `enhanced_feed.dart`, ~:340-390). Asked for: an opt-out such as `showStoreLinks = true` that hides those three when false. Once it exists, storefront passes `false` in both slivers.
+- **Needs from the CTO:** none.
+- **Files touched:**
+    - `lib/ui/pages/StoerViews/components/store_order.dart` (new)
+    - `lib/ui/pages/StoerViews/components/store_products_grid.dart`
+    - `lib/ui/pages/StoerViews/components/store_stat_tiles.dart`
+    - `lib/ui/pages/StoerViews/profile_view.dart`
+    - `lib/ui/pages/StoerViews/web/store_profile_desktop.dart`
+    - `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`
+    - `lib/ui/pages/StoerViews/web/store_profile_desktop_card.dart`
+    - `lib/ui/store/products/components/product_detail_actions.dart`
+    - `docs/engineering/teams/storefront.md`
+    - `docs/engineering/reports/storefront.md`
+- **Verified:** `bash tool/team_verify.sh --team storefront <the 8 Dart files>`:
+    - `ok    every file is storefront's`
+    - `ok    8 Dart file(s) parse`
+    - `ok    invisible characters: 8/8 files add none`
+    - `FAIL  missing string getter` ×5: `storeAddItemLabel`, `storeAddToOrder`, `storeAddedToOrder`, `storeItemInOrderLabel`, `storeOrderTitle`. These are exactly the five requested above.
+    - `ok    strings: 82 uses checked against 1994 AppLocalizations members, 5 missing`
+    - `ok    l10n: app_localizations.dart unchanged from HEAD`
+    - `ok    437  total`
+- **Not verified:**
+    - Nothing was rendered, and analyze was not run (brief). Imports, `show` lists and named parameters were checked by reading the code called.
+    - Tile overflow at 4b's tightest column (~131 at 1024) and on 2b at 320 in Arabic at 1.3× text. The Add label is a `FittedBox` scaleDown.
+    - The strip's entrance is not animated, and its appearance was not checked for layout shift under the finger. The scroll view is always the `Column`'s first child, so the strip appearing does not reset the scroll offset.
+    - That `getCart`'s realtime insert reaches the strip promptly after an add. The strip relies on `observeCart`'s stream and does not invalidate `getCart` itself.
+- **Not built, and why:**
+    - The prototype's "Empty the order" and remove-on-second-tap: they are destructive, outside the brief, and product detail has no equivalent.
+    - "Place order" as the strip's label: the button opens the cart, so it says Cart, as the add snackbar's action does.
+    - An options gate: `ProductModel` has no options and product detail has no option step. Café `product_options` belong to table orders, not the marketplace cart, so there is nothing to route to detail.
+- **Behaviour notes:**
+    - Signed out, Add goes to sign-in and comes back to the product page, not the store. That is product detail's behaviour, as the brief asked.
+    - `viewerOwnsStore` fails open, so the owner of a legacy store whose `owner_id` is a Firebase UID may still see Add buttons and the strip.
+
+## 2026-11-22 — Store sub-types (model and repository), and no store links on the store's own Posts tab
+- **Built:**
+    - **`StoreModel.subType`** (`lib/Models/store.dart`), as backend asked in its 2026-11-22 entry, items 1 and 2.
+        - It is a `String?` in the constructor and in `copyWith`. `copyWith` also gets `clearSubType`, the same pattern as `clearOpeningHours`.
+        - `fromMap` reads `sub_type`, trimmed. A blank or non-string value becomes null.
+        - `toMap` sends `sub_type` only when it is non-null, so a caller that never sets it cannot erase a saved value or trip an unmigrated database.
+    - **`StoreRepository`** (`store_repository.dart`):
+        - Missing-column retry: `_optionalColumns` = {`opening_hours`, `sub_type`}. `_missingOptionalColumn(e)` matches PGRST204 or 42703 when the error message names one of those columns.
+        - `_writeDroppingMissingColumns` drops that key and retries, at most once per optional column, and only when the payload carries the key. Any other error is rethrown.
+        - `createStore` and `updateStore` both go through it. This lands together with `toMap`'s new key, so store saves keep working on the unmigrated database.
+        - New `updateSubType(storeId, String? subType)` → `Future<bool>`, modelled on `updateOpeningHours`. It writes only `sub_type` and `updated_at`, and null clears the value. It throws `ArgumentError` when `isWellFormedSubTypeId` fails, returns false on PGRST204/42703 naming `sub_type`, and rethrows anything else (23514 is the CHECK).
+    - **`showStoreLinks: false`** on feed's `EnhancedFeedPost`, which has now landed with a default of true. It is set in 2b's `ProfileFeedSliver` and in 4b's `StoreDesktopFeedSliver`.
+        - On the store's own Posts tab, rows no longer repeat the rank chip, the earned link, Follow, Chat or "See what it offers".
+        - The owner's post menu stays.
+        - This closes my earlier request to feed.
+- **Fixed:** none.
+- **Planned:** none.
+- **Needs from the lead:**
+    - None.
+    - The five strings from the previous entry are now present: the gate on `store_order.dart` shows 0 missing.
+- **Needs from other teams:**
+    - **merchant**: the store form can now call `updateSubType` after the row saves, as in backend's entry. A false result means "not saved yet".
+    - **discovery**: rows built from `StoreModel.toMap()` will carry `sub_type` once the migration is applied.
+- **Needs from the CTO:** none new. Backend's `20261122_store_sub_type.sql` is still unapplied, and the app works without it.
+- **Files touched:**
+    - `lib/Models/store.dart`
+    - `lib/services/supabase/database/repositories/store_repository.dart`
+    - `lib/ui/pages/StoerViews/profile_feed_view.dart`
+    - `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`
+    - `docs/engineering/teams/storefront.md`
+    - `docs/engineering/reports/storefront.md`
+- **Verified:** `bash tool/team_verify.sh --team storefront <the 4 Dart files>`:
+    - `ok    every file is storefront's`
+    - `ok    4 Dart file(s) parse`
+    - `ok    invisible characters: 4/4 files add none`
+    - `ok    strings: 17 uses checked against 2031 AppLocalizations members, 0 missing`
+    - `ok    437  total`
+    - `PASS`
+- **Not verified:**
+    - Analyze was not run (brief).
+    - The retry path was not exercised against a real PGRST204 or 42703. It rests on the error text naming the column, as the old `opening_hours` check did.
+    - `store_repository.dart` now imports `lib/config/store_sub_types.dart`, which imports `category_theme.dart` (Flutter). The repository thereby depends on a UI file. That is harmless in the app, but it would stop a standalone `dart run` of the repository.
+    - `updateOpeningHours`'s missing-column test now also accepts 42703 naming `opening_hours`. That widens the old PGRST204-only check.

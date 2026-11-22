@@ -49,6 +49,13 @@ class StoreModel {
   /// PostgREST refuses a write to a computed column.
   final bool? isOpenNow;
 
+  /// `stores.sub_type` (20261122_store_sub_type.sql), an id from
+  /// `lib/config/store_sub_types.dart` such as `pets.grooming`, or null when
+  /// the store has none or the database has no such column yet. Blank reads
+  /// as null. [toMap] sends it only when set (the `opening_hours` rule); to
+  /// clear it, use `StoreRepository.updateSubType(storeId, null)`.
+  final String? subType;
+
   StoreModel({
     required this.id,
     required this.ownerId,
@@ -75,6 +82,7 @@ class StoreModel {
     this.openingHours,
     this.isActive = true,
     this.isOpenNow,
+    this.subType,
   });
 
   /// `opening_hours` is written only when [openingHours] is set, for two
@@ -106,6 +114,10 @@ class StoreModel {
       'productType2': productType2,
       'productType3': productType3,
       if (openingHours != null) 'opening_hours': openingHours!.toJson(),
+      // Only when set: an unmigrated database refuses the key (PGRST204,
+      // which `StoreRepository` drops and retries), and a model built without
+      // reading the row must not erase a saved sub-type.
+      if (subType != null) 'sub_type': subType,
       'updated_at': DateTime.now().toIso8601String(),
     };
   }
@@ -139,13 +151,22 @@ class StoreModel {
       openingHours: OpeningHours.tryParse(map['opening_hours']),
       isActive: map['is_active'] != false,
       isOpenNow: map['is_open_now'] is bool ? map['is_open_now'] as bool : null,
+      subType: _readSubType(map['sub_type']),
       createdAt: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
       updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
     );
   }
 
+  /// `sub_type` as stored, trimmed; missing, non-string or blank is null.
+  static String? _readSubType(Object? raw) {
+    if (raw is! String) return null;
+    final value = raw.trim();
+    return value.isEmpty ? null : value;
+  }
+
   /// [openingHours] null keeps the current hours; pass
-  /// `clearOpeningHours: true` to drop them from the copy.
+  /// `clearOpeningHours: true` to drop them from the copy. Likewise
+  /// [subType] null keeps the current one; `clearSubType: true` drops it.
   StoreModel copyWith({
     String? id,
     String? ownerId,
@@ -173,6 +194,8 @@ class StoreModel {
     bool clearOpeningHours = false,
     bool? isActive,
     bool? isOpenNow,
+    String? subType,
+    bool clearSubType = false,
   }) {
     return StoreModel(
       id: id ?? this.id,
@@ -201,6 +224,7 @@ class StoreModel {
           clearOpeningHours ? null : (openingHours ?? this.openingHours),
       isActive: isActive ?? this.isActive,
       isOpenNow: isOpenNow ?? this.isOpenNow,
+      subType: clearSubType ? null : (subType ?? this.subType),
     );
   }
 

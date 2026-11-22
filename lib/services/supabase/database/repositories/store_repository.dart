@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../config/store_sub_types.dart' show isWellFormedSubTypeId;
 import '../../../../helpers/app_logger.dart';
 import '../../../../helpers/search_pattern.dart';
 import '../../../../Models/opening_hours.dart';
@@ -29,12 +30,58 @@ class StoreRepository {
   /// `stores.opening_hours` (20260916_store_opening_hours.sql, not applied).
   static const String _openingHoursColumn = 'opening_hours';
 
+  /// `stores.sub_type` (20261122_store_sub_type.sql, not applied).
+  static const String _subTypeColumn = 'sub_type';
+
+  /// Columns `StoreModel.toMap` sends only when set, and which an unmigrated
+  /// database may not have. A write naming a missing one is retried without
+  /// it (see [_writeDroppingMissingColumns]).
+  static const Set<String> _optionalColumns = <String>{
+    _openingHoursColumn,
+    _subTypeColumn,
+  };
+
+  /// The column of [_optionalColumns] that [e] says is missing: PostgREST
+  /// PGRST204 (not in the schema cache) or Postgres 42703 (undefined column)
+  /// whose message names it. Null for any other error.
+  static String? _missingOptionalColumn(Object e) {
+    if (e is! PostgrestException) return null;
+    if (e.code != 'PGRST204' && e.code != '42703') return null;
+    for (final column in _optionalColumns) {
+      if (e.message.contains(column)) return column;
+    }
+    return null;
+  }
+
   /// True when [e] is PostgREST refusing a write because `opening_hours` is
   /// not a column yet (an unmigrated database).
   static bool _isMissingOpeningHoursColumn(Object e) =>
-      e is PostgrestException &&
-      e.code == 'PGRST204' &&
-      e.message.contains(_openingHoursColumn);
+      _missingOptionalColumn(e) == _openingHoursColumn;
+
+  /// Runs [write] with [data]; when it fails because one of
+  /// [_optionalColumns] present in the payload is missing, drops that key and
+  /// tries again, at most once per optional column. Any other error, or a
+  /// missing column the payload does not carry, is rethrown.
+  static Future<T> _writeDroppingMissingColumns<T>(
+    Map<String, dynamic> data,
+    Future<T> Function(Map<String, dynamic> payload) write,
+  ) async {
+    var payload = data;
+    for (var attempt = 0;; attempt++) {
+      try {
+        return await write(payload);
+      } catch (e) {
+        final column = _missingOptionalColumn(e);
+        if (column == null ||
+            !payload.containsKey(column) ||
+            attempt >= _optionalColumns.length) {
+          rethrow;
+        }
+        AppLogger.warning('stores.$column is not migrated; writing without it');
+        payload = Map<String, dynamic>.from(payload)..remove(column);
+      }
+    }
+  }
 
   /// The computed column `is_open_now(stores)` (20260918_store_open_now.sql).
   /// Not part of `*`: it must be named in the select.
@@ -84,29 +131,19 @@ class StoreRepository {
 
   /// Create a new store.
   ///
-  /// `opening_hours` is sent only when the model has hours. On a database
-  /// without the column (PGRST204) the insert is retried once without it.
+  /// `opening_hours` and `sub_type` are sent only when the model has them. On
+  /// a database without either column (PGRST204 / 42703 naming it) the insert
+  /// is retried without that key, once per optional column.
   Future<StoreModel> createStore(StoreModel store) async {
     _checkOpeningHours(store.openingHours);
     try {
       AppLogger.info('Creating store: ${store.id} for owner: ${store.ownerId}');
       final data = store.toMap();
 
-      Map<String, dynamic>? result;
-      try {
-        result = await _dbService.insert(table: _storesTable, data: data);
-      } catch (e) {
-        if (!data.containsKey(_openingHoursColumn) ||
-            !_isMissingOpeningHoursColumn(e)) {
-          rethrow;
-        }
-        AppLogger.warning(
-            'stores.opening_hours is not migrated; creating without it');
-        result = await _dbService.insert(
-          table: _storesTable,
-          data: Map<String, dynamic>.from(data)..remove(_openingHoursColumn),
-        );
-      }
+      final Map<String, dynamic>? result = await _writeDroppingMissingColumns(
+        data,
+        (payload) => _dbService.insert(table: _storesTable, data: payload),
+      );
       AppLogger.info('Store created successfully: ${store.id}');
 
       return result != null ? StoreModel.fromMap(result) : store;
@@ -643,8 +680,9 @@ class StoreRepository {
   ///
   /// `opening_hours` is sent only when the model has hours (see
   /// `StoreModel.toMap`), so callers that never touch hours cannot erase them
-  /// or trip an unmigrated database. When it is sent and the column does not
-  /// exist yet (PGRST204), the update is retried once without it. Hours the
+  /// or trip an unmigrated database; `sub_type` likewise. When either is sent
+  /// and its column does not exist yet (PGRST204 / 42703), the update is
+  /// retried without that key ([_writeDroppingMissingColumns]). Hours the
   /// server would refuse throw [InvalidOpeningHoursException] before sending.
   Future<void> updateStore(StoreModel store) async {
     _checkOpeningHours(store.openingHours);
@@ -653,28 +691,15 @@ class StoreRepository {
       final updates = store.toMap()
         ..removeWhere((key, _) => _serverOwnedColumns.contains(key));
 
-      try {
-        await _dbService.update(
+      await _writeDroppingMissingColumns(
+        updates,
+        (payload) => _dbService.update(
           table: _storesTable,
-          data: updates,
+          data: payload,
           filters: {'id': store.id},
           returnData: false,
-        );
-      } catch (e) {
-        if (!updates.containsKey(_openingHoursColumn) ||
-            !_isMissingOpeningHoursColumn(e)) {
-          rethrow;
-        }
-        AppLogger.warning(
-            'stores.opening_hours is not migrated; updating without it');
-        await _dbService.update(
-          table: _storesTable,
-          data: Map<String, dynamic>.from(updates)
-            ..remove(_openingHoursColumn),
-          filters: {'id': store.id},
-          returnData: false,
-        );
-      }
+        ),
+      );
 
       AppLogger.info('Store updated: ${store.id}');
     } catch (e) {
@@ -713,6 +738,42 @@ class StoreRepository {
         return false;
       }
       AppLogger.error('Failed to update opening hours: $e');
+      rethrow;
+    }
+  }
+
+  /// Writes only `stores.sub_type` for [storeId]. [subType] null clears it,
+  /// the only way to, since `StoreModel.toMap` omits a null sub-type.
+  ///
+  /// Returns true when written, false when the database has no such column
+  /// yet (PGRST204 / 42703 naming it, `20261122_store_sub_type.sql` not
+  /// applied): nothing was saved. Throws [ArgumentError] for an id the
+  /// server's CHECK `stores_sub_type_format` would refuse (checked here with
+  /// `isWellFormedSubTypeId`), and rethrows every other error, including the
+  /// server's 23514 if it still fires.
+  Future<bool> updateSubType(String storeId, String? subType) async {
+    if (storeId.isEmpty) return false;
+    if (subType != null && !isWellFormedSubTypeId(subType)) {
+      throw ArgumentError.value(subType, 'subType', 'malformed sub-type id');
+    }
+    try {
+      AppLogger.info('Updating sub-type: $storeId');
+      await _dbService.update(
+        table: _storesTable,
+        data: {
+          _subTypeColumn: subType,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        filters: {'id': storeId},
+        returnData: false,
+      );
+      return true;
+    } catch (e) {
+      if (_missingOptionalColumn(e) == _subTypeColumn) {
+        AppLogger.warning('stores.sub_type is not migrated; not saved');
+        return false;
+      }
+      AppLogger.error('Failed to update sub-type: $e');
       rethrow;
     }
   }

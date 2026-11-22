@@ -211,6 +211,10 @@ Future<void> addProductToCart(
         // the dock's own label into "Out of stock" without sending the
         // shopper back to reload the page.
         container.invalidate(getProductDetailById);
+        // The store page's tiles (2b/4b) call this action too, and read the
+        // product through `getProductsFamily`: re-fetched for the same reason,
+        // so a refused tile turns to "Out of stock" instead of offering Add.
+        container.invalidate(getProductsFamily);
       }
       return;
     }

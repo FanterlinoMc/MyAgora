@@ -34,8 +34,8 @@
 //     not shown an English sentence where a name should be.
 //   · "Track order" is not drawn: there is no tracking screen
 //     (`orderTrackingComingSoon` is the admission). As on 2f, its slot is
-//     chat with the store — a real conversation — and "Details" is 2f's
-//     receipt sheet (see `_openDetails`).
+//     chat with the store — a real conversation — and "Details" opens the
+//     shopper's order page, `/UserOrders/:orderId` (see `_openDetails`).
 //   · "Write a review" appears only on a delivered order with a real store
 //     id, and never on the store this account owns — the one review the
 //     `reviews_reject_self` trigger would refuse (2c's rule, failing open
@@ -68,8 +68,8 @@ import '../orders_sections.dart'
         orderOwnStoreIdProvider,
         orderProductNameLabel,
         orderStoreNameLabel,
-        orderTrackOf,
-        showOrderDetailsSheet;
+        openShopperOrderPage,
+        orderTrackOf;
 import 'account_desktop_data.dart';
 
 /// Spec 4f: "header pad 16/20" — 16 vertical, 20 horizontal. The body band
@@ -88,8 +88,8 @@ const double _itemsMin = 300;
 const double _splitGap = AgoraTokens.webColumnGapMax;
 const double _splitFloor = _itemsMin + _splitGap + _timelineWidth;
 
-/// How many lines a card lists before "+ n items" takes over. The receipt
-/// sheet behind Details lists all of them.
+/// How many lines a card lists before "+ n items" takes over. The order page
+/// behind Details lists all of them.
 const int _visibleLines = 3;
 
 /// The status pill is capped so an unrecognised status — which 2f prints
@@ -964,22 +964,22 @@ class AccountOrderActions extends ConsumerWidget {
     );
   }
 
-  /// 2f's receipt sheet — every line, the full reference, status, address,
-  /// payment and the amount — read off the row already in memory.
+  /// The shopper's order page, `/UserOrders/:orderId` (`ShopperOrderPage`),
+  /// which 2f's Details opens too: every line, the full reference, status,
+  /// address, payment and the amount, on a desktop composition of its own.
   ///
   /// Deliberately not `/OrderDetail`. That route is the store-side
   /// `OrderDetailPage`: it is written for the store (the customer's contact,
   /// the fulfilment ladder for the owner), not for the shopper who placed the
-  /// order. Its old English copy and hard-coded `deliveryFee = 0.0` are gone.
-  /// Under Material 3 the sheet is capped at 640 wide, so it does not span
-  /// 1440.
+  /// order.
   void _openDetails(BuildContext context) {
-    showOrderDetailsSheet(context: context, order: order);
+    openShopperOrderPage(context, order);
   }
 
   /// Opens this store's conversation, creating it on first message — the same
-  /// call and signed-out behaviour as 2f's card and 2b's chat pill. Restated
-  /// here because 2f keeps its copy private.
+  /// call and signed-out behaviour as 2f's card and 2b's chat pill. A copy of
+  /// `openOrderStoreChat` (orders_sections.dart), which is public since the
+  /// order page; folding this into it is a cleanup for a later pass.
   ///
   /// `saveRoom` is given the store name as the row stores it, placeholder and
   /// all: that value is written to a chat room and read back by the other

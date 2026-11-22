@@ -40,12 +40,17 @@ class PostActionsRow extends ConsumerWidget {
   /// a room with yourself) — the same rule the store page's Chat pill keeps.
   final bool showChat;
 
+  /// False where the row already sits on the store's own page (its Posts
+  /// tab): "See what it offers" would open the page the shopper is on.
+  final bool showOffer;
+
   const PostActionsRow({
     super.key,
     required this.post,
     required this.onLike,
     this.wideCta = false,
     this.showChat = true,
+    this.showOffer = true,
   });
 
   /// Below this the row wraps rather than squeezing the offer.
@@ -101,7 +106,7 @@ class PostActionsRow extends ConsumerWidget {
           )
         : null;
     // No store to open: rendering a dead button would be worse than none.
-    final offer = target.isEmpty
+    final offer = (!showOffer || target.isEmpty)
         ? null
         : _OfferButton(
             label: offerLabel,

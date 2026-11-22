@@ -92,12 +92,19 @@ class EnhancedFeedPost extends ConsumerStatefulWidget {
   /// nothing.
   final bool showDivider;
 
+  /// False on the store's own Posts tab: the header drops the rank chip, the
+  /// "How it earned its place" link and Follow, and the actions row drops Chat
+  /// and "See what it offers" — the store page around it already shows all
+  /// of them. True (the feed) keeps everything.
+  final bool showStoreLinks;
+
   const EnhancedFeedPost(
       {super.key,
       required this.post,
       required this.allPosts,
       required this.currentIndex,
       this.showDivider = true,
+      this.showStoreLinks = true,
       this.variant = FeedPostVariant.stream});
 
   @override
@@ -362,8 +369,10 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                                 .copyWith(color: onSurface),
                           ),
                         ),
-                        const SizedBox(width: 7),
-                        StoreRankChip(storeId: widget.post.storeId),
+                        if (widget.showStoreLinks) ...<Widget>[
+                          const SizedBox(width: 7),
+                          StoreRankChip(storeId: widget.post.storeId),
+                        ],
                       ],
                     ),
                     if (meta.isNotEmpty)
@@ -378,14 +387,15 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                       ),
                     // The redesign's one-tap "How it earned its place", shown
                     // only beside a real rank.
-                    _HowEarnedLink(storeId: widget.post.storeId),
+                    if (widget.showStoreLinks)
+                      _HowEarnedLink(storeId: widget.post.storeId),
                   ],
                 ),
               ),
               const SizedBox(width: AgoraTokens.s10),
               if (isOwnPost)
                 _PostOwnerMenu(post: widget.post)
-              else
+              else if (widget.showStoreLinks)
                 FollowStoreButton(
                   storeId: widget.post.storeId,
                   compact: compactFollow,
@@ -725,7 +735,8 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
             post: widget.post,
             onLike: _toggleLike,
             wideCta: _isCard,
-            showChat: !_watchIsOwnPost(),
+            showChat: widget.showStoreLinks && !_watchIsOwnPost(),
+            showOffer: widget.showStoreLinks,
           ),
         ],
       ),

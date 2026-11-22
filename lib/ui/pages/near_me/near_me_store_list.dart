@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../Widgets/design_tokens.dart';
 import '../../../l10n/app_localizations.dart';
+import '../explore/category_theme.dart' show localizedCategoryTitle;
 import '../explore/components/storefront.dart';
 // Storefront's helper (feature 11): "Open · closes …" / "Closed · opens …",
 // or null when there are no structured hours or the Cairo offset is unknown.
@@ -409,6 +410,84 @@ class NearMeGoButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The located list when nothing is left to show, phone and desktop rail
+/// (redesign near-me `.nm-msg`): why it is empty, and a quiet way back.
+///
+/// In order: a name search that found nothing keeps its own line and no
+/// action (the search field clears itself); with Open now on, "none open
+/// right now" and "Show everything nearby", which turns Open now off (even
+/// with a category chip on, as the prototype does); with a category chip
+/// on, "No {category} near you yet" and "Show all nearby", which clears the
+/// chip; else the generic empty line.
+class NearMeEmptyMessage extends StatelessWidget {
+  final bool searching;
+  final bool openNow;
+
+  /// The category chip in force, spelled as the shops spell it, or null.
+  final String? activeCategory;
+  final VoidCallback onOpenNowOff;
+  final VoidCallback onShowAllCategories;
+
+  const NearMeEmptyMessage({
+    super.key,
+    required this.searching,
+    required this.openNow,
+    required this.activeCategory,
+    required this.onOpenNowOff,
+    required this.onShowAllCategories,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final category = activeCategory;
+
+    final String text;
+    String? actionLabel;
+    VoidCallback? onAction;
+    if (searching) {
+      text = l10n.nearMeV2NoNameMatch;
+    } else if (openNow) {
+      text = l10n.nearMeOpenNowEmpty;
+      actionLabel = l10n.nearMeOpenNowEmptyShowAll;
+      onAction = onOpenNowOff;
+    } else if (category != null) {
+      text = l10n.nearMeCategoryEmpty(localizedCategoryTitle(l10n, category));
+      actionLabel = l10n.nearMeCategoryEmptyShowAll;
+      onAction = onShowAllCategories;
+    } else {
+      text = l10n.rankedBoardEmptyBody;
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: AgoraTokens.localized(context, AgoraTokens.body135)
+              .copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+        if (actionLabel != null && onAction != null) ...<Widget>[
+          const SizedBox(height: AgoraTokens.s10),
+          Center(
+            child: TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                foregroundColor: colorScheme.primary,
+                minimumSize: const Size(nearMeHitTarget, nearMeHitTarget),
+              ),
+              child: Text(actionLabel, textAlign: TextAlign.center),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

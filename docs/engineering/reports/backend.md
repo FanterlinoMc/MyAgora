@@ -881,3 +881,92 @@ Filed by the team lead.
   - `docs/engineering/reports/backend.md` (this entry)
 - **Verified:** gate (`bash tool/team_verify.sh --team backend docs/PLAY_DATA_SAFETY.md docs/engineering/teams/backend.md`): `== 2 file(s) for backend` · `== lane ok every file is backend's` · `== parse ok no Dart files` · `ok invisible characters: 2/2 files add none` · `ok strings: 0 uses checked against 1899 AppLocalizations members, 0 missing` · `ok l10n: app_localizations.dart unchanged from HEAD` · `== owners ok 427 total` · `PASS`. No schema changed, so §Schema today and §RPCs today are untouched and no libpg-query run was needed. Every claim in the doc was read from the cited file in this session; the no-coordinate-stored claim rests on three of them (`orders` has no lat/lng column in `20260314_init_schema.sql:172-185`, `order_repository.dart:461-462` says they were dropped for that reason, and `updateDeliveryStatus` — the only other coordinate writer — has no caller in `lib/`).
 - **Not verified:** nothing was run against the database, so the live policy set behind every access claim is the migrations' word, not the server's. Not checked either: whether `delete_account.dart` is in the deployed `d3f40ab2` web build (the doc claims only that the screen exists, is wired to `/Settings` and is gated off by a probe that cannot pass today); Supabase's and Google's retention periods; and whether the storage buckets are still `public = true` live. No legal review — the Maps sharing row is an engineering judgement, not advice.
+
+## 2026-11-22 — Redesign screens pass: store sub-types (column, list, read/write contract)
+- **Built:**
+  - `supabase/migrations/20261122_store_sub_type.sql` (NOT applied). It adds the nullable `stores.sub_type text`, the CHECK `stores_sub_type_format` (NULL, or `^[a-z0-9_]+\.[a-z0-9_]+$` and at most 64 characters), the partial index `idx_stores_sub_type ON stores (sub_type text_pattern_ops) WHERE sub_type IS NOT NULL`, a column comment and `NOTIFY pgrst`. It is idempotent: `ADD COLUMN IF NOT EXISTS`, the CHECK sits in a `pg_constraint`-guarded DO block, and the index uses `CREATE INDEX IF NOT EXISTS`. The header gives what, why, the access check and the rollback.
+  - **Index choice:** `stores.category` is a comma list, so `(category, sub_type)` cannot answer "stores in Pets". The id carries the category as its prefix, so one index serves both `sub_type = 'pets.grooming'` and `sub_type LIKE 'pets.%'`.
+  - **No policy or RPC change was needed** (checked, not skipped):
+    - `stores_update_owner` is `USING/WITH CHECK (auth.uid()::text = owner_id)` with no column list (init:497-498).
+    - No migration grants or revokes UPDATE per column on stores.
+    - `StoreRepository.updateStore` writes the table directly, so no fixed-column RPC exists to extend and there is no PGRST203 risk.
+    - `stores_guard_derived_columns` (0917) touches only rating, review_count and ranking_score.
+  - `lib/config/store_sub_types.dart` holds the data list and these helpers:
+    - `StoreSubType {id, en, ar, categorySlug}` and `subTypesFor(String category)`
+    - `subTypesForStoreCategories(String? commaList)` and `subTypeById(String? id)`
+    - `subTypeBelongsTo(String? id, String? commaList)` and `subTypeLabel(StoreSubType t, String languageCode)`
+    - `categorySlugFor(String? category)` and `isWellFormedSubTypeId` (mirrors the CHECK)
+    - Categories resolve through platform's `normalizeDiscoverCategory` (imported, not copied), then a case-fold. So 'Hoteles & Travel', 'Hotel & Travel', 'Beauty & Spas', 'Restaurants' and 'Shopping'/'shopping' all land on the right list. 'All', blank and unknown categories give `[]`.
+  - **List for CTO review** (id: en / ar). **The ids are a stored contract:** renaming one later needs a data migration.
+    - shopping: shopping.gifts Gifts / هدايا · shopping.handmade Handmade / هاند ميد · shopping.home_decor Home & decor / ديكور وبيت · shopping.books_stationery Books & stationery / كتب وأدوات مكتبية · shopping.kids_toys Kids & toys / أطفال ولعب
+    - Fashion: fashion.women Women / حريمي · fashion.men Men / رجالي · fashion.kids Kids / أطفال · fashion.shoes_bags Shoes & bags / جزم وشنط · fashion.accessories Jewellery & accessories / إكسسوارات ومجوهرات
+    - Tech Stores: tech.phones Phones & tablets / موبايلات وتابلت · tech.computers Computers & laptops / كمبيوتر ولابتوب · tech.accessories Accessories / إكسسوارات · tech.gaming Gaming / جيمنج · tech.repairs Repairs / صيانة
+    - Coffee Shops: coffee.cafes Cafés / كافيهات · coffee.roasters Roasters & beans / محامص وبن · coffee.desserts Desserts & bakery / حلويات ومخبوزات · coffee.juice Juice & drinks / عصاير ومشروبات
+    - Local & Flavor: local_flavor.restaurants Restaurants / مطاعم · local_flavor.street_food Street food / أكل شارع · local_flavor.home_cooking Home cooking / أكل بيتي · local_flavor.bakery Bakery / مخبز · local_flavor.sweets Oriental sweets / حلويات شرقي · local_flavor.local_produce Local produce / منتجات محلية
+    - Cinema: cinema.cinemas Cinemas / سينمات · cinema.film_clubs Film clubs / نوادي سينما · cinema.outdoor Outdoor screenings / عروض في الهوا الطلق
+    - Art & Entertainment: arts.galleries Galleries / جاليريهات · arts.live_music Live music / مزيكا لايف · arts.theatre Theatre / مسرح · arts.workshops Workshops & classes / ورش وكورسات · arts.games Games & escape rooms / ألعاب وإسكيب رومز
+    - Event Planning & Services: events.weddings Weddings / أفراح · events.venues Venues / قاعات وأماكن · events.catering Catering / كيترينج · events.photography Photography / تصوير · events.decor_flowers Decor & flowers / ديكور وورد · events.planners Planners / تنظيم حفلات
+    - Beauty & Spa: beauty.salons Salons / كوافير · beauty.barbers Barbers / حلاقين · beauty.spa Spa & massage / سبا ومساج · beauty.nails Nails / مانيكير وباديكير · beauty.skincare Skincare & make-up / عناية بالبشرة ومكياج
+    - Health & Medical: health.clinics Clinics / عيادات · health.dental Dentists / دكاترة أسنان · health.pharmacies Pharmacies / صيدليات · health.labs Labs & scans / معامل وأشعة · health.physio Physiotherapy / علاج طبيعي · health.optics Optics / نظارات
+    - Active Life: active.gyms Gyms / جيمات · active.yoga_pilates Yoga & pilates / يوجا وبيلاتس · active.courts_clubs Courts & clubs / ملاعب ونوادي · active.outdoor Outdoor & trips / رحلات ومغامرات · active.sports_gear Sports gear / أدوات رياضية
+    - Home Services: home.cleaning Cleaning / تنضيف · home.repairs Repairs & maintenance / صيانة وتصليحات · home.plumbing_electric Plumbing & electrical / سباكة وكهربا · home.ac_appliances AC & appliances / تكييفات وأجهزة · home.furniture Furniture & carpentry / موبيليا ونجارة · home.gardening Gardening / جناين وزرع
+    - Hotels & Travel (both spellings): travel.hotels Hotels / فنادق · travel.stays Apartments & stays / شقق وإقامة · travel.tours Tours & trips / رحلات · travel.agencies Travel agencies / شركات سياحة · travel.transport Transport & car hire / مواصلات وإيجار عربيات
+    - Pets: pets.food Food / أكل · pets.grooming Grooming / جرومينج · pets.vets Vets / بيطري · pets.accessories Accessories / إكسسوارات · pets.boarding Boarding & training / إقامة وتدريب
+- **Fixed:** none
+- **Planned:** none. The read and write changes are storefront's (below).
+- **Needs from the lead:**
+  - OWNERS: add `lib/config/store_sub_types.dart                     backend`. `lib/config/` is platform's, so the gate's lane check FAILs on this file until the entry exists.
+  - No strings: labels live in the data file, as briefed.
+- **Needs from other teams:**
+  - **storefront → `lib/Models/store.dart`:**
+    - Add `final String? subType;` to the constructor and `copyWith`.
+    - `fromMap`: `subType: (map['sub_type'] as String?)?.trim().isEmpty ?? true ? null : map['sub_type'] as String`.
+    - `toMap`: `if (subType != null) 'sub_type': subType,`, sent only when non-null, like `opening_hours`. Then an unmigrated database never sees it from callers that don't set it.
+    - Without the field, `browsingStoresProvider` rows (built from `store.toMap()` in `_browsingRow`) never carry `sub_type`, even after the migration is applied.
+  - **storefront → `store_repository.dart` (reads):** none needed. `searchStores`, `searchStoresPage` and `getStoreById` select `*`, so the column arrives once the migration is applied and is simply absent before it.
+  - **storefront → `store_repository.dart` (writes, THE GATE for the merchant release):**
+    - **The problem:** `_isMissingOpeningHoursColumn` matches PGRST204 only when the message names `opening_hours`. A `toMap()` carrying `sub_type` therefore fails every `createStore`/`updateStore` on an unmigrated database.
+    - **Generalise the check:** add `static const _optionalColumns = {'opening_hours', 'sub_type'};`. On PGRST204 (or 42703) whose message names one of them, remove that key and retry, up to `_optionalColumns.length` times, in both `createStore` and `updateStore`.
+    - **Add `Future<bool> updateSubType(String storeId, String? subType)`**, modelled on `updateOpeningHours`:
+      - It writes `{'sub_type': subType, 'updated_at': now}`.
+      - It returns false on PGRST204/42703 naming `sub_type` (not migrated, nothing saved).
+      - It throws `ArgumentError` when `subType != null && !isWellFormedSubTypeId(subType)`, and otherwise rethrows (23514 = the CHECK).
+      - This is the only way to CLEAR a sub-type, because `toMap` omits null.
+  - **merchant → `lib/Widgets/Froms/add_business_from.dart` (store form):**
+    - Picker options: `subTypesForStoreCategories(store.categories)`.
+    - Label: `subTypeLabel(t, AppLocalizations.of(context)!.deviceLanguage)`.
+    - Initial value: `subTypeBelongsTo(store.subType, store.categories) ? subTypeById(store.subType) : null`. Drop the value when the owner changes category.
+    - After the store row saves, call `storeRepository.updateSubType(storeId, picked?.id)`.
+    - `false` = not saved yet (database not migrated): tell the owner quietly, as with opening hours. Never block the save on it.
+    - Hide the picker when the list is empty.
+  - **discovery → `lib/ui/pages/explore/category_page.dart`:**
+    - Chips: `subTypesFor(category)`. Hide the whole row when empty, or when no row in `browsingStoresProvider(category)` has a non-null `row['sub_type']`, so an unmigrated database shows no dead filter.
+    - Filter client-side: `rows.where((r) => r['sub_type'] == selected.id)`.
+    - Label: `subTypeLabel`.
+    - A store with no or unknown `sub_type` appears only under "All".
+- **Needs from the CTO:**
+  1. Apply `supabase/migrations/20261122_store_sub_type.sql` in the SQL editor. It is independent of every pending migration, so any position works, and re-running it is safe.
+     - **Unblocks:** owners saving a sub-type, and the category page's sub-type chips.
+     - **While unapplied:** nothing degrades, provided storefront ships the generalised PGRST204 retry first. Rows carry no `sub_type`, the chips stay hidden and `updateSubType` returns false.
+     - **Without that storefront fix, do not ship a `StoreModel.toMap` that sends `sub_type`.**
+     - Check after applying: `SELECT conname FROM pg_constraint WHERE conrelid='public.stores'::regclass AND conname='stores_sub_type_format';` and `SELECT indexname FROM pg_indexes WHERE indexname='idx_stores_sub_type';` (one row each).
+  2. Review the sub-type list above. The ids are stored, so settle them before owners start saving.
+- **Files touched:**
+  - `supabase/migrations/20261122_store_sub_type.sql` (new)
+  - `lib/config/store_sub_types.dart` (new)
+  - `docs/engineering/teams/backend.md` (pending note, `stores` row in §Schema today, Map of the code, Migration history)
+  - `docs/engineering/reports/backend.md` (this entry)
+- **Verified:**
+  - libpg-query (npm, in the scratchpad): `OK statements: 5`; the DO body, wrapped as a plpgsql function, `plpgsql OK`.
+  - Gate (`bash tool/team_verify.sh --team backend supabase/migrations/20261122_store_sub_type.sql lib/config/store_sub_types.dart`):
+    - `== lane FAIL lib/config/store_sub_types.dart is not backend's (fine only if the brief handed it over)`. Expected: the brief handed the file over and the OWNERS entry is requested above.
+    - `== parse ok 1 Dart file(s) parse`
+    - `ok invisible characters: 2/2 files add none`
+    - `ok strings: 0 uses checked against 1994 AppLocalizations members, 0 missing`
+    - `ok l10n: app_localizations.dart unchanged from HEAD`
+    - `== owners ok 433 total`
+  - Read-only checks of the policies, grants and the 0917 guard in the migrations.
+- **Not verified:**
+  - Nothing was run against the database. The live `stores` policy set is the migrations' word, and no Supabase MCP tools were loaded in this session.
+  - The Dart file was not analyzed (no analyze, as briefed). It imports Flutter through `category_theme.dart`, so it could not be `dart run` standalone either.
+  - The Arabic labels need a native read.

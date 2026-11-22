@@ -74,6 +74,10 @@ class ProfileFeedSliver extends ConsumerWidget {
               currentIndex: index,
               // No rule under the last post: it separates it from nothing.
               showDivider: index < posts.length - 1,
+              // The reader is already on this store's page: no rank chip,
+              // earned link, Follow, Chat or "See what it offers" repeated on
+              // every row (the owner's post menu stays).
+              showStoreLinks: false,
             ),
             childCount: posts.length,
             findChildIndexCallback: (key) =>

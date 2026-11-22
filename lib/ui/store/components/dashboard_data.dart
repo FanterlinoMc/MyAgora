@@ -126,6 +126,166 @@ int dashboardOpenOrders(List<Map<String, dynamic>> rows) {
   return count;
 }
 
+/// How far back "What is selling" looks, in days. The section's note says the
+/// same number, so the window is never implied.
+const int dashboardSellingDays = 30;
+
+/// How many products "What is selling" lists.
+const int dashboardSellingLimit = 5;
+
+/// Order statuses whose goods never changed hands. Deliberately NOT
+/// [_settledOrderStatuses]: that set also holds `delivered` and `completed`,
+/// which are exactly the sales this section counts.
+const Set<String> _voidOrderStatuses = <String>{
+  'cancelled',
+  'canceled',
+  'refunded',
+  'returned',
+};
+
+/// The English placeholders `_enrichOrders` writes for an item it could not
+/// name. A real name seen on another line of the same product replaces them.
+const Set<String> _itemNamePlaceholders = <String>{
+  '',
+  'Product',
+  'Product not available',
+};
+
+/// One product's line in "What is selling".
+class DashboardSeller {
+  /// The product's name as the order line recorded it. Display it through
+  /// `orderProductNameLabel`, which turns a placeholder into the reader's
+  /// language.
+  final String rawName;
+
+  /// Units ordered: the sum of the lines' `quantity`.
+  final int units;
+
+  /// The lines' recorded `subtotal`s summed: goods only, no delivery fee.
+  final double revenue;
+
+  const DashboardSeller({
+    required this.rawName,
+    required this.units,
+    required this.revenue,
+  });
+}
+
+/// What the store's own order rows say about the last [dashboardSellingDays].
+class DashboardSellingSummary {
+  /// Orders placed in the window, cancelled, refunded and returned excluded.
+  final int ordersInWindow;
+
+  /// Of those, how many carried a line breakdown (`order_items`, or the
+  /// `items` JSON on the order). Zero with orders in the window means the
+  /// breakdown was not recorded, which is not the same as "nothing sold".
+  final int ordersWithItems;
+
+  /// Most units first, at most [dashboardSellingLimit].
+  final List<DashboardSeller> top;
+
+  const DashboardSellingSummary({
+    required this.ordersInWindow,
+    required this.ordersWithItems,
+    required this.top,
+  });
+}
+
+/// Top products by units ordered over the last [dashboardSellingDays].
+///
+/// Built from the rows `dashboardOrdersProvider` already streams: each one
+/// enriched by `OrderRepository._enrichOrders` with `items_detail`, the
+/// store's `order_items` lines (readable by the owner under
+/// `order_items_access`), or the order's own `items` JSON when there are none.
+/// No new query, column or RPC, so it works on an unmigrated database.
+///
+/// `created_at` goes through `.toLocal()` for the reason
+/// [dashboardOrdersToday] gives. A row with no readable timestamp cannot be
+/// placed in the window and is left out. Lines group by `product_id`, falling
+/// back to the name when an old line has no id. Revenue is the recorded
+/// `subtotal` (`order_items.subtotal` is `NOT NULL`, written at checkout), so
+/// it is what the shopper was charged for the goods, not today's price.
+DashboardSellingSummary dashboardSellingFrom(
+  List<Map<String, dynamic>> rows,
+  DateTime now,
+) {
+  final cutoff = now.subtract(const Duration(days: dashboardSellingDays));
+  var ordersInWindow = 0;
+  var ordersWithItems = 0;
+  final names = <String, String>{};
+  final units = <String, int>{};
+  final revenue = <String, double>{};
+
+  for (final row in rows) {
+    final createdAt = DateTime.tryParse(row['created_at']?.toString() ?? '');
+    if (createdAt == null || createdAt.toLocal().isBefore(cutoff)) continue;
+    final status = (row['status'] ?? row['orderStatus'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    if (_voidOrderStatuses.contains(status)) continue;
+    ordersInWindow++;
+
+    final items = row['items_detail'];
+    if (items is! List || items.isEmpty) continue;
+    var counted = false;
+    for (final raw in items) {
+      if (raw is! Map) continue;
+      final quantity = _sellingInt(raw['quantity']);
+      if (quantity <= 0) continue;
+      final productId = raw['product_id']?.toString().trim() ?? '';
+      final name = (raw['product_name'] ?? raw['name'] ?? '').toString().trim();
+      final key = productId.isNotEmpty
+          ? productId
+          : (name.isEmpty ? '' : 'name:${name.toLowerCase()}');
+      if (key.isEmpty) continue;
+      counted = true;
+      final known = names[key];
+      if (known == null ||
+          (_itemNamePlaceholders.contains(known) &&
+              !_itemNamePlaceholders.contains(name))) {
+        names[key] = name;
+      }
+      units[key] = (units[key] ?? 0) + quantity;
+      revenue[key] = (revenue[key] ?? 0) + _sellingDouble(raw['subtotal']);
+    }
+    if (counted) ordersWithItems++;
+  }
+
+  final sellers = <DashboardSeller>[
+    for (final key in units.keys)
+      DashboardSeller(
+        rawName: names[key] ?? '',
+        units: units[key] ?? 0,
+        revenue: revenue[key] ?? 0,
+      ),
+  ]..sort((a, b) {
+      final byUnits = b.units.compareTo(a.units);
+      if (byUnits != 0) return byUnits;
+      final byRevenue = b.revenue.compareTo(a.revenue);
+      if (byRevenue != 0) return byRevenue;
+      return a.rawName.compareTo(b.rawName);
+    });
+
+  return DashboardSellingSummary(
+    ordersInWindow: ordersInWindow,
+    ordersWithItems: ordersWithItems,
+    top: sellers.length > dashboardSellingLimit
+        ? sellers.sublist(0, dashboardSellingLimit)
+        : sellers,
+  );
+}
+
+int _sellingInt(dynamic value) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+double _sellingDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
+}
+
 /// The three terms of the ranking score, each beside the ceiling it is
 /// climbing toward.
 ///

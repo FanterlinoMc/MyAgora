@@ -48,6 +48,8 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../explore/components/storefront.dart';
+import '../components/store_order.dart'
+    show StoreOrderStrip, storeOrderStripSummary, storeTakesTileOrders;
 import '../components/store_products_grid.dart'
     show storeCatalogueCategories, storeProfileProductsProvider;
 import '../components/store_profile_data.dart';
@@ -167,17 +169,27 @@ class _Catalogue extends ConsumerWidget {
       section = StoreDesktopSection.products;
     }
 
+    // business.html's ordering pieces, as on 2b: Add on each tile, and the
+    // "Your order" strip under the catalogue once this store's goods are in
+    // the cart. Neither for the owner or a store refusing orders.
+    final ordering = storeTakesTileOrders(ref, store);
+    final orderSummary = storeOrderStripSummary(ref, store);
+
     final Widget body;
     switch (section) {
       case StoreDesktopSection.products:
-        body = StoreDesktopProductsSliver(storeId: store.id, width: width);
+        body = StoreDesktopProductsSliver(
+          storeId: store.id,
+          width: width,
+          ordering: ordering,
+        );
       case StoreDesktopSection.feed:
         body = StoreDesktopFeedSliver(store: store);
       case StoreDesktopSection.about:
         body = StoreDesktopAboutSliver(store: store);
     }
 
-    return CustomScrollView(
+    final scrollView = CustomScrollView(
       slivers: <Widget>[
         SliverPadding(
           padding: const EdgeInsetsDirectional.only(top: AgoraTokens.s26),
@@ -201,6 +213,21 @@ class _Catalogue extends ConsumerWidget {
           ),
         ),
         body,
+      ],
+    );
+
+    // Always this Column, so the catalogue keeps its scroll offset when the
+    // strip comes or goes. The strip is under the catalogue, at its width
+    // (456 at the 900 floor; the strip's text gives way there).
+    return Column(
+      children: <Widget>[
+        Expanded(child: scrollView),
+        if (orderSummary != null)
+          StoreOrderStrip(
+            summary: orderSummary,
+            horizontalPadding: 0,
+            bottomPadding: AgoraTokens.s16,
+          ),
       ],
     );
   }

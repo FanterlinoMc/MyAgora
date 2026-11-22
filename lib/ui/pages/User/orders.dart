@@ -49,9 +49,11 @@ const double _tabTrayPad = AgoraTokens.segmentedTrayPad;
 class UserOrders extends ConsumerStatefulWidget {
   const UserOrders({super.key, this.focusOrderId});
 
-  /// `/UserOrders?orderId=…` — the order a notification was about. The list
-  /// opens that order's sheet once, as soon as the snapshot holds it, so a
-  /// status notification lands on the order rather than on the list. An id the
+  /// `/UserOrders?orderId=…` — the order a notification (or the Discover
+  /// banner) was about. The list pushes that order's page
+  /// (`/UserOrders/:orderId`, `ShopperOrderPage`) once, as soon as the
+  /// snapshot holds it, so the tap lands on the order and back lands on the
+  /// list. An id the
   /// snapshot does not hold (another account's, or a deleted row) leaves the
   /// list exactly as it was: the shopper is never shown an error for a tap
   /// that was meant to be a shortcut.
@@ -64,11 +66,12 @@ class UserOrders extends ConsumerStatefulWidget {
 class _UserOrdersState extends ConsumerState<UserOrders> {
   OrdersTab _tab = OrdersTab.active;
 
-  /// The sheet opens once per page, never on every rebuild the stream causes.
+  /// The order page opens once per visit, never on every rebuild the stream
+  /// causes.
   bool _focusHandled = false;
 
-  /// Opens [UserOrders.focusOrderId]'s sheet after this frame, and switches to
-  /// the tab that holds it so the list behind the sheet shows the same order.
+  /// Opens [UserOrders.focusOrderId]'s page after this frame, and switches to
+  /// the tab that holds it so the list under the page shows the same order.
   void _openFocusedOrder(OrdersPartition partition) {
     if (_focusHandled) return;
     final String id = widget.focusOrderId?.trim() ?? '';
@@ -97,7 +100,7 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_tab != holder) setState(() => _tab = holder);
-      showOrderDetailsSheet(context: context, order: order);
+      openShopperOrderPage(context, order);
     });
   }
 

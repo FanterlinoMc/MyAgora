@@ -45,6 +45,7 @@ import '../../../providers/theme_provider.dart';
 import 'web/account_desktop_page.dart';
 import 'you_data.dart';
 import 'you_sections.dart';
+import '../../../providers/owner_mode_provider.dart';
 
 /// Spec 2g: "Profile card pad 16 r18 · avatar 62 · Edit 7×11 r9".
 const double _profileCardPad = AgoraTokens.s16;
@@ -675,7 +676,14 @@ class _BusinessRow extends ConsumerWidget {
       icon: Icons.storefront_outlined,
       label: ref.l((l) => l.youSwitchToBusiness),
       value: storeName.trim().isEmpty ? null : storeName.trim(),
-      onTap: () => context.push('/Dashboard'),
+      onTap: () {
+        // MyAgora redesign: owners switch into "My business" (the shells'
+        // owner nav: Page · What you offer · Orders · Posts & chat · Insights).
+        ProviderScope.containerOf(context, listen: false)
+            .read(ownerModeProvider.notifier)
+            .state = true;
+        context.go('/?tab=you');
+      },
     );
   }
 }

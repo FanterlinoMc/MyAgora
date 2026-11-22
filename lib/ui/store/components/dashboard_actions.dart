@@ -32,7 +32,7 @@ const double _tilePadVertical = 13;
 const double _tilePadHorizontal = AgoraTokens.s10;
 const int _columns = 3;
 
-/// The six things an owner does, or five for a store with no counter service.
+/// The seven things an owner does, or six for a store with no counter service.
 class DashboardActions extends ConsumerWidget {
   final StoreModel? store;
 
@@ -75,6 +75,14 @@ class DashboardActions extends ConsumerWidget {
         icon: Icons.post_add_outlined,
         label: l10n.dashboardNewPost,
         route: '/AddPost',
+      ),
+      // The owner's own posts (edit caption, delete) and their customers'
+      // conversations: `owner_posts_page.dart`. Beside New post rather than
+      // replacing it, so writing a post stays one tap.
+      _Action(
+        icon: Icons.forum_outlined,
+        label: l10n.ownerPostsTitle,
+        route: '/OwnerPosts',
       ),
       _Action(
         icon: Icons.insights_outlined,

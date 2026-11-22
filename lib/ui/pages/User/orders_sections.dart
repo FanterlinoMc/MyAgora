@@ -37,7 +37,7 @@
 //     (2c's rule, failing open when either id is unknown).
 //   · "Cancel order" ([OrderCancelAction]) appears only while the order is
 //     `pending` or `confirmed`, on the card, on 4f's timeline block and in the
-//     receipt sheet. It sends no notification: the notification function
+//     order page. It sends no notification: the notification function
 //     does not let a shopper write to a store owner (see the class).
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -812,9 +812,9 @@ enum _StepState { done, current, upcoming }
 /// own words, with no courier, no position and no estimate.
 ///
 /// [direction] keeps each screen's live orientation: vertical on 2f's card
-/// and in the receipt sheet, where five labels side by side would truncate at
-/// 320; horizontal inside 4f's timeline block. [dotBackground] is the surface
-/// the steps sit on, so an upcoming dot and the current dot's inner ring read
+/// and on the phone order page, where five labels side by side would
+/// truncate at 320; horizontal inside 4f's timeline block and on the desktop
+/// order page. [dotBackground] is the surface the steps sit on, so an upcoming dot and the current dot's inner ring read
 /// as holes in it rather than as a second colour.
 class OrderStatusSteps extends ConsumerWidget {
   final OrderTrack track;
@@ -1150,7 +1150,7 @@ class _CardActions extends ConsumerWidget {
       leading = _OrderAction(
         icon: Icons.chat_bubble_outline_rounded,
         label: l10n.storeChatAction,
-        onTap: () => _openChat(context, ref),
+        onTap: () => openOrderStoreChat(context, ref, order),
       );
     } else {
       leading = null;
@@ -1159,7 +1159,7 @@ class _CardActions extends ConsumerWidget {
     final details = _OrderAction(
       icon: Icons.receipt_long_outlined,
       label: l10n.details,
-      onTap: () => showOrderDetailsSheet(context: context, order: order),
+      onTap: () => openShopperOrderPage(context, order),
     );
 
     // A row with no store behind it is Details alone, full width — not a
@@ -1192,70 +1192,76 @@ class _CardActions extends ConsumerWidget {
       ],
     );
   }
+}
 
-  /// Opens this store's conversation, creating it on first message — the same
-  /// call, and the same signed-out behaviour, as screen 2b's chat pill.
-  ///
-  /// `saveRoom` is given the store name **as the row stores it**, placeholder
-  /// and all: that value is written to a chat room and read back by the other
-  /// side, so putting this reader's language into it would stamp Arabic UI
-  /// copy on a record. Only the title this shopper sees is localised.
-  Future<void> _openChat(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = AppLocalizations.of(context)!;
-    final storeLabel = orderStoreNameLabel(l10n, order.storeName);
-    final user = ref.read(authStateStraem).valueOrNull;
+// ── Store chat ──────────────────────────────────────────────────────────────
 
-    if (user == null) {
-      context.push('/SignInPage');
-      return;
-    }
+/// Opens this store's conversation, creating it on first message — the same
+/// call, and the same signed-out behaviour, as screen 2b's chat pill.
+///
+/// `saveRoom` is given the store name **as the row stores it**, placeholder
+/// and all: that value is written to a chat room and read back by the other
+/// side, so putting this reader's language into it would stamp Arabic UI
+/// copy on a record. Only the title this shopper sees is localised.
+Future<void> openOrderStoreChat(
+  BuildContext context,
+  WidgetRef ref,
+  ShopperOrder order,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context)!;
+  final storeLabel = orderStoreNameLabel(l10n, order.storeName);
+  final user = ref.read(authStateStraem).valueOrNull;
 
-    final photoUrl = resolveMediaUrl(
-      order.storePhotoUrl,
-      bucketCandidates: storeImageBuckets,
+  if (user == null) {
+    context.push('/SignInPage');
+    return;
+  }
+
+  final photoUrl = resolveMediaUrl(
+    order.storePhotoUrl,
+    bucketCandidates: storeImageBuckets,
+  );
+  final messages = ref.read(sendMessageNotifer);
+
+  try {
+    final room = await messages.saveRoom(
+      senderId: order.storeId,
+      roomId: order.storeId,
+      photoUrl: photoUrl,
+      userName: messages.name,
+      storeName: order.storeName,
     );
-    final messages = ref.read(sendMessageNotifer);
 
-    try {
-      final room = await messages.saveRoom(
-        senderId: order.storeId,
-        roomId: order.storeId,
+    if (!context.mounted) return;
+
+    context.pushNamed(
+      'chatPage',
+      extra: ChatPageArgs(
+        title: storeLabel,
+        roomId: room['roomId']?.toString() ?? '',
+        storeId: order.storeId,
         photoUrl: photoUrl,
-        userName: messages.name,
-        storeName: order.storeName,
-      );
-
-      if (!context.mounted) return;
-
-      context.pushNamed(
-        'chatPage',
-        extra: ChatPageArgs(
-          title: storeLabel,
-          roomId: room['roomId']?.toString() ?? '',
-          storeId: order.storeId,
-          photoUrl: photoUrl,
-          userId: room['userId']?.toString() ?? '',
-          showFavoriteAction: true,
-        ).toMap(),
-      );
-    } catch (error) {
-      AppLogger.error('Could not open chat for order ${order.id}: $error');
-      if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l10n.storeChatUnavailable),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
+        userId: room['userId']?.toString() ?? '',
+        showFavoriteAction: true,
+      ).toMap(),
+    );
+  } catch (error) {
+    AppLogger.error('Could not open chat for order ${order.id}: $error');
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.storeChatUnavailable),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 }
 
 // ── Cancel ──────────────────────────────────────────────────────────────────
 
 /// The shopper's "Cancel order", shared by 2f's card, 4f's timeline block and
-/// the receipt sheet, so the three cannot disagree about when it shows or what
+/// the order page, so the three cannot disagree about when it shows or what
 /// it does. Callers show it only when [ShopperOrder.canShopperCancel].
 ///
 /// The write is `OrderRepository.setOrderStatus(status: 'cancelled')`, the
@@ -1280,9 +1286,9 @@ class _CardActions extends ConsumerWidget {
 class OrderCancelAction extends ConsumerStatefulWidget {
   final ShopperOrder order;
 
-  /// Called after a successful cancel while this widget is still mounted. The
-  /// receipt sheet closes itself, because it renders a snapshot of the order
-  /// that is no longer true.
+  /// Called after a successful cancel while this widget is still mounted. No
+  /// caller passes one today: the order page reads the live stream, so it
+  /// redraws the order as cancelled rather than closing.
   final VoidCallback? onCancelled;
 
   const OrderCancelAction({super.key, required this.order, this.onCancelled});
@@ -1370,7 +1376,7 @@ class _OrderCancelActionState extends ConsumerState<OrderCancelAction> {
     );
 
     // The cancel has already happened. Telling the store is best effort and
-    // deliberately not awaited, so closing the sheet never waits on a store
+    // deliberately not awaited, so the button never waits on a store
     // read and an RPC: a failure is logged, never shown, and never reads as a
     // failed cancel. Read through the container, which outlives this widget.
     container
@@ -1592,40 +1598,47 @@ class _OrderAction extends ConsumerWidget {
 
 // ── Details ─────────────────────────────────────────────────────────────────
 
-/// The receipt: every line of the order, what it cost, where it went, how it
-/// was paid, and when it was placed.
-///
-/// A sheet rather than an expansion of the card. The card already carries a
-/// track and two buttons inside a scrolling list; growing it in place would
-/// multiply the ways it can burst, and a sheet is a fresh constraint context
-/// that scrolls on its own.
-///
-/// Everything below is read off the row that is already in memory — opening
-/// this costs no fetch, and it cannot show a field the list did not have.
-Future<void> showOrderDetailsSheet({
-  required BuildContext context,
-  required ShopperOrder order,
-}) {
-  final theme = Theme.of(context);
+/// The shopper's order page for [orderId] (`/UserOrders/:orderId`, route
+/// name `ShopperOrder`). One place builds the path, so 2f's card, 4f's
+/// actions and the notification focus on 2f cannot drift apart.
+String shopperOrderPath(String orderId) =>
+    '/UserOrders/${Uri.encodeComponent(orderId)}';
 
-  return showModalBottomSheet<void>(
-    context: context,
-    // `--surface`: sheets sit on the card role, not the paper page.
-    backgroundColor: theme.colorScheme.surfaceContainerLow,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AgoraTokens.sheetTopRadius),
-      ),
-    ),
-    builder: (sheetContext) => _OrderDetailsSheet(order: order),
-  );
+/// Opens [order]'s own page (`ShopperOrderPage`, `order_page.dart`).
+///
+/// It used to be a bottom sheet over the list. A page has a URL, so a
+/// notification or a shared link lands on the order itself, and it stays
+/// live: the page re-reads `getUserOrders`, so a status the store moves, or
+/// the shopper's own cancel, redraws it instead of leaving a stale snapshot.
+/// A row with no id has no page to open, so nothing happens.
+void openShopperOrderPage(BuildContext context, ShopperOrder order) {
+  final id = order.id.trim();
+  if (id.isEmpty) return;
+  context.push(shopperOrderPath(id));
 }
 
-class _OrderDetailsSheet extends ConsumerWidget {
+/// The receipt: the store, every line of the order, what it cost, where it
+/// went, how it was paid, when it was placed and how far it has got — the body
+/// of `ShopperOrderPage` on both compositions.
+///
+/// Read off one `ShopperOrder`, so it cannot show a field the list did not
+/// have. The old receipt sheet's order, kept: reference · placed · status ·
+/// address (or pickup) · payment · status steps · items · money · cancel. The
+/// store row on top is the card's store action (chat, or "Write a review" once
+/// delivered) beside the name it belongs to, under the card's rules: no action
+/// on a row with no real store, or on the store this account owns.
+class OrderDetailsContent extends ConsumerWidget {
   final ShopperOrder order;
 
-  const _OrderDetailsSheet({required this.order});
+  /// Vertical on the phone, where five labels side by side would truncate at
+  /// 320; horizontal on the desktop page, the way 4f's timeline block draws it.
+  final Axis stepsDirection;
+
+  const OrderDetailsContent({
+    super.key,
+    required this.order,
+    this.stepsDirection = Axis.vertical,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1637,6 +1650,7 @@ class _OrderDetailsSheet extends ConsumerWidget {
     );
     final money = OrderMoney.of(order);
     final track = orderTrackOf(order);
+    final storeLabel = orderStoreNameLabel(l10n, order.storeName);
     // The distance the fee was priced on, where the row recorded one. It is
     // the only explanation of the figure the schema actually holds, and it is
     // dropped rather than guessed when it is absent or zero.
@@ -1645,133 +1659,215 @@ class _OrderDetailsSheet extends ConsumerWidget {
         ? l10n.ordersDeliveryDistance(orderPriceNumerals(km))
         : null;
 
-    return SafeArea(
-      top: false,
-      child: ConstrainedBox(
-        // Bounded before it is filled: an unbounded sheet with a long order in
-        // it would run off the top of the screen.
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: AgoraTokens.mobilePageInset,
-            vertical: AgoraTokens.s18,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+    // 2f's card rule, failing open: only a known, equal pair of ids hides the
+    // store's action.
+    final ownStoreId = ref.watch(orderOwnStoreIdProvider);
+    final isOwnStore =
+        order.hasStore && ownStoreId.isNotEmpty && ownStoreId == order.storeId;
+    final Widget? storeAction;
+    if (isOwnStore || !order.hasStore) {
+      storeAction = null;
+    } else if (order.canReview) {
+      storeAction = _OrderAction(
+        icon: Icons.edit_outlined,
+        label: l10n.writeReview,
+        onTap: () => WriteReviewSheet.show(context, storeId: order.storeId),
+      );
+    } else {
+      storeAction = _OrderAction(
+        icon: Icons.chat_bubble_outline_rounded,
+        label: l10n.storeChatAction,
+        onTap: () => openOrderStoreChat(context, ref, order),
+      );
+    }
+
+    const Widget sectionGap = SizedBox(height: AgoraTokens.s18);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        // The store, and the one thing a shopper does with it from here.
+        if (storeLabel.isNotEmpty || storeAction != null) ...<Widget>[
+          Row(
             children: <Widget>[
-              Text(
-                l10n.ordersDetailsTitle,
-                style: ref
-                    .localizedStyle(AgoraTokens.title17)
-                    .copyWith(color: theme.colorScheme.onSurface),
+              Icon(
+                Icons.storefront_outlined,
+                size: AgoraTokens.icon19,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(height: AgoraTokens.s14),
-              // The full reference, verbatim — the card's short handle is a
-              // tail of this string, and this is the one to read back to a
-              // store.
-              if (order.reference.isNotEmpty)
-                _DetailRow(
-                  label: l10n.ordersReferenceLabel,
-                  value: order.reference,
-                  isLatin: true,
+              const SizedBox(width: AgoraTokens.s10),
+              Expanded(
+                child: Text(
+                  storeLabel,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title15)
+                      .copyWith(color: theme.colorScheme.onSurface),
                 ),
-              if (placed != null)
-                _DetailRow(label: l10n.ordersStagePlaced, value: placed),
-              _DetailRow(
-                label: l10n.orderStatus,
-                value: orderStatusLabel(l10n, order.status),
               ),
-              // Only when there is one. A pickup order has no delivery
-              // address, and an empty row would read as a missing one.
-              if (order.address.isNotEmpty)
-                // Not forced LTR: an address is free text the shopper typed,
-                // and it is as likely to be Arabic as Latin.
-                _DetailRow(label: l10n.deliveryAddress, value: order.address),
-              _DetailRow(
-                label: l10n.ordersPaymentLabel,
-                value: orderPaymentLabel(l10n, order.paymentMethod),
-              ),
-              // The redesign's Status section: the same steps as the card, on
-              // a `--surface-2` inset. A cancelled or closed order has no
-              // track, and the status row above already names it.
-              if (track != null) ...<Widget>[
-                const SizedBox(height: AgoraTokens.s14),
-                Text(
-                  eyebrowText(context, l10n.orderStatus),
-                  style: eyebrowStyle(context, ref)
-                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: AgoraTokens.s10),
-                Container(
-                  padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(AgoraTokens.r12),
-                  ),
-                  child: OrderStatusSteps(
-                    track: track,
-                    dotBackground: theme.colorScheme.surfaceContainer,
-                  ),
-                ),
-              ],
-              if (order.items.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AgoraTokens.s14),
-                Text(
-                  eyebrowText(context, l10n.items),
-                  style: eyebrowStyle(context, ref)
-                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: AgoraTokens.s10),
-                for (final item in order.items)
-                  _ItemRow(item: item, language: ref.currentLanguage),
-              ],
-              const SizedBox(height: AgoraTokens.s14),
-              Divider(
-                height: AgoraTokens.hairlineWidth,
-                thickness: AgoraTokens.hairlineWidth,
-                color: AgoraTokens.hairlineOn(context),
-              ),
-              const SizedBox(height: AgoraTokens.s14),
-              // The receipt was the one surface that printed the goods
-              // subtotal as "Total" and disclosed nothing. With a fee recorded
-              // it is now a real receipt; without one it says which half of
-              // the money it is showing.
-              if (money.showsBreakdown) ...<Widget>[
-                _MoneyRow(label: l10n.checkoutSubtotal, value: money.goods),
-                const SizedBox(height: AgoraTokens.s10),
-                _MoneyRow(
-                  label: l10n.deliveryFee,
-                  value: money.recordedFee,
-                  caption: distance,
-                ),
-                const SizedBox(height: AgoraTokens.s14),
-                _MoneyRow(label: l10n.total, value: money.total, isTotal: true),
-              ] else
-                _MoneyRow(
-                  label: l10n.total,
-                  value: money.headline,
-                  isTotal: true,
-                  // The same three words screen 4f has always carried under
-                  // this figure, rather than a second sentence saying the same
-                  // thing differently.
-                  caption: money.isGoodsOnly ? l10n.dashboardGoodsOnly : null,
-                ),
-              if (order.canShopperCancel) ...<Widget>[
-                const SizedBox(height: AgoraTokens.s18),
-                OrderCancelAction(
-                  key: ValueKey<String>('orderCancel:${order.id}'),
-                  order: order,
-                  // The sheet is a snapshot and does not re-read the order, so
-                  // it closes rather than go on saying "Confirmed".
-                  onCancelled: () => Navigator.of(context).maybePop(),
-                ),
-              ],
             ],
           ),
+          // Its own full-width line, as 2f places Cancel: beside the name,
+          // "Write a review" would ellipsise even at the 424 frame.
+          if (storeAction != null) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
+            storeAction,
+          ],
+          const SizedBox(height: AgoraTokens.s14),
+          Divider(
+            height: AgoraTokens.hairlineWidth,
+            thickness: AgoraTokens.hairlineWidth,
+            color: AgoraTokens.hairlineOn(context),
+          ),
+          const SizedBox(height: AgoraTokens.s14),
+        ],
+        // The full reference, verbatim — the card's short handle is a tail of
+        // this string, and this is the one to read back to a store.
+        if (order.reference.isNotEmpty)
+          _DetailRow(
+            label: l10n.ordersReferenceLabel,
+            value: order.reference,
+            isLatin: true,
+          ),
+        if (placed != null)
+          _DetailRow(label: l10n.ordersStagePlaced, value: placed),
+        _StatusRow(label: l10n.orderStatus, order: order),
+        // A pickup order has no delivery address, and an empty row would read
+        // as a missing one; it names where the goods are collected instead.
+        if (order.isPickup)
+          _DetailRow(
+            label: l10n.pickup,
+            value:
+                storeLabel.isNotEmpty ? storeLabel : l10n.productInStorePickup,
+          )
+        else if (order.address.isNotEmpty)
+          // Not forced LTR: an address is free text the shopper typed, and it
+          // is as likely to be Arabic as Latin.
+          _DetailRow(label: l10n.deliveryAddress, value: order.address),
+        _DetailRow(
+          label: l10n.ordersPaymentLabel,
+          value: orderPaymentLabel(l10n, order.paymentMethod),
         ),
+        // The redesign's Status section: the card's steps on a `--surface-2`
+        // inset. An order that ended without a delivery gets the card's
+        // sentence instead of a row of unlit dots.
+        sectionGap,
+        Text(
+          eyebrowText(context, l10n.orderStatus),
+          style: eyebrowStyle(context, ref)
+              .copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        if (track != null)
+          Container(
+            padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(AgoraTokens.r12),
+            ),
+            child: OrderStatusSteps(
+              track: track,
+              direction: stepsDirection,
+              dotBackground: theme.colorScheme.surfaceContainer,
+            ),
+          )
+        else
+          Text(
+            orderClosedNote(l10n, order.status),
+            style: ref
+                .localizedStyle(AgoraTokens.body125)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        if (order.items.isNotEmpty) ...<Widget>[
+          sectionGap,
+          Text(
+            eyebrowText(context, l10n.items),
+            style: eyebrowStyle(context, ref)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          for (final item in order.items)
+            _ItemRow(item: item, language: ref.currentLanguage),
+        ],
+        const SizedBox(height: AgoraTokens.s14),
+        Divider(
+          height: AgoraTokens.hairlineWidth,
+          thickness: AgoraTokens.hairlineWidth,
+          color: AgoraTokens.hairlineOn(context),
+        ),
+        const SizedBox(height: AgoraTokens.s14),
+        // With a fee recorded this is a real receipt; without one it says
+        // which half of the money it is showing.
+        if (money.showsBreakdown) ...<Widget>[
+          _MoneyRow(label: l10n.checkoutSubtotal, value: money.goods),
+          const SizedBox(height: AgoraTokens.s10),
+          _MoneyRow(
+            label: l10n.deliveryFee,
+            value: money.recordedFee,
+            caption: distance,
+          ),
+          const SizedBox(height: AgoraTokens.s14),
+          _MoneyRow(label: l10n.total, value: money.total, isTotal: true),
+        ] else
+          _MoneyRow(
+            label: l10n.total,
+            value: money.headline,
+            isTotal: true,
+            // The same three words screen 4f has always carried under this
+            // figure, rather than a second sentence saying the same thing.
+            caption: money.isGoodsOnly ? l10n.dashboardGoodsOnly : null,
+          ),
+        if (order.canShopperCancel) ...<Widget>[
+          sectionGap,
+          // No `onCancelled`: the page reads the live stream, which the
+          // action invalidates, so the order redraws as cancelled and this
+          // button goes with it (`canShopperCancel` turns false).
+          OrderCancelAction(
+            key: ValueKey<String>('orderCancel:${order.id}'),
+            order: order,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The receipt's status line: the card's pill rather than a bare word, so the
+/// page and the list show one status the same way.
+class _StatusRow extends ConsumerWidget {
+  final String label;
+  final ShopperOrder order;
+
+  const _StatusRow({required this.label, required this.order});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: AgoraTokens.s10),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: ref
+                  .localizedStyle(AgoraTokens.body125)
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: OrderStatusPill(order: order),
+            ),
+          ),
+        ],
       ),
     );
   }

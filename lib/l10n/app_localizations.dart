@@ -1815,6 +1815,53 @@ class AppLocalizations {
       'categoryPageHoursUnknown': 'Hours not listed',
       'categoryPageLocationOff': 'Location is off',
       'categoryPageNoMatch': 'No stores match these filters',
+      'storeSubTypeLabel': 'What kind of place',
+      'storeSubTypeNote': 'Pick the one that fits best. Shoppers can filter by it on the category page.',
+      'storeSubTypeNotSavedYet': 'Store saved. Your kind of place can\'t be saved until a database update is applied.',
+      'storeSubTypeSaveFailed': 'Store saved, but your kind of place wasn\'t. Try saving again.',
+      'categoryPageType': 'Type',
+      'categoryPageAllTypes': 'All',
+      'storeAddToOrder': 'Add',
+      'storeAddedToOrder': 'Added',
+      'storeAddItemLabel': 'Add {item} to your order',
+      'storeItemInOrderLabel': '{item} is in your order. Opens your cart.',
+      'storeOrderTitle': 'Your order',
+      'navMyBusiness': 'My business',
+      'navBackToShopping': 'Back to browsing',
+      'navOwnerPosts': 'Posts & chat',
+      'navCollapse': 'Collapse menu',
+      'navExpand': 'Expand menu',
+      'orderPageNotFoundTitle': 'We couldn\'t find this order',
+      'orderPageNotFoundBody': 'It may belong to another account, or it was removed. All your orders are in My orders.',
+      'ownerPostsTitle': 'Posts & chat',
+      'ownerPostsIntro': 'Show customers what you offer, and answer their messages.',
+      'ownerPostsTabPosts': 'Posts',
+      'ownerPostsTabChat': 'Chat',
+      'ownerPostsYours': 'Your posts',
+      'ownerPostsEmptyTitle': 'No posts yet',
+      'ownerPostsEmptyBody': 'Your first post shows customers what you offer. It appears in the Feed and on your page.',
+      'ownerPostsChatIntro': 'Messages from customers. Only you and the customer see them.',
+      'ownerPostsChatEmpty': 'No messages yet',
+      'ownerPostsChatEmptyBody': 'When a customer writes to you from your page or one of your posts, the conversation shows up here.',
+      'ownerPostsChatEmptyCta': 'Write a post',
+      'dashboardSellingTitle': 'What is selling',
+      'dashboardSellingNote': 'Items from your orders in the last 30 days, most ordered first. Cancelled orders are not counted.',
+      'dashboardSellingUnitsOne': '1 ordered',
+      'dashboardSellingUnitsTwo': '2 ordered',
+      'dashboardSellingUnitsFew': '{count} ordered',
+      'dashboardSellingUnitsMany': '{count} ordered',
+      'dashboardSellingUnitsOther': '{count} ordered',
+      'dashboardSellingEmptyTitle': 'No orders in the last 30 days',
+      'dashboardSellingEmptyBody': 'The items ordered most will show here.',
+      'dashboardSellingNoItems': 'Your orders in the last 30 days did not record which items were in them.',
+      'dashboardSellingRevenueNote': 'Amounts are the item prices charged on each order, delivery not included.',
+      'categoryPageArea': 'Area',
+      'categoryPageAllAreas': 'All areas',
+      'nearMeOpenNowEmptyShowAll': 'Show everything nearby',
+      'nearMeCategoryEmpty': 'No {category} near you yet.',
+      'nearMeCategoryEmptyShowAll': 'Show all nearby',
+      'homeFeedTitle': 'From local businesses',
+      'homeFeedVideo': 'Video',
       'homeTagline': 'Stay alive, stay local.',
       'homeIdeaLine': 'Here, a business is seen because of what its customers say, not because it paid for ads.',
       'homeHowEarnedLink': 'How a place is earned',
@@ -4654,6 +4701,53 @@ class AppLocalizations {
       'categoryPageHoursUnknown': 'المواعيد غير مذكورة',
       'categoryPageLocationOff': 'الموقع غير مفعّل',
       'categoryPageNoMatch': 'لا توجد متاجر تطابق هذه التصفية',
+      'storeSubTypeLabel': 'نوع المكان',
+      'storeSubTypeNote': 'اختار الأقرب ليك. الزباين يقدروا يفلتروا بيه في صفحة القسم.',
+      'storeSubTypeNotSavedYet': 'المكان اتحفظ. نوع المكان مش هيتحفظ غير لما تحديث قاعدة البيانات يتطبق.',
+      'storeSubTypeSaveFailed': 'المكان اتحفظ، بس نوع المكان متحفظش. جرّب تحفظ تاني.',
+      'categoryPageType': 'النوع',
+      'categoryPageAllTypes': 'الكل',
+      'storeAddToOrder': 'ضيف',
+      'storeAddedToOrder': 'اتضاف',
+      'storeAddItemLabel': 'ضيف {item} لطلبك',
+      'storeItemInOrderLabel': '{item} في طلبك. بيفتح السلة.',
+      'storeOrderTitle': 'طلبك',
+      'navMyBusiness': 'شغلي',
+      'navBackToShopping': 'ارجع للتصفح',
+      'navOwnerPosts': 'المنشورات والشات',
+      'navCollapse': 'صغّر القايمة',
+      'navExpand': 'كبّر القايمة',
+      'orderPageNotFoundTitle': 'مش لاقيين الطلب ده',
+      'orderPageNotFoundBody': 'ممكن يكون تبع حساب تاني أو اتشال. كل طلباتك موجودة في طلباتي.',
+      'ownerPostsTitle': 'المنشورات والشات',
+      'ownerPostsIntro': 'ورّي الزباين بتقدّم إيه، وردّ على رسايلهم.',
+      'ownerPostsTabPosts': 'المنشورات',
+      'ownerPostsTabChat': 'الشات',
+      'ownerPostsYours': 'منشوراتك',
+      'ownerPostsEmptyTitle': 'لسه منشرتش منشورات',
+      'ownerPostsEmptyBody': 'أول منشور ليك بيورّي الزباين بتقدّم إيه. بيظهر في المنشورات وعلى صفحتك.',
+      'ownerPostsChatIntro': 'رسايل الزباين. محدش بيشوفها غيرك إنت والزبون.',
+      'ownerPostsChatEmpty': 'لسه مفيش رسايل',
+      'ownerPostsChatEmptyBody': 'لما زبون يكتبلك من صفحتك أو من منشور من منشوراتك، المحادثة هتظهر هنا.',
+      'ownerPostsChatEmptyCta': 'اكتب منشور',
+      'dashboardSellingTitle': 'إيه اللي بيتباع',
+      'dashboardSellingNote': 'الأصناف من طلباتك في آخر 30 يوم، الأكتر طلبًا الأول. الطلبات الملغية مش محسوبة.',
+      'dashboardSellingUnitsOne': 'اتطلب مرة واحدة',
+      'dashboardSellingUnitsTwo': 'اتطلب مرتين',
+      'dashboardSellingUnitsFew': 'اتطلب {count} مرات',
+      'dashboardSellingUnitsMany': 'اتطلب {count} مرة',
+      'dashboardSellingUnitsOther': 'اتطلب {count} مرة',
+      'dashboardSellingEmptyTitle': 'مفيش طلبات في آخر 30 يوم',
+      'dashboardSellingEmptyBody': 'الأصناف اللي بتتطلب أكتر هتظهر هنا.',
+      'dashboardSellingNoItems': 'طلباتك في آخر 30 يوم متسجلش فيها الأصناف اللي اتطلبت.',
+      'dashboardSellingRevenueNote': 'المبالغ هي أسعار الأصناف في كل طلب، من غير التوصيل.',
+      'categoryPageArea': 'المنطقة',
+      'categoryPageAllAreas': 'كل المناطق',
+      'nearMeOpenNowEmptyShowAll': 'وريني كل اللي جنبي',
+      'nearMeCategoryEmpty': 'لسه مفيش {category} جنبك.',
+      'nearMeCategoryEmptyShowAll': 'وريني كل اللي جنبي',
+      'homeFeedTitle': 'من الأماكن المحلية',
+      'homeFeedVideo': 'فيديو',
       'homeTagline': 'خلّيك عايش، خلّيك محلي.',
       'homeIdeaLine': 'هنا المكان بيبان باللي زباينه بيقولوه عنه، مش عشان دفع في إعلانات.',
       'homeHowEarnedLink': 'المرتبة بتتكسب إزاي',
@@ -7296,6 +7390,53 @@ class AppLocalizations {
   String get categoryPageHoursUnknown => _translate('categoryPageHoursUnknown');
   String get categoryPageLocationOff => _translate('categoryPageLocationOff');
   String get categoryPageNoMatch => _translate('categoryPageNoMatch');
+  String get storeSubTypeLabel => _translate('storeSubTypeLabel');
+  String get storeSubTypeNote => _translate('storeSubTypeNote');
+  String get storeSubTypeNotSavedYet => _translate('storeSubTypeNotSavedYet');
+  String get storeSubTypeSaveFailed => _translate('storeSubTypeSaveFailed');
+  String get categoryPageType => _translate('categoryPageType');
+  String get categoryPageAllTypes => _translate('categoryPageAllTypes');
+  String get storeAddToOrder => _translate('storeAddToOrder');
+  String get storeAddedToOrder => _translate('storeAddedToOrder');
+  String storeAddItemLabel(String item) =>
+      _translate('storeAddItemLabel').replaceAll('{item}', item);
+  String storeItemInOrderLabel(String item) =>
+      _translate('storeItemInOrderLabel').replaceAll('{item}', item);
+  String get storeOrderTitle => _translate('storeOrderTitle');
+  String dashboardSellingUnits(int count, String formattedCount) =>
+      _countPhrase('dashboardSellingUnits', count, formattedCount);
+  String get navMyBusiness => _translate('navMyBusiness');
+  String get navBackToShopping => _translate('navBackToShopping');
+  String get navOwnerPosts => _translate('navOwnerPosts');
+  String get navCollapse => _translate('navCollapse');
+  String get navExpand => _translate('navExpand');
+  String get orderPageNotFoundTitle => _translate('orderPageNotFoundTitle');
+  String get orderPageNotFoundBody => _translate('orderPageNotFoundBody');
+  String get ownerPostsTitle => _translate('ownerPostsTitle');
+  String get ownerPostsIntro => _translate('ownerPostsIntro');
+  String get ownerPostsTabPosts => _translate('ownerPostsTabPosts');
+  String get ownerPostsTabChat => _translate('ownerPostsTabChat');
+  String get ownerPostsYours => _translate('ownerPostsYours');
+  String get ownerPostsEmptyTitle => _translate('ownerPostsEmptyTitle');
+  String get ownerPostsEmptyBody => _translate('ownerPostsEmptyBody');
+  String get ownerPostsChatIntro => _translate('ownerPostsChatIntro');
+  String get ownerPostsChatEmpty => _translate('ownerPostsChatEmpty');
+  String get ownerPostsChatEmptyBody => _translate('ownerPostsChatEmptyBody');
+  String get ownerPostsChatEmptyCta => _translate('ownerPostsChatEmptyCta');
+  String get dashboardSellingTitle => _translate('dashboardSellingTitle');
+  String get dashboardSellingNote => _translate('dashboardSellingNote');
+  String get dashboardSellingEmptyTitle => _translate('dashboardSellingEmptyTitle');
+  String get dashboardSellingEmptyBody => _translate('dashboardSellingEmptyBody');
+  String get dashboardSellingNoItems => _translate('dashboardSellingNoItems');
+  String get dashboardSellingRevenueNote => _translate('dashboardSellingRevenueNote');
+  String get categoryPageArea => _translate('categoryPageArea');
+  String get categoryPageAllAreas => _translate('categoryPageAllAreas');
+  String get nearMeOpenNowEmptyShowAll => _translate('nearMeOpenNowEmptyShowAll');
+  String nearMeCategoryEmpty(String category) =>
+      _translate('nearMeCategoryEmpty').replaceAll('{category}', category);
+  String get nearMeCategoryEmptyShowAll => _translate('nearMeCategoryEmptyShowAll');
+  String get homeFeedTitle => _translate('homeFeedTitle');
+  String get homeFeedVideo => _translate('homeFeedVideo');
   String get homeTagline => _translate('homeTagline');
   String get homeIdeaLine => _translate('homeIdeaLine');
   String get homeHowEarnedLink => _translate('homeHowEarnedLink');

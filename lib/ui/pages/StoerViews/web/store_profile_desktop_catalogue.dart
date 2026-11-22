@@ -34,6 +34,8 @@ import '../../../categroise/views/enhanced_feed.dart';
 import '../../../store/products/components/product_detail_data.dart'
     show productEffectiveStock, productIsLowStock;
 import '../../explore/category_theme.dart' show localizedCategoryTitle;
+import '../components/store_order.dart'
+    show StoreTileOrderSlot, storeTileOrderExtent, storeTileOrderGap;
 import '../components/store_products_grid.dart'
     show
         storeCatalogueCategoryProvider,
@@ -473,10 +475,15 @@ class StoreDesktopProductsSliver extends ConsumerWidget {
   /// The catalogue column's width, from which the column count is derived.
   final double width;
 
+  /// Whether each tile carries its order slot; 2b's rule
+  /// (`storeTakesTileOrders`), decided by the page.
+  final bool ordering;
+
   const StoreDesktopProductsSliver({
     super.key,
     required this.storeId,
     required this.width,
+    this.ordering = false,
   });
 
   @override
@@ -531,10 +538,13 @@ class StoreDesktopProductsSliver extends ConsumerWidget {
               mainAxisSpacing: AgoraTokens.webGridGap,
               // Height, not aspect ratio: the media is a fixed 168 and only
               // the two text lines under it move — 2b's reasoning.
-              mainAxisExtent: _tileExtent(context, ref),
+              mainAxisExtent: _tileExtent(context, ref, ordering: ordering),
             ),
             delegate: SliverChildBuilderDelegate(
-              (context, index) => _CatalogueTile(product: visible[index]),
+              (context, index) => _CatalogueTile(
+                product: visible[index],
+                ordering: ordering,
+              ),
               childCount: visible.length,
             ),
           ),
@@ -545,7 +555,11 @@ class StoreDesktopProductsSliver extends ConsumerWidget {
 
   /// Media plus however tall the name and price actually render at the
   /// active locale and text scale — 2b's derivation at 4b's sizes.
-  static double _tileExtent(BuildContext context, WidgetRef ref) {
+  static double _tileExtent(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool ordering,
+  }) {
     final scaler = MediaQuery.textScalerOf(context);
 
     double lineOf(TextStyle style) =>
@@ -556,7 +570,8 @@ class StoreDesktopProductsSliver extends ConsumerWidget {
         lineOf(ref.localizedStyle(AgoraTokens.label13)) +
         _nameToPrice +
         lineOf(AgoraTokens.numerals(AgoraTokens.title15)) +
-        _tileSlack;
+        _tileSlack +
+        storeTileOrderExtent(ordering: ordering);
   }
 }
 
@@ -567,11 +582,13 @@ const double _nameToPrice = 4;
 /// numeral with a currency word at another size.
 const double _tileSlack = 2;
 
-/// Media 168 r16, a one-line name, and the price.
+/// Media 168 r16, a one-line name, the price, and (with [ordering]) the
+/// order slot, a sibling of the tile's tap target as on 2b.
 class _CatalogueTile extends ConsumerWidget {
   final ProductModel product;
+  final bool ordering;
 
-  const _CatalogueTile({required this.product});
+  const _CatalogueTile({required this.product, required this.ordering});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -579,7 +596,7 @@ class _CatalogueTile extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final lowStock = productIsLowStock(product);
 
-    return Semantics(
+    final tile = Semantics(
       button: true,
       label: product.name,
       child: InkWell(
@@ -654,6 +671,17 @@ class _CatalogueTile extends ConsumerWidget {
           ],
         ),
       ),
+    );
+
+    if (!ordering) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        tile,
+        const SizedBox(height: storeTileOrderGap),
+        StoreTileOrderSlot(product: product),
+      ],
     );
   }
 }
@@ -815,6 +843,8 @@ class StoreDesktopFeedSliver extends ConsumerWidget {
                         currentIndex: index,
                         variant: FeedPostVariant.card,
                         showDivider: false,
+                        // Already on this store's page (2b's rule).
+                        showStoreLinks: false,
                       ),
                     ),
                   ),

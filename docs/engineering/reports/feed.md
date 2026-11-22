@@ -479,3 +479,20 @@ Append-only. One entry per task, newest entry at the bottom.
   ```
   The two FAILs are the getters requested above.
 - **Not verified:** no analyze, build or render. Width fit was checked by arithmetic only: the phone actions wrap below 480, and the header grows about 28 px when ranked. Chat from a post and the how-earned link were not run signed in or signed out.
+
+## 2026-11-22 — `showStoreLinks` for the store's own Posts tab
+
+- **Built:** `EnhancedFeedPost` takes `showStoreLinks` (default `true`). When it is `false`, the header leaves out `StoreRankChip`, `_HowEarnedLink` and `FollowStoreButton`; the owner's menu still shows on their own post. The actions row also leaves out Chat and "See what it offers". `PostActionsRow` takes a new `showOffer` (default `true`), and Chat uses the existing `showChat` (`showStoreLinks && !_watchIsOwnPost()`). Existing callers pass nothing, so they behave as before. Storefront will pass `false` on the store's Posts tab.
+- **Files:**
+  - `lib/ui/categroise/views/enhanced_feed.dart`
+  - `lib/ui/categroise/views/post_actions_row.dart`
+- **Verified:** `bash tool/team_verify.sh --team feed` on the two files:
+  ```
+  ok    every file is feed's
+  ok    2 Dart file(s) parse
+  ok    invisible characters: 2/2 files add none
+  ok    strings: 41 uses checked against 2031 AppLocalizations members, 0 missing
+  ok    437  total
+  PASS
+  ```
+- **Not verified:** no analyze, build or render.

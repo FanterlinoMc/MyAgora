@@ -46,6 +46,7 @@ import '../../../../providers/onboarding_providers.dart';
 import '../you_data.dart';
 import '../you_sections.dart' show YouReviewsCallout, confirmAndOpenStore;
 import 'account_desktop_data.dart';
+import '../../../../providers/owner_mode_provider.dart';
 
 /// Spec 4f: "rows pad 10/11" — 10 vertical, 11 horizontal, the reading 3c's
 /// side nav gives the same figure.
@@ -487,7 +488,14 @@ class _BusinessSwitch extends ConsumerWidget {
         _RailRow(
           icon: Icons.storefront_outlined,
           label: l10n.youSwitchToBusiness,
-          onTap: () => context.push('/Dashboard'),
+          onTap: () {
+                // MyAgora redesign: owners switch into "My business" (the shells'
+                // owner nav: Page · What you offer · Orders · Posts & chat · Insights).
+                ProviderScope.containerOf(context, listen: false)
+                    .read(ownerModeProvider.notifier)
+                    .state = true;
+                context.go('/?tab=you');
+              },
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(

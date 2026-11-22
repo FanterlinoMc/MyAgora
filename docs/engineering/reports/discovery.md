@@ -793,3 +793,98 @@ Append-only. The newest entry is at the bottom.
     - The 44-tall chips in the sticky band (the height is derived, so the band follows).
     - The desktop `_MetaLine` with two `Flexible`s inside the 220 name column.
     - The home desktop "What you can do" row uses `IntrinsicHeight` over three cards.
+
+## 2026-11-22 — Redesign follow-up: category area filter, Near me empty actions, Discover feed strip
+- **Built:**
+  - **Area filter on the category page** (`lib/ui/pages/explore/category_page.dart`, BRIEF Part 1 "Filters: Open now, area"). The area is `stores.city`, which reaches the page through `browsingStoresProvider` rows (`StoreModel.toMap` carries `city`). The board's "Fashion · maadi" line is ranking's `storePlace` (city, else address). The address fallback is deliberately not used here, because it would offer one area per store. `_areasOf` groups on `foldForSearch(city)` (case, whitespace, and Arabic hamza, ta marbuta and alef maqsura variants). Each chip shows the stores' commonest spelling (ties go to the first seen) and chips are ordered by store count. The section, "All areas" plus one chip per area, appears only when 2 or more areas exist. It combines with Open now and the sort. The choice is re-resolved against the areas present on every build, so a stale choice reads as "all" and never empties the list. Reset clears it. On the phone the chips scroll sideways; in the desktop side column they wrap. Each row's meta line now ends with the store's city, so the filter can be read off the rows. Sub-type chips are not built (pending a CTO decision). The direction contract is updated.
+  - **Near me empty-state actions** (`NearMeEmptyMessage` in `lib/ui/pages/near_me/near_me_store_list.dart`, used by the phone `_buildLocated` in `lib/ui/pages/near_me_page.dart` and the desktop `_RailStatus` in `lib/ui/pages/near_me/web/near_me_desktop_rail.dart`). The order follows the prototype:
+    1. A name search that found nothing keeps its text and gets no action.
+    2. With Open now on, the existing `nearMeOpenNowEmpty` line plus "Show everything nearby", which turns Open now off. This applies even when a category chip is also on, as in the prototype.
+    3. With a category chip on, "No {category} near you yet." plus "Show all nearby", which clears the chip.
+    4. Otherwise, the generic line.
+
+    The actions are quiet `TextButton`s with a 44 minimum, so no filled button is added. The desktop rail already held `activeCategory`, `onOpenNowChanged` and `onSelectCategory`, so `near_me_desktop_layout.dart` did not change. Today a category can empty the list only together with a name search or Open now, because the chips are built from the stores present.
+  - **Discover "From local businesses" strip** (`_FeedStrip` / `_FeedCard` in `lib/ui/pages/explore/home_page.dart`), placed between the categories and "Near you, open now", following BRIEF's declutter order:
+    - **Data:** it reads feed's `feedPostsProvider(FeedTab.forYou).valueOrNull?.posts`, read only, without calling `loadMore`. This is the same notifier instance the Feed tab uses.
+    - **Layout:** 6 cards on the phone, in a horizontal list. 4 on desktop, side by side with no sideways scroller, because a mouse wheel cannot reach one.
+    - **Card:** the first photo, decoded at the box through `StorefrontFrontage`, or the category tint. A video post with no photo gets a play mark with a semantic label. Below it, the store name and two caption lines. No like count and no rank chip.
+    - **Tap:** opens the store (`openStorefront` with the store id, else the user id), as feed's "See what it offers" does. There is no per-post route.
+    - **See all:** `onOpenTab('feed')`. It is hidden when `onOpenTab` is null, because the router has no feed route to fall back to.
+    - **Empty, loading or failed:** the strip draws nothing, and its trailing gap goes with it.
+    - **Card height:** derived from the reader's text scale, with the caption `Flexible`.
+- **Fixed:** none
+- **Planned:** none. The compare table could gain an area row if the CTO wants it (not built, not asked).
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `categoryPageArea` | get | Area | المنطقة | `category_page.dart` `_Filters` (section label) |
+  | `categoryPageAllAreas` | get | All areas | كل المناطق | `category_page.dart` `_Filters` (first area chip) |
+  | `nearMeOpenNowEmptyShowAll` | get | Show everything nearby | وريني كل اللي جنبي | `near_me_store_list.dart` `NearMeEmptyMessage` |
+  | `nearMeCategoryEmpty` | `(category)` | No {category} near you yet. | لسه مفيش {category} جنبك. | `near_me_store_list.dart` `NearMeEmptyMessage` (`category` = `localizedCategoryTitle`) |
+  | `nearMeCategoryEmptyShowAll` | get | Show all nearby | وريني كل اللي جنبي | `near_me_store_list.dart` `NearMeEmptyMessage` |
+  | `homeFeedTitle` | get | From local businesses | من الأماكن المحلية | `home_page.dart` `_FeedStrip` |
+  | `homeFeedVideo` | get | Video | فيديو | `home_page.dart` `_FeedCard` (semantic label of the play mark) |
+
+  The wording comes from the prototype's `shared/copy.js` and `screens/near-me.html` (`common.area`, `common.allAreas`, `nm.openEmptyOff`, `nm.catEmpty`, `nm.catEmptyAll`, `discover.feedTitle`, `feed.video`). Shells: "See all" on the strip needs `HomePage(onOpenTab: ...)` to accept `'feed'`. The doc comment already lists it, and `tab.dart` / `navigation_bar.dart` have a `'feed'` case.
+- **Needs from other teams:** feed → `providers/feed_providers.dart`: I read `feedPostsProvider(FeedTab.forYou)` and `FeedPostsState.posts` as they stand. Tell me if their shape changes.
+- **Needs from the CTO:** none. The sub-type chips are still waiting on the CTO decision already pending.
+- **Files touched:** `lib/ui/pages/explore/category_page.dart`, `lib/ui/pages/explore/home_page.dart`, `lib/ui/pages/near_me_page.dart`, `lib/ui/pages/near_me/near_me_store_list.dart`, `lib/ui/pages/near_me/web/near_me_desktop_rail.dart`, `docs/engineering/teams/discovery.md`, `docs/engineering/reports/discovery.md`
+- **Verified:** `bash tool/team_verify.sh --team discovery <the 5 Dart files + the map + this report>`:
+  ```
+  ok    every file is discovery's
+  ok    5 Dart file(s) parse
+  ok    invisible characters: 7/7 files add none
+  FAIL  missing string getter x7: categoryPageAllAreas, categoryPageArea, homeFeedTitle, homeFeedVideo, nearMeCategoryEmpty, nearMeCategoryEmptyShowAll, nearMeOpenNowEmptyShowAll   <- requested above
+  ok    strings: 102 uses checked against 1994 AppLocalizations members, 7 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    437  total
+  ```
+  - `dart format --output=none` on the five files: the only drift left in `near_me_page.dart` and `near_me_store_list.dart` was already there before this pass, and my one drifted line is fixed.
+  - Every edited constructor (`_Filters`, `_CategoryStore`, `_RailStatus`) has one call site, which I updated. The strip reads `valueOrNull`: flutter_riverpod is 2.x, where `.value` rethrows on an error.
+  - Two locals left unused by the edits are removed (`colorScheme` in `_buildLocated`, `l10n` in `_RailStatus`).
+  - Named parameters were checked against `openStorefront`, `StorefrontFrontage`, `CommerceFallbacks.storeName`, `feedPostsProvider` and `foldForSearch` by reading them.
+- **Not verified:**
+  - `flutter analyze` was not run (brief), and nothing was rendered.
+  - Overflow risks: the strip card's derived height under large text scales, and long city labels (capped at 200 px).
+  - Cost: Discover is the shell's first tab, so watching `feedPostsProvider(FeedTab.forYou)` there now fetches the 50-post For you first page at app start, where before Feed fetched it only on its first visit. It is the same instance, so opening Feed later costs nothing more.
+  - The area chips have not been seen against real `stores.city` values, which may mix English and Arabic spellings. Folding merges letter variants, not translations, so "Maadi" and "المعادي" stay two areas.
+
+## 2026-11-22 — Store sub-type chips on the category page
+- **Built:** sub-type chips in `lib/ui/pages/explore/category_page.dart` (CTO-approved; backend report 2026-11-22, Needs from other teams item 4).
+  - **Chips:** backend's `subTypesFor(category)` from `lib/config/store_sub_types.dart`, labelled `subTypeLabel(t, l10n.deviceLanguage)`, after an "All" chip, under a "Type" label. The section sits above Area, as in the prototype.
+  - **When it shows:** only when the category has sub-types and at least one `browsingStoresProvider(category)` row carries a non-empty `sub_type`. On an unmigrated database no row has the column, so no dead filter appears.
+  - **Filtering:**
+    - The client compares `row['sub_type']` (trimmed) with the chosen id. Stores with no sub-type appear only under All.
+    - It combines with Open now, area and the sort. Reset clears it.
+    - The choice is re-resolved against the offered list on every build, so a vanished id reads as All.
+  - **Layout:** the phone scrolls sideways and the desktop column wraps, through a `_ChipRun` now shared with the area chips.
+  - **Rows:** each row's meta line also names its sub-type, when `subTypeById` knows the id.
+  - **Header comment:** the direction contract is updated.
+- **Fixed:** none
+- **Planned:** none
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `categoryPageType` | get | Type | النوع | `category_page.dart` `_Filters` (section label) |
+  | `categoryPageAllTypes` | get | All | الكل | `category_page.dart` `_Filters` (first sub-type chip) |
+
+  The wording is the prototype's `ct.type` / `ct.typeAll`. I did not reuse an existing "All": `productManagerAll` and `posMenuCategoryAll` belong to merchant and pos screens, and borrowing them would tie this chip to their wording.
+- **Needs from other teams:**
+  - storefront → `lib/Models/store.dart`: `fromMap` must read `sub_type` and `toMap` must emit it (in progress per the lead). Until then rows never carry it and the section stays hidden.
+  - backend → `lib/config/store_sub_types.dart`: I depend on `subTypesFor`, `subTypeLabel`, `subTypeById` and `StoreSubType.id` as they stand.
+- **Needs from the CTO:** apply `20261122_store_sub_type.sql` when ready. The chips appear only after that and after owners pick sub-types.
+- **Files touched:** `lib/ui/pages/explore/category_page.dart`, `docs/engineering/teams/discovery.md`, `docs/engineering/reports/discovery.md`
+- **Verified:** `bash tool/team_verify.sh --team discovery lib/ui/pages/explore/category_page.dart`:
+  ```
+  ok    every file is discovery's
+  ok    1 Dart file(s) parse
+  ok    invisible characters: 1/1 files add none
+  FAIL  missing string getter `categoryPageAllTypes`, used at lib/ui/pages/explore/category_page.dart:604   <- requested above
+  FAIL  missing string getter `categoryPageType`, used at lib/ui/pages/explore/category_page.dart:656   <- requested above
+  ok    strings: 51 uses checked against 2031 AppLocalizations members, 2 missing
+  ok    l10n: keys en 2022 -> 2063, ar 2066 -> 2107; Arabic characters 40594 -> 41333 (+739); parity en-only 11 -> 11, ar-only 55 -> 55   <- the lead's l10n edits, not mine
+  ok    437  total
+  ```
+  - `dart format --output=show` shows no changes for the file.
+  - `_CategoryStore` (now requires `subType`) and `_Filters` (three new arguments) each have one call site, and I updated both.
+- **Not verified:** `flutter analyze` (brief) and rendering. The chip labels have not been seen with real sub-type data, because no row carries `sub_type` yet.

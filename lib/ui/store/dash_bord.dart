@@ -52,6 +52,7 @@ import 'components/dashboard_climb.dart';
 import 'components/dashboard_data.dart';
 import 'components/dashboard_header.dart';
 import 'components/dashboard_kpis.dart';
+import 'components/dashboard_selling.dart';
 import 'web/dashboard_desktop_page.dart';
 
 /// Screen 2h — what a store owner sees.
@@ -196,6 +197,10 @@ class _DashboardBody extends ConsumerWidget {
             openOrders:
                 orderRows == null ? null : dashboardOpenOrders(orderRows),
           ),
+          // The redesign's Insights section, after the grid as in
+          // `owner-insights.html`, from the same order stream.
+          const SizedBox(height: AgoraTokens.s26),
+          DashboardSelling(orders: orders, storeId: storeId),
         ],
       ),
     );

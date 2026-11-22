@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:myagoraz/ui/pages/shopping_feed.dart';
 
 import '../helpers/localization_helper.dart';
 import '../providers/notification_provider.dart';
 import '../providers/onboarding_providers.dart';
+import '../providers/owner_mode_provider.dart';
 import '../ui/pages/User/owner_storefront_page.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/pages/explore/home_page.dart';
@@ -27,6 +29,12 @@ import 'design_tokens.dart';
 ///   (`/SearchScreen`) from the surfaces that need it, per screen 1c, which
 ///   presents search as a destination you arrive at with a query rather than
 ///   a place you browse.
+///
+/// **Owner mode** (MyAgora redesign, 2026-11-22): while a store owner has
+/// [ownerModeProvider] on, the bar is the owner's five (Page · What you offer
+/// · Orders · Posts & chat · Insights) under a "My business / Back to
+/// browsing" strip. Page is the fifth tab's storefront; the rest push
+/// `/EditProduct`, `/OrderPage`, `/OwnerPosts` and `/Dashboard`.
 class NaviBar extends ConsumerStatefulWidget {
   const NaviBar({super.key, this.initialTab});
 
@@ -87,6 +95,9 @@ class _NaviBarState extends ConsumerState<NaviBar> {
     const OwnerStorefrontPage(), // You / Business
   ];
 
+  /// The You / Business tab, which is also the owner's Page in owner mode.
+  static const int _accountIndex = 4;
+
   void _openTab(String tabId) => _onItemSelected(_indexFor(tabId));
 
   void _onItemSelected(int index) {
@@ -127,13 +138,24 @@ class _NaviBarState extends ConsumerState<NaviBar> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // Owner mode ("My business"): only for a store owner who switched into
+    // it. The owner's Page is the storefront this shell already holds as its
+    // fifth tab, so owner mode shows that tab and swaps the bar; the other
+    // four owner destinations are pushed routes. Leaving owner mode returns
+    // to whichever tab was open before.
+    final bool isStoreOwner = ref.watch(onboardingStateProvider) ==
+        AppOnboardingStep.completedStoreOwner;
+    final bool ownerMode = isStoreOwner && ref.watch(ownerModeProvider);
+    final int shownPage = ownerMode ? _accountIndex : _selectedPage;
+    _visited.add(shownPage);
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       body: IndexedStack(
         // The pages are Scaffolds; without this they would be sized by the
         // smallest child, which is a placeholder.
         sizing: StackFit.expand,
-        index: _selectedPage,
+        index: shownPage,
         children: <Widget>[
           for (var i = 0; i < _pages.length; i++)
             _visited.contains(i)
@@ -142,13 +164,169 @@ class _NaviBarState extends ConsumerState<NaviBar> {
                 // mounted made switching instant, but on a budget phone a
                 // hidden Google Map kept fetching tiles and every tab kept
                 // animating off screen.
-                ? TickerMode(enabled: i == _selectedPage, child: _pages[i])
+                ? TickerMode(enabled: i == shownPage, child: _pages[i])
                 : const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: _AgoraBottomNav(
-        selectedIndex: _selectedPage,
-        onItemSelected: _onItemSelected,
+      bottomNavigationBar: ownerMode
+          ? const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _OwnerContextStrip(),
+                _OwnerBottomNav(),
+              ],
+            )
+          : _AgoraBottomNav(
+              selectedIndex: _selectedPage,
+              onItemSelected: _onItemSelected,
+            ),
+    );
+  }
+}
+
+/// Which space the reader is in, and the way out of it (the prototype's
+/// `.ma-topbar__context`): "My business" on the brand tint, then "Back to
+/// browsing". It sits on the bar rather than over the page, because every
+/// page here draws its own header and a strip above it would double the top
+/// inset.
+class _OwnerContextStrip extends ConsumerWidget {
+  const _OwnerContextStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        border: Border(
+          top: BorderSide(
+            color: scheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+      ),
+      padding: const EdgeInsetsDirectional.only(
+        start: AgoraTokens.s16,
+        end: AgoraTokens.s10,
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            Icons.storefront_rounded,
+            size: AgoraTokens.icon20,
+            color: scheme.onSecondaryContainer,
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Expanded(
+            child: Text(
+              ref.l((l) => l.navMyBusiness),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.label13)
+                  .copyWith(color: scheme.onSecondaryContainer),
+            ),
+          ),
+          TextButton(
+            onPressed: () =>
+                ref.read(ownerModeProvider.notifier).state = false,
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.primary,
+              minimumSize: const Size(0, AgoraTokens.minTarget),
+            ),
+            child: Text(
+              ref.l((l) => l.navBackToShopping),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref.localizedStyle(AgoraTokens.label13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The owner's five, in the prototype's OWNER_NAV order. Page is the shell's
+/// own storefront tab, so it is the only one that can be "here"; the rest
+/// push the screens that already exist for them.
+class _OwnerBottomNav extends ConsumerWidget {
+  const _OwnerBottomNav();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final int unread =
+        ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
+
+    final items = <_NavItem>[
+      // The unread count rides the Page tab, as it rides Business outside
+      // owner mode: same destination, same signal.
+      _NavItem(
+        Icons.storefront_rounded,
+        ref.l((l) => l.ownerNavPage),
+        badgeCount: unread > 0 ? unread : null,
+      ),
+      _NavItem(Icons.inventory_2_outlined, ref.l((l) => l.ownerNavOffer)),
+      _NavItem(Icons.receipt_long_outlined, ref.l((l) => l.orders)),
+      _NavItem(Icons.forum_outlined, ref.l((l) => l.navOwnerPosts)),
+      _NavItem(Icons.insights_outlined, ref.l((l) => l.ownerNavInsights)),
+    ];
+    final routes = <String?>[
+      null,
+      '/EditProduct',
+      '/OrderPage',
+      '/OwnerPosts',
+      '/Dashboard',
+    ];
+
+    return _BarFrame(
+      theme: theme,
+      children: <Widget>[
+        for (var i = 0; i < items.length; i++)
+          Expanded(
+            child: _NavButton(
+              item: items[i],
+              selected: i == 0,
+              onTap: () {
+                final route = routes[i];
+                if (route != null) context.push(route);
+              },
+              theme: theme,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The bar's box: surfaceContainerLow, a 1px outlineVariant rule on top, no
+/// shadow, the bottom safe area kept clear.
+class _BarFrame extends StatelessWidget {
+  final ThemeData theme;
+  final List<Widget> children;
+
+  const _BarFrame({required this.theme, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        border: Border(
+          top: BorderSide(
+            color: theme.colorScheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: AgoraTokens.bottomNavHeight,
+          child: Row(children: children),
+        ),
       ),
     );
   }
@@ -198,35 +376,19 @@ class _AgoraBottomNav extends ConsumerWidget {
       ),
     ];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        border: Border(
-          top: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
-            width: AgoraTokens.hairlineWidth,
+    return _BarFrame(
+      theme: theme,
+      children: <Widget>[
+        for (var i = 0; i < items.length; i++)
+          Expanded(
+            child: _NavButton(
+              item: items[i],
+              selected: i == selectedIndex,
+              onTap: () => onItemSelected(i),
+              theme: theme,
+            ),
           ),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: AgoraTokens.bottomNavHeight,
-          child: Row(
-            children: <Widget>[
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: _NavButton(
-                    item: items[i],
-                    selected: i == selectedIndex,
-                    onTap: () => onItemSelected(i),
-                    theme: theme,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -274,32 +436,56 @@ class _NavButton extends StatelessWidget {
       label: item.label,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
           children: <Widget>[
-            if (badge == null || badge <= 0)
-              icon
-            else
-              Badge(
-                // Western digits in both languages, like the web shell's
-                // badge; navy on the accent is the pair that passes contrast.
-                label: Text(
-                  '$badge',
-                  style: AgoraTokens.numerals(AgoraTokens.label115),
+            // The prototype's active mark: a 3px plum bar on the item's top
+            // edge, inset 22% each side (`.ma-bottombar__item.is-active`).
+            if (selected)
+              Align(
+                alignment: Alignment.topCenter,
+                child: FractionallySizedBox(
+                  widthFactor: 0.56,
+                  child: Container(
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: selectedColor,
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(3),
+                      ),
+                    ),
+                  ),
                 ),
-                backgroundColor: theme.colorScheme.primary,
-                textColor: theme.colorScheme.onPrimary,
-                child: icon,
               ),
-            const SizedBox(height: 3),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: color,
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (badge == null || badge <= 0)
+                    icon
+                  else
+                    Badge(
+                      // Western digits in both languages, like the web shell's
+                      // badge; navy on the accent is the pair that passes contrast.
+                      label: Text(
+                        '$badge',
+                        style: AgoraTokens.numerals(AgoraTokens.label115),
+                      ),
+                      backgroundColor: theme.colorScheme.primary,
+                      textColor: theme.colorScheme.onPrimary,
+                      child: icon,
+                    ),
+                  const SizedBox(height: 3),
+                  Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

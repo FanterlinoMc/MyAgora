@@ -6,7 +6,9 @@
 //   what is near on Near me, orders on Orders, messages on Chat.
 // ORDER: the order banner (only while the signed-in shopper has an active
 //   order) · the idea in one line, with the way to see how a place is earned
-//   · every category as an equal tile on its own tint · one short "Near you,
+//   · every category as an equal tile on its own tint · "From local
+//   businesses", a short strip of the latest posts (hidden when there are
+//   none; See all opens the Feed tab) · one short "Near you,
 //   open now" list, or a prompt to share a location · "What you can do here"
 //   (Compare, Order, Chat), each opening its real screen.
 // HONESTY: every value is real. The banner reads the same order stream the
@@ -25,11 +27,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Models/shopping_feed_model.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart' show getUserOrders;
 import '../../../l10n/app_localizations.dart';
+import '../../../providers/feed_providers.dart' show FeedTab, feedPostsProvider;
 import '../../../providers/realtime_ranking_providers.dart';
+import '../../Notification/commerce_ui.dart' show CommerceFallbacks;
 import '../StoerViews/components/opening_status_text.dart';
 import '../User/orders_data.dart' show OrdersPartition, ShopperOrder;
 import '../../reviews/earned_page.dart' show openEarned;
@@ -88,6 +93,13 @@ class HomePage extends ConsumerWidget {
       SizedBox(height: gap),
       _Categories(isWide: isWide),
       SizedBox(height: gap),
+      // Draws its own trailing gap, and nothing at all while there are no
+      // posts, so a hidden strip leaves no double gap.
+      _FeedStrip(
+        isWide: isWide,
+        gapAfter: gap,
+        onSeeAll: onOpenTab == null ? null : () => onOpenTab!('feed'),
+      ),
       _NearOpenNow(onSeeAll: openNearMe),
       SizedBox(height: gap),
       _WhatYouCanDo(isWide: isWide, onCompare: openRanked),
@@ -457,6 +469,229 @@ class _Categories extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+// ── 2b. From local businesses ───────────────────────────────────────────────
+
+/// How many posts the strip carries (phone scroller).
+const int _feedStripMax = 6;
+
+/// How many fit side by side on the desktop composition, which does not
+/// scroll sideways (a mouse wheel cannot reach a horizontal scroller).
+const int _feedStripWideMax = 4;
+
+/// The photo band of a strip card.
+const double _feedCardPhoto = 112;
+
+/// A phone strip card's width.
+const double _feedCardWidth = 208;
+
+/// The latest few posts, read from the feed's own For you page
+/// (`feedPostsProvider(FeedTab.forYou)`, the same instance the Feed tab
+/// shows; the strip never asks for another page). No like counts (BRIEF
+/// amendment 2026-11-21) and no rank chip: this is a way into the Feed, not
+/// a second feed. Hidden, gap included, while there is nothing loaded:
+/// loading, failure and an empty feed all draw nothing.
+class _FeedStrip extends ConsumerWidget {
+  /// Switches to the Feed tab; null hides "See all" (there is no feed
+  /// route to fall back to).
+  final VoidCallback? onSeeAll;
+  final bool isWide;
+
+  /// The section gap, drawn after the strip only when the strip is drawn.
+  final double gapAfter;
+
+  const _FeedStrip({
+    required this.onSeeAll,
+    required this.isWide,
+    required this.gapAfter,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    // `valueOrNull`, not `value`: a failed first page must hide the strip,
+    // not rethrow into the front door.
+    final posts =
+        ref.watch(feedPostsProvider(FeedTab.forYou)).valueOrNull?.posts ??
+            const <ShoppingFeedModel>[];
+    if (posts.isEmpty) return const SizedBox.shrink();
+
+    final shown =
+        posts.take(isWide ? _feedStripWideMax : _feedStripMax).toList();
+    final scaler = MediaQuery.textScalerOf(context);
+    // Photo, padding, one name line and two caption lines at the reader's
+    // text scale. The caption is Flexible, so a shortfall clips it rather
+    // than overflowing the card.
+    final cardHeight = _feedCardPhoto +
+        10 +
+        12 +
+        scaler.scale(15) * 1.3 +
+        4 +
+        scaler.scale(13) * 1.6 * 2 +
+        6;
+
+    final Widget cards;
+    if (isWide) {
+      cards = SizedBox(
+        height: cardHeight,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (var i = 0; i < _feedStripWideMax; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: AgoraTokens.s14),
+              Expanded(
+                child: i < shown.length
+                    ? _FeedCard(post: shown[i])
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      );
+    } else {
+      cards = SizedBox(
+        height: cardHeight,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: shown.length,
+          separatorBuilder: (_, __) => const SizedBox(width: AgoraTokens.s10),
+          itemBuilder: (context, index) => SizedBox(
+            width: _feedCardWidth,
+            child: _FeedCard(post: shown[index]),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(child: _SectionTitle(text: l10n.homeFeedTitle)),
+            if (onSeeAll != null) ...<Widget>[
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: onSeeAll,
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  minimumSize: const Size(44, 44),
+                ),
+                child: Text(l10n.viewAll),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 6),
+        cards,
+        SizedBox(height: gapAfter),
+      ],
+    );
+  }
+}
+
+/// One post: its first photo (decoded at the box) or the category's tint,
+/// a play mark on a video post with no photo, the business's name and two
+/// lines of the caption. Tapping opens the business, as the feed's "See
+/// what it offers" does: there is no per-post route.
+class _FeedCard extends StatelessWidget {
+  final ShoppingFeedModel post;
+
+  const _FeedCard({required this.post});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final photo = post.photos.isNotEmpty ? post.photos.first : '';
+    final isVideo = photo.isEmpty && (post.videoUrl ?? '').trim().isNotEmpty;
+    final caption = post.content.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final storeId = post.storeId.trim();
+    final target = storeId.isNotEmpty ? storeId : post.userId.trim();
+    final name = CommerceFallbacks.storeName(
+      post.storeName.trim(),
+      localizations: l10n,
+    );
+
+    return _CardFrame(
+      child: InkWell(
+        onTap: () => openStorefront(context, target),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SizedBox(
+              height: _feedCardPhoto,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  StorefrontFrontage(
+                    imageUrl: photo,
+                    category: post.category,
+                  ),
+                  if (isVideo)
+                    Center(
+                      child: Semantics(
+                        label: l10n.homeFeedVideo,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerLow,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colorScheme.outlineVariant,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.play_arrow_rounded,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AgoraTokens.localized(
+                        context,
+                        AgoraTokens.title15,
+                      ).copyWith(color: colorScheme.onSurface),
+                    ),
+                    if (caption.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Flexible(
+                        child: Text(
+                          caption,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AgoraTokens.localized(
+                            context,
+                            AgoraTokens.body13,
+                          ).copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

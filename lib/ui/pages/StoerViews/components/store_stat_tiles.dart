@@ -17,6 +17,7 @@ import '../../../../config/app_config.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../reviews/earned_page.dart' show openEarned;
 import '../../explore/category_theme.dart';
 import 'store_profile_data.dart';
 
@@ -96,6 +97,86 @@ class StoreStatTiles extends ConsumerWidget {
               Expanded(child: tiles[i]),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "How it earned its place", next to the rank: ranking's breakdown of this
+/// store (`openEarned`). Drawn exactly when the rank is (the same standing the
+/// rank tile and 4b's rank pill read): a link explaining a place the store
+/// does not hold would be a false claim, the rule the feed's link follows.
+/// Nothing at all, padding included, otherwise. Shared by 2b and 4b.
+class StoreEarnedLink extends ConsumerWidget {
+  final StoreModel store;
+  final EdgeInsetsGeometry padding;
+
+  const StoreEarnedLink({
+    super.key,
+    required this.store,
+    this.padding = EdgeInsetsDirectional.zero,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = store.id.trim();
+    if (id.isEmpty) return const SizedBox.shrink();
+
+    final ranked = ref
+            .watch(
+              storeRankStandingProvider(
+                (storeId: store.id, category: storePrimaryCategory(store)),
+              ),
+            )
+            .valueOrNull !=
+        null;
+    if (!ranked) return const SizedBox.shrink();
+
+    final primary = Theme.of(context).colorScheme.primary;
+    final label = ref.l((l) => l.feedHowEarned);
+    void open() => openEarned(context, storeId: id);
+
+    return Padding(
+      padding: padding,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          link: true,
+          label: label,
+          excludeSemantics: true,
+          onTap: open,
+          child: InkWell(
+            onTap: open,
+            borderRadius: BorderRadius.circular(AgoraTokens.r8),
+            child: ConstrainedBox(
+              // The 44 tap target, without growing the text.
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref.localizedStyle(AgoraTokens.label13).copyWith(
+                            color: primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  // `chevron_right` declares matchTextDirection.
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: AgoraTokens.icon17,
+                    color: primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

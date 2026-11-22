@@ -657,3 +657,128 @@ Append-only. Newest entry at the bottom.
 - **Not verified:**
   - Rendering in either theme or language, at any width.
   - Type errors: no analyze was run; checked by hand for `const` next to theme roles and for unused locals or imports.
+
+## 2026-11-22 — Redesign screens pass: Posts & chat (`/OwnerPosts`) and "What is selling"
+- **Built:**
+  - `OwnerPostsPage` (`const OwnerPostsPage({super.key})`, no parameters), the redesign's `owner-posts.html`, in `lib/ui/store/owner_posts_page.dart`. Phone: 424 frame, back arrow (`canPop ? pop : go('/Dashboard')`). Desktop: the dashboard rail (`DashboardDesktopNav(current: posts)`) and content centred at 620. Two tabs, Posts and Chat; only the selected tab is built, so hidden feed videos cannot keep playing. Every working part is reused:
+    - New post opens feed's `/AddPost` and re-reads `getStorePostsFamily` when it returns. It is opened, not embedded, because `AddPost` pops itself after a save.
+    - Your posts are storefront's `ProfileFeedSliver` (phone) and `StoreDesktopFeedSliver` (desktop). These render feed's `EnhancedFeedPost`, whose `_PostOwnerMenu` supplies Edit caption and Delete. This page never deletes or edits anything itself.
+    - When the same family key returns no posts, the page shows its own owner wording for the empty state.
+    - Chat shows messaging's `conversationEntriesProvider`, filtered to the conversations where this account is the store (`!isCustomerView`), drawn with messaging's `ConversationRow` in one card. A tap calls `pushNamed('chatPage', extra: entry.toArgs(conversationNameLabel(...)).toMap())`, the same call `/ChatList` makes.
+    - The Chat tab's badge is the sum of those conversations' `unreadCount`, and is hidden at zero.
+  - "What is selling" (`owner-insights.html`) in `lib/ui/store/components/dashboard_selling.dart`. It sits after the "Run the store" grid on 2h and full width under the split on 3c. It shows the top 5 products by units ordered in the last 30 days. Revenue is the lines' recorded `subtotal`s (goods only, with a footnote saying so).
+    - Data comes from the `items_detail` that `_enrichOrders` already puts on the rows `dashboardOrdersProvider` streams (`order_items`, else the `items` JSON). There is no new query, column or RPC.
+    - The pure function is `dashboardSellingFrom` in `dashboard_data.dart`. It excludes only cancelled, canceled, refunded and returned orders, applies `created_at.toLocal()`, and groups by `product_id`, else by name.
+    - There are four states: the stream has not answered yet (nothing is drawn), the stream failed (one line and Retry), no orders in the window, and orders whose line items were not recorded.
+  - Links:
+    - The 3c rail gains the "Posts & chat" row, between Orders and Insights in the prototype's order. From `/OwnerPosts`, the Insights row pops (or goes to `/Dashboard` on a cold link), and "Switch to shopping" always goes to `/`, because a pop there would land back on the dashboard.
+    - The 2h grid gains a "Posts & chat" tile after New post. New post still opens `/AddPost`, and the desktop masthead's New post is unchanged, so writing a post is still one tap. I added a tile instead of retargeting New post as the prototype does; this removes no feature.
+- **Fixed:** none
+- **Planned:** none
+- **Needs from the lead:**
+  - Route, in `router.dart` beside `/Dashboard`: `GoRoute(path: '/OwnerPosts', name: 'OwnerPosts', pageBuilder: (context, state) => CustomTransitionPage(key: state.pageKey, child: const OwnerPostsPage(), transitionsBuilder: _buildOptimizedTransition))`, import `../ui/store/owner_posts_page.dart`. Please also add `/OwnerPosts` to the completed-customer bounce next to `currentPath == '/Dashboard'` (router.dart ~:734).
+  - OWNERS: none. `lib/ui/store/` already belongs to merchant, so the gate's lane and owners checks pass.
+  - Strings:
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | ownerPostsTitle | get | Posts & chat | المنشورات والشات | owner_posts_page.dart, dashboard_actions.dart, dashboard_desktop_nav.dart |
+    | ownerPostsIntro | get | Show customers what you offer, and answer their messages. | ورّي الزباين بتقدّم إيه، وردّ على رسايلهم. | owner_posts_page.dart `_Header` |
+    | ownerPostsTabPosts | get | Posts | المنشورات | `_Tabs` |
+    | ownerPostsTabChat | get | Chat | الشات | `_Tabs` |
+    | ownerPostsYours | get | Your posts | منشوراتك | `_YourPostsHead` |
+    | ownerPostsEmptyTitle | get | No posts yet | لسه منشرتش منشورات | `_PostsTab` |
+    | ownerPostsEmptyBody | get | Your first post shows customers what you offer. It appears in the Feed and on your page. | أول منشور ليك بيورّي الزباين بتقدّم إيه. بيظهر في المنشورات وعلى صفحتك. | `_PostsTab` |
+    | ownerPostsChatIntro | get | Messages from customers. Only you and the customer see them. | رسايل الزباين. محدش بيشوفها غيرك إنت والزبون. | `_ChatTab` |
+    | ownerPostsChatEmpty | get | No messages yet | لسه مفيش رسايل | `_ChatTab` |
+    | ownerPostsChatEmptyBody | get | When a customer writes to you from your page or one of your posts, the conversation shows up here. | لما زبون يكتبلك من صفحتك أو من منشور من منشوراتك، المحادثة هتظهر هنا. | `_ChatTab` |
+    | ownerPostsChatEmptyCta | get | Write a post | اكتب منشور | `_ChatTab` |
+    | dashboardSellingTitle | get | What is selling | إيه اللي بيتباع | dashboard_selling.dart |
+    | dashboardSellingNote | get | Items from your orders in the last 30 days, most ordered first. Cancelled orders are not counted. | الأصناف من طلباتك في آخر 30 يوم، الأكتر طلبًا الأول. الطلبات الملغية مش محسوبة. | dashboard_selling.dart |
+    | dashboardSellingUnits | plural `(int count, String formattedCount)` via `_countPhrase` | One: `{count} ordered` · Other: `{count} ordered` | One: `اتطلب مرة واحدة` · Two: `اتطلب مرتين` · Few: `اتطلب {count} مرات` · Many: `اتطلب {count} مرة` · Other: `اتطلب {count} مرة` | `_SellerRow` |
+    | dashboardSellingEmptyTitle | get | No orders in the last 30 days | مفيش طلبات في آخر 30 يوم | dashboard_selling.dart |
+    | dashboardSellingEmptyBody | get | The items ordered most will show here. | الأصناف اللي بتتطلب أكتر هتظهر هنا. | dashboard_selling.dart |
+    | dashboardSellingNoItems | get | Your orders in the last 30 days did not record which items were in them. | طلباتك في آخر 30 يوم متسجلش فيها الأصناف اللي اتطلبت. | dashboard_selling.dart |
+    | dashboardSellingRevenueNote | get | Amounts are the item prices charged on each order, delivery not included. | المبالغ هي أسعار الأصناف في كل طلب، من غير التوصيل. | `_SellerList` |
+
+    Existing getters reused: `dashboardNewPost`, `back`, `retry`, `tryAgain`, `chatLoadFailed`, `dashboardUnavailableTitle`/`Body`, `somethingWentWrong`, `egp`, `ownerNavInsights`. The "30" in `dashboardSellingNote` and `dashboardSellingEmptyTitle`/`NoItems` must match `dashboardSellingDays` (30) in dashboard_data.dart.
+- **Needs from other teams:** none. Notes for them:
+  - messaging: `ConversationListView` could not be used as it stands. Its empty state is shopper copy ("Find stores" → `go('/')`), and it lists the owner's shopper-side chats too. So the page draws messaging's `ConversationRow` itself. An `ownerOnly`/`emptyState` option on `ConversationListView` would let it be reused whole.
+  - storefront: the slivers' empty state (`EmptyStates.noFeedPosts`) is shopper copy, so the page swaps it out itself.
+- **Needs from the CTO:** none
+- **Not built, and why:**
+  - The composer opened in place: `AddPost` pops its route after a save, so embedding it would close this page. It opens as `/AddPost`.
+  - The chat master-detail split inside this page: it would fork `ChatPage`. A tap pushes `ChatPage`, which draws its own rail beside the thread on desktop.
+  - The prototype's "pickup orders" wording: this store's rows include delivery orders, so the copy says "your orders".
+  - The "Run the store" grid's Analytics tile still opens `/AnalyticsDashboard`. The prototype points it at this section.
+  - No raw hex was used; every colour is a `colorScheme` role.
+- **Files touched:**
+  - `lib/ui/store/owner_posts_page.dart` (new)
+  - `lib/ui/store/components/dashboard_selling.dart` (new)
+  - `lib/ui/store/components/dashboard_data.dart` (`dashboardSellingFrom` and its types)
+  - `lib/ui/store/components/dashboard_actions.dart` (Posts & chat tile)
+  - `lib/ui/store/dash_bord.dart` (section on 2h)
+  - `lib/ui/store/web/dashboard_desktop_page.dart` (section on 3c)
+  - `lib/ui/store/web/dashboard_desktop_nav.dart` (`DashboardNavDestination`, `current`, the Posts & chat row, header comment)
+  - `docs/engineering/teams/merchant.md`
+  - `docs/engineering/reports/merchant.md`
+- **Verified:** `bash tool/team_verify.sh --team merchant <7 files>`:
+  - `ok lane — every file is merchant's`
+  - `ok 7 Dart file(s) parse`
+  - `ok invisible characters: 7/7 files add none`
+  - `ok strings: 60 uses checked against 1994 AppLocalizations members, 18 missing`, and the 18 FAILs are exactly the 18 getters in the table above
+  - `ok l10n: app_localizations.dart unchanged from HEAD`
+  - `ok 437 total` (owners)
+  - Overall FAIL, from the missing strings only.
+  - `dashboardSellingFrom` was copied to a temp file and run with `dart run` on sample rows:
+    - It counts 3 orders in the window, 2 of them with items.
+    - It prints `Latte 5 250.0` (the line named with the `'Product'` placeholder took the real name from its other line) and `Tea 1 20.0`.
+    - The cancelled order, the 40-day-old order and the row with an unreadable date were left out.
+    - Empty input gives 0 orders and no top items.
+- **Not verified:**
+  - Rendering at any width, theme or language.
+  - Type errors: no analyze was run. Imports, named parameters and `const` were checked by reading the called code (`ConversationRow`, `ConversationEntry.toArgs`, `MessagingNotice`, `UnreadBadge`, both slivers, `getStorePostsFamily`, `orderProductNameLabel`, `orderPriceNumerals`).
+  - That `messageList` marks a store-side conversation `isCustomerView: false` for an owner who has never chatted as a shopper. It should, since it compares `user_id` with the signed-in id.
+
+## 2026-11-22 — Store sub-type picker in the store form
+- **Built:** the owner's sub-type picker, in both compositions of `lib/Widgets/Froms/add_business_from.dart` (onboarding and dashboard), as specified in `reports/backend.md` 2026-11-22, Needs from other teams item 3.
+  - **Placement:** the picker sits under the category chips. Options are `subTypesForStoreCategories(<chosen category>)`, labelled with `subTypeLabel(t, AppLocalizations.of(context)!.deviceLanguage)`. When the list is empty the picker is hidden, which includes the case where no category is chosen yet.
+  - **Behaviour:**
+    - The sub-type is optional and marked with the existing `storeSetupOptional`.
+    - Tapping the picked chip again clears it.
+    - The stored value is prefilled only when `subTypeBelongsTo(stored, categories)`, read from the model or a snapshot's `sub_type`.
+    - A pick is dropped when the owner chooses a category it does not belong to.
+  - **Save:**
+    - The sub-type is written after the store row saves (`_handleProcess` step 3c), and only when it changed. The write goes through the new `StoreManager.saveSubType(storeId:, subTypeId:)` in `lib/providers/store_porvider.dart`, which calls storefront's `StoreRepository.updateSubType(storeId, picked?.id)`.
+    - It never throws, so a store created in the same attempt is never rolled back over a sub-type.
+    - It reuses `OpeningHoursSaveOutcome`. `false` from the repository is `notMigrated`.
+    - On `notMigrated` or `failed`, `_showSuccessFeedback` shows a quiet warning instead of the success message, the same way opening hours does. When both the hours and the sub-type failed, only the hours note shows, because one snackbar replaces the other.
+- **Fixed:** none
+- **Planned:** none
+- **Needs from the lead:** strings:
+
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | storeSubTypeLabel | get | What kind of place | نوع المكان | add_business_from.dart `_buildSubTypePicker` |
+  | storeSubTypeNote | get | Pick the one that fits best. Shoppers can filter by it on the category page. | اختار الأقرب ليك. الزباين يقدروا يفلتروا بيه في صفحة القسم. | `_buildSubTypePicker` |
+  | storeSubTypeNotSavedYet | get | Store saved. Your kind of place can't be saved until a database update is applied. | المكان اتحفظ. نوع المكان مش هيتحفظ غير لما تحديث قاعدة البيانات يتطبق. | `_showSuccessFeedback` |
+  | storeSubTypeSaveFailed | get | Store saved, but your kind of place wasn't. Try saving again. | المكان اتحفظ، بس نوع المكان متحفظش. جرّب تحفظ تاني. | `_showSuccessFeedback` |
+
+- **Needs from other teams:** none. Storefront's `StoreModel.subType` and `StoreRepository.updateSubType` are already in the tree and are called as named.
+- **Needs from the CTO:** none. `20261122_store_sub_type.sql` still needs applying for the pick to persist. Until then the form saves the store and shows the not-saved-yet note.
+- **Files touched:**
+  - `lib/Widgets/Froms/add_business_from.dart`
+  - `lib/providers/store_porvider.dart`
+  - `docs/engineering/teams/merchant.md`
+  - `docs/engineering/reports/merchant.md`
+- **Verified:** `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/add_business_from.dart lib/providers/store_porvider.dart`:
+  - `ok every file is merchant's`
+  - `ok 2 Dart file(s) parse`
+  - `ok invisible characters: 2/2 files add none`
+  - `ok strings: 152 uses checked against 2033 AppLocalizations members, 4 missing`. The 4 FAILs are exactly the getters above.
+  - `ok l10n` (parity unchanged)
+  - `ok 437 total`
+- **Not verified:**
+  - Rendering.
+  - Type errors: no analyze was run.
+  - Behaviour against a migrated database. On an unmigrated one, the not-saved path depends on `updateSubType` returning false on PGRST204/42703.

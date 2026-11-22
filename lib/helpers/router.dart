@@ -44,6 +44,8 @@ import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/explore/category_page.dart';
 import '../ui/reviews/earned_page.dart';
+import '../ui/pages/User/order_page.dart';
+import '../ui/store/owner_posts_page.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/Notification/notification_preferences_page.dart';
 import '../ui/pages/notification_test_page.dart';
@@ -731,7 +733,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                 AuthRedirectConfig.returnPathOf(state.uri) ?? '/',
                 'completed_customer_blocked_from_setup',
               );
-            } else if (currentPath == '/Dashboard') {
+            } else if (currentPath == '/Dashboard' ||
+                currentPath == '/OwnerPosts') {
               scheduleRedirect('/', 'completed_customer_blocked_from_setup');
             }
             break;
@@ -1089,6 +1092,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
+      // My business → Posts & chat (redesign owner-posts.html).
+      GoRoute(
+        path: '/OwnerPosts',
+        name: 'OwnerPosts',
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const OwnerPostsPage(),
+          transitionsBuilder: _buildOptimizedTransition,
+        ),
+      ),
       GoRoute(
         path: '/Dashboard',
         name: 'Dashboard',
@@ -1168,6 +1181,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             transitionsBuilder: _buildOptimizedTransition,
           );
         },
+      ),
+      // One order's details as its own page (redesign orders.html). Signed-in
+      // only: not in isPublicAppPath, so a cold link goes through sign-in.
+      GoRoute(
+        path: '/UserOrders/:orderId',
+        name: 'ShopperOrder',
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: ShopperOrderPage(
+            orderId: state.pathParameters['orderId'] ?? '',
+          ),
+          transitionsBuilder: _buildOptimizedTransition,
+        ),
       ),
       GoRoute(
         path: '/UserOrders',

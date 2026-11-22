@@ -3,17 +3,23 @@
 // THESIS: One home for "every store in a category". The Ranked board keeps the
 //   race (hero, ladder, explainer); this page keeps the list, and the board
 //   links here instead of repeating the list under itself.
-// WHAT IT DOES: filters (Open now, when any store has structured hours), a
+// WHAT IT DOES: filters (Open now, when any store has structured hours; area,
+//   when the category's stores name two or more `stores.city` values), a
 //   sort (Place / Nearest when there is a location / Rating), one list in
 //   place order with unranked stores last, and Compare two side by side.
+//   Areas are grouped on the folded city (`foldForSearch`: case, spacing and
+//   Arabic letter variants), labelled with the stores' own commonest spelling.
 // HONESTY: every value is read from data the app has. Place and score come
 //   from the same `rankingStreamProvider` emission the board renders; a store
 //   missing from it is "Not ranked yet" with its real review count. "Open"
 //   comes only from structured `opening_hours` (Cairo time); without them the
 //   free-text `working_hours` is shown verbatim. Distance shows only with a
 //   location signal. Sorting never changes a place: the numbers stay.
-// NOT BUILT (no data for them): sub-type chips (no sub-type column on
-//   `stores`) and an area filter.
+// SUB-TYPES (CTO-approved 2026-11-22): chips from `subTypesFor(category)`
+//   (`lib/config/store_sub_types.dart`), filtering on `stores.sub_type`.
+//   The row is hidden until some store in the category carries one, so an
+//   unmigrated database (no column) shows no dead filter. A store without a
+//   sub-type is listed only under All.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,8 +27,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../Models/opening_hours.dart';
 import '../../../Widgets/design_tokens.dart';
+import '../../../config/store_sub_types.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/media_url_resolver.dart';
+import '../../../helpers/search_text.dart' show foldForSearch;
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/delivery_fee.dart' show calculateDistanceKm;
 import '../../../providers/realtime_ranking_providers.dart';
@@ -131,6 +139,15 @@ class CategoryPage extends ConsumerStatefulWidget {
 
 class _CategoryPageState extends ConsumerState<CategoryPage> {
   bool _openNow = false;
+
+  /// The area chosen, as its folded key ([_areaKeyOf]), or null for every
+  /// area. Resolved against the areas present on every build, so a key that
+  /// is no longer present reads as null instead of emptying the list.
+  String? _areaKey;
+
+  /// The sub-type chosen (`StoreSubType.id`), or null for All. Resolved
+  /// against the offered list on every build, like [_areaKey].
+  String? _subTypeId;
   _CategorySort _sort = _CategorySort.place;
   final List<String> _picked = <String>[];
 
@@ -206,8 +223,25 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
         );
         final now = DateTime.now();
         final anyHours = all.any((s) => s.hours != null);
+        final areas = _areasOf(all);
+        final areaKey = areas.length >= 2 &&
+                _areaKey != null &&
+                areas.any((a) => a.key == _areaKey)
+            ? _areaKey
+            : null;
+        // Offered only when the category has sub-types AND a store here
+        // carries one: before the migration no row has `sub_type`.
+        final subTypes = all.any((s) => s.subType != null)
+            ? subTypesFor(category)
+            : const <StoreSubType>[];
+        final subTypeId =
+            _subTypeId != null && subTypes.any((t) => t.id == _subTypeId)
+                ? _subTypeId
+                : null;
         final shown = all
             .where((s) => !_openNow || s.hours?.statusAt(now)?.isOpen == true)
+            .where((s) => subTypeId == null || s.subType == subTypeId)
+            .where((s) => areaKey == null || _areaKeyOf(s.city) == areaKey)
             .toList()
           ..sort((a, b) => _compare(a, b, sort));
 
@@ -230,6 +264,12 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
           showOpenNow: anyHours,
           openNow: _openNow,
           onOpenNow: (v) => setState(() => _openNow = v),
+          areas: areas.length >= 2 ? areas : const <_Area>[],
+          areaKey: areaKey,
+          onArea: (key) => setState(() => _areaKey = key),
+          subTypes: subTypes,
+          subTypeId: subTypeId,
+          onSubType: (id) => setState(() => _subTypeId = id),
           sort: sort,
           hasLocation: hasLocation,
           onSort: (v) => setState(() => _sort = v),
@@ -244,6 +284,8 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
           onPick: _togglePick,
           onReset: () => setState(() {
             _openNow = false;
+            _areaKey = null;
+            _subTypeId = null;
             _sort = _CategorySort.place;
           }),
         );
@@ -502,6 +544,20 @@ class _Filters extends StatelessWidget {
   final bool showOpenNow;
   final bool openNow;
   final ValueChanged<bool> onOpenNow;
+
+  /// The areas to offer, commonest first; empty hides the section.
+  final List<_Area> areas;
+
+  /// The area in force, or null for all areas.
+  final String? areaKey;
+  final ValueChanged<String?> onArea;
+
+  /// The category's sub-types; empty hides the section.
+  final List<StoreSubType> subTypes;
+
+  /// The sub-type in force, or null for All.
+  final String? subTypeId;
+  final ValueChanged<String?> onSubType;
   final _CategorySort sort;
   final bool hasLocation;
   final ValueChanged<_CategorySort> onSort;
@@ -511,6 +567,12 @@ class _Filters extends StatelessWidget {
     required this.showOpenNow,
     required this.openNow,
     required this.onOpenNow,
+    required this.areas,
+    required this.areaKey,
+    required this.onArea,
+    required this.subTypes,
+    required this.subTypeId,
+    required this.onSubType,
     required this.sort,
     required this.hasLocation,
     required this.onSort,
@@ -535,6 +597,49 @@ class _Filters extends StatelessWidget {
           ),
     ];
 
+    final language = l10n.deviceLanguage;
+    final subTypeChips = <Widget>[
+      if (subTypes.isNotEmpty)
+        ChoiceChip(
+          label: Text(l10n.categoryPageAllTypes),
+          selected: subTypeId == null,
+          onSelected: (_) => onSubType(null),
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      for (final type in subTypes)
+        ChoiceChip(
+          label: Text(subTypeLabel(type, language)),
+          selected: type.id == subTypeId,
+          onSelected: (_) => onSubType(type.id == subTypeId ? null : type.id),
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+        ),
+    ];
+
+    final areaChips = <Widget>[
+      if (areas.isNotEmpty)
+        ChoiceChip(
+          label: Text(l10n.categoryPageAllAreas),
+          selected: areaKey == null,
+          onSelected: (_) => onArea(null),
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      for (final area in areas)
+        ChoiceChip(
+          // The stores' own spelling, verbatim, as the list rows show it.
+          label: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 200),
+            child: Text(
+              area.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          selected: area.key == areaKey,
+          onSelected: (_) => onArea(area.key == areaKey ? null : area.key),
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+        ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -547,6 +652,18 @@ class _Filters extends StatelessWidget {
           ),
           SizedBox(height: vertical ? AgoraTokens.s18 : AgoraTokens.s10),
         ],
+        if (subTypes.isNotEmpty) ...<Widget>[
+          Text(l10n.categoryPageType, style: labelStyle),
+          const SizedBox(height: 6),
+          _ChipRun(vertical: vertical, chips: subTypeChips),
+          SizedBox(height: vertical ? AgoraTokens.s18 : AgoraTokens.s10),
+        ],
+        if (areas.isNotEmpty) ...<Widget>[
+          Text(l10n.categoryPageArea, style: labelStyle),
+          const SizedBox(height: 6),
+          _ChipRun(vertical: vertical, chips: areaChips),
+          SizedBox(height: vertical ? AgoraTokens.s18 : AgoraTokens.s10),
+        ],
         Text(l10n.sortBy, style: labelStyle),
         const SizedBox(height: 6),
         Wrap(spacing: 8, runSpacing: 8, children: sortChips),
@@ -555,6 +672,31 @@ class _Filters extends StatelessWidget {
           Text(l10n.categoryPageNearestNeedsLocation, style: labelStyle),
         ],
       ],
+    );
+  }
+}
+
+/// A run of chips: on the phone it scrolls sideways rather than pushing the
+/// stores down; in the desktop side column it wraps.
+class _ChipRun extends StatelessWidget {
+  final bool vertical;
+  final List<Widget> chips;
+
+  const _ChipRun({required this.vertical, required this.chips});
+
+  @override
+  Widget build(BuildContext context) {
+    if (vertical) return Wrap(spacing: 8, runSpacing: 8, children: chips);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          for (var i = 0; i < chips.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: 8),
+            chips[i],
+          ],
+        ],
+      ),
     );
   }
 }
@@ -664,6 +806,11 @@ class _StoreRow extends StatelessWidget {
       if (hoursLine.isNotEmpty) hoursLine,
       if (store.distanceKm != null)
         l10n.rankedKmAway(localeDistance(context, store.distanceKm!)),
+      // The area, as the store spells it, so the area filter can be read
+      // off the rows.
+      if (store.city.isNotEmpty) store.city,
+      if (subTypeById(store.subType) != null)
+        subTypeLabel(subTypeById(store.subType)!, l10n.deviceLanguage),
     ];
 
     return Container(
@@ -1035,6 +1182,13 @@ class _CategoryStore {
   final String workingHours;
   final double? distanceKm;
 
+  /// `stores.city` as the store wrote it, trimmed; '' when not set.
+  final String city;
+
+  /// `stores.sub_type` (an id such as 'pets.vets'), or null when the store
+  /// has none or the column does not exist yet.
+  final String? subType;
+
   const _CategoryStore({
     required this.storeId,
     required this.profileId,
@@ -1048,7 +1202,68 @@ class _CategoryStore {
     required this.hours,
     required this.workingHours,
     required this.distanceKm,
+    required this.city,
+    required this.subType,
   });
+}
+
+/// One area on offer: the folded grouping key, the commonest spelling among
+/// its stores (first seen wins a tie), and how many stores carry it.
+class _Area {
+  final String key;
+  final String label;
+  final int count;
+
+  const _Area({required this.key, required this.label, required this.count});
+}
+
+/// The key an area is grouped and matched on: `foldForSearch` lower-cases,
+/// collapses and trims whitespace, and folds Arabic letter variants, so
+/// "Maadi", " maadi " and "MAADI" are one area, as are hamza/ta marbuta
+/// spellings of one Arabic name.
+String _areaKeyOf(String city) => foldForSearch(city.trim());
+
+/// The distinct areas named by [stores], commonest first, then by label.
+/// Stores without a city offer none.
+List<_Area> _areasOf(List<_CategoryStore> stores) {
+  final counts = <String, int>{};
+  final spellings = <String, Map<String, int>>{};
+  final order = <String>[];
+  for (final store in stores) {
+    final key = _areaKeyOf(store.city);
+    if (key.isEmpty) continue;
+    if (!counts.containsKey(key)) order.add(key);
+    counts[key] = (counts[key] ?? 0) + 1;
+    final bySpelling = spellings.putIfAbsent(key, () => <String, int>{});
+    bySpelling[store.city] = (bySpelling[store.city] ?? 0) + 1;
+  }
+  final areas = <_Area>[
+    for (final key in order)
+      _Area(
+        key: key,
+        label: _commonestSpelling(spellings[key]!),
+        count: counts[key]!,
+      ),
+  ];
+  areas.sort((a, b) {
+    final byCount = b.count.compareTo(a.count);
+    return byCount != 0 ? byCount : a.label.compareTo(b.label);
+  });
+  return areas;
+}
+
+/// The most used spelling; a map keeps insertion order, so a strict `>`
+/// leaves the first one seen ahead on a tie.
+String _commonestSpelling(Map<String, int> spellings) {
+  var best = '';
+  var bestCount = 0;
+  spellings.forEach((spelling, count) {
+    if (count > bestCount) {
+      best = spelling;
+      bestCount = count;
+    }
+  });
+  return best;
 }
 
 List<_CategoryStore> _prepare({
@@ -1110,6 +1325,10 @@ List<_CategoryStore> _prepare({
         hours: OpeningHours.tryParse(row['opening_hours']),
         workingHours: _text(row['working_hours'] ?? row['workingHours']),
         distanceKm: distance,
+        // `_browsingRow` is `StoreModel.toMap`, which carries `city`. Not the
+        // street address: that would offer one "area" per store.
+        subType: _text(row['sub_type']).isEmpty ? null : _text(row['sub_type']),
+        city: _text(row['city']).replaceAll(RegExp(r'\s+'), ' '),
       ),
     );
   }

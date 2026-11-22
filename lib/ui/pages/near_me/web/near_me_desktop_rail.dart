@@ -226,6 +226,9 @@ class NearMeDesktopRail extends StatelessWidget {
                 storesAsync: storesAsync,
                 searching: searchController.text.trim().isNotEmpty,
                 openNow: openNow,
+                activeCategory: activeCategory,
+                onOpenNowOff: () => onOpenNowChanged(false),
+                onShowAllCategories: () => onSelectCategory(null),
                 onRetry: onRetry,
               ),
             ),
@@ -319,18 +322,26 @@ class _RailStatus extends StatelessWidget {
   /// The Open now chip is on, so an empty list means "none open now", not
   /// "no stores".
   final bool openNow;
+
+  /// The category chip in force, or null; an empty list under it offers
+  /// "Show all nearby".
+  final String? activeCategory;
+  final VoidCallback onOpenNowOff;
+  final VoidCallback onShowAllCategories;
   final VoidCallback onRetry;
 
   const _RailStatus({
     required this.storesAsync,
     required this.searching,
     required this.openNow,
+    required this.activeCategory,
+    required this.onOpenNowOff,
+    required this.onShowAllCategories,
     required this.onRetry,
   });
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     final error = storesAsync.error;
 
     return Padding(
@@ -342,17 +353,12 @@ class _RailStatus extends StatelessWidget {
                   message: ErrorMapper.mapFirebaseException(error),
                   onRetry: onRetry,
                 )
-              : Text(
-                  searching
-                      ? l10n.nearMeV2NoNameMatch
-                      : openNow
-                          ? l10n.nearMeOpenNowEmpty
-                          : l10n.rankedBoardEmptyBody,
-                  textAlign: TextAlign.center,
-                  style: AgoraTokens.localized(context, AgoraTokens.body135)
-                      .copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+              : NearMeEmptyMessage(
+                  searching: searching,
+                  openNow: openNow,
+                  activeCategory: activeCategory,
+                  onOpenNowOff: onOpenNowOff,
+                  onShowAllCategories: onShowAllCategories,
                 ),
     );
   }
