@@ -80,6 +80,7 @@ import '../l10n/app_localizations.dart';
 import '../ui/Notification/commerce_ui.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
 import '../ui/checkout/widgets/money_text.dart';
+import 'cafe/cafe_floor_parts.dart' show CafeType, cafeProse;
 import 'cafe/cafe_guest.dart';
 import 'models.dart';
 import 'providers.dart';
@@ -232,8 +233,7 @@ class _ItemDetailsBottomSheetState
                           const SizedBox(height: AgoraTokens.s10),
                           Text(
                             description,
-                            style: ref
-                                .localizedStyle(AgoraTokens.body135)
+                            style: cafeProse(ref, CafeType.body)
                                 .copyWith(color: cafeGuestPalette.inkMuted),
                           ),
                         ],
@@ -329,8 +329,7 @@ class _ItemDetailsBottomSheetState
         const SizedBox(height: AgoraTokens.s22),
         Text(
           ref.eyebrow(cafeGuestOptionKindLabel(l10n, kind)),
-          style: ref
-              .localizedStyle(AgoraTokens.eyebrow11)
+          style: cafeProse(ref, CafeType.eyebrow)
               .copyWith(color: cafeGuestPalette.inkMuted),
         ),
         const SizedBox(height: AgoraTokens.s10),
@@ -501,8 +500,7 @@ class _ItemDetailsBottomSheetState
               const SizedBox(height: 4),
               Text(
                 l10n.posItemSignInBody,
-                style: ref
-                    .localizedStyle(AgoraTokens.body125)
+                style: cafeProse(ref, CafeType.small)
                     .copyWith(color: cafeGuestPalette.inkMuted),
               ),
               const SizedBox(height: AgoraTokens.s14),
@@ -680,7 +678,7 @@ class _ModifierChip extends ConsumerWidget {
                   l10n.cafeOptionExtra(latinPrice(priceOnTop)),
                   maxLines: 1,
                   textDirection: TextDirection.ltr,
-                  style: AgoraTokens.numerals(AgoraTokens.label115)
+                  style: AgoraTokens.numerals(CafeType.label)
                       .copyWith(color: ink),
                 ),
               ],

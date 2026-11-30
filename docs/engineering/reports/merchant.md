@@ -901,3 +901,484 @@ Append-only. Newest entry at the bottom.
   - Type errors: no analyze was run.
   - The auto-fill behaviour in a running app.
   - The thumbnail on web and on device.
+
+## 2026-11-30 — Store-operations forms brought into the redesign (visual pass)
+- **Built:** nothing new. This was a restyle only. Save logic, validation, money and stock rules, uploads, repository calls, every field, every step (Basics, Location, Hours & contact, Review) and every constructor signature are unchanged.
+  - `lib/Widgets/Froms/merchant_form_parts.dart` was done first, so every form and feed's `post_from.dart` carry it:
+    - **Fields:** the label now sits above the field at 16 medium, in a `MergeSemantics` column, so screen readers announce label and field together. It no longer floats on the border. The field is white (`surfaceContainerLow`), at least 48 high, r12, with an `outline` edge, a 1.5 `primary` focus ring and a `primary` cursor. Field text is 16. Helper and error text sit under the field at 14 (the error at w500). The EGP unit inside the price field is 14.
+    - **Chips:** at least 44 high, 16 labels. The selected chip is plum tint with a plum edge.
+    - **`MerchantPanelAction`:** now the redesign's secondary button. It is white with an `outline` edge, plum content, 16 semibold, 44 high, r12. The `isPrimary` variant keeps the plum tint.
+    - **`MerchantPrimaryButton`:** the one filled plum, now r12 with 16 semibold and no shadow.
+    - **`MerchantIconButton`:** the back arrow, now 44, white with an `outline` edge.
+    - **`MerchantProgressLine`:** plum, with 14 type.
+    - **Section titles:** 17 on phones too (was 15). Section notes, header subtitles and `MerchantNote` are 14 (were 13.5 / 11.5). Headings and panel headers take 16 / 17.
+    - **Rules:** every rule is `outlineVariant`.
+    - **Constants:** the new ones are `kMerchantBodyStyle`, `kMerchantSmallStyle`, `kMerchantSmallStrongStyle`, `kMerchantLabelStyle`, `kMerchantControlStyle`, `kMerchantTapMin` (44), `kMerchantFieldMinHeight` (48) and `kMerchantControlRadius`. `kMerchantFieldPadH` went from 12 to 16.
+  - `lib/Widgets/Froms/add_business_from.dart`:
+    - **Themed composition** (`/AddBusiness`, `/EditStoreProfilePage`): `_FormInk.accent` is now `colorScheme.primary`, replacing the fixed `accentOn`. That carries to the step bar segments, the index, the switch, the review Edit links and the hours buttons.
+    - **Same-every-day switch thumb:** it branches on `onboarding` instead of the colour test `ink.accent == AgoraTokens.accent`, which a user palette could break.
+    - **Type and targets, both compositions:** the type is moved onto the 16/14 scale, the group eyebrow is 14 caps, headings are 17, and every `minTarget` (38) is now `kMerchantTapMin` (44).
+    - **Onboarding fields:** `_StoreSetupField` now has the same layout as `MerchantTextField`: the label above the box, at least 48 high, helper and error at 14. It keeps its dark `ink` colours. The two compositions still differ only in paint.
+    - **Header comment:** a REDESIGN note explains which palette references are deliberate.
+  - `lib/Widgets/Froms/edit_product_fileds.dart`:
+    - **Search field:** 48 high, `primary` ring, 16 text.
+    - **Product cards:** the edge is `outlineVariant`, `primary` on hover. The price is `primary`, and the price row is pinned LTR ("250.00 EGP", as the dashboard's amounts are).
+    - **Hover overlay:** the theme `scrim`, replacing fixed navy. The edit and delete quick actions are white discs with `primary` / `error` glyphs, replacing light plum and `movementDown` at 20%.
+    - **Smaller items:** the subtitle is 14, the media header tint is `primary`, the offer heading is 17, and the targets are 44.
+  - `lib/Widgets/Froms/product.dart` and `lib/Widgets/Froms/product_type.dart`: panel tints are `primary`; headings 17; the category line under the model panel 16.
+  - `lib/ui/store/products/product_view.dart` (unreachable, CTO delete decision pending): `Colors.red` is now `colorScheme.error`, and the offer badge's black shadow is removed. Nothing else changed.
+  - Dashboard leftovers: the score numerals in `dashboard_kpis.dart` and `dashboard_desktop_kpis.dart`, and the queue's "See all" button in `dashboard_desktop_orders.dart`, are `primary`, replacing `accentOn`. The queue dividers are `outlineVariant`. The deliberate U+200E before `#reference` is kept, and it is still the only one in the file.
+- **Fixed:** two defects on the themed store form.
+  - **Next/Create:** on `/AddBusiness` and `/EditStoreProfilePage`, `_StepButton` painted Next/Create with the fixed onboarding light plum (`AgoraTokens.accent` with navy text) instead of the theme's primary. It ignored dark theme and the user colour palettes. It now uses `primary`/`onPrimary` there, while onboarding keeps navy on light plum.
+  - **Back:** Back used `hairlineOn` and is now a white secondary with an `outline` edge.
+- **Planned:** none.
+- **Needs from the lead:**
+  - Optional: promote the form type constants (16 body, 14 small, 44 tap) into `AgoraTokens` if other teams adopt the redesign scale. They are local to `merchant_form_parts.dart` today because `design_tokens.dart` has no 16 or 14 style and no 44 floor.
+  - No strings: every getter used already exists.
+- **Needs from other teams:**
+  - feed → `lib/Widgets/Froms/post_from.dart`: no change is needed. Its caption field (`MerchantTextField`) now shows "Post" above the box with the hint inside, and its panel actions are white secondaries with plum content. Feed should know its composer changed look.
+  - discovery → `ranked_desktop_kit.dart` `movementInk`: optional. It still returns fixed hex values chosen by brightness rather than theme roles. BRIEF 1d maps movement to `--success`/`--danger`. It is used by `dashboard_desktop_kpis.dart`.
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - `lib/Widgets/Froms/merchant_form_parts.dart`
+  - `lib/Widgets/Froms/add_business_from.dart`
+  - `lib/Widgets/Froms/edit_product_fileds.dart`
+  - `lib/Widgets/Froms/product.dart`
+  - `lib/Widgets/Froms/product_type.dart`
+  - `lib/ui/store/products/product_view.dart`
+  - `lib/ui/store/web/dashboard_desktop_orders.dart`
+  - `lib/ui/store/components/dashboard_kpis.dart`
+  - `lib/ui/store/web/dashboard_desktop_kpis.dart`
+  - `docs/engineering/teams/merchant.md` (stamp, the `merchant_form_parts.dart` entry, the "Redesign roles" line)
+  - `docs/engineering/reports/merchant.md`
+- **Deliberately left alone:**
+  - **The onboarding composition's dark palette** in `add_business_from.dart`, about 70 `AgoraTokens.ink*`/`accent`/`surfaceDark`/`hairlineStrong` references in `_formInk(true)`, `_StoreSetupField`, `_CategoryChip`, `_Panel`, `_PanelAction`, `_OnDarkMaterial`, the onboarding footer, links and progress. It renders on accounts' fixed dark `OnboardingScaffold`, which the CTO kept as dark signage. The theme's plum on that canvas is about 2:1, and `onSurface` would be dark text on a dark canvas. It moves when accounts moves the canvas.
+  - **`owner_posts_page.dart`, `dashboard_selling.dart`, `dashboard_header.dart` and `owner_storefront_page.dart`:** their only remaining hits are `Colors.transparent` on `Material` wrappers and tab underlines, which are not legacy colours. They are unchanged, and I did not re-size their `body135`/`label13` type: this brief asked for colours only there.
+  - **The offer badge, offer toggle and offer field:** kept, because the brief keeps every field. BRIEF Part 1 lists "offers, promotions or discounts" as must-not-appear for the customer prototype, so this is a CTO call.
+  - **The product card name (`title14`) and the offer pill (`title115`):** kept at their sizes inside the 2-column grid tile and on the photo.
+  - **Radii:** panels keep r18 and cards r16. Controls moved to r12 (`--radius-md`).
+- **Verified:** `bash tool/team_verify.sh --team merchant <the 9 Dart files>`:
+  - `ok every file is merchant's`
+  - `ok 9 Dart file(s) parse`
+  - `ok invisible characters: 9/9 files add none`
+  - `ok strings: 394 uses checked against 2132 AppLocalizations members, 0 missing`
+  - `ok l10n: app_localizations.dart unchanged from HEAD`
+  - `ok 443 total`
+  - `PASS`
+  - `dart format --output=none` parses all nine files.
+  - U+200E count in `dashboard_desktop_orders.dart` is 1, as before.
+  - No `accentOn`, `hairlineOn`, `BoxShadow` or gradient remains in the code of the nine files. One mention remains, in the store form's REDESIGN header comment.
+- **Not verified:**
+  - Rendering at any width or in Arabic: nothing was run.
+  - **Field heights:** the label above the field adds about 32 px per field, so the forms are longer.
+  - **Chip and step-segment wrapping:** at 16/14 at 320, the step segments are about 64–88 px each, and their labels are 14, two lines, then ellipsised.
+  - **`MergeSemantics` on the label and field pair:** not checked with a screen reader.
+  - **Type errors:** no analyze was run. New API uses are `MergeSemantics`, `Ink(width:, height:, decoration:)`, `OutlinedButton.styleFrom(backgroundColor:)`, `ElevatedButton.styleFrom(shadowColor:)` and `Row(textDirection:)`, all standard.
+  - **Arabic sizes:** `localizedStyle` still takes 2px off in Arabic, so Arabic body is 14 and helpers 12. That is the house rule, but it is below the BRIEF floor. It is a cross-app decision for the lead or the CTO.
+
+## 2026-11-30 — Store setup's onboarding composition on theme roles (follow-up)
+- **Built:** nothing new. This is paint only. Layout, every field and step, the onboarding-versus-dashboard arrangement differences, and all behaviour are unchanged.
+  - In `lib/Widgets/Froms/add_business_from.dart`, the onboarding composition now reads `colorScheme` roles below accounts' `OnboardingBrandTheme`, in the same paint as the onboarding screens:
+    - **Palette:** `_formInk` returns one palette for both compositions. There is a new `_scheme` getter.
+    - **Fields:** `_StoreSetupField` is white (`surfaceContainerLow`) with an `outline` edge, a `primary` ring and cursor, `onSurface`/`onSurfaceVariant` text and `error` errors.
+    - **Sections:** `_StoreSetupSection` uses `outlineVariant` rules and `onSurface`/`onSurfaceVariant` text.
+    - **Category chips:** `_CategoryChip` is white with an `outline` edge. Selected is the plum tint with a plum edge (`primaryContainer`/`onPrimaryContainer`). It was a filled light plum.
+    - **Panels:** `_Panel` is white with an `outlineVariant` edge, or `error` when blocked.
+    - **Panel actions:** `_PanelAction` is a white secondary with plum content. The emphasised one is the plum tint, not a second filled plum.
+    - **Step buttons:** `_StepButton` is filled `primary`/`onPrimary` for Next/Create and a white `outline` secondary for Back, in both compositions.
+    - **Page-arrangement footer:** Create uses accounts' `onboardingPrimaryButtonStyle(scheme)`.
+    - **Links:** the footnote is `onSurfaceVariant`. The "Not a business owner?" and "Finish later" links are underlined `primary`, and their note is `onSurfaceVariant`.
+    - **Progress:** a `primary` bar on `surfaceContainer`.
+    - **Smaller items:** the description counter and the switch thumb (`onPrimary`) are on the same roles.
+  - `_OnDarkMaterial` is deleted. `MediaUploader` now takes the brand theme as it is.
+  - The header comments are rewritten.
+- **Fixed:** none.
+- **Planned:** none.
+- **Needs from the lead:** none. No strings.
+- **Needs from other teams:**
+  - accounts → `lib/features/onboarding/onboarding_scaffold.dart`: the header's OWN-WORLD "Exception: merchant's `AddBusiness` still paints fixed dark-signage colours… `store_setup_screen.dart` pins the dark brightness" is now stale. Please delete that sentence. I did not edit their header.
+- **Needs from the CTO:** none.
+- **Shared/other-team edit (authorised by the lead for this follow-up):**
+  - `lib/features/stores/store_setup/store_setup_screen.dart` (accounts): removed `brightness: Brightness.dark` from the `OnboardingBrandTheme` around `AddBusiness`.
+  - The wrapper is kept, so store setup follows the app's brightness like the other onboarding screens.
+  - Its comment is reworded to match.
+- **Files touched:**
+  - `lib/Widgets/Froms/add_business_from.dart`
+  - `lib/features/stores/store_setup/store_setup_screen.dart`
+  - `docs/engineering/teams/merchant.md` (the onboarding composition line, the compositions/palette rule, the redesign roles line)
+  - `docs/engineering/reports/merchant.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/add_business_from.dart`:
+    - `ok every file is merchant's`
+    - `ok 1 Dart file(s) parse`
+    - `ok invisible characters: 1/1 files add none`
+    - `ok strings: 192 uses checked against 2132 AppLocalizations members, 0 missing`
+    - `ok l10n: app_localizations.dart unchanged from HEAD`
+    - `ok 443 total`
+    - `PASS`
+  - `bash tool/team_verify.sh lib/features/stores/store_setup/store_setup_screen.dart`:
+    - `ok 1 Dart file(s) parse`
+    - `ok invisible characters: 1/1 files add none`
+    - `ok strings: 0 uses checked …, 0 missing`
+    - `ok l10n … unchanged`
+    - `ok 443 total`
+    - `PASS`
+  - `dart format --output=none` parses both files.
+  - A grep of `add_business_from.dart` for `AgoraTokens.(ink|inkMuted|inkFaint|inkDanger|accent|onAccent|surfaceDark|hairlineStrong|hairline|navy|onboardingCanvas|onboardingPanel)` and `_OnDarkMaterial`, excluding comment lines, finds nothing. The only mention left is the header comment that records their removal.
+- **Not verified:**
+  - Rendering in light or dark, at any width, and in Arabic.
+  - Type errors: no analyze was run.
+  - **`_formInk`'s parameter:** `_formInk(bool onboarding)` keeps its now-unused parameter so its callers are unchanged. Analyze may report nothing for it, because unused parameters are not a default lint.
+
+### 2026-11-30 (lead) — offers dropped from the product forms
+
+- CTO: drop the offer fields. The Offer section, its switch and text field are gone from `product.dart` and `edit_product_fileds.dart`, and the owner card no longer draws the offer badge (`_OfferBadge` deleted). New products save `hasOffer: false`; saving an edit clears an offer left on the row, so no badge outlives its control. The shopper-side `product_card.dart` still draws `has_offer` for rows nobody has re-saved. The `productOffer*` / `productSectionOffer*` strings are now unused.
+
+## 2026-11-30 — Audit: gaps in the owner's operating loop (read-only)
+- **Built:** none. This is an audit, and no code changed. I walked the loop end to end, phone (<900) and desktop (>=900), English and Arabic: Account → My business → Page / What you offer / Orders / Posts & chat / Insights, plus `/AnalyticsDashboard` and the café floor.
+  - The items are ranked worst first.
+  - Each item gives: the gap, the evidence, the owning team (from `OWNERS`), the effort, whether it needs a migration or strings, and the recommended fix.
+  - **Real gaps:**
+    1. **Off the Page tab, the owner's destinations lose the owner navigation, and desktop has three navigation models.**
+       - Evidence:
+         - The shells' owner nav makes only Page a tab. What you offer, Orders, Posts & chat and Insights are `context.push`ed full-screen routes (`navigation_bar.dart` `_OwnerBottomNav` routes list ~:276-282; `tab.dart` ~:318-350).
+         - On a phone the owner bar disappears on all four of them.
+         - At >=900 there are three models. Page shows the shell's 5-item owner side nav. `/Dashboard` and `/OwnerPosts` show merchant's own 8-row `DashboardDesktopNav` (`dashboard_desktop_nav.dart` ~:76-150). `/EditProduct`, `/OrderPage`, `/OrderDetail`, `/AnalyticsDashboard` and `/EditStoreProfilePage` show only a back arrow.
+         - "Page" means two things. In the shell it is the storefront (`OwnerStorefrontPage`). In the rail it is the store form (`dashboard_desktop_nav.dart` ~:80, `/EditStoreProfilePage`).
+         - Moving Offer → Orders always means Back, then a tap.
+       - Owner: lead (`router.dart`, `navigation_bar.dart`, `tab.dart`) plus merchant (rail). Effort L. No migration. No strings.
+       - Fix: draw the five owner destinations inside the shells (an owner `IndexedStack`, or a `ShellRoute` for the owner routes), then cut `DashboardDesktopNav` down to what the shell lacks. Until then, at least point the rail's Page at the storefront.
+    2. **"Back to shopping" / "Switch to shopping" does not leave owner mode.**
+       - Evidence:
+         - `_LeaveBusinessMode` (`dashboard_header.dart` ~:150-160) and the rail's foot row (`dashboard_desktop_nav.dart` ~:185-197) only `pop()` or `go('/')`.
+         - Nothing under `lib/ui/store` writes `ownerModeProvider`. Its writers are `you_page.dart:682`, `account_desktop_rail.dart:495`, `navigation_bar.dart:233` and `tab.dart:401,409`.
+         - Effect: an owner on Insights who taps "Back to shopping" lands on the owner bar again.
+       - Owner: merchant. Effort S. No migration. No strings.
+       - Fix: set `ownerModeProvider` to false, then pop or `go('/')`, in both controls.
+    3. **What you offer ignores `is_available`, so a café item that is off still reads as for sale, and café items have two editors.**
+       - Evidence:
+         - The manager card reads only `productEffectiveStock` (`edit_product_fileds.dart` ~:616-617).
+         - The editor never shows or sets `isAvailable`; `copyWith` keeps the row's value (~:1381-1386).
+         - So an item switched Off in pos's menu manager shows "N in stock" here, and checkout refuses it (`is_available = FALSE`, `20260916_checkout_server_fee_and_address.sql` ~:479).
+         - Once `20260920_cafe_item_options.sql` is applied, its trigger forces Off at stock 0 (~:255-265). Restocking from `/EditProduct` would then leave the item Off. Only pos's item panel puts it back.
+         - Price, stock and group are edited in both `/EditProduct` and `cafe/cafe_item_panel.dart`. BRIEF 1d forbids that duplication.
+       - Owner: merchant + pos. Effort M. The migration is not needed for the first half, but the second half bites only once it is applied. Strings: about 2 (an "Off" marker and "Put back on").
+       - Fix: show the Off state on the manager card and in the editor, and write `is_available: true` when the owner raises stock above 0 on an Off item. Then the CTO picks one editor for café items.
+    4. **Stock is checked but never consumed.**
+       - Evidence:
+         - No migration decrements `products.stock_count` or `quantity` on an order. The only product updates are `20260918_hotels_travel_and_descriptions.sql:246` and the café repair in `20260920_cafe_item_options.sql:259,291`.
+         - Checkout only compares stock with the cart line (`20260916_checkout_server_fee_and_address.sql` ~:474-479, ~:858-863).
+         - So "5 in stock" allows any number of orders of up to 5 each. Only the owner typing 0 makes an item sold out.
+         - BRIEF Part 1 lists "Stock or availability" as out of scope, so this is a decision, not a fix.
+       - Owner: backend + commerce. Effort L. Needs a migration. No strings.
+       - Fix: the CTO chooses. Either decrement inside `marketplace_checkout` (and give it back on cancel), or relabel stock as "available / sold out" only.
+    5. **The owner cannot stop taking orders.**
+       - Evidence:
+         - `stores.is_active` is read-only in the app (`Models/store.dart:36-42`, never in `toMap`). It is what the cart and checkout refuse on.
+         - There is no "closed today" or pause control. The weekly hours only govern Open now.
+       - Owner: merchant (control) + backend (confirm the owner may write the column, and add a write path). Effort M. A migration is possibly needed. Strings: about 4.
+       - Fix: **proposed — needs CTO approval**: a "Pause orders" switch on Page/Insights that writes `is_active` through a dedicated update, with the existing refusal copy on the shopper side.
+    6. **Catalogue groups are hard to reach, and saving them throws the owner out of the flow.**
+       - Evidence:
+         - The only pusher of `/ProductType` is the add form (`product.dart:488`). The product manager, the 2h grid and both owner navs have no entry.
+         - After a save, `product_type.dart:392` runs `context.go('/Dashboard')`. This wipes the stack. From the `/AddProduct` gate (no groups yet, `router.dart` `_AddProductRouteGate`) the owner lands on Insights instead of the add form they asked for.
+       - Owner: merchant. Effort S. No migration. No strings (reuse the label at `product.dart:488`).
+       - Fix: add an "Edit groups" action beside the manager's group chips. On save, pop when `canPop()`, else invalidate `getStore` and `getStoreProductCategories` so the gate rebuilds into `AddProduct`. `go('/Dashboard')` only on a cold link.
+    7. **On a phone outside owner mode there is no way to the product list.**
+       - Evidence:
+         - The 2h "Run the store" grid has Add product but no What you offer (`dashboard_actions.dart` ~:55-110).
+         - `/EditProduct` is pushed only by the owner bar, the rail, and the add form after a save (`product.dart:682`).
+         - An owner who reaches Insights from the storefront header's Dashboard button (`owner_storefront_page.dart:289`) must add a product to see their products.
+         - The map called this a deliberate desktop-only difference. In use it is a dead end.
+       - Owner: merchant. Effort S. No migration. No strings (`ownerNavOffer` exists).
+       - Fix: add a What you offer tile to the 2h grid.
+    8. **The owner nav's Orders item carries no open-orders count.**
+       - Evidence:
+         - `navigation_bar.dart` ~:272 and `tab.dart` ~:336-341 draw Orders with no badge.
+         - The 2h grid and the rail both badge open orders (`dashboard_actions.dart` ~:73; `dashboard_desktop_nav.dart` ~:94).
+         - In owner mode, a new order shows only as the generic unread-notifications count on Page.
+       - Owner: lead (shared shells). Effort S. No migration. No strings.
+       - Fix: watch merchant's `dashboardOpenOrders` over `dashboardOrdersProvider`, for the owner's store, in both owner navs.
+    9. **Insights and `/AnalyticsDashboard` answer the same questions from different reads, and the answers can disagree.**
+       - Evidence:
+         - "What is selling" (`dashboard_data.dart` `dashboardSellingFrom`: 30 days, top 5, excludes cancelled, refunded and returned) vs Analytics' "Most ordered items" (`analytics_dashboard.dart` `_TopItemsPanel` ~:1081, `getStoreAnalytics`: the whole read up to 1,000 orders, excludes cancelled and refunded).
+         - Orders today vs today's takings and orders.
+         - BRIEF Part 1 defines Insights as "what is selling and how your place was built". 1d forbids a feature in two homes.
+         - Analytics is not on the old layout: it has width branches and the 3c vocabulary, so "not restyled" is dismissed.
+       - Owner: pos (`lib/systems/`) + merchant. Effort M. No migration. Strings: maybe 1-2.
+       - Fix: the CTO picks one home. Recommended: keep Analytics only for takings over time (the chart and money KPIs), drop its "Most ordered items", and link it from Insights' "What is selling".
+    10. **The store's order page has no way to reach the customer, and a store cancel gives no reason.** These touch commerce's `/OrderPage` redesign.
+        - Evidence:
+          - `order_detail.dart` `_CustomerCard` (~:576-620) prints `customer_phone` as plain text. `url_launcher` is already a dependency (`pubspec.yaml:147`).
+          - There is no "Message customer" action.
+          - `_CancelOrderDialog` (`order_fulfilment.dart` ~:374-410) asks only for confirmation, while the café cancel takes a reason.
+        - Owner: commerce (+ messaging to open a conversation). Effort S (tap-to-call) / M (chat, reason). No migration for call or chat. A reason may need a column. Strings: about 3-5.
+        - Fix: tap-to-call on the phone line, a Message customer action, and a cancel reason passed through to the shopper's notification.
+    11. **Offer badges outlive the offer controls (confirmed live).**
+        - Evidence:
+          - `product discovery/components/product_card.dart` ~:257-277 draws a "% off" badge from `original_price` and an `offerText` badge when `hasOffer`.
+          - `DiscoveryProductCard` is live: `SearchProductGrid` builds it (`product_grid.dart:53,102`) and Favourites uses that grid (`favorite.dart:260`).
+          - The owner can no longer clear either. The forms send `hasOffer: false` and `offerText: ''`, but `toInsertMap` skips an empty `offer_text` and writes `original_price` only when > 0 (map Known issue 6). So a "% off" set before today shows for good.
+          - `ProductRepository.getFeaturedProducts` (`has_offer` filter, ~:436) has no caller.
+        - Owner: discovery (card) + storefront (repository and model). Effort S. No migration. No strings.
+        - Fix: drop both offer branches from the card. Delete `getFeaturedProducts`. The lead decides whether to null `original_price` and `has_offer` server-side.
+    12. **The `/ProductType` model panel says "delivery" to every store unless the store form ran this session** (map Known issue 4, still open).
+        - Evidence: `product_type.dart:302` reads `selectedCategoryProvider`, which only the store form sets.
+        - Owner: merchant. Effort S. No migration. No strings.
+        - Fix: read the category from `dashboardStoreProvider`.
+  - **Cosmetic:**
+    - C1. **Insights repeats the owner bar.** In owner mode the 2h grid repeats the bar's Orders, Posts & chat and "Edit profile" (= Page). The owner header's "Dashboard" (`owner_storefront_page.dart:286-289`) is the bar's "Insights". One destination has three names (Dashboard / Insights; Edit profile / Edit store / Page). Owner: merchant, S, no strings (reuse `ownerNavInsights` / `ownerNavPage`). Fix: in owner mode, keep only the grid tiles the bar lacks, and use the nav's words.
+    - C2. **Analytics paint leftovers** (pos, S):
+      - 6× `accentOn` / `hairlineOn`.
+      - A stale note at `analytics_dashboard.dart` ~:116-121: `DashboardDesktopNav` already takes `current`.
+      - An Arabic "keep the Latin size" workaround that is now redundant, since CLAUDE.md says the −2px is gone.
+      - `MaterialLocalizations` dates in Arabic-Indic digits (~:852, ~:926, ~:1304).
+    - C3. **`OrderCard`** (`lib/ui/Notification/commerce_ui.dart:683`, platform): old card, own status words. Its only caller is `ui/store/orders.dart:205`, which commerce is redesigning now. Commerce should replace it in that pass; platform then deletes `OrderCard`.
+    - C4. **The stack grows on every save:** Add → Manager → Add → … (`product.dart:682`, `edit_product_fileds.dart:230`; map Known issue 17). Owner: merchant, S. Fix: `pushReplacement` or pop back to the manager when it is below.
+    - C5. **No Reviews entry on the phone's 2h.** The desktop rail has one (`dashboard_desktop_nav.dart` ~:126-133). A phone owner reaches reviews only through their Page. Ranking's owner-replies work may want the entry. Owner: merchant, S.
+    - C6. **Old routes:**
+      - `/More`, `/FreeUser`, `/ReviewPage`, `/ProductView`, `/NaviBar` and `/ProfileView` have no in-app pushers (grep by path and by name) but are URL-reachable. The lead should remove the routes; check each widget file's other importers before deleting files.
+      - `/SearchScreen` is live (7 pushers, e.g. `discover_page.dart:98`).
+      - `/NotificationTest` is debug-gated (`redirect: kDebugMode ? null : '/'`). Keep it.
+  - **Checked and dismissed:**
+    - **Café wall display and floor** (`pos/wall_display.dart`, `table_management_grid.dart`, pos): rebuilt to the café spec on 2026-09-20/21, on `CafePalette` and fixed-dark signage by design. Not a redesign gap.
+    - **Unmigrated-database fallbacks on the owner path all hold:**
+      - status writes: `order_repository.dart` ~:350-395 falls back from `marketplace_set_order_status`;
+      - weekly hours and sub-type: `OpeningHoursSaveOutcome.notMigrated`;
+      - café columns: `cafeColumnsKnown`.
+    - **How a new order reaches the owner while the app is open:** the applied 20260924 trigger writes the row, the realtime subscription reads it, and `_showLocalNotification` raises the banner (web `Notification` too). The double row (trigger + checkout's `_notifyStore`) is already tracked in STATUS §0b and with commerce.
+- **Fixed:** none.
+- **Planned:**
+  - Waiting for the lead's pick. Merchant-owned and quick: items 2, 6, 7, 12, C1, C4 (and the rail half of 1). The merchant half of 3 is M.
+  - **Map corrections, when this team next edits the map:**
+    - Known issues #1, #2, #3, #5 and #9 are fixed per the map's own fix-pass note, but the table still lists them open.
+    - #11 and the "add form cannot record stock 0" rule (~line 181) contradict line 12.
+    - #10 is half-fixed: `onBack` exists, but Save still runs `go('/Dashboard')`.
+    - "What you offer" missing from the phone grid should no longer be called deliberate.
+- **Needs from the lead:**
+  - Approve which items to do.
+  - Item 1 (owner destinations inside the shells) and item 8 (Orders badge) are in shared files: `router.dart`, `navigation_bar.dart`, `tab.dart`.
+  - C6: route removals in `router.dart`.
+  - No strings yet. Items 3, 5, 9 and 10 will need some once scoped.
+- **Needs from other teams:**
+  - pos → `cafe/cafe_item_panel.dart` / `analytics_dashboard.dart`: items 3 (one editor for café items), 9 and C2.
+  - commerce → `order_detail.dart` / `order_fulfilment.dart` / `orders.dart`: item 10 and C3. Item 4 with backend.
+  - discovery → `product_card.dart`: item 11.
+  - storefront → `product_repository.dart` `getFeaturedProducts`, and `toInsertMap` clearing: item 11.
+  - backend → item 4 (stock decrement) and item 5 (owner write to `is_active`).
+- **Needs from the CTO:**
+  - Item 4: should stock be consumed by orders, or shown only as available / sold out?
+  - Item 5: approve "Pause orders" (proposed feature).
+  - Item 9: one home for "what is selling".
+  - Item 3: one editor for café items.
+- **Files touched:** `docs/engineering/reports/merchant.md` (this entry only).
+- **Verified:**
+  - Every claim above is from a read or grep of the cited file in this session. No Dart changed.
+  - Read-only checks:
+    - grep of every pusher of `/EditProduct`, `/AddProduct`, `/OrderPage`, `/ProductType`, `/AnalyticsDashboard` and the old routes;
+    - grep of `ownerModeProvider` writers;
+    - grep of `supabase/migrations` for any `UPDATE products` or stock write;
+    - grep of `has_offer` / `hasOffer` readers.
+- **Not verified:**
+  - Nothing was rendered, at any width or in Arabic.
+  - The café trigger's behaviour on restock (item 3) is read from its migration and the menu manager's header, not run.
+  - Whether `stores_update_owner` admits an `is_active` write (item 5) is not checked against the live database.
+
+## 2026-11-30 — Owner loop: leaving owner mode, What you offer on phones, groups from the manager, one café editor
+- **Built:**
+  - **Audit item 7.** The phone 2h grid has a "What you offer" tile (`ownerNavOffer`, `/EditProduct`) right after Add product (`lib/ui/store/components/dashboard_actions.dart:71`, `DashboardActions.build`). The grid now has 8 tiles, or 7 for a store without counter service.
+  - **Audit item 6 (entry).** The product manager's group row ends with "Name your groups" (`productCategoryAction`), which pushes `/ProductType` (`lib/Widgets/Froms/edit_product_fileds.dart:429`, `_buildGroupChips`).
+    - The action is shown whether or not the store has groups.
+    - `/ProductType` now has a back arrow whenever `canPop` (`product_type.dart:211`, `onBack`).
+  - **Decision D (audit item 3, merchant half).** Café items have one editor.
+    - For a store where `dashboardHasInStoreService` is true, the manager shows `productManagerCafeNote` (new string, below) and an "Open the menu" action (`tableGoToMenuAction`).
+    - A card tap opens pos's `showCafeMenuManager(context, storeId:)` instead of the editor (`edit_product_fileds.dart:178` card tap, `:258`-`:267` note and action in `_buildHeader`).
+    - Café items can still be listed, searched and deleted there. The add form is unchanged for cafés, because the café menu manager has no "add".
+  - **Off state for every store.**
+    - The manager card prints "Off · <stock line>" in the error colour when `is_available` is false (`PremiumProductCard`, `edit_product_fileds.dart:668`).
+    - The editor shows an Off note under stock: `cafeMenuOff · cafeMenuNeedsStock` at stock 0, otherwise `cafeMenuOff` alone (not `cafeMenuOffNow`, whose Arabic says "off the menu").
+    - `_availableAfterSave` (`edit_product_fileds.dart:1172`; `_wasSoldOutOff` `:1165`) writes `is_available: true` when an Off item at stock 0 is saved with stock above 0, and otherwise keeps the row's flag. The preview follows the same rule.
+- **Fixed:**
+  - **Audit item 2. "Switch to shopping" did not leave owner mode.**
+    - Cause: `_LeaveBusinessMode` (`dashboard_header.dart`) and the rail's foot row (`dashboard_desktop_nav.dart`) only popped or ran `go('/')`, and nothing cleared `ownerModeProvider`.
+    - Fix: both now set `ref.read(ownerModeProvider.notifier).state = false` and then always `context.go('/')` (`dashboard_header.dart:158`, `dashboard_desktop_nav.dart:195`). A pop could land on `/EditProduct` or `/OwnerPosts`, which are owner screens.
+    - The rail fix also covers `OwnerPostsPage` and pos's analytics page, which draw the same rail.
+  - **Audit item 6 (save). `/ProductType` threw the owner out of the flow** with `go('/Dashboard')`. The new `_leaveAfterSave` (`product_type.dart:446`; `_atAddProductGate` `:433`) handles three cases:
+    - Rendered by `_AddProductRouteGate` (`GoRouterState.uri.path == '/AddProduct'`): it invalidates `getStore`. That provider never refreshes itself, so this is what makes the gate rebuild into the add form the owner asked for.
+    - Pushed: it pops back to the manager or the add form. Both re-read `getStoreProductCategories`, which is invalidated first.
+    - Cold link: it runs `go('/EditProduct')`.
+    - "Next: list your first product" now shows only at the gate, where it is true (`product_type.dart:376`).
+  - **Audit item 12 (map #4). The `/ProductType` model panel told every store "delivery".**
+    - Cause: it read `selectedCategoryProvider`, which only the store form sets.
+    - Fix: it reads the owner's store from `dashboardStoreProvider` (`product_type.dart:318`) and applies the rule `_handleSubmit` writes with: the store's `productType` when it is DELIVERY or IN_STORE, else `resolveProductType(categories)`.
+    - Until the store is known, only the note is drawn.
+    - Dropped the `systems/providers.dart` import.
+  - **C4 (map #17). The stack grew Add → Manager → Add on every save.**
+    - Fix: `product.dart` `_returnToManager` (`:702`, called at `:683`) invalidates `productRow`. If the route match beneath is `/EditProduct` (`routerDelegate.currentConfiguration.matches`), it pops. Otherwise it runs `pushReplacement('/EditProduct')`, or `go` on a cold link.
+    - The manager's own Add button is unchanged.
+  - **Lost update in the product editor (lead, before `20261130_orders_reduce_stock.sql`).**
+    - Cause: `ProductModel.toInsertMap` always sends `quantity` and `stock_count` (and `is_available`). Every editor save, even a price-only one, wrote back the stock loaded when the form opened, which silently undid orders placed meanwhile. The same applied to an Off that the café trigger set at stock 0.
+    - Fix (`edit_product_fileds.dart:1467-1496`, `_handleSave`):
+      - The row is written through `SupabaseDBService().update(table: 'products', filters: {'id'}, returnData: false)`, with the same map, `updated_at` and rethrow as storefront's `ProductRepository.updateProduct`, minus these keys:
+        - `quantity` and `stock_count` are dropped when the parsed stock equals the `productEffectiveStock` the editor loaded. When it differs, both are written from the one field, as before.
+        - `is_available` is dropped unless this save changes it (the restock rule above).
+      - `ProductModel` and the repository were not edited.
+    - Storefront may want an `updateProduct(product, {omit})` so this does not bypass the repository. That is listed under Needs from other teams.
+  - Today's offer removal in `product.dart` and `edit_product_fileds.dart` stays removed (`hasOffer: false`, `offerText: ''` still written).
+- **Note:** this is a separate 2026-11-30 entry, placed directly after the audit entry. It holds the audit's Built/Fixed; the audit entry itself is unchanged, because reports are append-only.
+- **Planned:**
+  - C1 (one name per destination, no duplicate tiles in owner mode) and C5 (Reviews on 2h), after the lead's item 1 settles the owner navigation.
+  - Map known issue #18: there is no "put back on" control for a non-café Off item that has stock. This needs a CTO call, because a toggle in the editor would give the flag a second home.
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | productManagerCafeNote | get | Your café's items are edited in the menu, the one list the till and the QR menu read. | أصناف الكافيه بتتعدّل من القائمة، نفس القائمة اللي بيقرا منها الكاشير ومنيو الـQR. | lib/Widgets/Froms/edit_product_fileds.dart:258 |
+  - Item 1 stays with the lead, as briefed. None of `router.dart`, `navigation_bar.dart` or `tab.dart` was touched.
+- **Needs from other teams:**
+  - pos: a route for the café menu manager. Today `showCafeMenuManager` is a `Navigator.push`, and the manager calls it directly. When it gets a route, tell merchant and the call becomes a `context.push`.
+  - storefront → `product_repository.dart`: optionally an `updateProduct` that can omit columns. The editor now writes its partial update directly through `SupabaseDBService` (see Fixed), because the repository always sends the full `toInsertMap`.
+  - commerce and backend: no stock-rule change. `quantity`/`stock_count` are still written from one field. The only new write is `is_available: true` on an Off item restocked from 0, plus the stock columns left out of an editor save when the stock did not change (the lost-update guard). That guard matters once backend's `20261130_orders_reduce_stock.sql` decrements stock.
+- **Needs from the CTO:** issue #18 above, whether a non-café owner may switch an Off item back on from the editor.
+- **Files touched:**
+  - lib/ui/store/components/dashboard_header.dart
+  - lib/ui/store/web/dashboard_desktop_nav.dart
+  - lib/ui/store/components/dashboard_actions.dart
+  - lib/Widgets/Froms/edit_product_fileds.dart
+  - lib/Widgets/Froms/product_type.dart
+  - lib/Widgets/Froms/product.dart
+  - docs/engineering/teams/merchant.md (stamp; entry points; code map; save paths; providers; rules; known issues #1–5, #9–11 and #17 marked fixed or resolved, #18–19 added; the "deliberate desktop-only" note removed; stale decode-helper rule)
+  - docs/engineering/reports/merchant.md
+- **Verified:**
+  - Gate (`bash tool/team_verify.sh --team merchant <6 files>`):
+    ```
+    ok    every file is merchant's
+    ok    6 Dart file(s) parse
+    ok    invisible characters: 6/6 files add none
+    FAIL  missing string getter `productManagerCafeNote`, used at lib/Widgets/Froms/edit_product_fileds.dart:258
+    ok    strings: 166 uses checked against 2144 AppLocalizations members, 1 missing
+    ok    l10n: keys en 2168 -> 2180, ar 2212 -> 2224; Arabic characters 43529 -> 43748 (+219); parity en-only 11 -> 11, ar-only 55 -> 55
+    ok    445  total
+    ```
+    - The one FAIL is the string requested above.
+    - The l10n key and Arabic changes come from other teams' uncommitted strings. Merchant did not edit `app_localizations.dart`.
+  - `dart analyze` on the six files reports one issue: `error - edit_product_fileds.dart:258:41 - The getter 'productManagerCafeNote' isn't defined` (undefined_getter). That is the same requested string, and there are no other errors, warnings or infos.
+- **Not verified:**
+  - Nothing was rendered.
+  - Not yet checked in the running app:
+    - the gate rebuilding into the add form after a group save;
+    - `matches[length-2].matchedLocation` under the shell's route tree (if the match is not found, the fallback is `pushReplacement`, which is still correct);
+    - the "Name your groups" action wrapping with the chips at 320 px and in Arabic;
+    - the café redirect on a real café store.
+  - Not run: a save racing a live order, i.e. a price-only save while an order decrements stock. The guard is read from the code only.
+  - Not run: the trigger interplay with `is_available: true` on restock, because `20260920_cafe_item_options.sql` is not applied.
+
+## 2026-11-30 — One owner navigation on every owner screen (audit item 1, item 8, C1, C5)
+- **Built:**
+  - **Design: one wrapper in the router, drawing the shells' own owner nav.** New `lib/ui/store/components/owner_chrome.dart`.
+    - `OwnerChrome(current:, child:)` (`:163`). When `ownerNavActiveProvider` is true (a completed store owner and `ownerModeProvider`, the same test the shells make; `:60`), it draws the owner nav around the page:
+      - Phone (`!AgoraTokens.isWeb`, the width the `/` builder uses to pick a shell): `Scaffold(body: page, bottomNavigationBar: OwnerBottomBar(current))`. This is NaviBar's own arrangement, and the shells already nest page Scaffolds this way.
+      - Desktop: `OwnerSideNavLayout(current)`, the shell's side nav and top strip, with the page given a `MediaQuery` at its real width, as in `MyTab`.
+      - Otherwise it is a pass-through.
+    - `OwnerChromeScope` (`:143`) lets a page ask `isActive(context)`.
+    - The nav is a single widget, not a copy. In the shells, `_OwnerBottomNav` and `_SideNav`'s owner list now take the current destination. `OwnerBottomBar` (`navigation_bar.dart:187`) and `OwnerSideNavLayout` (`tab.dart:246`) are public. The shells draw them with `OwnerDestination.page`, and `OwnerChrome` draws them with the route's own destination.
+    - Why this approach, and not an owner `ShellRoute` or `IndexedStack`:
+      - The owner routes stay top-level. `_returnToManager`, `_leaveAfterSave` and analytics' `_open` read `matches[length-2]`, and they keep working.
+      - The shells' IndexedStack and visited set are untouched.
+      - A shopper sees exactly what they saw before. Outside owner mode, including on a cold deep link (owner mode is session-only and starts false), the chrome is a pass-through, so an owner's page keeps its own layout. That page does carry this task's C1/C5 changes:
+        - "Edit store" in the rail and the 2h grid;
+        - "Back to browsing" in the 2h header and the rail;
+        - "Insights" with an insights icon in the storefront header;
+        - a Reviews tile on 2h;
+        - the header and rail exits now pop to the shell instead of `go('/')`.
+  - **Moving between destinations: `openOwnerDestination` (`owner_chrome.dart:90`). It is a "replace" that keeps the shell underneath.** I chose this over a literal `go`, which would dispose the shell and its kept tabs on every tap, and would make Android back exit the app.
+    | Situation | What happens |
+    |---|---|
+    | Already on the destination | Nothing |
+    | Destination is beneath (Orders tapped on `/OrderDetail`) | Pop to it |
+    | Shell is beneath | Pop to `/`, then push the destination. Page stops at the shell |
+    | Cold link, no shell beneath | `go` |
+    - The router is captured before popping.
+    - go_router 14.8.1 updates `currentConfiguration` synchronously on a pop: the Navigator is built with `onPopPage` (`builder.dart:443`, not `onDidRemovePage`), its handler calls `_completeRouteMatch` (`delegate.dart`), and no route here has `onExit`. `push` uses `currentConfiguration` as its base.
+    - The stack is never deeper than shell + one destination + its details.
+  - **Leaving: `leaveOwnerMode` (`:118`).** It clears the flag, then pops to the shell, or runs `go('/')` on a cold link. Four controls use it: the strip's "Back to browsing" (`navigation_bar.dart:251`), the side nav's foot (`tab.dart:482`), 2h's header exit and the rail's foot (both below). On an owner route, flipping the flag alone would have left a pass-through page with no way back.
+  - **Router (granted).** `ownerRoutePage(state, destination, page)` (`router.dart:595`) wraps these routes, highlighted as shown:
+    | Highlight | Routes |
+    |---|---|
+    | orders | `/OrderPage` (`:1110`), `/OrderDetail` (`:1121`) |
+    | offer | `/AddProduct` (`:1132`), `/ProductType` (`:1200`), `/EditProduct` (`:1297`) |
+    | posts | `/OwnerPosts` (`:1154`) |
+    | insights | `/Dashboard` (`:1164`), `/AnalyticsDashboard` (both branches, `:1472`, `:1494`) |
+    | page | `/EditStoreProfilePage` (`:1286`) |
+    - Each route keeps one page type (`CustomTransitionPage`). In owner mode both its `transitionDuration` and its `reverseTransitionDuration` are zero, and its builder returns the child, so the web scale-in does not animate the nav in on every tap. A 300 ms reverse would have left a popped page frozen on screen. Outside owner mode the transition is unchanged.
+    - Not wrapped, as briefed: the café routes (`/ManageTables`, `/CreateTables`, `/table`, `/cloudehub/*`), `/AddPost`, `storeReviews` and `chatPage`.
+  - **Desktop collapsed choice is shared.** `tab.dart` has one `_sideNavCollapsed` notifier, loaded once per session (`:105`). Its frame `_ShellLayout` (`:288`) is used by both `MyTab` and `OwnerSideNavLayout`, so the nav keeps its width across owner routes.
+  - **Audit item 8: Orders badge.** `ownerOpenOrdersProvider` (`owner_chrome.dart:70`; `dashboardOpenOrders` over the owner's `dashboardOrdersProvider`; null means no badge) puts a count on Orders in both owner navs (`navigation_bar.dart:284`, `tab.dart:419`). It is watched only while the owner nav is drawn.
+  - **One navigation model per page:**
+    - 3c and `/OwnerPosts` skip `DashboardDesktopNav` inside the chrome (`dashboard_desktop_page.dart:84-92`, `owner_posts_page.dart:132-160`).
+    - The rows only the rail had move to 3c's masthead when the store has resolved: Reviews (`storeReviews`), Analytics (`extra: id`) and Tables (café only) (`_Masthead`, `dashboard_desktop_page.dart:175`).
+    - `/OwnerPosts` drops its phone back arrow inside the chrome, and its title takes the page inset.
+    - The 2h header drops its exit inside the chrome, because the strip carries it (`dashboard_header.dart:129`).
+    - Outside owner mode the rail stays. It is those screens' only navigation there.
+  - **C1, one name per destination:**
+    - The store form is "Edit store" (`ownerEditStore`) in the rail (it was "Page", which in the owner nav means the storefront; `dashboard_desktop_nav.dart:91`) and in the 2h grid (it was "Edit profile").
+    - The owner header's "Dashboard" is now "Insights" (`ownerNavInsights`, `owner_storefront_page.dart:289`).
+    - The exit is "Back to browsing" (`navBackToShopping`) in the header and the rail, as in both shells. `dashboardSwitchToShopping` now has no reader.
+    - Inside the chrome the 2h grid drops What you offer, Orders and Posts & chat, because the bar has them (`dashboard_actions.dart:62-102`).
+  - **C5.** The 2h grid has a Reviews tile (`/store/<id>/reviews`, once the store has resolved) in both modes.
+- **Fixed:**
+  - Audit item 1. Off the Page tab, the owner lost the owner navigation (phone), and desktop mixed three models.
+    - Cause: only Page was a shell tab, and the other owner destinations were full-screen pushes.
+    - Fix: every owner route now draws the shell's owner nav in owner mode (above).
+    - `/EditProduct` had no back control at all on a phone. In owner mode it now has the bar.
+- **Planned:**
+  - The 3c identity block (logo, name, category) was part of the rail, so it is not shown inside the chrome. If the CTO wants it, it can go in the masthead (no new strings).
+  - The bar's Orders badge is not spoken by screen readers: `_NavButton` exposes only the label, while the rail and grid say "N open orders". This is a small follow-up in `navigation_bar.dart` (lead-held) that reuses `dashboardOpenOrders`.
+  - Map known issues #18 and #19 are unchanged.
+- **Needs from the lead:**
+  - **OWNERS:** add `lib/ui/store/components/owner_chrome.dart` → merchant. The owners check passed only because the file is untracked.
+  - **Expected lane FAILs** for the three granted shared files: `lib/helpers/router.dart`, `lib/Widgets/tab.dart` and `lib/Widgets/navigation_bar.dart`.
+  - Strings: none added or needed.
+  - `dashboardSwitchToShopping` is now unused. Delete it from both maps when convenient.
+- **Needs from other teams:**
+  - commerce → `lib/ui/store/orders.dart` `_OrdersHeader`: inside the owner nav, `/OrderPage` is a destination, but it still draws its back arrow. After an owner-nav tap the arrow pops to the shell (Page). This is harmless, but the arrow could hide when `OwnerChromeScope.isActive(context)` is true, as `/OwnerPosts` now does. `/OrderDetail` should keep its back arrow.
+  - pos → `lib/systems/analytics_dashboard.dart`: nothing required. It no longer draws `DashboardDesktopNav` (checked today), so the chrome adds the side nav with no double rail. Its own back control stays, which is right for a detail screen.
+  - commerce/backend: no change to stock or money.
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - lib/ui/store/components/owner_chrome.dart (new)
+  - lib/helpers/router.dart (granted)
+  - lib/Widgets/navigation_bar.dart (granted)
+  - lib/Widgets/tab.dart (granted)
+  - lib/ui/store/web/dashboard_desktop_page.dart
+  - lib/ui/store/web/dashboard_desktop_nav.dart
+  - lib/ui/store/owner_posts_page.dart
+  - lib/ui/store/components/dashboard_header.dart
+  - lib/ui/store/components/dashboard_actions.dart
+  - lib/ui/pages/User/owner_storefront_page.dart
+  - docs/engineering/teams/merchant.md (stamp; entry-point row "Owner navigation"; code-map section "Owner navigation"; header, grid, rail, masthead and owner-header lines; contracts; "where to start")
+  - docs/engineering/reports/merchant.md
+- **Verified:**
+  - Gate (`bash tool/team_verify.sh --team merchant <10 files>`):
+    ```
+    FAIL  lib/helpers/router.dart is not merchant's (fine only if the brief handed it over)
+    FAIL  lib/Widgets/tab.dart is not merchant's (fine only if the brief handed it over)
+    FAIL  lib/Widgets/navigation_bar.dart is not merchant's (fine only if the brief handed it over)
+    ok    10 Dart file(s) parse
+    ok    invisible characters: 10/10 files add none
+    ok    strings: 97 uses checked against 2145 AppLocalizations members, 0 missing
+    ok    l10n: keys en 2168 -> 2181, ar 2212 -> 2225; Arabic characters 43529 -> 43815 (+286); parity en-only 11 -> 11, ar-only 55 -> 55
+    ok    446  total
+    ```
+    - The three FAILs are the granted shared files.
+    - The l10n movement is other teams' uncommitted strings. Merchant did not edit `app_localizations.dart`.
+  - `C:/src/flutter/bin/dart.bat analyze` on the same 10 files: `No issues found!` After the reverse-duration fix, router.dart and owner_chrome.dart were analyzed again (`No issues found!`) and the gate was re-run, with the same lines as above.
+  - go_router 14.8.1 source was read for the synchronous-pop assumption (`delegate.dart` `_completeRouteMatch`, `router.dart` `push` with `base: routerDelegate.currentConfiguration`).
+  - Phone height, by arithmetic only, for a form inside the chrome at 320×568: strip 44 + bar 64 leave 460, and the status bar (about 24) leaves about 436. The store form's header, pinned step bar and Save footer take about 200, which leaves about 236 for fields. That is tight but scrolls, and a notched phone's home-indicator inset takes more. The keyboard covers the bar (the outer Scaffold places the bar under it and resizes only the body).
+- **Not verified:**
+  - Nothing was rendered, at any width or in Arabic.
+  - Not yet run in the app:
+    - the pop-then-push sequence;
+    - Android system back on an owner destination (it should pop to the shell);
+    - the shared collapsed width across routes;
+    - 3c's masthead wrapping five buttons at 900-1000 px.
+  - The Orders badge needs a signed-in owner with open orders.

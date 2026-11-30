@@ -11,9 +11,10 @@
 //   This screen does NOT host that widget (it never has; it carries its own
 //   two-field form against `FirestoreService`), so the borrowing is of the
 //   treatment, not of the code.
-// OWN-WORLD: themed throughout — `colorScheme` roles, `hairlineOn(context)`,
-//   `accentOn(context)`. The onboarding canvas (#020817) belongs to 2i/4h and
-//   to setup; this is the account editing itself inside the running app.
+// OWN-WORLD: themed throughout — `colorScheme` roles only (plum `primary` for
+//   the photo link, 2026-11-30). Onboarding draws in MyAgora's fixed brand
+//   scheme; this is the account editing itself inside the running app, so it
+//   follows the reader's theme and colour palette.
 // HONESTY:
 //   · The save path is untouched. `updateUserProfile` was fixed this week to
 //     MERGE `users.metadata` rather than replace it, and it does that by
@@ -510,7 +511,9 @@ class _PhotoRow extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: ref
                           .localizedStyle(AgoraTokens.title15)
-                          .copyWith(color: AgoraTokens.accentOn(context)),
+                          .copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                     ),
                   ),
                 ],

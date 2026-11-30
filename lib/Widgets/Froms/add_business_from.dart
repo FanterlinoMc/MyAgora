@@ -8,12 +8,24 @@
 //   unbroken column of eight controls that explained none of them, under a
 //   heading ("Digital Identity") that named none of them either.
 //
-// OWN-WORLD: onboarding is fixed signage in both themes — first run happens
-//   before anyone has chosen a theme (see 2i). The onboarding composition
-//   therefore paints with the `ink` roles on `AgoraTokens.onboardingCanvas`
-//   in light mode too, and never with `colorScheme`. The *other* composition
-//   in this file — the same form opened from the business dashboard with
-//   `isOnboarding: false` — is a themed page and is left as it was.
+// OWN-WORLD: first run keeps MyAgora's own colours, not the shopper's chosen
+//   palette. The onboarding composition is drawn below accounts'
+//   `OnboardingBrandTheme` (the scaffold's own, and the wrapper in
+//   `store_setup_screen.dart`), which swaps in `AgoraTokens.lightScheme` /
+//   `darkScheme` by the app's brightness, and it reads `colorScheme` there.
+//   The *other* composition — the same form opened from the business
+//   dashboard with `isOnboarding: false` — follows the app's theme.
+//
+// REDESIGN (2026-11-30, `docs/design/redesign/BRIEF.md` Part 1 and 1d): both
+//   compositions take every colour from `colorScheme` roles: the paper page,
+//   white fields and panels with an `outline` / `outlineVariant` edge, the
+//   plum `primary` for the one filled Next/Create, the plum tint for a
+//   selected chip and the emphasised panel action, `error` for errors. They
+//   differ in layout (frame, footer, links), not in paint; `_formInk` returns
+//   one palette for both. The dark-signage inks (`AgoraTokens.ink*`, `accent`,
+//   `surfaceDark`, `hairlineStrong`) and the `_OnDarkMaterial` wrapper are
+//   gone: accounts moved the onboarding frame onto the light paper page this
+//   pass. Fields put the label above the box, type is 16/14, targets 44.
 //
 // HONESTY. Four things here are stated in the terms the code actually uses:
 //   · A store with no coordinates has not merely skipped a nicety.
@@ -876,8 +888,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   /// The photo picker. The picker is platform's [MediaUploader], called
   /// exactly as before: it caches the file, and `_handleProcess` uploads it
-  /// after the store row exists. Onboarding wraps this in `_OnDarkMaterial`;
-  /// the dashboard page, which follows the theme, does not.
+  /// after the store row exists. Both compositions draw it under the theme as
+  /// it is (the dark-canvas wrapper `_OnDarkMaterial` was deleted 2026-11-30).
   Widget _storeMediaUploader(AppLocalizations l10n) {
     return MediaUploader(
       key: ValueKey('media_$_mediaUploaderKey'),
@@ -946,11 +958,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         );
 
         final colorScheme = Theme.of(context).colorScheme;
-        final Color counterColor = over
-            ? (onboarding ? AgoraTokens.inkDanger : colorScheme.error)
-            : (onboarding
-                ? AgoraTokens.inkMuted
-                : colorScheme.onSurfaceVariant);
+        final Color counterColor =
+            over ? colorScheme.error : colorScheme.onSurfaceVariant;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -962,7 +971,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               alignment: AlignmentDirectional.centerEnd,
               child: Text(
                 '$count/$_descriptionMaxLength',
-                style: AgoraTokens.numerals(AgoraTokens.label115)
+                style: AgoraTokens.numerals(kMerchantSmallStrongStyle)
                     .copyWith(color: counterColor),
                 textDirection: TextDirection.ltr,
               ),
@@ -1191,9 +1200,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   /// A 24-hour picker, returning minutes since midnight.
   ///
-  /// Opened with the state's own context, so it takes the app's theme in both
-  /// compositions: under `_OnDarkMaterial` the dialog would keep a light
-  /// surface behind that wrapper's light text. Dial mode on purpose: its
+  /// Opened with the state's own context, so it takes the theme the form is
+  /// drawn under in both compositions. Dial mode on purpose: its
   /// portrait floor is 238 wide, inside the 288 a 320 screen leaves it, and
   /// the dialog scrolls rather than overflows. Input mode needs 312.
   Future<int?> _pickOpeningMinute({
@@ -1349,9 +1357,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   // --- Weekly hours: the editor ---
 
-  /// A small text-and-icon action in either palette: `_PanelAction` on the
-  /// dark onboarding canvas, `MerchantPanelAction` on the dashboard
-  /// composition. The weekly editor's own actions ("Set weekly hours",
+  /// A small text-and-icon action in either composition: `_PanelAction` in
+  /// onboarding, `MerchantPanelAction` on the dashboard composition (same
+  /// roles, slightly different geometry). The weekly editor's own actions ("Set weekly hours",
   /// "Remove weekly hours", "Use for every day").
   Widget _hoursAction(
     bool onboarding,
@@ -1377,26 +1385,23 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           );
   }
 
-  /// Both palettes' colours, for every part drawn in either composition.
+  /// The theme's roles, read below the frame's theme: `OnboardingBrandTheme`
+  /// on the onboarding path (MyAgora's own light or dark scheme), the app's
+  /// theme on the dashboard path.
+  ColorScheme get _scheme => Theme.of(context).colorScheme;
+
+  /// The form's colours, for every part drawn in either composition. Since
+  /// 2026-11-30 both compositions paint from the theme's roles (the onboarding
+  /// frame is the light paper page now), so [onboarding] no longer changes a
+  /// colour; it is kept so the callers read the same.
   _FormInk _formInk(bool onboarding) {
-    if (onboarding) {
-      return (
-        text: AgoraTokens.ink,
-        muted: AgoraTokens.inkMuted,
-        faint: AgoraTokens.inkFaint,
-        danger: AgoraTokens.inkDanger,
-        accent: AgoraTokens.accent,
-        hairline: AgoraTokens.hairlineStrong,
-        fill: AgoraTokens.surfaceDark,
-      );
-    }
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = _scheme;
     return (
       text: colorScheme.onSurface,
       muted: colorScheme.onSurfaceVariant,
       faint: colorScheme.onSurfaceVariant,
       danger: colorScheme.error,
-      accent: AgoraTokens.accentOn(context),
+      accent: colorScheme.primary,
       // Redesign: rules are the line role (outlineVariant). The fill sits
       // inside white panels (switch track, time buttons), so it is the quiet
       // inset (surfaceContainer), never the panel's own white.
@@ -1458,7 +1463,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           child: Text(
             l10n.storeHoursWeeklyTitle,
             style: ref
-                .localizedStyle(AgoraTokens.title15)
+                .localizedStyle(AgoraTokens.title17)
                 .copyWith(color: ink.text),
           ),
         ),
@@ -1500,7 +1505,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         Text(
           l10n.storeFormHoursWeeklyNote,
           style: ref
-              .localizedStyle(AgoraTokens.footnote115)
+              .localizedStyle(kMerchantSmallStyle)
               .copyWith(color: ink.muted),
         ),
         const SizedBox(height: AgoraTokens.s14),
@@ -1519,12 +1524,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             Text(
               l10n.storeFormHoursMissing,
               style: ref
-                  .localizedStyle(AgoraTokens.footnote115)
+                  .localizedStyle(kMerchantSmallStyle)
                   .copyWith(color: ink.danger),
             ),
           ],
         ] else ...<Widget>[
-          _buildSameEveryDaySwitch(l10n, ink),
+          _buildSameEveryDaySwitch(l10n, ink, onboarding: onboarding),
           for (final row in rows) ...<Widget>[
             Divider(
               height: AgoraTokens.s22,
@@ -1538,7 +1543,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             Text(
               l10n.storeFormHoursMissing,
               style: ref
-                  .localizedStyle(AgoraTokens.footnote115)
+                  .localizedStyle(kMerchantSmallStyle)
                   .copyWith(color: ink.danger),
             ),
           ],
@@ -1547,7 +1552,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             Text(
               l10n.storeFormHoursNoneOpen,
               style: ref
-                  .localizedStyle(AgoraTokens.footnote115)
+                  .localizedStyle(kMerchantSmallStyle)
                   .copyWith(color: ink.danger),
             ),
           ],
@@ -1567,7 +1572,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
     if (onboarding) {
       return _Panel(
-        borderColor: blocked ? AgoraTokens.inkDanger : AgoraTokens.hairlineStrong,
+        borderColor: blocked ? ink.danger : _scheme.outlineVariant,
         borderWidth:
             blocked ? AgoraTokens.focusRingWidth : AgoraTokens.hairlineWidth,
         child: content,
@@ -1580,7 +1585,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  Widget _buildSameEveryDaySwitch(AppLocalizations l10n, _FormInk ink) {
+  Widget _buildSameEveryDaySwitch(
+    AppLocalizations l10n,
+    _FormInk ink, {
+    required bool onboarding,
+  }) {
     return MergeSemantics(
       child: Material(
         color: Colors.transparent,
@@ -1588,14 +1597,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           onTap: () => _setSameEveryDay(!_hoursSameEveryDay),
           borderRadius: BorderRadius.circular(AgoraTokens.r11),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
             child: Row(
               children: <Widget>[
                 Expanded(
                   child: Text(
                     l10n.storeHoursSameEveryDay,
                     style: ref
-                        .localizedStyle(AgoraTokens.body135)
+                        .localizedStyle(kMerchantBodyStyle)
                         .copyWith(color: ink.text),
                   ),
                 ),
@@ -1604,12 +1613,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                   value: _hoursSameEveryDay,
                   onChanged: _setSameEveryDay,
                   thumbColor: WidgetStateProperty.resolveWith(
-                    // The light plum (onboarding canvas, dark theme) takes a
-                    // dark thumb; the themed plum takes onPrimary (white).
+                    // The plum track takes an onPrimary thumb in both
+                    // compositions.
                     (states) => states.contains(WidgetState.selected)
-                        ? (ink.accent == AgoraTokens.accent
-                            ? AgoraTokens.onAccent
-                            : Theme.of(context).colorScheme.onPrimary)
+                        ? Theme.of(context).colorScheme.onPrimary
                         : ink.muted,
                   ),
                   trackColor: WidgetStateProperty.resolveWith(
@@ -1618,8 +1625,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                         : ink.fill,
                   ),
                   trackOutlineColor: WidgetStateProperty.resolveWith(
-                    // Unselected: a control-strength edge (`onSurfaceVariant`
-                    // on the page, `inkFaint` on the dark canvas).
+                    // Unselected: a control-strength edge (`onSurfaceVariant`).
                     (states) => states.contains(WidgetState.selected)
                         ? ink.accent
                         : ink.faint,
@@ -1680,7 +1686,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               ),
               Text(
                 '-',
-                style: AgoraTokens.numerals(AgoraTokens.label125)
+                style: AgoraTokens.numerals(kMerchantControlStyle)
                     .copyWith(color: ink.muted),
               ),
               _HoursTimeButton(
@@ -1707,7 +1713,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             Text(
               l10n.storeHoursUntilNextDay(closeText),
               style: ref
-                  .localizedStyle(AgoraTokens.footnote115)
+                  .localizedStyle(kMerchantSmallStyle)
                   .copyWith(color: ink.muted),
             ),
           ],
@@ -1722,7 +1728,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         Text(
           label,
           style: ref
-              .localizedStyle(AgoraTokens.label125)
+              .localizedStyle(kMerchantControlStyle)
               .copyWith(color: ink.text),
         ),
         const SizedBox(height: 8),
@@ -1773,7 +1779,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           Text(
             issue,
             style: ref
-                .localizedStyle(AgoraTokens.footnote115)
+                .localizedStyle(kMerchantSmallStyle)
                 .copyWith(color: ink.danger),
           ),
         ],
@@ -2863,7 +2869,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   }) {
     if (onboarding) {
       return _Panel(
-        borderColor: borderColor ?? AgoraTokens.hairlineStrong,
+        borderColor: borderColor ?? _scheme.outlineVariant,
         borderWidth: borderWidth ?? AgoraTokens.hairlineWidth,
         child: child,
       );
@@ -2913,7 +2919,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           child: Text(
             label,
             style: ref
-                .localizedStyle(AgoraTokens.title15)
+                .localizedStyle(AgoraTokens.title17)
                 .copyWith(color: ink.text),
           ),
         ),
@@ -2921,7 +2927,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           Text(
             note,
             style: ref
-                .localizedStyle(AgoraTokens.label115)
+                .localizedStyle(kMerchantSmallStrongStyle)
                 .copyWith(color: isMissing ? ink.danger : ink.muted),
           ),
       ],
@@ -2951,7 +2957,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           Text(
             ref.eyebrow(label),
             style: ref
-                .localizedStyle(AgoraTokens.eyebrow10)
+                .localizedStyle(
+                  kMerchantSmallStrongStyle.copyWith(letterSpacing: 0.8),
+                )
                 .copyWith(color: ink.muted),
           ),
           const SizedBox(height: kMerchantControlGap),
@@ -2993,7 +3001,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         Text(
           l10n.storeFormCategoryNote,
           style: ref
-              .localizedStyle(AgoraTokens.footnote115)
+              .localizedStyle(kMerchantSmallStyle)
               .copyWith(color: ink.muted),
         ),
         const SizedBox(height: AgoraTokens.s14),
@@ -3005,7 +3013,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           Text(
             l10n.storeSetupCategoryMissing,
             style: ref
-                .localizedStyle(AgoraTokens.footnote115)
+                .localizedStyle(kMerchantSmallStyle)
                 .copyWith(color: ink.danger),
           ),
         ],
@@ -3037,7 +3045,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       Text(
         l10n.storeSubTypeNote,
         style: ref
-            .localizedStyle(AgoraTokens.footnote115)
+            .localizedStyle(kMerchantSmallStyle)
             .copyWith(color: ink.muted),
       ),
       const SizedBox(height: AgoraTokens.s14),
@@ -3123,7 +3131,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 child: Text(
                   l10n.storeFormPinTitle,
                   style: ref
-                      .localizedStyle(AgoraTokens.title15)
+                      .localizedStyle(AgoraTokens.title17)
                       .copyWith(color: ink.text),
                 ),
               ),
@@ -3133,14 +3141,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           Text(
             _pinBody(l10n, hasPin),
             style: ref
-                .localizedStyle(AgoraTokens.body135)
+                .localizedStyle(kMerchantBodyStyle)
                 .copyWith(color: isError || missing ? ink.danger : ink.muted),
           ),
           if (hasPin) ...<Widget>[
             const SizedBox(height: 6),
             Text(
               _formatCoordinates(store),
-              style: AgoraTokens.numerals(AgoraTokens.label125)
+              style: AgoraTokens.numerals(kMerchantSmallStyle)
                   .copyWith(color: ink.faint),
               textDirection: TextDirection.ltr,
             ),
@@ -3219,7 +3227,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 child: Text(
                   l10n.storeFormPhotoTitle,
                   style: ref
-                      .localizedStyle(AgoraTokens.title15)
+                      .localizedStyle(AgoraTokens.title17)
                       .copyWith(color: ink.text),
                 ),
               ),
@@ -3229,7 +3237,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           Text(
             l10n.storeFormPhotoNote,
             style: ref
-                .localizedStyle(AgoraTokens.footnote115)
+                .localizedStyle(kMerchantSmallStyle)
                 .copyWith(color: ink.muted),
           ),
           // The "Required" marker was the panel's only red text; with it
@@ -3240,7 +3248,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             Text(
               l10n.storeFormPhotoMissing,
               style: ref
-                  .localizedStyle(AgoraTokens.footnote115)
+                  .localizedStyle(kMerchantSmallStyle)
                   .copyWith(color: ink.danger),
             ),
           ],
@@ -3249,12 +3257,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             Text(
               l10n.storeSetupPhotoOnFile,
               style: ref
-                  .localizedStyle(AgoraTokens.footnote115)
+                  .localizedStyle(kMerchantSmallStyle)
                   .copyWith(color: ink.faint),
             ),
           ],
           pass.onboarding
-              ? _OnDarkMaterial(child: _storeMediaUploader(l10n))
+              ? _storeMediaUploader(l10n)
               : _storeMediaUploader(l10n),
         ],
       ),
@@ -3301,7 +3309,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           onTap: () => setState(() => _moreDetailsChoice[section] = !open),
           borderRadius: BorderRadius.circular(AgoraTokens.r11),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
@@ -3322,7 +3330,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                         Text(
                           l10n.storeSetupMoreDetails,
                           style: ref
-                              .localizedStyle(AgoraTokens.title15)
+                              .localizedStyle(AgoraTokens.title17)
                               .copyWith(
                                 color: hasError ? ink.danger : ink.text,
                               ),
@@ -3334,7 +3342,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: ref
-                                .localizedStyle(AgoraTokens.footnote115)
+                                .localizedStyle(kMerchantSmallStyle)
                                 .copyWith(color: ink.muted),
                           ),
                         ],
@@ -3346,7 +3354,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                     Text(
                       l10n.storeSetupOptional,
                       style: ref
-                          .localizedStyle(AgoraTokens.label115)
+                          .localizedStyle(kMerchantSmallStrongStyle)
                           .copyWith(color: ink.muted),
                     ),
                   ],
@@ -3551,7 +3559,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 child: Text(
                   l10n.storeFormReviewReady,
                   style: ref
-                      .localizedStyle(AgoraTokens.body135)
+                      .localizedStyle(kMerchantBodyStyle)
                       .copyWith(color: ink.text),
                 ),
               ),
@@ -3577,7 +3585,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                       child: Text(
                         l10n.storeFormReviewMissingTitle,
                         style: ref
-                            .localizedStyle(AgoraTokens.title15)
+                            .localizedStyle(AgoraTokens.title17)
                             .copyWith(color: ink.danger),
                       ),
                     ),
@@ -3664,7 +3672,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               Text(
                 label,
                 style: ref
-                    .localizedStyle(AgoraTokens.label115)
+                    .localizedStyle(kMerchantSmallStrongStyle)
                     .copyWith(color: ink.muted),
               ),
               const SizedBox(height: 2),
@@ -3674,7 +3682,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 overflow: TextOverflow.ellipsis,
                 textDirection: valueDirection,
                 style: ref
-                    .localizedStyle(AgoraTokens.body135)
+                    .localizedStyle(kMerchantBodyStyle)
                     .copyWith(color: valueColor),
               ),
             ],
@@ -3691,14 +3699,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 : () => _revealField(field, showErrors: false),
             style: TextButton.styleFrom(
               foregroundColor: ink.accent,
-              minimumSize: const Size(0, AgoraTokens.minTarget),
+              minimumSize: const Size(0, kMerchantTapMin),
               padding:
                   const EdgeInsets.symmetric(horizontal: AgoraTokens.s10),
             ),
             child: Text(
               l10n.edit,
               style: ref
-                  .localizedStyle(AgoraTokens.label125)
+                  .localizedStyle(kMerchantControlStyle)
                   .copyWith(color: ink.accent, fontWeight: FontWeight.w700),
             ),
           ),
@@ -3718,14 +3726,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           onTap: _isProcessing ? null : () => _revealField(field),
           borderRadius: BorderRadius.circular(AgoraTokens.r8),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
             child: Row(
               children: <Widget>[
                 Expanded(
                   child: Text(
                     label,
                     style: ref
-                        .localizedStyle(AgoraTokens.body135)
+                        .localizedStyle(kMerchantBodyStyle)
                         .copyWith(color: ink.text),
                   ),
                 ),
@@ -3919,7 +3927,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: ref
-                    .localizedStyle(AgoraTokens.label12)
+                    .localizedStyle(kMerchantSmallStrongStyle)
                     .copyWith(color: ink.text, fontWeight: FontWeight.w700),
               ),
             ),
@@ -3981,7 +3989,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 borderRadius: BorderRadius.circular(AgoraTokens.r8),
                 child: ConstrainedBox(
                   constraints:
-                      const BoxConstraints(minHeight: AgoraTokens.minTarget),
+                      const BoxConstraints(minHeight: kMerchantTapMin),
                   child: Row(
                     children: <Widget>[
                       Icon(
@@ -3994,7 +4002,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                         child: Text(
                           l10n.storeFormThingsLeft(count, '$count'),
                           style: ref
-                              .localizedStyle(AgoraTokens.label12)
+                              .localizedStyle(kMerchantSmallStrongStyle)
                               .copyWith(color: ink.danger),
                         ),
                       ),
@@ -4210,32 +4218,25 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           height: AgoraTokens.primaryButtonMax,
           child: ElevatedButton(
             onPressed: _isProcessing ? null : _handleProcess,
-            style: ElevatedButton.styleFrom(
-              // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-              backgroundColor: AgoraTokens.accent,
-              foregroundColor: AgoraTokens.onAccent,
-              disabledBackgroundColor: AgoraTokens.hairlineStrong,
-              disabledForegroundColor: AgoraTokens.inkMuted,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AgoraTokens.r14),
-              ),
-            ),
+            // The frame's one plum primary, shared with the other onboarding
+            // screens.
+            style: onboardingPrimaryButtonStyle(_scheme),
             child: _isProcessing
-                ? const SizedBox(
+                ? SizedBox(
                     width: AgoraTokens.icon19,
                     height: AgoraTokens.icon19,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(AgoraTokens.inkMuted),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        _scheme.onSurfaceVariant,
+                      ),
                     ),
                   )
                 : Text(
                     ref.l((l) => l.storeSetupSubmit),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ref.localizedStyle(AgoraTokens.title15),
+                    style: ref.localizedStyle(kMerchantControlStyle),
                   ),
           ),
         ),
@@ -4268,8 +4269,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       ref.l((l) => l.storeSetupFootnote),
       textAlign: TextAlign.center,
       style: ref
-          .localizedStyle(AgoraTokens.footnote115)
-          .copyWith(color: AgoraTokens.inkMuted),
+          .localizedStyle(kMerchantSmallStyle)
+          .copyWith(color: _scheme.onSurfaceVariant),
     );
   }
 
@@ -4285,10 +4286,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         ref.l((l) => l.notBusinessOwner),
         maxLines: 2,
         textAlign: TextAlign.center,
-        style: ref.localizedStyle(AgoraTokens.label12).copyWith(
-              color: AgoraTokens.inkMuted,
+        style: ref.localizedStyle(kMerchantSmallStrongStyle).copyWith(
+              color: _scheme.primary,
               decoration: TextDecoration.underline,
-              decorationColor: AgoraTokens.hairlineStrong,
+              decorationColor: _scheme.primary,
             ),
       ),
     );
@@ -4298,8 +4299,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// The quiet footer links' button style ("Not a business owner?",
   /// "Finish later").
   ButtonStyle get _footerLinkStyle => TextButton.styleFrom(
-        foregroundColor: AgoraTokens.inkMuted,
-        minimumSize: const Size(0, AgoraTokens.minTarget),
+        foregroundColor: _scheme.primary,
+        minimumSize: const Size(0, kMerchantTapMin),
         padding: const EdgeInsets.symmetric(
           horizontal: AgoraTokens.s10,
         ),
@@ -4320,8 +4321,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     final AppLocalizations l10n =
         AppLocalizations(ref.watch(currentLanguageProvider));
     final TextStyle base = ref
-        .localizedStyle(AgoraTokens.label12)
-        .copyWith(color: AgoraTokens.inkMuted);
+        .localizedStyle(kMerchantSmallStrongStyle)
+        .copyWith(color: _scheme.onSurfaceVariant);
     final Widget link = TextButton(
       onPressed: _isProcessing ? null : () => context.go('/'),
       style: _footerLinkStyle,
@@ -4331,8 +4332,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             TextSpan(
               text: l10n.storeSetupFinishLater,
               style: base.copyWith(
+                color: _scheme.primary,
                 decoration: TextDecoration.underline,
-                decorationColor: AgoraTokens.hairlineStrong,
+                decorationColor: _scheme.primary,
               ),
             ),
             TextSpan(text: ' · ', style: base),
@@ -4360,8 +4362,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           child: LinearProgressIndicator(
             value: _uploadProgress > 0 ? _uploadProgress : null,
             minHeight: AgoraTokens.bar6,
-            backgroundColor: AgoraTokens.hairlineStrong,
-            valueColor: const AlwaysStoppedAnimation<Color>(AgoraTokens.accent),
+            backgroundColor: _scheme.surfaceContainer,
+            valueColor: AlwaysStoppedAnimation<Color>(_scheme.primary),
           ),
         ),
         const SizedBox(height: 6),
@@ -4373,16 +4375,16 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: ref
-                    .localizedStyle(AgoraTokens.label12)
-                    .copyWith(color: AgoraTokens.ink),
+                    .localizedStyle(kMerchantSmallStrongStyle)
+                    .copyWith(color: _scheme.onSurface),
               ),
             ),
             if (_uploadProgress > 0) ...<Widget>[
               const SizedBox(width: _controlGap),
               Text(
                 '${(_uploadProgress * 100).toInt()}%',
-                style: AgoraTokens.numerals(AgoraTokens.label12)
-                    .copyWith(color: AgoraTokens.accent),
+                style: AgoraTokens.numerals(kMerchantSmallStrongStyle)
+                    .copyWith(color: _scheme.primary),
                 textDirection: TextDirection.ltr,
               ),
             ],
@@ -4561,8 +4563,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 /// One group of the form: what it is called, what it is for, and its controls.
 ///
 /// Groups are separated by a rule rather than drawn as cards. The fields are
-/// filled with [AgoraTokens.surfaceDark]; a card of the same surface behind
-/// them would leave a field with no edge to be seen against.
+/// white (`surfaceContainerLow`) on the paper page; a white card behind them
+/// would leave a field with no edge to be seen against.
 class _StoreSetupSection extends ConsumerWidget {
   const _StoreSetupSection({
     required this.title,
@@ -4580,16 +4582,17 @@ class _StoreSetupSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (showRule) ...<Widget>[
           const SizedBox(height: AgoraTokens.s26),
-          const Divider(
+          Divider(
             height: AgoraTokens.hairlineWidth,
             thickness: AgoraTokens.hairlineWidth,
-            color: AgoraTokens.hairlineStrong,
+            color: colorScheme.outlineVariant,
           ),
           const SizedBox(height: AgoraTokens.s22),
         ],
@@ -4597,14 +4600,14 @@ class _StoreSetupSection extends ConsumerWidget {
           title,
           style: ref
               .localizedStyle(AgoraTokens.title17)
-              .copyWith(color: AgoraTokens.ink),
+              .copyWith(color: colorScheme.onSurface),
         ),
         const SizedBox(height: 6),
         Text(
           note,
           style: ref
-              .localizedStyle(AgoraTokens.body135)
-              .copyWith(color: AgoraTokens.inkMuted),
+              .localizedStyle(kMerchantBodyStyle)
+              .copyWith(color: colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: AgoraTokens.s16),
         for (var i = 0; i < children.length; i++) ...<Widget>[
@@ -4616,15 +4619,16 @@ class _StoreSetupSection extends ConsumerWidget {
   }
 }
 
-/// A field in this form, at the treatment 2e's `CheckoutTextField` set: 44 high
-/// (46 on the desktop composition) at [AgoraTokens.r11], a floating label
-/// rather than a placeholder, and an accent focus ring.
+/// A field in this form, laid out as `MerchantTextField` (redesign,
+/// 2026-11-30): the label above the box (one node with it, through
+/// [MergeSemantics]), the box at least [kMerchantFieldMinHeight] high, the
+/// helper or the error under it at 14, and an accent focus ring.
 ///
-/// It is that control repainted for a fixed dark surface rather than a second
-/// field style: onboarding does not follow the theme, so the colours cannot
-/// come from `colorScheme` the way the checkout field's do.
+/// Painted from the theme's roles like `MerchantTextField` (white field,
+/// `outline` edge, plum focus ring); below `OnboardingBrandTheme` those are
+/// MyAgora's own colours.
 ///
-/// The label floats instead of hovering as a placeholder for the reason 2e
+/// The label is a standing line, never a placeholder, for the reason 2e
 /// gives: these fields arrive pre-filled when an owner re-enters setup, and a
 /// placeholder vanishes the moment a field holds text, leaving a column of bare
 /// values with nothing saying which is which.
@@ -4677,13 +4681,12 @@ class _StoreSetupField extends ConsumerWidget {
       );
     }
 
-    // A floor, not a height: an enforced 44 clips the text it exists to hold at
-    // a large text scale. 46 on the desktop composition, per 4c.
-    final double minHeight = AgoraTokens.isWeb(context)
-        ? AgoraTokens.textInputMax
-        : AgoraTokens.textInputMin;
+    // A floor, not a height: an enforced height clips the text it exists to
+    // hold at a large text scale.
+    const double minHeight = kMerchantFieldMinHeight;
+    final colorScheme = Theme.of(context).colorScheme;
 
-    return TextField(
+    final Widget field = TextField(
       controller: controller,
       focusNode: focusNode,
       onChanged: onChanged,
@@ -4693,72 +4696,75 @@ class _StoreSetupField extends ConsumerWidget {
       textDirection: textDirection,
       maxLines: maxLines,
       inputFormatters: inputFormatters,
-      cursorColor: AgoraTokens.accent,
+      cursorColor: colorScheme.primary,
       style: ref
-          .localizedStyle(AgoraTokens.body135)
-          .copyWith(color: AgoraTokens.ink),
+          .localizedStyle(kMerchantBodyStyle)
+          .copyWith(color: colorScheme.onSurface),
       decoration: InputDecoration(
-        labelText: label,
-        labelStyle: ref
-            .localizedStyle(AgoraTokens.body135)
-            .copyWith(color: AgoraTokens.inkMuted),
-        // Lifted onto the border once the field holds text or focus. The accent
-        // only while focused — the same signal the focus ring gives.
-        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
-          (states) => ref.localizedStyle(AgoraTokens.label12).copyWith(
-                color: states.contains(WidgetState.error)
-                    ? AgoraTokens.inkDanger
-                    : states.contains(WidgetState.focused)
-                        ? AgoraTokens.accent
-                        : AgoraTokens.inkMuted,
-              ),
-        ),
         hintText: hint,
         hintStyle: ref
-            .localizedStyle(AgoraTokens.body135)
-            .copyWith(color: AgoraTokens.inkFaint),
+            .localizedStyle(kMerchantBodyStyle)
+            .copyWith(color: colorScheme.onSurfaceVariant),
         helperText: helper,
         helperMaxLines: 3,
         helperStyle: ref
-            .localizedStyle(AgoraTokens.footnote115)
-            .copyWith(color: AgoraTokens.inkMuted),
+            .localizedStyle(kMerchantSmallStyle)
+            .copyWith(color: colorScheme.onSurfaceVariant),
         errorText: errorText,
         errorMaxLines: 3,
         errorStyle: ref
-            .localizedStyle(AgoraTokens.footnote115)
-            .copyWith(color: AgoraTokens.inkDanger),
+            .localizedStyle(kMerchantSmallStyle)
+            .copyWith(color: colorScheme.error, fontWeight: FontWeight.w500),
         isDense: true,
         filled: true,
-        fillColor: AgoraTokens.surfaceDark,
+        fillColor: colorScheme.surfaceContainerLow,
         constraints: BoxConstraints(minHeight: minHeight),
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: _fieldPadHorizontal,
           vertical: _fieldPadVertical,
         ),
-        border: borderOf(AgoraTokens.hairlineStrong, AgoraTokens.hairlineWidth),
+        border:
+            borderOf(colorScheme.outlineVariant, AgoraTokens.hairlineWidth),
         enabledBorder:
-            borderOf(AgoraTokens.hairlineStrong, AgoraTokens.hairlineWidth),
+            borderOf(colorScheme.outline, AgoraTokens.hairlineWidth),
         focusedBorder:
-            borderOf(AgoraTokens.accent, AgoraTokens.focusRingWidth),
-        errorBorder:
-            borderOf(AgoraTokens.inkDanger, AgoraTokens.hairlineWidth),
+            borderOf(colorScheme.primary, AgoraTokens.focusRingWidth),
+        errorBorder: borderOf(colorScheme.error, AgoraTokens.hairlineWidth),
         focusedErrorBorder:
-            borderOf(AgoraTokens.inkDanger, AgoraTokens.focusRingWidth),
+            borderOf(colorScheme.error, AgoraTokens.focusRingWidth),
+      ),
+    );
+
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            label,
+            style: ref
+                .localizedStyle(kMerchantLabelStyle)
+                .copyWith(color: colorScheme.onSurface),
+          ),
+          const SizedBox(height: 8),
+          field,
+        ],
       ),
     );
   }
 }
 
-/// One category. Selected it is a filled accent surface, so its label is
-/// [AgoraTokens.onAccent] — navy, never white.
+/// One category. Selected it is the plum tint (`primaryContainer`) with a
+/// plum edge and `onPrimaryContainer` label, as `MerchantChoiceChip`;
+/// unselected it is white with a control edge.
 ///
 /// The same chip the onboarding profile step selects with — [AgoraTokens]'s
 /// `selectChipPad*` at [AgoraTokens.pill] — so the two steps of onboarding
 /// choose things in one shape. This one is single-select, which is why a
-/// chosen chip is filled rather than ticked.
+/// chosen chip is tinted rather than ticked.
 ///
 /// The painted height is whatever the label needs; the minimum is
-/// [AgoraTokens.minTarget], because this is a control an owner has to hit. The
+/// [kMerchantTapMin], because this is a control an owner has to hit. The
 /// label is allowed to wrap: `Wrap` hands a child the full column width, so a
 /// long name at a raised text scale takes a second line inside the chip rather
 /// than overflowing the row.
@@ -4775,6 +4781,7 @@ class _CategoryChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       selected: isSelected,
@@ -4786,18 +4793,19 @@ class _CategoryChip extends ConsumerWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,
-            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
             padding: const EdgeInsets.symmetric(
               horizontal: AgoraTokens.selectChipPadH,
               vertical: AgoraTokens.selectChipPadV,
             ),
             alignment: AlignmentDirectional.center,
             decoration: BoxDecoration(
-              color: isSelected ? AgoraTokens.accent : AgoraTokens.surfaceDark,
+              color: isSelected
+                  ? colorScheme.primaryContainer
+                  : colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AgoraTokens.pill),
               border: Border.all(
-                color:
-                    isSelected ? AgoraTokens.accent : AgoraTokens.hairlineStrong,
+                color: isSelected ? colorScheme.primary : colorScheme.outline,
                 width: isSelected
                     ? AgoraTokens.focusRingWidth
                     : AgoraTokens.hairlineWidth,
@@ -4805,9 +4813,10 @@ class _CategoryChip extends ConsumerWidget {
             ),
             child: Text(
               label,
-              style: ref.localizedStyle(AgoraTokens.label125).copyWith(
-                    color:
-                        isSelected ? AgoraTokens.onAccent : AgoraTokens.ink,
+              style: ref.localizedStyle(kMerchantControlStyle).copyWith(
+                    color: isSelected
+                        ? colorScheme.onPrimaryContainer
+                        : colorScheme.onSurface,
                   ),
             ),
           ),
@@ -4817,8 +4826,8 @@ class _CategoryChip extends ConsumerWidget {
   }
 }
 
-/// The box the pin and the photo controls sit in: "pad 18 r18" on
-/// [AgoraTokens.surfaceDark], the same box 4c gives a step card.
+/// The box the pin and the photo controls sit in: "pad 18 r18", a white card
+/// (`surfaceContainerLow`) with its edge, the same box 4c gives a step card.
 class _Panel extends StatelessWidget {
   const _Panel({
     required this.child,
@@ -4837,7 +4846,7 @@ class _Panel extends StatelessWidget {
       curve: Curves.easeOut,
       padding: const EdgeInsets.all(_panelPad),
       decoration: BoxDecoration(
-        color: AgoraTokens.surfaceDark,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(_panelRadius),
         border: Border.all(color: borderColor, width: borderWidth),
       ),
@@ -4861,19 +4870,21 @@ class _PanelAction extends ConsumerWidget {
   final String label;
   final IconData icon;
 
-  /// The filled variant. Its content is [AgoraTokens.onAccent].
+  /// The emphasised variant: the plum tint with plum content, as
+  /// `MerchantPanelAction`. Not a filled plum: the footer holds the page's one.
   final bool isPrimary;
 
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
     final isEnabled = onPressed != null;
-    final Color foreground = isPrimary
-        ? AgoraTokens.onAccent
-        : isEnabled
-            ? AgoraTokens.ink
-            : AgoraTokens.inkFaint;
+    final Color foreground = !isEnabled
+        ? colorScheme.onSurfaceVariant
+        : isPrimary
+            ? colorScheme.onPrimaryContainer
+            : colorScheme.primary;
 
     return Semantics(
       button: true,
@@ -4891,14 +4902,14 @@ class _PanelAction extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isPrimary
                   ? (isEnabled
-                      ? AgoraTokens.accent
-                      : AgoraTokens.hairlineStrong)
-                  : Colors.transparent,
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surfaceContainer)
+                  : colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AgoraTokens.r11),
               border: Border.all(
-                color: isPrimary
-                    ? Colors.transparent
-                    : AgoraTokens.hairlineStrong,
+                color: isEnabled
+                    ? (isPrimary ? colorScheme.primary : colorScheme.outline)
+                    : colorScheme.outlineVariant,
               ),
             ),
             child: Row(
@@ -4907,9 +4918,7 @@ class _PanelAction extends ConsumerWidget {
                 Icon(
                   icon,
                   size: AgoraTokens.icon17,
-                  color: isPrimary && !isEnabled
-                      ? AgoraTokens.inkMuted
-                      : foreground,
+                  color: foreground,
                 ),
                 const SizedBox(width: 6),
                 // Flexible against the chip's own minimum: a long Arabic label
@@ -4919,10 +4928,8 @@ class _PanelAction extends ConsumerWidget {
                   child: Text(
                     label,
                     maxLines: 2,
-                    style: ref.localizedStyle(AgoraTokens.label125).copyWith(
-                          color: isPrimary && !isEnabled
-                              ? AgoraTokens.inkMuted
-                              : foreground,
+                    style: ref.localizedStyle(kMerchantControlStyle).copyWith(
+                          color: foreground,
                         ),
                   ),
                 ),
@@ -4972,7 +4979,7 @@ class _HoursTimeButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: radius,
           child: Container(
-            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
             padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s14),
             decoration: BoxDecoration(
               color: fill,
@@ -4986,7 +4993,7 @@ class _HoursTimeButton extends StatelessWidget {
               children: <Widget>[
                 Text(
                   text,
-                  style: AgoraTokens.numerals(AgoraTokens.label125)
+                  style: AgoraTokens.numerals(kMerchantControlStyle)
                       .copyWith(color: foreground),
                   textDirection: TextDirection.ltr,
                 ),
@@ -5047,7 +5054,7 @@ class _SectionSegment extends ConsumerWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(AgoraTokens.r8),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
               child: Column(
@@ -5079,7 +5086,7 @@ class _SectionSegment extends ConsumerWidget {
                     label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: ref.localizedStyle(AgoraTokens.label115).copyWith(
+                    style: ref.localizedStyle(kMerchantSmallStrongStyle).copyWith(
                           color: isCurrent ? ink.text : ink.muted,
                           fontWeight: isCurrent ? FontWeight.w700 : null,
                         ),
@@ -5123,7 +5130,7 @@ class _SectionIndexEntry extends ConsumerWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(AgoraTokens.r8),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
               child: Row(
@@ -5142,7 +5149,7 @@ class _SectionIndexEntry extends ConsumerWidget {
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: ref
-                          .localizedStyle(AgoraTokens.label13)
+                          .localizedStyle(kMerchantLabelStyle)
                           .copyWith(color: ink.text),
                     ),
                   ),
@@ -5193,13 +5200,12 @@ class _StepButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final Color disabledBackground = onboarding
-        ? AgoraTokens.hairlineStrong
-        : colorScheme.surfaceContainerHighest;
-    final Color disabledForeground =
-        onboarding ? AgoraTokens.inkMuted : colorScheme.onSurfaceVariant;
+    final Color disabledBackground = colorScheme.surfaceContainerHighest;
+    final Color disabledForeground = colorScheme.onSurfaceVariant;
     final RoundedRectangleBorder shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AgoraTokens.r14),
+      borderRadius: BorderRadius.circular(
+        onboarding ? AgoraTokens.r14 : kMerchantControlRadius,
+      ),
     );
     const EdgeInsets padding =
         EdgeInsets.symmetric(horizontal: AgoraTokens.s10);
@@ -5226,7 +5232,7 @@ class _StepButton extends ConsumerWidget {
                 Text(
                   label,
                   maxLines: 1,
-                  style: ref.localizedStyle(AgoraTokens.title15),
+                  style: ref.localizedStyle(kMerchantControlStyle),
                 ),
                 if (glyph != null && iconAfterLabel) ...<Widget>[
                   const SizedBox(width: 6),
@@ -5242,9 +5248,11 @@ class _StepButton extends ConsumerWidget {
           ? ElevatedButton(
               onPressed: isBusy ? null : onPressed,
               style: ElevatedButton.styleFrom(
-                // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-                backgroundColor: AgoraTokens.accent,
-                foregroundColor: AgoraTokens.onAccent,
+                // The theme's one filled plum (.ma-btn--primary), in both
+                // compositions.
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                shadowColor: Colors.transparent,
                 disabledBackgroundColor: disabledBackground,
                 disabledForegroundColor: disabledForeground,
                 elevation: 0,
@@ -5256,63 +5264,17 @@ class _StepButton extends ConsumerWidget {
           : OutlinedButton(
               onPressed: onPressed,
               style: OutlinedButton.styleFrom(
-                foregroundColor:
-                    onboarding ? AgoraTokens.ink : colorScheme.onSurface,
+                foregroundColor: colorScheme.onSurface,
                 disabledForegroundColor: disabledForeground,
                 padding: padding,
                 shape: shape,
-                side: BorderSide(
-                  color: onboarding
-                      ? AgoraTokens.hairlineStrong
-                      : AgoraTokens.hairlineOn(context),
-                ),
+                // The redesign's secondary (.ma-btn--secondary), white with
+                // a control edge.
+                backgroundColor: colorScheme.surfaceContainerLow,
+                side: BorderSide(color: colorScheme.outline),
               ),
               child: content,
             ),
-    );
-  }
-}
-
-/// Lends the onboarding palette to a Material widget that reads its colours
-/// from `colorScheme`.
-///
-/// [MediaUploader] is shared with the product and post forms, so it is themed
-/// rather than rewritten: onboarding is a fixed dark surface in both themes,
-/// and in the light theme that widget would otherwise draw its button and its
-/// labels in near-black on near-black. The text theme is recoloured for the
-/// same reason — one string inside it takes the default body colour.
-class _OnDarkMaterial extends StatelessWidget {
-  const _OnDarkMaterial({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Theme(
-      data: theme.copyWith(
-        colorScheme: theme.colorScheme.copyWith(
-          brightness: Brightness.dark,
-          primary: AgoraTokens.accent,
-          onPrimary: AgoraTokens.onAccent,
-          primaryContainer: AgoraTokens.accent,
-          onPrimaryContainer: AgoraTokens.onAccent,
-          surface: AgoraTokens.surfaceDark,
-          onSurface: AgoraTokens.ink,
-          onSurfaceVariant: AgoraTokens.inkMuted,
-          outline: AgoraTokens.inkFaint,
-          outlineVariant: AgoraTokens.hairlineStrong,
-          error: AgoraTokens.inkDanger,
-          onError: AgoraTokens.navy,
-        ),
-        textTheme: theme.textTheme.apply(
-          bodyColor: AgoraTokens.ink,
-          displayColor: AgoraTokens.ink,
-        ),
-        iconTheme: theme.iconTheme.copyWith(color: AgoraTokens.ink),
-      ),
-      child: child,
     );
   }
 }

@@ -50,7 +50,7 @@ import '../pos/pos_table_number.dart';
 // One symbol only, and deliberately narrow: the guest surfaces do not build
 // from the staff parts, but §I's Arabic type rule is one rule for the whole
 // suite and a second copy of it here is how the two drift.
-import 'cafe_floor_parts.dart' show cafeFigured;
+import 'cafe_floor_parts.dart' show CafeType, cafeFigured, cafeProse;
 import 'cafe_reads.dart'
     show
         cafeIsMissingColumn,
@@ -183,8 +183,7 @@ class CafeGuestTableBanner extends ConsumerWidget {
                   ref.eyebrow(l10n.cafeGuestOrderingFor),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.eyebrow11)
+                  style: cafeProse(ref, CafeType.eyebrow)
                       .copyWith(color: palette.card.withValues(alpha: 0.72)),
                 ),
                 const SizedBox(height: 4),
@@ -206,8 +205,7 @@ class CafeGuestTableBanner extends ConsumerWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label125)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: palette.card.withValues(alpha: 0.78)),
                   ),
                 ],
@@ -247,7 +245,7 @@ class CafeGuestCashLine extends ConsumerWidget {
         Expanded(
           child: Text(
             l10n.cafeGuestCashAtCounter,
-            style: ref.localizedStyle(AgoraTokens.label125).copyWith(color: ink),
+            style: cafeProse(ref, CafeType.label).copyWith(color: ink),
           ),
         ),
       ],
@@ -425,8 +423,7 @@ class CafeGuestFreeExtrasNote extends ConsumerWidget {
         Expanded(
           child: Text(
             l10n.cafeGuestExtrasFreeForNow,
-            style: ref
-                .localizedStyle(AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: cafeGuestPalette.inkMuted),
           ),
         ),
@@ -618,8 +615,7 @@ class _CafeGuestConfirmSheetState
                         // §8, verbatim.
                         Text(
                           l10n.cafeGuestWrongTable,
-                          style: ref
-                              .localizedStyle(AgoraTokens.label125)
+                          style: cafeProse(ref, CafeType.label)
                               .copyWith(color: palette.accentDeep),
                         ),
                         const SizedBox(height: AgoraTokens.s18),
@@ -663,8 +659,7 @@ class _CafeGuestConfirmSheetState
                                 const SizedBox(height: AgoraTokens.s10),
                                 Text(
                                   l10n.posCartAddToOrderNote(attached),
-                                  style: ref
-                                      .localizedStyle(AgoraTokens.label115)
+                                  style: cafeProse(ref, CafeType.label)
                                       .copyWith(color: palette.inkMuted),
                                 ),
                               ],

@@ -22,6 +22,11 @@
 //   progress here is a bar with no end, which is the honest shape: nobody
 //   knows how long Google and the profile read will take.
 //
+// REDESIGN (2026-11-30): the frame's light paper page in MyAgora's colours
+//   (see `onboarding_scaffold.dart`). The bar is plum on the quiet track, the
+//   failure notice a white card with the error-role icon, and Try again the
+//   one plum action. Body 16.
+//
 // WIDTHS: all of them belong to the frame — 4h's split at 1008 and above,
 //   4h's stacked band from 900 to 1007, 2i below 899. Nothing on this page has
 //   a fixed height, and the two lines of type wrap, so Arabic at a raised text
@@ -209,14 +214,16 @@ class _CallbackProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(AgoraTokens.r3),
-      child: const SizedBox(
+      child: SizedBox(
         height: AgoraTokens.bar5,
         width: double.infinity,
         child: LinearProgressIndicator(
-          backgroundColor: AgoraTokens.hairlineStrong,
-          valueColor: AlwaysStoppedAnimation<Color>(AgoraTokens.accent),
+          backgroundColor: scheme.surfaceContainerHighest,
+          valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
         ),
       ),
     );
@@ -236,12 +243,17 @@ class _CallbackNotice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
     return Container(
       padding: const EdgeInsets.all(AgoraTokens.s18),
       decoration: BoxDecoration(
-        color: AgoraTokens.surfaceDark,
-        borderRadius: BorderRadius.circular(AgoraTokens.r18),
-        border: Border.all(color: AgoraTokens.hairlineStrong),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(
+          color: scheme.outlineVariant,
+          width: AgoraTokens.hairlineWidth,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,11 +261,10 @@ class _CallbackNotice extends ConsumerWidget {
           ExcludeSemantics(
             child: Icon(
               icon,
-              size: AgoraTokens.icon19,
-              // [AgoraTokens.inkDanger], not `movementDown` and not
-              // `colorScheme.error`: the first is a rank that fell, the second
-              // measures 3.4:1 on this canvas in light mode.
-              color: AgoraTokens.inkDanger,
+              size: AgoraTokens.icon22,
+              // The error role: #A3262F on white is 7.3:1 (tokens.css,
+              // `--danger`), and the dark scheme's #FFB3B3 holds on its card.
+              color: scheme.error,
             ),
           ),
           const SizedBox(width: AgoraTokens.s14),
@@ -261,8 +272,8 @@ class _CallbackNotice extends ConsumerWidget {
             child: Text(
               message,
               style: ref
-                  .localizedStyle(AgoraTokens.body135)
-                  .copyWith(color: AgoraTokens.ink),
+                  .localizedStyle(OnboardingType.body)
+                  .copyWith(color: scheme.onSurface),
             ),
           ),
         ],
@@ -284,20 +295,12 @@ class _RetryAction extends ConsumerWidget {
       height: AgoraTokens.primaryButtonMax,
       child: ElevatedButton(
         onPressed: onRetry,
-        style: ElevatedButton.styleFrom(
-          // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-          backgroundColor: AgoraTokens.accent,
-          foregroundColor: AgoraTokens.onAccent,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AgoraTokens.r14),
-          ),
-        ),
+        style: onboardingPrimaryButtonStyle(Theme.of(context).colorScheme),
         child: Text(
           ref.l((l) => l.tryAgain),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: ref.localizedStyle(AgoraTokens.title15),
+          style: ref.localizedStyle(AgoraTokens.title15.copyWith(fontSize: 16)),
         ),
       ),
     );

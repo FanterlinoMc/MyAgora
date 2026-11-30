@@ -81,9 +81,12 @@ OrderFulfilmentType orderFulfilmentTypeOf(Map<String, dynamic> row) {
 /// other word NULL), refuses any change to a delivered or cancelled order
 /// (`:193-205`), and refuses a forward move from a NULL rank or to a rank not
 /// above the current one (`:238-250`). So:
-///   · pending → confirmed, confirmed → preparing, out_for_delivery →
-///     delivered, and preparing → out_for_delivery for a delivery or
-///     preparing → delivered otherwise (2 → 4, a forward jump it allows);
+///   · pending → confirmed, confirmed → preparing, and preparing → delivered
+///     (2 → 4, a forward jump it allows). For a delivery that last button is
+///     "Hand to courier" (CTO, 2026-11-30: "make the delivery process simple
+///     cause there is a whole delivery app for agents"; 2026-12-01: "mark
+///     delivered at handoff"), so the store's work and the order both end at
+///     the hand-off. A row already at out_for_delivery gets the same step;
 ///   · `shipped` ranks NULL, so the server refuses every move from it
 ///     (`invalid_transition`). It was offered "Delivered" until 2026-09-16;
 ///     now it is shown read-only, like `ready`, `completed`, `processing` and
@@ -101,10 +104,12 @@ String? storeOrderNextStatus(String status, OrderFulfilmentType type) {
     case orderStatusConfirmed:
       return orderStatusPreparing;
     case orderStatusPreparing:
-      return type == OrderFulfilmentType.delivery
-          ? orderStatusOutForDelivery
-          : orderStatusDelivered;
     case orderStatusOutForDelivery:
+      // CTO, 2026-12-01: "mark delivered at handoff". A delivery's
+      // "Hand to courier" writes delivered (2 → 4, a forward jump the server
+      // allows), so the order is done for the shopper (Completed, review
+      // offered) and leaves the store's open count. Rows already sitting at
+      // out_for_delivery get the same hand-off, so none is stranded.
       return orderStatusDelivered;
     default:
       // shipped · delivered · completed · cancelled · refunded · returned,
@@ -113,6 +118,14 @@ String? storeOrderNextStatus(String status, OrderFulfilmentType type) {
       return null;
   }
 }
+
+/// True when a delivery has been handed to the courier, so the store has no
+/// step left and the courier app takes it to delivered (CTO, 2026-11-30).
+/// `shipped`, which older rows carry, counts as the hand-off too; it was never
+/// offered a step (the server ranks it NULL), so this only changes the note.
+bool storeOrderHandedToCourier(String status, OrderFulfilmentType type) =>
+    type == OrderFulfilmentType.delivery &&
+    (status == orderStatusOutForDelivery || status == 'shipped');
 
 /// True when the order can still be called off — before it has left the store.
 ///
@@ -173,11 +186,19 @@ String storeOrderActionLabel(
     case orderStatusPreparing:
       return l10n.storeOrderMarkPreparing;
     case orderStatusOutForDelivery:
-      return l10n.storeOrderMarkOutForDelivery;
+      // Only a delivery is offered this rung, and for the store it is the
+      // hand-off, its last step (CTO, 2026-11-30).
+      return l10n.orderHandToCourier;
     case orderStatusDelivered:
-      return type == OrderFulfilmentType.pickup
-          ? l10n.storeOrderMarkCollected
-          : l10n.storeOrderMarkDelivered;
+      switch (type) {
+        case OrderFulfilmentType.pickup:
+          return l10n.storeOrderMarkCollected;
+        case OrderFulfilmentType.delivery:
+          // The hand-off is the delivery's last store step (CTO, 2026-12-01).
+          return l10n.orderHandToCourier;
+        case OrderFulfilmentType.unrecorded:
+          return l10n.storeOrderMarkDelivered;
+      }
     case orderStatusCancelled:
       return l10n.storeOrderCancelAction;
     default:
@@ -567,7 +588,7 @@ class _StoreOrderStatusPillState extends ConsumerState<StoreOrderStatusPill> {
 /// width for them and they are the reason the page exists.
 ///
 /// A `Wrap` rather than a `Row`: at 320 with Arabic at a raised text scale
-/// "Mark as out for delivery" and "Cancel order" do not sit side by side, and
+/// "Hand to courier" and "Cancel order" do not sit side by side, and
 /// they drop onto separate lines instead of overflowing.
 class StoreOrderLadder extends ConsumerStatefulWidget {
   final StoreOrderTarget target;
@@ -654,7 +675,12 @@ class _StoreOrderLadderState extends ConsumerState<StoreOrderLadder> {
           const SizedBox(height: AgoraTokens.s14),
           if (transitions.isEmpty)
             Text(
-              l10n.storeOrderNoNextStep,
+              // A delivery handed to the courier is not stuck: the courier
+              // app finishes it, and the owner is told so instead of "no
+              // next step". `shipped` (older rows) reads the same.
+              storeOrderHandedToCourier(target.status, target.type)
+                  ? l10n.orderCourierTakesOver
+                  : l10n.storeOrderNoNextStep,
               style: ref
                   .localizedStyle(AgoraTokens.footnote115)
                   .copyWith(color: theme.colorScheme.onSurfaceVariant),

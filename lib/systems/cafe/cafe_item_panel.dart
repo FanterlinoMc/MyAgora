@@ -276,6 +276,13 @@ class CafeItemReads {
   /// The panel's one product write: price, stock, group, description — and
   /// availability only where the stock crossed zero.
   ///
+  /// [stock] is null unless the owner changed the stock field, and then
+  /// neither stock column is sent (2026-11-30). Orders decrement stock on the
+  /// server once `20261130_orders_reduce_stock.sql` is applied, so an
+  /// absolute figure read when the panel opened would overwrite whatever the
+  /// till sold since — a price edit must not restock the item. When it IS
+  /// sent, both columns go together (the GREATEST rule).
+  ///
   /// [groupIndex] and [groupName] travel together: the index is the column
   /// the migration adds, the name is `products.category`, which is what the
   /// QR menu's chips and the till's grid group by today. Before the migration
@@ -288,7 +295,7 @@ class CafeItemReads {
   Future<CafeMenuItem> saveFields({
     required String productId,
     required double price,
-    required int stock,
+    required int? stock,
     required String guestDescription,
     int? groupIndex,
     String? groupName,
@@ -299,15 +306,17 @@ class CafeItemReads {
 
     final patch = <String, dynamic>{
       'price': price,
-      // BOTH columns, always. The stock rule is
-      // GREATEST(COALESCE(stock_count,0), COALESCE(quantity,0)) on the server
-      // and in the client (CLAUDE.md, "Money and stock"), so writing one and
-      // leaving the other is how a sold-out item stays in stock.
-      'stock_count': stock,
-      'quantity': stock,
       'description': guestDescription,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
+    if (stock != null) {
+      // BOTH columns, always together. The stock rule is
+      // GREATEST(COALESCE(stock_count,0), COALESCE(quantity,0)) on the server
+      // and in the client (CLAUDE.md, "Money and stock"), so writing one and
+      // leaving the other is how a sold-out item stays in stock.
+      patch['stock_count'] = stock;
+      patch['quantity'] = stock;
+    }
     if (groupIndex != null) patch['group_index'] = groupIndex;
     if ((groupName ?? '').trim().isNotEmpty) {
       patch['category'] = groupName!.trim();
@@ -333,7 +342,7 @@ class CafeItemReads {
     if (!_sameMoney(saved.price, price)) {
       throw const CafeMenuWriteRefused('not_written');
     }
-    if (saved.stock != stock) {
+    if (stock != null && saved.stock != stock) {
       throw const CafeMenuWriteRefused('not_written');
     }
     if (patch.containsKey('group_index') && saved.groupIndex != groupIndex) {
@@ -532,7 +541,7 @@ Future<void> showCafeItemPanel(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: const Color(0x66000000),
+    barrierColor: CafePalette.warm.dark.withValues(alpha: 0.4),
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (dialogContext, animation, secondary) {
       final width = MediaQuery.sizeOf(dialogContext).width;
@@ -804,16 +813,23 @@ class _CafeItemPanelState extends ConsumerState<CafeItemPanel> {
         ? null
         : (widget.list.groupNames[slot] ?? '').trim();
 
+    // Stock travels only when the owner changed it (2026-11-30): once orders
+    // decrement stock on the server, re-sending the figure the panel opened
+    // with would undo what the till sold meanwhile. Availability rides on a
+    // stock change only, so an untouched stock never sends it either.
+    final stockEdited = stock != detail.item.stock;
+
     setState(() => _savingFields = true);
     try {
       await ref.read(cafeItemReadsProvider).saveFields(
             productId: detail.item.id,
             price: price,
-            stock: stock,
+            stock: stockEdited ? stock : null,
             guestDescription: _description.text.trim(),
             groupIndex: slot,
             groupName: groupName,
-            availability: _availabilityFor(detail.item, stock),
+            availability:
+                stockEdited ? _availabilityFor(detail.item, stock) : null,
           );
       if (!mounted) return;
       // Re-seed from the row the server returned, not from the form.
@@ -964,6 +980,9 @@ Future<bool?> _confirmDelete(
     context: context,
     builder: (dialogContext) => AlertDialog(
       backgroundColor: palette.card,
+      // Flat, per the redesign: no M3 surface tint and no lift.
+      surfaceTintColor: palette.card,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
       ),
@@ -974,8 +993,7 @@ Future<bool?> _confirmDelete(
       ),
       content: Text(
         name,
-        style: ref
-            .localizedStyle(AgoraTokens.body135)
+        style: cafeProse(ref, CafeType.body)
             .copyWith(color: palette.inkMuted),
       ),
       actions: <Widget>[
@@ -1070,8 +1088,7 @@ class _Header extends ConsumerWidget {
                 children: <Widget>[
                   Text(
                     l10n.cafeItemPanelEyebrow,
-                    style: ref
-                        .localizedStyle(AgoraTokens.eyebrow11)
+                    style: cafeProse(ref, CafeType.eyebrow)
                         .copyWith(color: palette.card.withValues(alpha: 0.7)),
                   ),
                   Text(
@@ -1087,8 +1104,7 @@ class _Header extends ConsumerWidget {
                       groupName!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ref
-                          .localizedStyle(AgoraTokens.label125)
+                      style: cafeProse(ref, CafeType.label)
                           .copyWith(
                             color: palette.card.withValues(alpha: 0.75),
                           ),
@@ -1184,8 +1200,7 @@ class _StateLine extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     detail,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label125)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: palette.inkMuted),
                   ),
                 ],
@@ -1211,8 +1226,7 @@ class _FieldLabel extends ConsumerWidget {
     final palette = CafePalette.of(context);
     return Text(
       text,
-      style: ref
-          .localizedStyle(AgoraTokens.eyebrow11)
+      style: cafeProse(ref, CafeType.eyebrow)
           .copyWith(color: palette.inkDim),
     );
   }
@@ -1229,8 +1243,7 @@ class _Note extends ConsumerWidget {
     final palette = CafePalette.of(context);
     return Text(
       text,
-      style: ref
-          .localizedStyle(AgoraTokens.label125)
+      style: cafeProse(ref, CafeType.label)
           .copyWith(color: palette.inkMuted),
     );
   }
@@ -1264,7 +1277,7 @@ class _CafeField extends ConsumerWidget {
     final style = numeric
         ? AgoraTokens.numerals(AgoraTokens.numeral17)
             .copyWith(color: palette.ink)
-        : ref.localizedStyle(AgoraTokens.body135).copyWith(color: palette.ink);
+        : cafeProse(ref, CafeType.body).copyWith(color: palette.ink);
 
     return TextField(
       controller: controller,
@@ -1286,8 +1299,7 @@ class _CafeField extends ConsumerWidget {
         isDense: true,
         counterText: '',
         hintText: hint,
-        hintStyle: ref
-            .localizedStyle(AgoraTokens.body135)
+        hintStyle: cafeProse(ref, CafeType.body)
             .copyWith(color: palette.inkDim),
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: AgoraTokens.s14,
@@ -1564,8 +1576,7 @@ class _OptionsSection extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(
             l10n.cafeItemOptionsNotOn,
-            style: ref
-                .localizedStyle(AgoraTokens.body135)
+            style: cafeProse(ref, CafeType.body)
                 .copyWith(color: palette.inkMuted),
           ),
         ],
@@ -1699,8 +1710,7 @@ class _KindBlockState extends ConsumerState<_KindBlock> {
           const SizedBox(height: 4),
           Text(
             l10n.cafeItemPriceOnTop,
-            style: ref
-                .localizedStyle(AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkMuted),
           ),
           const SizedBox(height: AgoraTokens.s10),
@@ -1710,7 +1720,7 @@ class _KindBlockState extends ConsumerState<_KindBlock> {
               label: l10n.cafeItemAddOption,
               icon: Icons.add_rounded,
               compact: true,
-              tone: CafeButtonTone.primary,
+              tone: CafeButtonTone.quiet,
               onPressed: canAdd ? widget.onAdd : null,
               disabledReason: addProblem,
             ),
@@ -1774,15 +1784,13 @@ class _OptionRow extends ConsumerWidget {
                 option.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
+                style: cafeProse(ref, CafeType.body)
                     .copyWith(color: palette.ink),
               ),
               if (option.isDefault)
                 Text(
                   l10n.cafeItemDefault,
-                  style: ref
-                      .localizedStyle(AgoraTokens.eyebrow11)
+                  style: cafeProse(ref, CafeType.eyebrow)
                       .copyWith(color: palette.inkDim),
                 ),
             ],
@@ -1801,7 +1809,7 @@ class _OptionRow extends ConsumerWidget {
               MoneyText(
                 amount: option.priceOnTop,
                 numeralStyle: AgoraTokens.numeral17,
-                currencyStyle: AgoraTokens.label115,
+                currencyStyle: CafeType.label,
                 color: palette.priceInk,
               ),
             ],

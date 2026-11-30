@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discover · MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Discover has no live counterpart (the live web app opens on Ranked,
+       BRIEF Part 1d.5). It stays the front door, drawn in the live Ranked
+       board's treatment so it sits with the live-layout screens: the 1a
+       masthead (eyebrow with the live dot, title, one line), the 1a
+       category pills (flat tint, icon, word; here laid out as a grid so
+       every category shows at once), and one rk-panel style card of link
+       rows. In order: your order (only while one is active), the idea with
+       the how-earned link, the categories, then links into the screens that
+       own everything else. No lists that belong to Ranked, Feed or Near me.
+       URL: ?order=0 no active order (default shows the example banner) ·
+       ?flow=1 the clickable walk-through. Page classes are dv-*. Logical
+       properties only; container queries in rem, so 200% text falls back
+       to the phone layout. DOM order = reading order. */
+    .dv { container: dv / inline-size; }
+    .dv-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); max-inline-size: 72rem; min-inline-size: 0; }
+    .dv-order .ma-orderbanner__foot .ma-textlink { min-block-size: var(--tap); display: inline-flex; align-items: center; }
+
+    /* ---- Masthead (live RankedMasthead shape) ---- */
+    .dv-mast { display: grid; gap: var(--space-2); justify-items: start; min-inline-size: 0; }
+    .dv-eyebrow { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--primary); font-family: var(--font-heading); font-size: var(--fs-small); font-weight: var(--fw-semibold); line-height: var(--lh-small); }
+    .dv-eyebrow::before { content: ""; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 1px var(--success); flex: none; }
+    .dv-mast h1 { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: var(--fw-bold); max-inline-size: 40rem; overflow-wrap: anywhere; }
+    .dv-mast .ma-textlink { min-block-size: var(--tap); display: inline-flex; align-items: center; gap: var(--space-1); }
+
+    /* ---- Categories: the 1a pills, every one an equal, two across ---- */
+    .dv-cats { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-inline-size: 0; }
+    .dv-cats .ma-sechead { margin: 0; }
+    .dv-cats .ma-sechead__title, .dv-go-sec .ma-sechead__title { font-size: var(--fs-h3); line-height: var(--lh-h3); }
+    .dv-pills { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+    @container dv (min-width: 20rem) { .dv-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .dv-pills > li { display: flex; min-inline-size: 0; }
+    .dv-pills .ma-chip { inline-size: 100%; justify-content: flex-start; white-space: normal; padding-inline: var(--space-3); font-weight: var(--fw-semibold); }
+    .dv-pills .ma-chip .ma-icon { flex: none; inline-size: 1.25rem; block-size: 1.25rem; }
+    .dv-pills .ma-chip span { min-inline-size: 0; overflow-wrap: break-word; }
+
+    /* ---- Links into the other screens: one rk-panel card of rows ---- */
+    .dv-go-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-inline-size: 0; }
+    .dv-go-sec .ma-sechead { margin: 0; }
+    .dv-go { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); background: var(--surface); border: var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .dv-go > li { border-block-start: var(--border); min-inline-size: 0; }
+    .dv-go > li:first-child { border-block-start: 0; }
+    .dv-go__row {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: center;
+      block-size: 100%; min-block-size: 4rem; padding: var(--space-3) var(--space-4); color: var(--text); text-decoration: none;
+      transition: background-color var(--dur-fast) var(--ease-out);
+    }
+    .dv-go__row:hover { background: var(--primary-tint); color: var(--text); }
+    .dv-go__icon { display: inline-flex; align-items: center; justify-content: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: var(--radius-md); background: var(--surface-2); color: var(--primary); flex: none; }
+    .dv-go__icon .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+    .dv-go__text { display: grid; min-inline-size: 0; }
+    .dv-go__title { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .dv-go__line { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+    .dv-go__row > .ma-icon { color: var(--text-muted); }
+    @media (prefers-reduced-motion: reduce) { .dv-go__row { transition: none; } }
+
+    /* ============================================ desktop */
+    @container dv (min-width: 56rem) {
+      .dv-in { gap: var(--space-8); }
+      .dv-mast h1 { font-size: var(--fs-h1); line-height: var(--lh-h1); }
+      .dv-pills { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-3); }
+      .dv-go { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dv-go > li:nth-child(2) { border-block-start: 0; }
+      .dv-go > li:nth-child(even) { border-inline-start: var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <!-- Clickable flow: shown only with ?flow=1 (see the ma-flow script at the end). -->
+    <div data-flow-step="1" data-flow-next=".dv-cats .ma-chip"></div>
+
+    <div class="dv"><div class="dv-in">
+      <!-- 0. Your order: shown while an order is active (on by default as the
+           example; ?order=0 shows Discover with no active order). -->
+      <div class="dv-order" id="dv-order"></div>
+
+      <!-- 1. The idea in one line, with how a place is earned -->
+      <header class="dv-mast">
+        <p class="dv-eyebrow" data-t="brand.tagline"></p>
+        <h1 data-t="discover.idea"></h1>
+        <a class="ma-textlink" id="dv-earned"></a>
+      </header>
+
+      <!-- 2. Every category as an equal pill, each into its board -->
+      <section class="dv-cats" aria-labelledby="dv-cats-title">
+        <div class="ma-sechead"><h2 class="ma-sechead__title" id="dv-cats-title" data-t="discover.categoriesTitle"></h2></div>
+        <ul class="dv-pills" role="list" id="dv-catgrid"></ul>
+      </section>
+
+      <!-- 3. One card of links into the other screens -->
+      <section class="dv-go-sec" aria-labelledby="dv-do-title">
+        <div class="ma-sechead"><h2 class="ma-sechead__title" id="dv-do-title" data-t="discover.doTitle"></h2></div>
+        <ul class="dv-go" role="list" id="dv-go"></ul>
+      </section>
+    </div></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'dv.do.feed': 'Photos and videos that businesses post.',
+        'dv.do.near': 'What’s open around you, as a list or on a map.',
+        'dv.do.pickup': 'Order from one business and pick it up.',
+        'dv.do.chat': 'Ask a business your question in a chat.'
+      },
+      ar: {
+        'dv.do.feed': 'صور وفيديوهات بتنشرها الأماكن.',
+        'dv.do.near': 'اللي فاتح حواليك، في قايمة أو على الخريطة.',
+        'dv.do.pickup': 'اطلب من مكان واحد واستلم بنفسك.',
+        'dv.do.chat': 'اسأل المكان اللي عايزه في شات.'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var E = MA.escape;
+      function $(id) { return document.getElementById(id); }
+      MA.mountShell({ kind: 'customer', active: 'discover', title: MA.t('discover.title'), back: null, heading: false });
+      var qs = new URLSearchParams(location.search);
+
+      // 0. Your order. Orders left the bottom bar, so an active order shows
+      // here. On by default as the example; ?order=1 forces it, ?order=0
+      // shows no active order (the viewer frames both states).
+      // Same example order as orders.html?id=1: Preparing.
+      var orderSlot = $('dv-order');
+      if (qs.get('order') === '0') {
+        orderSlot.remove();
+      } else {
+        orderSlot.innerHTML = '<section class="ma-orderbanner" aria-labelledby="dv-order-title">' +
+          '<div class="ma-orderbanner__head"><span class="ma-orderbanner__icon">' + MA.icon('orders') + '</span>' +
+            '<h2 class="ma-orderbanner__title" id="dv-order-title">' + E(MA.t('discover.orderBannerTitle')) + '</h2>' +
+            '<span class="ma-orderbanner__status">' + E(MA.t('discover.orderBannerStatus', {
+              business: MA.t('common.placeholderBusiness'), status: MA.t('orders.status.preparing') })) + '</span></div>' +
+          '<div class="ma-orderbanner__foot">' +
+            '<a class="ma-textlink" href="' + E(MA.href('~/screens/orders.html', { id: '1' })) + '">' +
+              E(MA.t('discover.orderBannerCta')) + MA.icon('chevron') + '</a></div></section>';
+      }
+
+      // 1. The idea, with the way to see how a place is earned (a quiet link).
+      var earned = $('dv-earned');
+      earned.href = MA.href('earned.html');
+      earned.innerHTML = '<span>' + E(MA.t('discover.ideaLink')) + '</span>' + MA.icon('forward');
+
+      // 2. Categories, in the frozen order (alphabetical in English; same order in Arabic).
+      // Each tile opens its category page (category.html, BRIEF Part 1e).
+      $('dv-catgrid').innerHTML = MA.categories().map(function (c) {
+        return '<li><a class="ma-chip ma-chip--cat ma-cat-' + E(c.id) + '" href="' + E(MA.href('category.html', { cat: c.id })) + '">' +
+          MA.catIcon(c.id) + '<span>' + E(MA.catLabel(c.id)) + '</span></a></li>';
+      }).join('');
+
+      // 3. Everything else, as links into the screen that owns it. Ranked
+      // (the live board) is in the bar; Search is in the top bar.
+      var GO = [
+        { title: 'discover.feedTitle',     line: 'dv.do.feed',   icon: 'feed',    path: '~/screens/feed.html' },
+        { title: 'discover.nearTitle',     line: 'dv.do.near',   icon: 'near-me', path: 'near-me.html' },
+        { title: 'feature.pickup.title',   line: 'dv.do.pickup', icon: 'orders',  path: 'orders.html' },
+        { title: 'feature.chat.title',     line: 'dv.do.chat',   icon: 'chat',    path: '~/screens/chat.html' }
+      ];
+      $('dv-go').innerHTML = GO.map(function (g) {
+        return '<li><a class="dv-go__row" href="' + E(MA.href(g.path)) + '">' +
+          '<span class="dv-go__icon">' + MA.icon(g.icon) + '</span>' +
+          '<span class="dv-go__text"><span class="dv-go__title">' + E(MA.t(g.title)) + '</span>' +
+          '<span class="dv-go__line">' + E(MA.t(g.line)) + '</span></span>' +
+          MA.icon('chevron') + '</a></li>';
+      }).join('');
+
+    })();
+  </script>
+
+  <!-- ===== Clickable-flow hint. CANONICAL COPY: other screens paste this <script id="ma-flow"> block verbatim,
+       last in <body> (after shell.js, mountShell and page rendering), and put
+       <div data-flow-step="n" data-flow-next="CSS selector"></div> as the first child of <main id="main">.
+       With ?flow=1: every same-site link gets flow=1, the hint renders, and the next tap is outlined.
+       Without it: the hint div is removed and nothing else changes.
+       For JS navigation use window.MA_FLOW.href(path, params) instead of MA.href (adds flow=1 when on). ===== -->
+  <script id="ma-flow">
+  (function () {
+    'use strict';
+    var on = new URLSearchParams(window.location.search).get('flow') === '1';
+    var lang = (window.MA && MA.lang) || document.documentElement.lang || 'ar';
+    function withFlow(url) {
+      var u;
+      try { u = new URL(url, window.location.href); } catch (e) { return url; }
+      if (u.protocol !== window.location.protocol || u.host !== window.location.host) return url;
+      if (u.searchParams.get('flow') === '1') return url;
+      u.searchParams.set('flow', '1');
+      return u.href;
+    }
+    function addFlow(a) {
+      var raw = a.getAttribute('href');
+      if (!raw || raw.charAt(0) === '#' || a.hasAttribute('data-flow-exit')) return;
+      if (/^(mailto|tel|javascript):/i.test(raw)) return;
+      var next = withFlow(raw);
+      if (next !== raw) a.setAttribute('href', next);
+    }
+    window.MA_FLOW = {
+      on: on,
+      href: function (path, params) {
+        var h = window.MA ? MA.href(path, params) : path;
+        return on ? withFlow(h) : h;
+      }
+    };
+    var slots = document.querySelectorAll('[data-flow-step]');
+    if (!on) { slots.forEach(function (s) { s.remove(); }); return; }
+
+    var COPY = {
+      en: {
+        step: 'Step {n} of 5', show: 'Show me', hide: 'Hide this hint', exit: 'Leave the walk-through',
+        s1: 'Start here: every category is on this screen.', n1: 'Next: tap any category.',
+        s2: 'You picked a category.', n2: 'Next: open a business from the list.',
+        s3: 'You opened a business page.', n3: 'Next: tap “How it earned its place”.',
+        s4: 'This is how the business earned its place.', n4: 'Next: tap “Write a review”.',
+        s5: 'Last step: write a review.', n5: 'Pick your stars and post it. That ends the walk-through.'
+      },
+      ar: {
+        step: 'الخطوة {n} من 5', show: 'وريني', hide: 'خبّي التلميح', exit: 'اخرج من الجولة',
+        s1: 'ابدأ من هنا: كل الأقسام على الشاشة دي.', n1: 'بعد كده: دوس على أي قسم.',
+        s2: 'اخترت قسم.', n2: 'بعد كده: افتح مكان من القايمة.',
+        s3: 'فتحت صفحة مكان.', n3: 'بعد كده: دوس على «وصل لمرتبته إزاي».',
+        s4: 'كده شايف المكان وصل لمرتبته إزاي.', n4: 'بعد كده: دوس على «اكتب مراجعة».',
+        s5: 'آخر خطوة: اكتب مراجعة.', n5: 'اختار النجوم وانشرها. كده الجولة خلصت.'
+      }
+    };
+    var C = COPY[lang] || COPY.ar;
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function icon(name) { return window.MA ? MA.icon(name) : ''; }
+
+    if (!document.getElementById('ma-flow-css')) {
+      var st = document.createElement('style');
+      st.id = 'ma-flow-css';
+      st.textContent =
+        '.ma-flowhint{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2);' +
+        'margin-block-end:var(--space-6);padding:var(--space-4);padding-inline-end:calc(var(--tap) + var(--space-3));' +
+        'border:2px solid var(--primary);border-radius:var(--radius-lg);background:var(--primary-tint);color:var(--text)}' +
+        '.ma-flowhint__step{font-family:var(--font-heading);font-weight:var(--fw-semibold);color:var(--primary);font-size:var(--fs-small)}' +
+        '.ma-flowhint__text{max-inline-size:var(--measure)}' +
+        '.ma-flowhint__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4)}' +
+        '.ma-flowhint__close{position:absolute;inset-block-start:var(--space-1);inset-inline-end:var(--space-1)}' +
+        '.ma-flow-target{outline:3px dashed var(--primary)!important;outline-offset:4px;border-radius:var(--radius-lg)}';
+      document.head.appendChild(st);
+    }
+
+    slots.forEach(function (slot) {
+      var n = parseInt(slot.getAttribute('data-flow-step'), 10);
+      if (!(n >= 1 && n <= 5)) { slot.remove(); return; }
+      var key = 'ma.flow.hidden.' + n;
+      var hidden = false;
+      try { hidden = window.sessionStorage.getItem(key) === '1'; } catch (e) { hidden = false; }
+      var sel = slot.getAttribute('data-flow-next');
+      var target = null;
+      try { target = sel ? document.querySelector(sel) : null; } catch (e) { target = null; }
+      if (target) target.classList.add('ma-flow-target');
+      if (hidden) { slot.remove(); return; }
+
+      var stepLabel = C.step.replace('{n}', String(n));
+      var exitHref = (window.MA && MA.selfHref) ? MA.selfHref({ flow: null }) : window.location.pathname;
+      slot.className = 'ma-flowhint ma-enter';
+      slot.setAttribute('role', 'region');
+      slot.setAttribute('aria-label', stepLabel);
+      slot.innerHTML =
+        '<p class="ma-flowhint__step"><bdi>' + esc(stepLabel) + '</bdi></p>' +
+        '<p class="ma-flowhint__text"><strong>' + esc(C['s' + n]) + '</strong> ' + esc(C['n' + n]) + '</p>' +
+        '<div class="ma-flowhint__actions">' +
+          (target ? '<button type="button" class="ma-btn ma-btn--quiet" data-flow-show>' + esc(C.show) + '</button>' : '') +
+          '<a class="ma-textlink" data-flow-exit href="' + esc(exitHref) + '">' + esc(C.exit) + '</a>' +
+        '</div>' +
+        '<button type="button" class="ma-iconbtn ma-flowhint__close" data-flow-hide aria-label="' + esc(C.hide) + '">' + icon('close') + '</button>';
+
+      var show = slot.querySelector('[data-flow-show]');
+      if (show) show.addEventListener('click', function () {
+        var reduce = false;
+        try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+        target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        var focusable = target.matches('a[href], button, input, select, textarea, [tabindex]') ? target : target.querySelector('a[href], button');
+        if (focusable) focusable.focus({ preventScroll: true });
+      });
+      slot.querySelector('[data-flow-hide]').addEventListener('click', function () {
+        try { window.sessionStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
+        slot.remove();
+      });
+    });
+
+    // Carry flow=1 on every same-site link: now, and at click time for links rendered later.
+    document.querySelectorAll('a[href]').forEach(addFlow);
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) addFlow(a);
+    }, true);
+  })();
+  </script>
+</body>
+</html>

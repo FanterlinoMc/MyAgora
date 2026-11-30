@@ -72,7 +72,9 @@ class ProductView extends ConsumerWidget {
               child: Center(
                 child: Text(
                   ref.l((localizations) => localizations.error ?? 'Error'),
-                  style: headingMedium.copyWith(color: Colors.red),
+                  style: headingMedium.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                 ),
               ),
             ),
@@ -149,14 +151,8 @@ class _ProductCard extends ConsumerWidget {
                             horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.error,
+                          // Flat, as the redesign: no shadow.
                           borderRadius: BorderRadius.circular(8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.3),
-                              blurRadius: 3,
-                              offset: const Offset(0, 1),
-                            ),
-                          ],
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,

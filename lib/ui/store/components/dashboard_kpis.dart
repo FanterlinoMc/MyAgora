@@ -256,7 +256,7 @@ class _ScoreKpi extends ConsumerWidget {
             textDirection: TextDirection.ltr,
             maxLines: 1,
             style: AgoraTokens.numerals(AgoraTokens.numeral24)
-                .copyWith(color: AgoraTokens.accentOn(context)),
+                .copyWith(color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),

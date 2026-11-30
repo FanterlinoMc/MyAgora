@@ -53,6 +53,14 @@
 //   Nothing here is a fixed-height row except the 52h action, whose label is
 //   `Flexible` + ellipsis, so Arabic at a raised text scale wraps the prose
 //   and shortens the label instead of overflowing.
+//
+// REDESIGN (2026-11-30, `docs/design/redesign/BRIEF.md`): the light paper page
+//   of the rest of the app, in MyAgora's own colours whatever palette the
+//   shopper picked (`OnboardingBrandTheme`, in the frame and around the
+//   embedded column). The reasons sit in one white card with hairline rules,
+//   each behind a mint icon tile; "Continue with Google" is the one plum
+//   action; the privacy link is plum text at a 44 target. Body 16, footnote
+//   14. Behaviour is unchanged: `_handleSignIn`, `PopScope`, the routes.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,8 +137,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   }
 
   /// Clamp the frame to a phone-width column when it is a tab's content. See
-  /// the EMBEDDED note in the header.
+  /// the EMBEDDED note in the header. The margins either side are the brand
+  /// page colour, so the column does not sit on the shopper's palette.
   Widget _embed(Widget frame) {
+    return OnboardingBrandTheme(
+      child: Builder(builder: _embedded(frame)),
+    );
+  }
+
+  WidgetBuilder _embedded(Widget frame) => (BuildContext themed) {
+    final Color page = Theme.of(themed).colorScheme.surface;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         // Unbounded width: there is nothing to centre the column *in*, and a
@@ -139,7 +155,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         // Row around it.
         if (!constraints.maxWidth.isFinite) {
           return ColoredBox(
-            color: AgoraTokens.onboardingCanvas,
+            color: page,
             child: SizedBox(
               width: AgoraTokens.mobileFrame.width,
               child: frame,
@@ -152,7 +168,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             .toDouble();
 
         return ColoredBox(
-          color: AgoraTokens.onboardingCanvas,
+          color: page,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -164,7 +180,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         );
       },
     );
-  }
+  };
 
   /// Preserved verbatim from the previous page: the loading guard, the
   /// "opening Google" notice, the launch, the not-launched message, the
@@ -241,11 +257,17 @@ class _WhatAnAccountIsFor extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AgoraTokens.surfaceDark,
-        borderRadius: BorderRadius.circular(AgoraTokens.r18),
-        border: Border.all(color: AgoraTokens.hairlineStrong),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(
+          color: scheme.outlineVariant,
+          width: AgoraTokens.hairlineWidth,
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -254,10 +276,10 @@ class _WhatAnAccountIsFor extends ConsumerWidget {
             icon: Icons.receipt_long_outlined,
             label: ref.l((l) => l.signInCanOrder),
           ),
-          const Divider(
+          Divider(
             height: AgoraTokens.hairlineWidth,
             thickness: AgoraTokens.hairlineWidth,
-            color: AgoraTokens.hairlineStrong,
+            color: scheme.outlineVariant,
           ),
           _AccountReason(
             icon: Icons.rate_review_outlined,
@@ -279,18 +301,30 @@ class _AccountReason extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.all(AgoraTokens.s18),
+      padding: const EdgeInsets.all(AgoraTokens.s16),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           // Decoration beside its own sentence; the sentence is the label, so
-          // a screen reader should not hear the glyph named as well.
+          // a screen reader should not hear the glyph named as well. The mint
+          // tile is the redesign's feature-card icon (`.ma-featcard__icon`).
           ExcludeSemantics(
-            child: Icon(
-              icon,
-              size: AgoraTokens.icon19,
-              color: AgoraTokens.accent,
+            child: Container(
+              width: kOnboardingTapTarget,
+              height: kOnboardingTapTarget,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+              ),
+              child: Icon(
+                icon,
+                size: AgoraTokens.icon22,
+                color: scheme.onSecondaryContainer,
+              ),
             ),
           ),
           const SizedBox(width: AgoraTokens.s14),
@@ -298,8 +332,8 @@ class _AccountReason extends ConsumerWidget {
             child: Text(
               label,
               style: ref
-                  .localizedStyle(AgoraTokens.body135)
-                  .copyWith(color: AgoraTokens.ink),
+                  .localizedStyle(OnboardingType.body)
+                  .copyWith(color: scheme.onSurface),
             ),
           ),
         ],
@@ -318,6 +352,8 @@ class _SignInActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -326,26 +362,18 @@ class _SignInActions extends ConsumerWidget {
           height: AgoraTokens.primaryButtonMax,
           child: ElevatedButton(
             onPressed: isLoading ? null : onSignIn,
-            style: ElevatedButton.styleFrom(
-              // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-              backgroundColor: AgoraTokens.accent,
-              foregroundColor: AgoraTokens.onAccent,
-              disabledBackgroundColor: AgoraTokens.hairlineStrong,
-              disabledForegroundColor: AgoraTokens.inkMuted,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AgoraTokens.r14),
-              ),
-            ),
+            // The one plum action on the screen. While it runs it is the
+            // disabled fill, with the spinner in the muted ink.
+            style: onboardingPrimaryButtonStyle(scheme),
             child: isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     width: AgoraTokens.icon19,
                     height: AgoraTokens.icon19,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(AgoraTokens.onAccent),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        scheme.onSurfaceVariant,
+                      ),
                     ),
                   )
                 : Row(
@@ -362,7 +390,9 @@ class _SignInActions extends ConsumerWidget {
                           ref.l((l) => l.continueWithGoogle),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: ref.localizedStyle(AgoraTokens.title15),
+                          style: ref.localizedStyle(
+                            AgoraTokens.title15.copyWith(fontSize: 16),
+                          ),
                         ),
                       ),
                     ],
@@ -374,23 +404,23 @@ class _SignInActions extends ConsumerWidget {
           ref.l((l) => l.signInGoogleOnlyNote),
           textAlign: TextAlign.center,
           style: ref
-              .localizedStyle(AgoraTokens.footnote115)
-              .copyWith(color: AgoraTokens.inkMuted),
+              .localizedStyle(OnboardingType.secondary)
+              .copyWith(color: scheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         TextButton(
           // Preserved verbatim: `go`, not `push`, and the same route.
           onPressed: () => context.go('/Privacy'),
           style: TextButton.styleFrom(
-            foregroundColor: AgoraTokens.accent,
-            minimumSize: const Size(0, AgoraTokens.secondaryButtonMin),
+            foregroundColor: scheme.primary,
+            minimumSize: const Size(0, kOnboardingTapTarget),
             padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s10),
           ),
           child: Text(
             ref.l((l) => l.privacyPolicy),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref.localizedStyle(AgoraTokens.label125),
+            style: ref.localizedStyle(OnboardingType.label),
           ),
         ),
       ],
@@ -400,9 +430,8 @@ class _SignInActions extends ConsumerWidget {
 
 /// Google's mark, on the white tile its brand guidance asks for.
 ///
-/// The white tile is the only white surface on this screen, and it is a brand
-/// asset rather than content — the button's *text* is [AgoraTokens.onAccent],
-/// as the contrast note above requires. The four-colour G is drawn as a
+/// The white tile is a brand asset rather than content, and it sits on the
+/// plum button in both themes. The four-colour G is drawn as a
 /// gradient-masked glyph because the project ships no Google asset and
 /// inventing a flat blue one would misrepresent the mark.
 class _GoogleMark extends StatelessWidget {

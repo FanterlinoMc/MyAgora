@@ -319,12 +319,12 @@ class CafePalette extends ThemeExtension<CafePalette> {
 abstract final class CafeMetrics {
   // Radii (§3.2).
   static const double radiusBadge = 6;
-  static const double radiusChip = 9;
-  static const double radiusControl = 11;
-  static const double radiusCta = 13;
-  static const double radiusCard = 15;
+  static const double radiusChip = 12;
+  static const double radiusControl = 12;
+  static const double radiusCta = 12;
+  static const double radiusCard = 16;
   static const double radiusShellTablet = 20;
-  static const double radiusShellPhone = 26;
+  static const double radiusShellPhone = 24;
 
   /// The status stripe down the leading edge of a tile: 5 px on a tablet, 4 on
   /// a phone (§4, §5A).

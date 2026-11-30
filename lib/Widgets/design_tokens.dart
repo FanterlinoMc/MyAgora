@@ -688,9 +688,9 @@ class AgoraTokens {
   static const double overlayButton36 = 36;
 
   /// Added for screen 4a: on the desktop hero the same buttons are "38
-  /// circle" — a step up with the larger photograph. The same number as
-  /// [minTarget] and deliberately not that one: [minTarget] is a floor for any
-  /// control, this is the painted size of a control floating on photography.
+  /// circle" — a step up with the larger photograph. Not [minTarget] (which
+  /// was 38 until 2026-11-30): [minTarget] is a floor for any control, this
+  /// is the painted size of a control floating on photography.
   static const double overlayButton38 = 38;
   /// Added for screen 1c: search results are "media 132 h" — the next step up
   /// the spec's own product-media scale (122 · 132 · 168 · 186, page 2). A
@@ -716,10 +716,10 @@ class AgoraTokens {
 
   // ── Controls ──────────────────────────────────────────────────────────────
 
-  /// Minimum interactive target. Note this is below Material's 48dp; the spec
-  /// reserves 48–52 for primary actions. Prefer [primaryButtonMin] for
-  /// anything a user must hit reliably.
-  static const double minTarget = 38;
+  /// Minimum interactive target: 44 (CTO, 2026-11-30, the redesign's floor;
+  /// it was 38). The spec reserves 48–52 for primary actions. Prefer
+  /// [primaryButtonMin] for anything a user must hit reliably.
+  static const double minTarget = 44;
 
   static const double primaryButtonMin = 48;
   static const double primaryButtonMax = 52;
@@ -1136,9 +1136,11 @@ class AgoraTokens {
   static const TextStyle eyebrow95 =
       TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
 
-  /// Arabic sits 2px smaller with tighter leading (spec: Alexandria, −2px,
-  /// 1.4–1.5). Apply to any style when the active locale is Arabic.
-  /// Letter-spacing is also cleared, not just reduced.
+  /// Arabic keeps the Latin size (CTO, 2026-11-30: the −2px rule dated from
+  /// Alexandria; with IBM Plex Sans Arabic it put Arabic body text below the
+  /// redesign's 16/14 floor). It keeps the 1.45 leading. Apply to any style
+  /// when the active locale is Arabic. Letter-spacing is also cleared, not
+  /// just reduced.
   ///
   /// Arabic is a cursive script: its letters join. Positive tracking pulls
   /// those joins apart, so a word set with the eyebrow styles' 1.1–1.4
@@ -1151,7 +1153,6 @@ class AgoraTokens {
   /// sites. Found by the design/orders-list child, which noticed every caps
   /// eyebrow in the shipped redesign was already rendering this way.
   static TextStyle arabic(TextStyle base) => base.copyWith(
-        fontSize: (base.fontSize ?? 14) - 2,
         height: 1.45,
         letterSpacing: 0,
       );

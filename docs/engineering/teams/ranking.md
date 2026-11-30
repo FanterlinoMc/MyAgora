@@ -1,6 +1,6 @@
 # Team `ranking` -- Ranking & Reviews
-> Agent `eng-ranking` | report `docs/engineering/reports/ranking.md` | files: `bash tool/check_team_ownership.sh ranking` (34 files: 29 Dart, 4 SQL, plus the 2 tests)
-> Last verified against the code: 2026-09-16 at commit `aac60765`, plus the uncommitted live-ranking batch (feature 3 + 19): new `20260916_live_ranking_trigger.sql`, rewritten `realtime_ranking_providers.dart` and `realtime_ranking_service.dart`, five dead files deleted.
+> Agent `eng-ranking` | report `docs/engineering/reports/ranking.md` | files: `bash tool/check_team_ownership.sh ranking` (33 files after the 2026-11-30 deletions: 27 Dart, 4 SQL, 2 tests)
+> Last verified against the code: 2026-09-16 at commit `aac60765`, plus the uncommitted live-ranking batch (feature 3 + 19): new `20260916_live_ranking_trigger.sql`, rewritten `realtime_ranking_providers.dart` and `realtime_ranking_service.dart`, five dead files deleted. Reviews sections re-checked 2026-11-30 (owner replies, ownership provider, two dead files deleted), uncommitted.
 
 > Deferred until the code is moved: `storeRankIndexProvider`, `StoreRankChipData` and `sortPostsByStoreRank`, out of feed's `feed_providers.dart` (feed agrees); `rankConfidence` and `ratingIsAtFullStrength`, out of discovery's `ranked_formatting.dart`.
 
@@ -10,9 +10,9 @@ Own the number the product is organised around: the ranking formula (Dart and SQ
 ## Entry points
 | Route / trigger | File | What the user sees |
 |---|---|---|
-| `/store/:storeId/reviews` (name `storeReviews`, `router.dart`) | `lib/ui/reviews/store_reviews_page.dart` | Below 900 px: 2c, `ReviewsListPage` in a 424 frame with a docked "Write a review" CTA. At >= 900: 4g, `StoreReviewsDesktop` (fixed 396 score column + list). CTA hidden only for this store's owner. |
+| `/store/:storeId/reviews` (name `storeReviews`, `router.dart`) | `lib/ui/reviews/store_reviews_page.dart` | Below 900 px: 2c, `ReviewsListPage` in a 424 frame with a docked "Write a review" CTA. At >= 900: 4g, `StoreReviewsDesktop` (fixed 396 score column + list). CTA hidden for this store's owner (who gets Reply on each review instead) and while ownership is unknown (`storeOwnershipProvider`). |
 | Pushed from: `store_action_pills.dart` (2b), `store_profile_desktop_card.dart` (4b), `product_text_view.dart`, `profile_textrow.dart`, `ranked_desktop_hero.dart` (3a), `dashboard_desktop_nav.dart`, `dashboard_desktop_orders.dart` (3c) | | |
-| `WriteReviewSheet.show(context, storeId:)` | `lib/ui/reviews/write_review_sheet.dart` | 2d: three-step modal sheet (rating, text, preview). Opened from 2c/4g CTA, `orders_sections.dart` (2f), `account_desktop_orders.dart` (4f). |
+| `WriteReviewSheet.show(context, storeId:)` | `lib/ui/reviews/write_review_sheet.dart` | 2d: three-step modal sheet (rating, text, preview). Refuses the store's owner with a `reviewOwnerCannotReview` snackbar instead of opening. Opened from 2c/4g CTA, `orders_sections.dart` (2f), `account_desktop_orders.dart` (4f). |
 | `/earned` (name `Earned`), `/store/:storeId/earned` (name `StoreEarned`) -- routes added by the lead; `openEarned(context, {storeId})` | `lib/ui/reviews/earned_page.dart` | "How a place is earned" (redesign `earned.html`). `EarnedPage(storeId: null)`: lead line, five steps, an example behind a disclosure, what doesn't count. With a store: header (name, rank pill from `storeRankIndexProvider`, Open link), score card (from `storeReviewsProvider` + `computeReviewAggregates`, Write a review), "What the score is made of" from `calculateExplainability` (no sentiment term). Phone clamped to 424; desktop 768 column / 396 card + terms. |
 | `StoreRankChip(storeId:)` | `lib/Widgets/store_rank_chip.dart` | `#3 FASHION` chip on feed cards, search product cards (`dense`), favourites. Renders nothing when unranked. |
 | `rankingStreamProvider(category)` | `lib/providers/realtime_ranking_providers.dart` | Not a screen: feeds the Ranked board, Near me, store profile standing, dashboards (see Providers). |
@@ -64,18 +64,18 @@ One SQL copy scores the board; one Dart copy feeds breakdown screens. They must 
 
 **Reviews: data**
 - `lib/services/supabase/database/repositories/review_repository.dart` -- Supabase CRUD: `createReview` (UUID validation, `metadata.display_name/photo_url/sentiment`, never sends `is_verified`), `getUserReviewForStore`, `getStoreReviews` (no limit), `updateReview` (merges metadata only when sentiment passed), `addReviewReaction` upsert on `review_id,user_id`, `watchReviewReactions`, `addReviewLike` (writes `review_likes`, not counted).
-- `lib/ui/reviews/review_repository.dart` -- UI-facing wrapper (same class name `ReviewRepository`): `watchStoreReviews` realtime stream + author hydration via `public_profiles`, `addReview` = insert-or-update with sentiment persisted, `addReaction`/`removeReaction`, `getStoreReviewsOnce`.
-- `lib/providers/review_providers.dart` -- providers for the review screens + `ReviewActionNotifier` (`submitReview`, self-review pre-check `_ownsStore`, emits `ReviewCreatedEvent`).
+- `lib/ui/reviews/review_repository.dart` -- UI-facing wrapper (same class name `ReviewRepository`): `watchStoreReviews` realtime stream + author hydration via `public_profiles`, `addReview` = insert-or-update with sentiment persisted, `addReaction`/`removeReaction`, `getStoreReviewsOnce`. Owner replies (2026-11-30): `ReviewReply`, `ReviewRepliesSnapshot` (`available` + `byReviewId`), `kMaxReplyLength` 1000 (runes), `isMissingRepliesTable` (PGRST205 / 42P01 / 404 / 'could not find the table'), `getStoreReplies` (one plain select `store_id = eq.X`, any failure -> unavailable), `upsertReply` (onConflict `review_id`, `.select()`, empty = refused), `deleteReply` (`.select()`, empty = refused).
+- `lib/providers/review_providers.dart` -- providers for the review screens + `ReviewActionNotifier` (`submitReview`, self-review pre-check `_ownsStore`, emits `ReviewCreatedEvent`). Ownership: `StoreOwnership` (unknown/owner/notOwner), `storeOwnedByUser(store, userId)` (the one comparison), `storeOwnershipProvider(storeId)`. Replies: `storeReviewRepliesProvider(storeId)`.
 - `lib/providers/store_review_provider.dart` -- older grab-bag of store/review FutureProviders; only `storeDetailProvider` and `userReviewsProvider` are watched.
 - `lib/Models/review.dart` -- `Review.fromMap`: `is_verified`, `metadata.sentiment` -> `SentimentResult`, `likes_count` -> `helpfulCount`, `updated_at` -> `editedAt`. Still imports `cloud_firestore` for `Timestamp`.
 - `lib/Models/review_reaction.dart` -- `ReviewReaction.fromMap` (`reaction_type`).
 
 **Reviews: screens (2c, 2d, 4g)**
-- `lib/ui/reviews/store_reviews_page.dart` -- shell, breakpoint switch, owner-only CTA hide.
+- `lib/ui/reviews/store_reviews_page.dart` -- shell, breakpoint switch, CTA shown only when `storeOwnershipProvider` is `notOwner`.
 - `lib/ui/reviews/reviews_list.dart` -- `ReviewsListPage` (2c), `kReviewSorts`, `sortReviews`, `filterReviewsByStar`, `ReviewSortMenu`, `ReviewsEmptyFilterState`, `ReviewsListMessage`.
 - `lib/ui/reviews/store_reviews_overview.dart` -- `StoreReviewsOverview` score anatomy card; `_Mentions` note uses `reviewsMentionsNote`.
 - `lib/ui/reviews/review_aggregates.dart` -- pure `computeReviewAggregates`: average, star breakdown, `last30Days`, `helpfulVotes`, top-4 mentions; `earnsFreshnessBonus`, `earnsHelpfulBonus`.
-- `lib/ui/reviews/review_item.dart` -- one review row, reactions Helpful/Love/Funny with optimistic state (`_toggleReaction`), helpful rank hint.
+- `lib/ui/reviews/review_item.dart` -- one review row, reactions Helpful/Love/Funny with optimistic state (`_toggleReaction`), helpful rank hint. `_ReviewReplySection` (draws nothing unless a reply exists or the viewer owns the store and replies are available), `_ReplyInset`, `_OwnerReplyActions` (Reply / Edit reply / Delete reply, text buttons, delete confirmed), `_ReplyComposer` (sheet; save failure shown inline). Used by 2c and 4g alike.
 - `lib/ui/reviews/web/store_reviews_desktop.dart` -- 4g split layout.
 - `lib/ui/reviews/write_review_sheet.dart` -- 2d; `kMaxReviewLength 500`, `kMinReviewLength 5`; `reviewToneNote` under the textarea and on the preview step.
 
@@ -96,6 +96,8 @@ One SQL copy scores the board; one Dart copy feeds breakdown screens. They must 
 | `reviewReactionsProvider` | `StreamProvider.family<List<ReviewReaction>, (String storeId, String reviewId)>`, not autoDispose | `review_reactions` realtime `.eq(review_id)` | `review_item.dart` |
 | `reviewSortProvider` | `StateProvider.family<String, String>` default `'helpful'` | local | `reviews_list.dart`, `store_reviews_desktop.dart` |
 | `reviewStarFilterProvider` | `StateProvider.family<int?, String>` | local | same |
+| `storeOwnershipProvider` | `Provider.autoDispose.family<StoreOwnership, String storeId>` | `currentUserIdProvider` + `selectedStoreStream(storeId)` | `store_reviews_page.dart`, `earned_page.dart`, `review_item.dart`; read in `WriteReviewSheet.show` |
+| `storeReviewRepliesProvider` | `FutureProvider.autoDispose.family<ReviewRepliesSnapshot, String storeId>` | `review_replies` select by store; invalidated after an upsert/delete | `review_item.dart` |
 | `reviewActionProvider` | `StateNotifierProvider<ReviewActionNotifier, AsyncValue<void>>` | ui `ReviewRepository.addReview` | `write_review_sheet.dart` |
 | `reviewRepositoryProvider` (review_providers.dart) | `Provider<ReviewRepository>` (ui wrapper) | -- | `review_item.dart`, `write_review_sheet.dart`. **Different object** from `repository_providers.dart`'s Supabase repo |
 | `storeDetailProvider` | `FutureProvider.family.autoDispose<StoreModel?, String>` | `StoreRepository.getStoreById`, invalidated on `StoreUpdatedEvent` | `write_review_sheet.dart` |
@@ -111,6 +113,7 @@ One SQL copy scores the board; one Dart copy feeds breakdown screens. They must 
 | `reviews` (`rating`, `comment`, `likes_count`, `title`, `is_verified`, `metadata`) | table | `ReviewRepository` create/select/update/delete; `watchStoreReviews` stream; triggers `reviews_live_ranking_*` (statement-level, 20260916), `tr_update_store_stats`, `reviews_reject_self`, `reviews_set_verified`; index `reviews_store_id_idx` (20260916) |
 | `reviews.metadata.sentiment` | jsonb `{score -1..1, label, keyPhrases}` | written by ui `addReview` since 2026-09-07; read by `Review.fromMap`, `ranking_upsert_stores` (score only) |
 | `review_reactions` (PK review_id, user_id) | table | `addReviewReaction` / `removeReviewReaction` / `watchReviewReactions`; trigger `review_reactions_sync_helpful` recounts `reviews.likes_count` |
+| `review_replies` (PK review_id -> reviews, store_id, author_id, body 1..1000, created_at, updated_at; `20261130_review_replies.sql`, **not applied**) | table | ui `ReviewRepository.getStoreReplies` / `upsertReply` / `deleteReply`. Read by anyone; written by the store's owner only. Never read by the ranking |
 | `review_likes` | table | only uncalled `likeReview`; not counted |
 | `tr_update_store_stats` | trigger on reviews (row) | rewrites `stores.rating/review_count/updated_at` on every review write (`20260317_fix_top_ranks_and_rls.sql`), which fires `StoreUpdatedEvent` |
 | `ranking_snapshots` | table | only via `capture_monthly_ranking_snapshot()` |
@@ -160,10 +163,10 @@ One SQL copy scores the board; one Dart copy feeds breakdown screens. They must 
 
 ## Dead code
 No importer at all (by path, `lib/` and `test/`):
-- `lib/Models/review_like.dart`, `lib/ui/pages/review_page.dart`, `lib/ui/reviews/reviews_style.dart`, `lib/ui/reviews/skeletons.dart`, `lib/ui/reviews/reviews_widget.dart`, `lib/providers/review_provider.dart`.
+- `lib/Models/review_like.dart`, `lib/ui/pages/review_page.dart`, `lib/ui/reviews/reviews_style.dart`, `lib/ui/reviews/skeletons.dart`, `lib/providers/review_provider.dart`. (`reviews_widget.dart` and `review_form.dart` deleted 2026-11-30.)
 
 Reachable only from the files above:
-- `lib/ui/reviews/review_form.dart` <- `reviews_widget.dart`; `lib/Models/review_model.dart` <- `review_provider.dart` (also `test/review_model_test.dart`).
+- `lib/Models/review_model.dart` <- `review_provider.dart` (also `test/review_model_test.dart`).
 
 Deleted 2026-09-16: `supabase_top_ranks_writer.dart`, `services/top_ranks_writer.dart`, `ui/reviews/top_stores_repository.dart`, `Models/top_rank.dart`, `ui/Notification/realtime_ranking_list.dart`, and the providers only they used (`storeRankingCalculatorProvider`, `initializeRankingsProvider`, `storeRankStateProvider`, `refreshRankingProvider`, `previousRankingStateProvider`, `rankingDiffStreamProvider`, `RankingListDiff`, `PositionSwapEvent`), plus `RealtimeRankingService.isSignificantChange`.
 

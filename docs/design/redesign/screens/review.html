@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* A business's reviews: the one home for them. It follows the live app's
+       store reviews page (lib/ui/reviews): 2c on a phone (overview card, sort
+       bar, list, "Write a review" docked), 4g from 900 (a fixed score column
+       beside the list), and 2d as a sheet over either (?write=1, &step=2|3).
+       ?done=1 is the list after posting, with the live "Review submitted"
+       toast. ?reviews=0 no reviews yet · ?star=1..5 filter · ?sort=helpful|
+       newest|lowest · ?edit=1 the sheet's "already reviewed" note.
+       Page-scoped classes are rv-*. */
+    :root { --rv-dock-h: 4.75rem; }
+    #rv-root [hidden] { display: none !important; }
+
+    .rv-page { container-type: inline-size; }
+    .rv-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-5);
+      font-family: var(--font-heading); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: var(--fw-semibold); }
+    .rv-crumb a { color: var(--text-muted); text-decoration: none; display: inline-flex; align-items: center; min-block-size: var(--tap); overflow-wrap: anywhere; }
+    .rv-crumb a:hover { color: var(--primary); text-decoration: underline; }
+    .rv-crumb .ma-icon { color: var(--text-muted); inline-size: 1.375rem; block-size: 1.375rem; }
+    /* Phone: the top bar's "Reviews" is the visible title (2c); the crumb stays for screen readers. */
+    @media (max-width: 899.98px) {
+      .rv-crumb { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+    }
+    /* Desktop: the crumb titles the page (4g), so the bar keeps only its controls. */
+    @media (min-width: 900px) { .ma-topbar__title { visibility: hidden; } }
+
+    .rv-split { display: grid; gap: var(--space-5); }
+    @container (min-width: 46rem) {
+      .rv-split { grid-template-columns: minmax(18rem, 24.75rem) minmax(0, 45rem); gap: 1.75rem; justify-content: center; align-items: start; }
+      .rv-col { position: sticky; inset-block-start: calc(var(--topbar-h) + var(--space-4)); }
+    }
+
+    /* ---- The score anatomy: 2c's card, 4g's column -------------------------- */
+    .rv-overview { display: grid; gap: var(--space-4); padding: var(--space-5); background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+    .rv-overview__name { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-body); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .rv-headline { display: grid; gap: var(--space-1); justify-items: start; }
+    .rv-average { font-family: var(--font-numeral); font-size: 2.75rem; line-height: 1.1; font-weight: var(--fw-bold); letter-spacing: -0.03em; unicode-bidi: isolate; }
+    .rv-headline .ma-stars .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+    .rv-headline p { margin: 0; }
+    .rv-fresh { display: inline-flex; align-items: flex-start; gap: var(--space-1); color: var(--primary); font-weight: var(--fw-medium); }
+    .rv-fresh .ma-icon { inline-size: 1rem; block-size: 1rem; margin-block-start: 0.2rem; flex: none; }
+    .rv-headline .ma-textlink { min-block-size: var(--tap); }
+
+    .rv-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+    .rv-bar { inline-size: 100%; min-block-size: var(--tap); padding: 0 var(--space-2); margin: 0; border: 0; border-radius: var(--radius-md);
+      background: transparent; color: var(--text); font: inherit; font-size: var(--fs-small); cursor: pointer; text-align: start; }
+    .rv-bar:hover { background: var(--surface-2); }
+    .rv-bar[aria-pressed="true"] { background: var(--primary-tint); color: var(--primary); }
+    .rv-bar[aria-pressed="true"] .ma-breakdown__count { color: var(--primary); }
+    .rv-bars.is-filtered .rv-bar:not([aria-pressed="true"]) .ma-bar__fill { opacity: 0.35; }
+
+    .rv-mentions { display: grid; gap: var(--space-3); padding-block-start: var(--space-4); border-block-start: var(--border); }
+    .rv-mentions__title { margin: 0; font-family: var(--font-heading); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+    .rv-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+    .rv-chips li { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-small); }
+    .rv-chips .ma-num { color: var(--text-muted); }
+
+    .rv-empty { display: grid; gap: var(--space-2); justify-items: start; }
+    .rv-empty .ma-icon { inline-size: 1.75rem; block-size: 1.75rem; color: var(--text-muted); }
+    .rv-empty h2 { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); }
+    .rv-empty p { margin: 0; color: var(--text-muted); }
+
+    /* "Write a review": one element. In 4g it sits in the column between the
+       breakdown and the mentions; on a phone it is 2c's docked bar, flat (no
+       fade), over the shell's bottom bar. */
+    .rv-dock .ma-btn { inline-size: 100%; }
+    @media (max-width: 899.98px) {
+      .rv-dock { position: fixed; z-index: 25; inset-inline: 0; inset-block-end: var(--bottombar-h);
+        padding: var(--space-3) var(--gutter); background: var(--surface); border-block-start: var(--border); }
+      .rv-dock .ma-btn { max-inline-size: 26.5rem; margin-inline: auto; }
+      main#main { padding-block-end: calc(var(--rv-dock-h) + var(--space-8)); }
+    }
+    body.rv-sheet-open .rv-dock { visibility: hidden; }
+
+    /* ---- What the list shows, and the controls that change it --------------- */
+    .rv-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-2); }
+    .rv-toolbar__count { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); display: none; }
+    .rv-eyebrow { margin: 0; color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+    [lang="ar"] .rv-eyebrow { letter-spacing: 0; text-transform: none; }
+    .rv-pill { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap); padding: 0 var(--space-3);
+      border: 0; border-radius: var(--radius-md); background: var(--primary-tint); color: var(--primary); font: inherit; font-size: var(--fs-small); font-weight: var(--fw-medium); cursor: pointer; text-align: start; }
+    .rv-pill .ma-icon { inline-size: 1rem; block-size: 1rem; flex: none; }
+    .rv-menus { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .rv-menus .ma-selectwrap { min-inline-size: 0; }
+    .rv-menus .ma-select { min-block-size: var(--tap); padding-block: var(--space-2); font-size: var(--fs-body); inline-size: auto; max-inline-size: 13rem; }
+    .rv-menus .ma-select.is-active { border-color: var(--primary); background: var(--primary-tint); color: var(--primary); }
+    .rv-starmenu { display: none; }
+    @container (min-width: 46rem) {
+      .rv-toolbar__count, .rv-starmenu { display: block; }
+      .rv-toolbar__state { display: none; }
+      .rv-toolbar { margin-block-end: var(--space-4); }
+    }
+
+    /* ---- One review ---------------------------------------------------------- */
+    .rv-list { display: grid; list-style: none; margin: 0; padding: 0; }
+    .rv-item .ma-review { padding-block: var(--space-5); }
+    .rv-item:last-child .ma-review { border-block-end: 0; }
+    .rv-item .ma-review__head { align-items: flex-start; flex-wrap: nowrap; }
+    .rv-item .ma-avatar { inline-size: 2.25rem; block-size: 2.25rem; }
+    .rv-who { display: grid; gap: var(--space-1); min-inline-size: 0; }
+    .rv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--text-muted); font-size: var(--fs-small); }
+    .rv-meta .ma-stars .ma-icon { inline-size: 1rem; block-size: 1rem; }
+    .rv-verified { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--primary-tint); color: var(--primary); font-weight: var(--fw-medium); }
+    .rv-verified .ma-icon { inline-size: 0.875rem; block-size: 0.875rem; }
+    .rv-item__title { margin: 0; font-family: var(--font-heading); font-size: var(--fs-body); line-height: var(--lh-h3); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .rv-body { display: grid; gap: var(--space-1); justify-items: start; }
+    .rv-body .ma-review__text { margin: 0; overflow-wrap: anywhere; }
+    .rv-body.is-clamped .ma-review__text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .rv-more { min-block-size: var(--tap); min-inline-size: var(--tap); padding: 0; border: 0; background: none; color: var(--primary); font: inherit; font-weight: var(--fw-medium); text-decoration: underline; cursor: pointer; }
+    .rv-hint { margin: 0; color: var(--text-muted); font-size: var(--fs-body); line-height: var(--lh-body); flex-basis: 100%; }
+    @container (min-width: 46rem) {
+      .rv-list { gap: var(--space-3); }
+      .rv-item .ma-review { padding: var(--space-5); background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+      .rv-item:last-child .ma-review { border-block-end: var(--border); }
+      .rv-item .ma-avatar { inline-size: 2.5rem; block-size: 2.5rem; }
+      .rv-hint { flex-basis: auto; flex: 1 1 14rem; }
+    }
+    .rv-nomatch { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-8) var(--space-4); text-align: center; }
+    .rv-nomatch p { margin: 0; font-weight: var(--fw-medium); color: var(--text-muted); }
+    .rv-nomatch .ma-textlink { border: 0; background: none; font: inherit; font-weight: var(--fw-medium); cursor: pointer; }
+
+    /* ---- 2d: the write sheet ------------------------------------------------- */
+    .rv-sheet { margin: auto auto 0; padding: 0; border: 0; inline-size: 100%; max-inline-size: min(100%, 40rem);
+      max-block-size: calc(100dvh - 5rem); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--surface); color: var(--text); }
+    .rv-sheet[open] { display: flex; flex-direction: column; }
+    .rv-sheet::backdrop { background: rgba(15, 42, 29, 0.45); }
+    .rv-sheet__handle { flex: none; inline-size: 2.75rem; block-size: 0.25rem; margin: var(--space-3) auto var(--space-2); border-radius: 2px; background: var(--line-strong); }
+    .rv-sheet__head { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); padding-inline: var(--gutter) var(--space-2); }
+    .rv-sheet__headtext { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); min-inline-size: 0; }
+    .rv-sheet__step { margin: 0; color: var(--primary); font-size: var(--fs-small); font-weight: var(--fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+    [lang="ar"] .rv-sheet__step { letter-spacing: 0; text-transform: none; }
+    .rv-sheet__biz { margin: 0; color: var(--text-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+    .rv-rail { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; margin: var(--space-2) var(--gutter) var(--space-4); }
+    .rv-rail span { block-size: 0.25rem; border-radius: 2px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+    .rv-rail span.is-reached { background: var(--primary); box-shadow: none; }
+    .rv-sheet__body { flex: 1 1 auto; overflow-y: auto; padding: 0 var(--gutter) var(--space-5); display: grid; gap: var(--space-4); align-content: start; }
+    .rv-q { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h1); line-height: var(--lh-h1); font-weight: var(--fw-bold); }
+    .rv-editnote { margin: 0; }
+    .rv-starinput label .ma-icon { inline-size: 2.25rem; block-size: 2.25rem; }
+    .rv-word { margin: 0; min-block-size: 1.6em; }
+    .rv-word.is-picked { font-family: var(--font-heading); font-weight: var(--fw-semibold); }
+    .rv-word:not(.is-picked) { color: var(--text-muted); }
+    .rv-strip { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+      border: var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+    .rv-strip .ma-stars .ma-icon { inline-size: 1.125rem; block-size: 1.125rem; }
+    .rv-labelrow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+    .rv-counter { color: var(--text-muted); font-size: var(--fs-small); font-family: var(--font-numeral); unicode-bidi: isolate; }
+    .rv-counter.is-over { color: var(--danger); }
+    .rv-sheet .ma-textarea { min-block-size: 8.5rem; border-width: 2px; }
+    .rv-note.is-error { color: var(--danger); font-weight: var(--fw-medium); }
+    .rv-preview { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--border); border-radius: var(--radius-md); }
+    .rv-preview p { margin: 0; overflow-wrap: anywhere; }
+    .rv-preview .is-empty { color: var(--text-muted); }
+    .rv-preview .rv-preview__title { line-height: var(--lh-body); }
+    .rv-sheet .ma-hint { font-size: var(--fs-body); line-height: var(--lh-body); }
+    .rv-sheet__foot { flex: none; display: flex; gap: var(--space-3); padding: var(--space-4) var(--gutter); border-block-start: var(--border); }
+    .rv-sheet__foot .ma-btn--primary { flex: 1 1 auto; }
+    .rv-sheet__foot .ma-btn--secondary { flex: 0 0 auto; min-inline-size: 6rem; }
+
+    /* ?done=1: the live snackbar, lifted over the phone dock. */
+    .rv-toast { inset-block-end: calc(var(--bottombar-h) + var(--rv-dock-h) + var(--space-3)); }
+    @media (min-width: 900px) { .rv-toast { inset-block-end: var(--space-6); } }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div data-flow-step="5" data-flow-next="#rv-write"></div>
+    <div id="rv-root" class="rv-page"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'rv.title': 'Reviews',
+        'rv.inLast30': '{n} in the last 30 days',
+        'rv.fresh': 'Freshness bonus earned: recent reviews add a little',
+        'rv.barLabel': '{n} stars, {count} reviews. Show only these.',
+        'rv.mentions': 'What people mention',
+        'rv.word': '[word]',
+        'rv.mentionSpoken': 'Mentioned in {n} reviews: {w}',
+        'rv.emptyTitle': 'No reviews yet',
+        'rv.emptyBody': 'Be the first to share how it went.',
+        'rv.write': 'Write a review',
+        'rv.sortLabel': 'Sort reviews',
+        'rv.sort.helpful': 'Most helpful',
+        'rv.sort.newest': 'Newest',
+        'rv.sort.lowest': 'Lowest rated',
+        'rv.starFilterLabel': 'Filter by stars',
+        'rv.allStars': 'All stars',
+        'rv.starOpt': '{n} stars',
+        'rv.showing': 'Showing {n}-star reviews',
+        'rv.clearSpoken': 'Clear the filter',
+        'rv.noneFound': 'No reviews found',
+        'rv.clearFilter': 'Clear the {n}-star filter',
+        'rv.reviewer': '[Name]',
+        'rv.ago': '{n} days ago',
+        'rv.verified': 'Verified purchase',
+        'rv.revTitle': '[Review title]',
+        'rv.revText': '[Review text]',
+        'rv.revLong': '[Review text. A longer review runs past three lines, so the list cuts it here and “More” opens the rest of what the customer wrote about their visit, in their own words.]',
+        'rv.more': 'More',
+        'rv.helpfulSpoken': 'Helpful, {n} votes',
+        'rv.helpfulHint': 'Helpful votes add a little to this business’s place.',
+        'rv.step': 'Step {n} of 3',
+        'rv.q1': 'Rate your experience',
+        'rv.q2': 'What should other customers know?',
+        'rv.q3': 'Preview',
+        'rv.editing': 'You have already reviewed this business. Posting will update your review.',
+        'rv.tapStar': 'Tap a star to rate this business',
+        'rv.r1': 'Poor', 'rv.r2': 'Fair', 'rv.r3': 'Good', 'rv.r4': 'Very good', 'rv.r5': 'Excellent',
+        'rv.change': 'Change',
+        'rv.changeSpoken': 'Change your rating',
+        'rv.titleLabel': 'Title (optional)',
+        'rv.titleHint': 'A few words that sum it up',
+        'rv.textLabel': 'Review',
+        'rv.textHint': 'Share details…',
+        'rv.note': 'At least 5 characters. Your stars count toward its place in {cat}.',
+        'rv.errShort': 'Please write at least 5 characters.',
+        'rv.errLong': 'Reviews are limited to 500 characters.',
+        'rv.noText': 'No text',
+        'rv.sampleTitle': '[Your title]',
+        'rv.sampleText': '[Your review text]',
+        'rv.back': 'Back',
+        'rv.next': 'Next',
+        'rv.close': 'Close',
+        'rv.submitted': 'Review submitted. It counts toward its place in {cat}.'
+      },
+      ar: {
+        'rv.title': 'المراجعات',
+        'rv.inLast30': '{n} في آخر 30 يوم',
+        'rv.fresh': 'المراجعات الجديدة بتزوّد نتيجته شوية',
+        'rv.barLabel': '{n} نجوم، {count} مراجعة. اعرض دول بس.',
+        'rv.mentions': 'الناس بتتكلم عن إيه',
+        'rv.word': '[كلمة]',
+        'rv.mentionSpoken': 'اتذكرت في {n} مراجعة: {w}',
+        'rv.emptyTitle': 'لسه مفيش مراجعات',
+        'rv.emptyBody': 'خليك أول واحد يحكي تجربته.',
+        'rv.write': 'اكتب مراجعة',
+        'rv.sortLabel': 'ترتيب المراجعات',
+        'rv.sort.helpful': 'الأكثر فائدة',
+        'rv.sort.newest': 'الأحدث',
+        'rv.sort.lowest': 'الأقل تقييمًا',
+        'rv.starFilterLabel': 'فلتر بالنجوم',
+        'rv.allStars': 'كل النجوم',
+        'rv.starOpt': '{n} نجوم',
+        'rv.showing': 'بتشوف مراجعات الـ {n} نجوم',
+        'rv.clearSpoken': 'شيل الفلتر',
+        'rv.noneFound': 'مفيش مراجعات بالشكل ده',
+        'rv.clearFilter': 'شيل فلتر الـ {n} نجوم',
+        'rv.reviewer': '[الاسم]',
+        'rv.ago': 'من {n} يوم',
+        'rv.verified': 'اشترى من المكان',
+        'rv.revTitle': '[عنوان المراجعة]',
+        'rv.revText': '[نص المراجعة]',
+        'rv.revLong': '[نص المراجعة. المراجعة الطويلة بتعدّي تلات سطور، فالقايمة بتقطعها هنا و«اقرا أكتر» بيفتح باقي اللي الزبون كتبه عن زيارته، بكلامه هو.]',
+        'rv.more': 'اقرا أكتر',
+        'rv.helpfulSpoken': 'مفيدة، {n} صوت',
+        'rv.helpfulHint': 'أصوات «مفيدة» بتزوّد مرتبة المكان ده شوية.',
+        'rv.step': 'الخطوة {n} من 3',
+        'rv.q1': 'قيّم تجربتك',
+        'rv.q2': 'إيه اللي يفيد الزباين التانيين يعرفوه؟',
+        'rv.q3': 'معاينة',
+        'rv.editing': 'إنت كتبت مراجعة للمكان ده قبل كده. لما تنشر، مراجعتك هتتحدّث.',
+        'rv.tapStar': 'دوس على نجمة عشان تقيّم المكان',
+        'rv.r1': 'وحش', 'rv.r2': 'مقبول', 'rv.r3': 'كويس', 'rv.r4': 'كويس جدًا', 'rv.r5': 'ممتاز',
+        'rv.change': 'غيّر',
+        'rv.changeSpoken': 'غيّر تقييمك',
+        'rv.titleLabel': 'العنوان (اختياري)',
+        'rv.titleHint': 'كلمتين يلخّصوا التجربة',
+        'rv.textLabel': 'المراجعة',
+        'rv.textHint': 'احكي التفاصيل…',
+        'rv.note': '5 حروف على الأقل. نجومك بتتحسب في مرتبته في {cat}.',
+        'rv.errShort': 'اكتب 5 حروف على الأقل.',
+        'rv.errLong': 'المراجعة أقصاها 500 حرف.',
+        'rv.noText': 'مفيش نص',
+        'rv.sampleTitle': '[عنوانك]',
+        'rv.sampleText': '[نص مراجعتك]',
+        'rv.back': 'رجوع',
+        'rv.next': 'التالي',
+        'rv.close': 'اقفل',
+        'rv.submitted': 'مراجعتك اتنشرت، وبتتحسب في مرتبته في {cat}.'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+      var catId = qs.get('cat');
+      if (!MA.cat(catId)) catId = 'pets';
+      var catName = MA.catLabel(catId);
+      var done = qs.get('done') === '1';
+      var none = qs.get('reviews') === '0';
+      var openWrite = qs.get('write') === '1';
+      var startStep = Math.min(3, Math.max(1, parseInt(qs.get('step'), 10) || 1));
+      var editing = qs.get('edit') === '1';
+      var biz = T('common.placeholderBusiness');
+      var root = document.getElementById('rv-root');
+      var bizHref = MA.href('business.html', { cat: catId });
+
+      var SORTS = ['helpful', 'newest', 'lowest'];
+      var sort = SORTS.indexOf(qs.get('sort')) >= 0 ? qs.get('sort') : 'helpful';
+      var star = parseInt(qs.get('star'), 10);
+      if (!(star >= 1 && star <= 5)) star = null;
+
+      MA.mountShell({
+        kind: 'customer', active: null,
+        title: T('rv.title'),
+        // The page's h1 is the crumb in main (visible from 900, as 4g draws it).
+        back: 'business.html?cat=' + catId, heading: false
+      });
+
+      function stars(n) {
+        var s = '';
+        for (var i = 1; i <= 5; i++) s += I(i <= n ? 'star-filled' : 'star');
+        return s;
+      }
+      function num(v) { return '<bdi class="ma-num" dir="ltr">' + E(v) + '</bdi>'; }
+
+      // Sample rows: placeholders only. Order = "Most helpful" (live default).
+      var REVIEWS = [
+        { r: 5, days: 3, helpful: 12, verified: true, title: true },
+        { r: 4, days: 9, helpful: 7, verified: false, title: false, long: true },
+        { r: 1, days: 2, helpful: 5, verified: true, title: true },
+        { r: 5, days: 21, helpful: 2, verified: false, title: false },
+        { r: 3, days: 14, helpful: 1, verified: true, title: false },
+        { r: 4, days: 30, helpful: 0, verified: false, title: false }
+      ];
+      // Breakdown fill widths are illustrative; the counts stay placeholders.
+      var BARS = [[5, 58], [4, 24], [3, 9], [2, 0], [1, 9]];
+
+      function visible() {
+        var list = REVIEWS.map(function (r, i) { var o = Object.assign({}, r); o.k = i; return o; });
+        if (star) list = list.filter(function (r) { return r.r === star; });
+        if (sort === 'newest') list.sort(function (a, b) { return a.days - b.days; });
+        else if (sort === 'lowest') list.sort(function (a, b) { return a.r - b.r || a.days - b.days; });
+        return list;
+      }
+
+      // ---- The overview (2c card / 4g column) -------------------------------
+      function overview() {
+        var write = '<div class="rv-dock"><button type="button" class="ma-btn ma-btn--primary" id="rv-write" aria-haspopup="dialog">' +
+          I('pen') + E(T('rv.write')) + '</button></div>';
+        if (none) {
+          return '<section class="rv-overview" aria-labelledby="rv-empty-title">' +
+            '<div class="rv-empty">' + I('pen') + '<h2 id="rv-empty-title">' + E(T('rv.emptyTitle')) + '</h2>' +
+            '<p>' + E(T('rv.emptyBody')) + '</p></div>' + write + '</section>';
+        }
+        var bars = BARS.map(function (b) {
+          var on = star === b[0];
+          return '<li><button type="button" class="rv-bar ma-breakdown__row" data-star="' + b[0] + '" aria-pressed="' + on + '" aria-label="' +
+              E(T('rv.barLabel', { n: b[0], count: '[n]' })) + '">' +
+            '<span class="ma-breakdown__label" aria-hidden="true">' + b[0] + I('star-filled') + '</span>' +
+            '<span class="ma-bar" aria-hidden="true"><span class="ma-bar__fill" style="--value: ' + b[1] + '%"></span></span>' +
+            '<span class="ma-breakdown__count" aria-hidden="true">[n]</span></button></li>';
+        }).join('');
+        var chips = '';
+        for (var c = 0; c < 4; c++) {
+          chips += '<li aria-label="' + E(T('rv.mentionSpoken', { n: '[n]', w: T('rv.word') })) + '"><span aria-hidden="true">' + E(T('rv.word')) + '</span>' +
+            '<span class="ma-num" aria-hidden="true">[n]</span></li>';
+        }
+        return '<section class="rv-overview" aria-label="' + E(T('earned.for.stars')) + '">' +
+          '<p class="rv-overview__name rv-phone-only">' + E(biz) + '</p>' +
+          '<div class="rv-headline">' +
+            '<span class="rv-average">[4.6]</span>' +
+            '<span class="ma-stars" role="img" aria-label="' + E(T('common.ratingOutOf', { n: '[4.6]' })) + '">' + stars(5) + '</span>' +
+            '<p class="ma-muted">' + E(T('common.reviews', { n: '[128]' })) + '</p>' +
+            '<p class="ma-muted ma-small">' + E(T('rv.inLast30', { n: '[9]' })) + '</p>' +
+            '<p class="rv-fresh ma-small">' + I('forward', { dir: true }) + '<span>' + E(T('rv.fresh')) + '</span></p>' +
+            '<a class="ma-textlink" href="' + E(MA.href('earned.html', { 'for': 'business', cat: catId })) + '">' + E(T('common.howEarned')) + I('chevron', { dir: true }) + '</a>' +
+          '</div>' +
+          '<ul class="rv-bars' + (star ? ' is-filtered' : '') + '" role="list">' + bars + '</ul>' +
+          write +
+          '<div class="rv-mentions"><h2 class="rv-mentions__title rv-desk-only">' + E(T('rv.mentions')) + '</h2>' +
+            '<ul class="rv-chips" role="list" aria-label="' + E(T('rv.mentions')) + '">' + chips + '</ul></div>' +
+        '</section>';
+      }
+
+      // ---- The list -----------------------------------------------------------
+      function select(id, cls, label, options, value) {
+        return '<div class="ma-selectwrap ' + cls + '"><label class="ma-visually-hidden" for="' + id + '">' + E(label) + '</label>' +
+          '<select class="ma-select' + (cls === 'rv-starmenu' && value ? ' is-active' : '') + '" id="' + id + '">' +
+          options.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(value || '') ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join('') +
+          '</select>' + I('chevron-down') + '</div>';
+      }
+      function toolbar() {
+        var state = star
+          ? '<button type="button" class="rv-pill" id="rv-clear" aria-label="' + E(T('rv.showing', { n: star }) + '. ' + T('rv.clearSpoken')) + '">' +
+              '<span>' + E(T('rv.showing', { n: star })) + '</span>' + I('close') + '</button>'
+          : '<p class="rv-eyebrow">' + E(T('rv.sort.' + sort)) + '</p>';
+        var starOpts = [['', T('rv.allStars')]];
+        for (var s = 5; s >= 1; s--) starOpts.push([s, T('rv.starOpt', { n: s })]);
+        return '<div class="rv-toolbar">' +
+          '<h2 class="rv-toolbar__count">' + E(T('common.reviews', { n: '[128]' })) + '</h2>' +
+          '<div class="rv-toolbar__state">' + state + '</div>' +
+          '<div class="rv-menus">' +
+            select('rv-starsel', 'rv-starmenu', T('rv.starFilterLabel'), starOpts, star) +
+            select('rv-sort', 'rv-sortmenu', T('rv.sortLabel'), SORTS.map(function (k) { return [k, T('rv.sort.' + k)]; }), sort) +
+          '</div></div>';
+      }
+      function item(r, first) {
+        var title = r.title ? '<h3 class="rv-item__title">' + E(T('rv.revTitle')) + '</h3>' : '';
+        var body = r.long
+          ? '<div class="rv-body is-clamped"><p class="ma-review__text" id="rv-text-' + r.k + '">' + E(T('rv.revLong')) + '</p>' +
+              '<button type="button" class="rv-more" aria-controls="rv-text-' + r.k + '" aria-expanded="false">' + E(T('rv.more')) + '</button></div>'
+          : '<div class="rv-body"><p class="ma-review__text">' + E(T('rv.revText')) + '</p></div>';
+        var count = r.helpful ? '[' + r.helpful + ']' : '';
+        return '<li class="rv-item"><article class="ma-review">' +
+          '<div class="ma-review__head"><span class="ma-avatar" aria-hidden="true">[A]</span>' +
+            '<div class="rv-who"><span class="ma-review__name">' + E(T('rv.reviewer')) + '</span>' +
+              '<div class="rv-meta"><span class="ma-stars" role="img" aria-label="' + E(T('review.starLabel', { n: r.r })) + '">' + stars(r.r) + '</span>' +
+                '<span>' + E(T('rv.ago', { n: '[' + r.days + ']' })) + '</span>' +
+                (r.verified ? '<span class="rv-verified">' + I('check') + E(T('rv.verified')) + '</span>' : '') +
+              '</div></div></div>' +
+          title + body +
+          '<div class="ma-review__foot">' +
+            '<button type="button" class="ma-helpful" aria-pressed="false"' + (count ? ' aria-label="' + E(T('rv.helpfulSpoken', { n: count })) + '"' : '') + '>' + I('helpful') +
+              '<span>' + E(T('common.markHelpful')) + '</span>' + (count ? '<span class="ma-helpful__count">' + E(count) + '</span>' : '') + '</button>' +
+            (first ? '<p class="rv-hint">' + E(T('rv.helpfulHint')) + '</p>' : '') +
+          '</div></article></li>';
+      }
+      function listCol() {
+        if (none) return '';
+        var rows = visible();
+        var body = rows.length
+          ? '<ul class="rv-list" role="list">' + rows.map(function (r, i) { return item(r, i === 0); }).join('') + '</ul>'
+          : '<div class="rv-nomatch"><p>' + E(T('rv.noneFound')) + '</p>' +
+              '<button type="button" class="ma-textlink" id="rv-clear2">' + E(T('rv.clearFilter', { n: star })) + '</button></div>';
+        return '<section class="rv-listcol" aria-label="' + E(T('rv.title')) + '">' + toolbar() + body + '</section>';
+      }
+
+      // ---- 2d: the write sheet ------------------------------------------------
+      function sheet() {
+        var starHtml = '<fieldset class="ma-starinput ma-starinput--asc rv-starinput" id="rv-stars" aria-describedby="rv-word">' +
+          '<legend class="ma-visually-hidden">' + E(T('rv.q1')) + '</legend><div class="ma-starinput__stars">';
+        for (var n = 1; n <= 5; n++) {
+          starHtml += '<input type="radio" name="rv-rating" id="rv-star-' + n + '" value="' + n + '">' +
+            '<label for="rv-star-' + n + '"><span class="ma-visually-hidden">' + E(T('review.starLabel', { n: n })) + '</span>' +
+            I('star', { class: 'ma-star-off' }) + I('star-filled', { class: 'ma-star-on' }) + '</label>';
+        }
+        starHtml += '</div></fieldset>';
+        var strip = '<div class="rv-strip"><span class="ma-stars rv-strip__stars" role="img"></span>' +
+          '<button type="button" class="ma-btn ma-btn--quiet rv-change" aria-label="' + E(T('rv.changeSpoken')) + '">' + E(T('rv.change')) + '</button></div>';
+        var note = E(T('rv.note', { cat: catName }));
+        return '<dialog class="rv-sheet" id="rv-sheet" aria-labelledby="rv-q">' +
+          '<div class="rv-sheet__handle" aria-hidden="true"></div>' +
+          '<div class="rv-sheet__head"><div class="rv-sheet__headtext"><p class="rv-sheet__step" id="rv-stepl"></p><p class="rv-sheet__biz">' + E(biz) + '</p></div>' +
+            '<button type="button" class="ma-iconbtn" id="rv-close" aria-label="' + E(T('rv.close')) + '">' + I('close') + '</button></div>' +
+          '<div class="rv-rail" aria-hidden="true"><span></span><span></span><span></span></div>' +
+          '<form class="rv-sheet__body" id="rv-form" novalidate>' +
+            '<h2 class="rv-q" id="rv-q"></h2>' +
+            (editing ? '<p class="rv-editnote ma-hint">' + E(T('rv.editing')) + '</p>' : '') +
+            '<div class="rv-pane" data-pane="1">' + starHtml + '<p class="rv-word" id="rv-word" aria-live="polite"></p></div>' +
+            '<div class="rv-pane ma-stack" data-pane="2" hidden>' + strip +
+              '<div class="ma-field"><label class="ma-field__label" for="rv-title">' + E(T('rv.titleLabel')) + '</label>' +
+                '<input class="ma-input" id="rv-title" maxlength="80" placeholder="' + E(T('rv.titleHint')) + '"></div>' +
+              '<div class="ma-field"><div class="rv-labelrow"><label class="ma-field__label" for="rv-text">' + E(T('rv.textLabel')) + '</label>' +
+                  '<span class="rv-counter" id="rv-counter" dir="ltr">0 / 500</span></div>' +
+                '<textarea class="ma-textarea" id="rv-text" maxlength="500" rows="5" placeholder="' + E(T('rv.textHint')) + '" aria-describedby="rv-note"></textarea>' +
+                '<p class="ma-hint rv-note" id="rv-note">' + note + '</p></div></div>' +
+            '<div class="rv-pane ma-stack" data-pane="3" hidden>' + strip +
+              '<div class="rv-preview"><p class="rv-preview__title ma-h3" hidden></p><p class="rv-preview__body"></p></div>' +
+              '<p class="ma-hint">' + note + '</p></div>' +
+          '</form>' +
+          '<div class="rv-sheet__foot">' +
+            '<button type="button" class="ma-btn ma-btn--secondary" id="rv-back" hidden>' + E(T('rv.back')) + '</button>' +
+            '<button type="submit" form="rv-form" class="ma-btn ma-btn--primary" id="rv-next"></button>' +
+          '</div></dialog>';
+      }
+
+      root.innerHTML =
+        '<h1 class="rv-crumb"><a href="' + E(bizHref) + '">' + E(biz) + '</a>' + I('chevron', { dir: true }) + '<span>' + E(T('rv.title')) + '</span></h1>' +
+        '<div class="rv-split"><div class="rv-col">' + overview() + '</div>' + listCol() + '</div>' +
+        sheet() +
+        (done ? '<p class="ma-toast rv-toast" role="status">' + E(T('rv.submitted', { cat: catName })) + '</p>' : '');
+
+      if (done) { var slot = document.querySelector('[data-flow-step]'); if (slot) slot.remove(); }
+
+      // Phone vs desktop details that differ only in what shows (2c vs 4g).
+      var phoneOnly = document.querySelectorAll('.rv-phone-only');
+      var deskOnly = document.querySelectorAll('.rv-desk-only');
+      var mq = window.matchMedia('(min-width: 900px)');
+      function fit() {
+        phoneOnly.forEach(function (el) { el.hidden = mq.matches; });
+        deskOnly.forEach(function (el) { el.hidden = !mq.matches; });
+      }
+      fit();
+      if (mq.addEventListener) mq.addEventListener('change', fit);
+
+      // ---- List behaviour: filters and sort are links to the same page, so
+      // every state is a URL (and flow=1 rides along).
+      function go(changes) {
+        var p = { cat: catId };
+        var s = 'star' in changes ? changes.star : star;
+        var o = 'sort' in changes ? changes.sort : sort;
+        if (s) p.star = s;
+        if (o !== 'helpful') p.sort = o;
+        window.location.href = window.MA_FLOW ? window.MA_FLOW.href('review.html', p) : MA.href('review.html', p);
+      }
+      document.querySelectorAll('.rv-bar').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var v = parseInt(b.getAttribute('data-star'), 10);
+          go({ star: star === v ? null : v });
+        });
+      });
+      ['rv-clear', 'rv-clear2'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('click', function () { go({ star: null }); });
+      });
+      var ss = document.getElementById('rv-starsel');
+      if (ss) ss.addEventListener('change', function () { go({ star: ss.value ? parseInt(ss.value, 10) : null }); });
+      var so = document.getElementById('rv-sort');
+      if (so) so.addEventListener('change', function () { go({ sort: so.value }); });
+      document.querySelectorAll('.ma-helpful').forEach(function (b) {
+        b.addEventListener('click', function () { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); });
+      });
+      // "More" only when the body really runs past three lines (live: measured).
+      function measureMore() {
+        document.querySelectorAll('.rv-body.is-clamped').forEach(function (body) {
+          var p = body.querySelector('.ma-review__text'), b = body.querySelector('.rv-more');
+          if (b) b.hidden = p.scrollHeight <= p.clientHeight + 1;
+        });
+      }
+      measureMore();
+      window.addEventListener('resize', measureMore);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureMore);
+      document.querySelectorAll('.rv-more').forEach(function (b) {
+        b.addEventListener('click', function () {
+          b.parentNode.classList.remove('is-clamped');
+          b.setAttribute('aria-expanded', 'true');
+          b.remove();
+        });
+      });
+
+      // ---- Sheet behaviour ----------------------------------------------------
+      var dlg = document.getElementById('rv-sheet');
+      var step = 1;
+      var stepl = document.getElementById('rv-stepl');
+      var q = document.getElementById('rv-q');
+      var word = document.getElementById('rv-word');
+      var next = document.getElementById('rv-next');
+      var back = document.getElementById('rv-back');
+      var text = document.getElementById('rv-text');
+      var title = document.getElementById('rv-title');
+      var counter = document.getElementById('rv-counter');
+      var noteEl = document.getElementById('rv-note');
+      var rails = dlg.querySelectorAll('.rv-rail span');
+      var radios = dlg.querySelectorAll('input[name="rv-rating"]');
+
+      function rating() { var c = dlg.querySelector('input[name="rv-rating"]:checked'); return c ? parseInt(c.value, 10) : 0; }
+      function canAdvance() {
+        if (step === 1) return rating() > 0;
+        if (step === 2) { var l = text.value.trim().length; return l >= 5 && text.value.length <= 500; }
+        return true;
+      }
+      function render() {
+        stepl.textContent = T('rv.step', { n: step });
+        q.textContent = T('rv.q' + step);
+        rails.forEach(function (r, i) { r.classList.toggle('is-reached', i < step); });
+        dlg.querySelectorAll('.rv-pane').forEach(function (p) { p.hidden = parseInt(p.getAttribute('data-pane'), 10) !== step; });
+        var v = rating();
+        word.textContent = v ? T('rv.r' + v) : T('rv.tapStar');
+        word.classList.toggle('is-picked', !!v);
+        dlg.querySelectorAll('.rv-strip__stars').forEach(function (s) {
+          s.innerHTML = stars(v);
+          s.setAttribute('aria-label', T('review.starLabel', { n: v }));
+        });
+        var len = text.value.length;
+        counter.textContent = len + ' / 500';
+        counter.classList.toggle('is-over', len > 500);
+        var t = title.value.trim(), b = text.value.trim();
+        var pt = dlg.querySelector('.rv-preview__title'), pb = dlg.querySelector('.rv-preview__body');
+        pt.textContent = t; pt.hidden = !t;
+        pb.textContent = b || T('rv.noText'); pb.classList.toggle('is-empty', !b);
+        back.hidden = step === 1;
+        next.textContent = step < 3 ? T('rv.next') : T('review.submit');
+        next.disabled = !canAdvance();
+      }
+      function clearError() { noteEl.textContent = T('rv.note', { cat: catName }); noteEl.classList.remove('is-error'); text.removeAttribute('aria-invalid'); }
+      function open(at) {
+        step = at || 1;
+        render();
+        document.body.classList.add('rv-sheet-open');
+        if (!dlg.open) dlg.showModal();
+      }
+      function close() {
+        if (dlg.open) dlg.close();
+      }
+      dlg.addEventListener('close', function () { document.body.classList.remove('rv-sheet-open'); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+      document.getElementById('rv-close').addEventListener('click', close);
+      radios.forEach(function (r) { r.addEventListener('change', render); });
+      text.addEventListener('input', function () { clearError(); render(); });
+      title.addEventListener('input', render);
+      dlg.querySelectorAll('.rv-change').forEach(function (b) { b.addEventListener('click', function () { step = 1; render(); }); });
+      back.addEventListener('click', function () { if (step > 1) { step--; render(); } });
+      document.getElementById('rv-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (step === 2) {
+          var l = text.value.trim().length;
+          if (l < 5 || text.value.length > 500) {
+            noteEl.textContent = T(l < 5 ? 'rv.errShort' : 'rv.errLong');
+            noteEl.classList.add('is-error');
+            text.setAttribute('aria-invalid', 'true');
+            text.focus();
+            return;
+          }
+        }
+        if (!canAdvance()) return;
+        if (step < 3) { step++; render(); return; }
+        var p = { cat: catId, done: 1 };
+        window.location.href = window.MA_FLOW ? window.MA_FLOW.href('review.html', p) : MA.href('review.html', p);
+      });
+
+      var writeBtn = document.getElementById('rv-write');
+      writeBtn.addEventListener('click', function () { open(1); });
+
+      if (openWrite) {
+        // Direct states for review: step 2 has a rating, step 3 also has text.
+        if (startStep >= 2 || editing) document.getElementById('rv-star-4').checked = true;
+        if (startStep >= 3 || editing) { title.value = T('rv.sampleTitle'); text.value = T('rv.sampleText'); }
+        var slot2 = document.querySelector('[data-flow-step]');
+        if (slot2) slot2.remove();
+        open(startStep);
+      }
+    })();
+  </script>
+  <!-- ===== Clickable-flow hint. CANONICAL COPY: other screens paste this <script id="ma-flow"> block verbatim,
+       last in <body> (after shell.js, mountShell and page rendering), and put
+       <div data-flow-step="n" data-flow-next="CSS selector"></div> as the first child of <main id="main">.
+       With ?flow=1: every same-site link gets flow=1, the hint renders, and the next tap is outlined.
+       Without it: the hint div is removed and nothing else changes.
+       For JS navigation use window.MA_FLOW.href(path, params) instead of MA.href (adds flow=1 when on). ===== -->
+  <script id="ma-flow">
+  (function () {
+    'use strict';
+    var on = new URLSearchParams(window.location.search).get('flow') === '1';
+    var lang = (window.MA && MA.lang) || document.documentElement.lang || 'ar';
+    function withFlow(url) {
+      var u;
+      try { u = new URL(url, window.location.href); } catch (e) { return url; }
+      if (u.protocol !== window.location.protocol || u.host !== window.location.host) return url;
+      if (u.searchParams.get('flow') === '1') return url;
+      u.searchParams.set('flow', '1');
+      return u.href;
+    }
+    function addFlow(a) {
+      var raw = a.getAttribute('href');
+      if (!raw || raw.charAt(0) === '#' || a.hasAttribute('data-flow-exit')) return;
+      if (/^(mailto|tel|javascript):/i.test(raw)) return;
+      var next = withFlow(raw);
+      if (next !== raw) a.setAttribute('href', next);
+    }
+    window.MA_FLOW = {
+      on: on,
+      href: function (path, params) {
+        var h = window.MA ? MA.href(path, params) : path;
+        return on ? withFlow(h) : h;
+      }
+    };
+    var slots = document.querySelectorAll('[data-flow-step]');
+    if (!on) { slots.forEach(function (s) { s.remove(); }); return; }
+
+    var COPY = {
+      en: {
+        step: 'Step {n} of 5', show: 'Show me', hide: 'Hide this hint', exit: 'Leave the walk-through',
+        s1: 'Start here: every category is on this screen.', n1: 'Next: tap any category.',
+        s2: 'You picked a category.', n2: 'Next: open a business from the list.',
+        s3: 'You opened a business page.', n3: 'Next: tap “How it earned its place”.',
+        s4: 'This is how the business earned its place.', n4: 'Next: tap “Write a review”.',
+        s5: 'Last step: write a review.', n5: 'Pick your stars and post it. That ends the walk-through.'
+      },
+      ar: {
+        step: 'الخطوة {n} من 5', show: 'وريني', hide: 'خبّي التلميح', exit: 'اخرج من الجولة',
+        s1: 'ابدأ من هنا: كل الأقسام على الشاشة دي.', n1: 'بعد كده: دوس على أي قسم.',
+        s2: 'اخترت قسم.', n2: 'بعد كده: افتح مكان من القايمة.',
+        s3: 'فتحت صفحة مكان.', n3: 'بعد كده: دوس على «وصل لمرتبته إزاي».',
+        s4: 'كده شايف المكان وصل لمرتبته إزاي.', n4: 'بعد كده: دوس على «اكتب مراجعة».',
+        s5: 'آخر خطوة: اكتب مراجعة.', n5: 'اختار النجوم وانشرها. كده الجولة خلصت.'
+      }
+    };
+    var C = COPY[lang] || COPY.ar;
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function icon(name) { return window.MA ? MA.icon(name) : ''; }
+
+    if (!document.getElementById('ma-flow-css')) {
+      var st = document.createElement('style');
+      st.id = 'ma-flow-css';
+      st.textContent =
+        '.ma-flowhint{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2);' +
+        'margin-block-end:var(--space-6);padding:var(--space-4);padding-inline-end:calc(var(--tap) + var(--space-3));' +
+        'border:2px solid var(--primary);border-radius:var(--radius-lg);background:var(--primary-tint);color:var(--text)}' +
+        '.ma-flowhint__step{font-family:var(--font-heading);font-weight:var(--fw-semibold);color:var(--primary);font-size:var(--fs-small)}' +
+        '.ma-flowhint__text{max-inline-size:var(--measure)}' +
+        '.ma-flowhint__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4)}' +
+        '.ma-flowhint__close{position:absolute;inset-block-start:var(--space-1);inset-inline-end:var(--space-1)}' +
+        '.ma-flow-target{outline:3px dashed var(--primary)!important;outline-offset:4px;border-radius:var(--radius-lg)}';
+      document.head.appendChild(st);
+    }
+
+    slots.forEach(function (slot) {
+      var n = parseInt(slot.getAttribute('data-flow-step'), 10);
+      if (!(n >= 1 && n <= 5)) { slot.remove(); return; }
+      var key = 'ma.flow.hidden.' + n;
+      var hidden = false;
+      try { hidden = window.sessionStorage.getItem(key) === '1'; } catch (e) { hidden = false; }
+      var sel = slot.getAttribute('data-flow-next');
+      var target = null;
+      try { target = sel ? document.querySelector(sel) : null; } catch (e) { target = null; }
+      if (target) target.classList.add('ma-flow-target');
+      if (hidden) { slot.remove(); return; }
+
+      var stepLabel = C.step.replace('{n}', String(n));
+      var exitHref = (window.MA && MA.selfHref) ? MA.selfHref({ flow: null }) : window.location.pathname;
+      slot.className = 'ma-flowhint ma-enter';
+      slot.setAttribute('role', 'region');
+      slot.setAttribute('aria-label', stepLabel);
+      slot.innerHTML =
+        '<p class="ma-flowhint__step"><bdi>' + esc(stepLabel) + '</bdi></p>' +
+        '<p class="ma-flowhint__text"><strong>' + esc(C['s' + n]) + '</strong> ' + esc(C['n' + n]) + '</p>' +
+        '<div class="ma-flowhint__actions">' +
+          (target ? '<button type="button" class="ma-btn ma-btn--quiet" data-flow-show>' + esc(C.show) + '</button>' : '') +
+          '<a class="ma-textlink" data-flow-exit href="' + esc(exitHref) + '">' + esc(C.exit) + '</a>' +
+        '</div>' +
+        '<button type="button" class="ma-iconbtn ma-flowhint__close" data-flow-hide aria-label="' + esc(C.hide) + '">' + icon('close') + '</button>';
+
+      var show = slot.querySelector('[data-flow-show]');
+      if (show) show.addEventListener('click', function () {
+        var reduce = false;
+        try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+        target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        var focusable = target.matches('a[href], button, input, select, textarea, [tabindex]') ? target : target.querySelector('a[href], button');
+        if (focusable) focusable.focus({ preventScroll: true });
+      });
+      slot.querySelector('[data-flow-hide]').addEventListener('click', function () {
+        try { window.sessionStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
+        slot.remove();
+      });
+    });
+
+    // Carry flow=1 on every same-site link: now, and at click time for links rendered later.
+    document.querySelectorAll('a[href]').forEach(addFlow);
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) addFlow(a);
+    }, true);
+  })();
+  </script>
+</body>
+</html>

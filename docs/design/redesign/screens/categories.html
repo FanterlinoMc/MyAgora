@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <!-- Moved (Part 1c): categories are the Ranked board filtered. This page
+       only forwards to screens/ranked.html, keeping every query param
+       (lang, theme, flow, cat, empty). ranked.html defaults a missing or
+       unknown cat to the first category. -->
+  <script>
+    (function () {
+      var q = window.location.search;
+      var to = 'ranked.html' + q + window.location.hash;
+      window.location.replace(to);
+      document.addEventListener('DOMContentLoaded', function () {
+        var a = document.getElementById('to');
+        if (a) a.setAttribute('href', to);
+        if (/[?&]lang=en(&|$)/.test(q)) {
+          document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr';
+          a.textContent = 'This page moved to Ranked. Open Ranked';
+        }
+      });
+    })();
+  </script>
+  <style>
+    body { margin: 0; padding: 1rem; font: 1rem/1.6 system-ui, sans-serif; background: #F6FAF7; color: #0F2A1D; }
+    a { color: #6B2D5C; display: inline-flex; align-items: center; min-block-size: 44px; }
+    @media (prefers-color-scheme: dark) { body { background: #0F2A1D; color: #EAF3ED; } a { color: #E8B6DB; } }
+  </style>
+</head>
+<body>
+  <p><a id="to" href="ranked.html">الصفحة دي اتنقلت لـ«الترتيب». افتح الترتيب</a></p>
+</body>
+</html>

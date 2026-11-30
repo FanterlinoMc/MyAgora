@@ -16,6 +16,34 @@ import 'package:flutter/widgets.dart';
 
 import '../../../Widgets/design_tokens.dart';
 
+// ── Type roles (redesign, 2026-11-30) ─────────────────────────────────────────
+//
+// The readability floor of docs/design/redesign/BRIEF.md: body and field text
+// 16, secondary text never under 14. The same values the merchant forms use
+// (`kMerchantBodyStyle`, `kMerchantSmallStyle`, `kMerchantLabelStyle` in
+// merchant_form_parts.dart), restated here rather than imported so checkout
+// does not depend on another team's form file. Always drawn through
+// `ref.localizedStyle`, which picks the Arabic face and clears tracking.
+
+/// Field text and sentences: 16, line height 1.6.
+const TextStyle checkoutBodyStyle =
+    TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.6);
+
+/// Notes, helpers, errors and meta lines: 14, the floor for secondary text.
+const TextStyle checkoutSmallStyle =
+    TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.5);
+
+/// A field's standing label, above it: 16 medium.
+const TextStyle checkoutLabelStyle =
+    TextStyle(fontSize: 16, fontWeight: FontWeight.w500, height: 1.5);
+
+/// A compact text action ("Edit", "Use my location"): 14 semibold.
+const TextStyle checkoutActionStyle =
+    TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3);
+
+/// The field floor on both compositions — the merchant forms' 48.
+const double checkoutFieldMinHeight = 48;
+
 @immutable
 class CheckoutMetrics {
   const CheckoutMetrics({
@@ -37,25 +65,28 @@ class CheckoutMetrics {
   /// clips the text it exists to hold.
   final double fieldMinHeight;
 
-  /// Spec 2e: "Step rows pad 13/14 r14 · badge 22 circle · field 44 h r11".
+  /// Spec 2e: "Step rows pad 13/14 · badge 22 circle", in the redesign's
+  /// card (r16, the shopper order card's radius) and field (48 high, the
+  /// merchant forms' `kMerchantFieldMinHeight`, since the field text is now
+  /// the redesign's 16 body).
   ///
   /// The 13 is the value `checkout_step.dart` has always used; see the note
   /// there on why it is not `AgoraTokens.listRowPadSheet`.
   static const CheckoutMetrics mobile = CheckoutMetrics(
     stepPadVertical: 13,
     stepPadHorizontal: AgoraTokens.s14,
-    stepRadius: AgoraTokens.r14,
+    stepRadius: AgoraTokens.r16,
     badgeSize: AgoraTokens.checkBadge22,
-    fieldMinHeight: AgoraTokens.textInputMin,
+    fieldMinHeight: checkoutFieldMinHeight,
   );
 
-  /// Spec 4c: "Step cards pad 18 r18 · badge 24 circle · Fields 46 h r11".
+  /// Spec 4c: "Step cards pad 18 r18 · badge 24 circle", fields 48 as on 2e.
   static const CheckoutMetrics desktop = CheckoutMetrics(
     stepPadVertical: AgoraTokens.s18,
     stepPadHorizontal: AgoraTokens.s18,
     stepRadius: AgoraTokens.r18,
     badgeSize: AgoraTokens.checkBadge24,
-    fieldMinHeight: AgoraTokens.textInputMax,
+    fieldMinHeight: checkoutFieldMinHeight,
   );
 
   static CheckoutMetrics of(BuildContext context) =>

@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* My business -> Posts & chat. Page-scoped classes are op-*; everything
+       else is the shared set. Logical properties only.
+
+       URL: ?cat=<id> the business's category (default pets; tints the slots)
+            ?tab=chat opens the Chat tab (default Posts)
+            ?tab=chat&with=<n> opens conversation n (1-3); on a phone that
+              shows the conversation, with a way back to the list
+            ?empty=1 a business with no posts and no messages yet (both tabs)
+
+       After the live app (BRIEF part 1d):
+       - Your posts = the owner's Posts tab on their own page: each post is the
+         live feed card (enhanced_feed.dart) with the owner's menu in place of
+         Follow (_PostOwnerMenu: Edit caption, Delete, each confirmed in a
+         dialog: _CaptionEditDialog, the delete dialog).
+       - New post = the live composer (/AddPost, post_from.dart): a title and
+         one line, "Photo or video" (required) with its panel, "What to say"
+         with the caption and a preview, then the Post button with a progress
+         line. Opened in place; New post is the one plum button until then.
+       - Chat: the owner's conversations (one view at a time on phones,
+         master-detail from 900px).
+       No likes, no follower wording. Owners see customers only as
+       "[Customer]". Container queries in rem, so 200% text falls back. */
+    .op { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+    .op > .ma-tabs { position: sticky; inset-block-start: var(--topbar-h); z-index: 10; background: var(--bg); }
+    .op-panel { min-inline-size: 0; }
+    .op-panel:focus { outline: none; }
+    .op-panel[hidden] { display: none; }
+    .ma-tabs [role="tab"] { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-body); }
+    .ma-tabs [role="tab"] .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+    .op-tabdot {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-inline-size: 1.5rem; block-size: 1.5rem; padding-inline: 0.375rem;
+      border-radius: var(--radius-pill); background: var(--primary); color: var(--on-primary);
+      font-family: var(--font-numeral); font-size: var(--fs-small); line-height: 1; unicode-bidi: isolate;
+    }
+    .op-h2 { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: var(--fw-semibold); }
+    .op-h2:focus { outline: none; }
+    .op-h3 { margin: 0; font-family: var(--font-heading); font-size: var(--fs-body); line-height: var(--lh-h3); font-weight: var(--fw-semibold); }
+
+    /* ---------------------------------------------------------- Posts tab */
+    .op-posts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; max-inline-size: 38.75rem; margin-inline: auto; }
+    .op-yours { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; align-content: start; }
+    .op-yourshead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+    .op-yourshead .ma-btn[hidden] { display: none; }
+
+    /* Composer (live AddPost): title + line, two sections, footer. */
+    .op-composer[hidden] { display: none; }
+    .op-composer__head { display: grid; gap: var(--space-1); }
+    .op-composer__sub { margin: 0; color: var(--text-muted); }
+    .op-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding-block-start: var(--space-4); border-block-start: var(--border); }
+    .op-sec:first-of-type { padding-block-start: 0; border-block-start: 0; }
+    .op-sec__note { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .op-panelbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4); border: var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+    .op-panelbox.has-media { border: 2px solid var(--primary); }
+    .op-panelbox.is-missing { border: 2px solid var(--danger); }
+    .op-panelhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .op-panelhead .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; color: var(--text-muted); flex: none; }
+    .op-panelbox.has-media .op-panelhead > .ma-icon { color: var(--primary); }
+    .op-panelbox.is-missing .op-panelhead > .ma-icon { color: var(--danger); }
+    .op-panelhead__title { font-weight: var(--fw-semibold); }
+    .op-req { margin-inline-start: auto; padding: 0.125rem 0.625rem; border-radius: var(--radius-pill); background: var(--neutral-tint); color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-medium); }
+    .op-panelbox.is-missing .op-req { background: var(--danger-tint); color: var(--danger); }
+    .op-req[hidden] { display: none; }
+    .op-ready { margin: 0; font-weight: var(--fw-medium); }
+    .op-ready[hidden] { display: none; }
+    .op-chosen { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+    .op-chosen[hidden] { display: none; }
+    .op-chosen .ma-photo { --ratio: 4 / 3; position: relative; border-radius: var(--radius-md); max-inline-size: 22rem; }
+    .op-chosen__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+    .op-chosen__name { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); margin-inline-end: auto; overflow-wrap: anywhere; }
+    .op-chosen__name .ma-icon { inline-size: 1rem; block-size: 1rem; flex: none; }
+    .op-change { position: relative; cursor: pointer; }
+    .op-change input[type="file"] { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
+    .op-change:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .ma-composer__drop[hidden] { display: none; }
+    .ma-composer__drop { background: var(--surface); }
+    .op-err[hidden] { display: none; }
+    .op-err { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
+    .op-err .ma-icon { inline-size: 1.125rem; block-size: 1.125rem; flex: none; margin-block-start: 0.125rem; }
+    .op-capfoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+    .op-capfoot .ma-composer__count { margin-inline-start: auto; }
+    .ma-textarea.is-invalid { border-color: var(--danger); }
+    .op-preview { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--border); border-radius: var(--radius-md); background: var(--surface); }
+    .op-preview[hidden] { display: none; }
+    .op-eyebrow { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+    :lang(ar) .op-eyebrow { letter-spacing: 0; }
+    .op-preview__text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+    .op-preview__file { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .op-preview__file[hidden] { display: none; }
+    .op-preview__file .ma-icon { inline-size: 1rem; block-size: 1rem; }
+    .op-preview__note { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .op-progress { display: grid; gap: var(--space-1); }
+    .op-progress[hidden] { display: none; }
+    .op-progress__track { block-size: 0.375rem; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
+    .op-progress__fill { display: block; block-size: 100%; inline-size: 0; background: var(--primary); transition: inline-size var(--dur) var(--ease-out); }
+    .op-progress__status { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .ma-composer__foot .ma-btn--primary { margin-inline-start: auto; }
+
+    /* Your posts: the live feed card, with the owner's menu in the header. */
+    .op-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+    .op-list .ma-post { max-inline-size: 100%; }
+    .op-list .ma-post.is-new { border-color: var(--primary); }
+    .op-list .ma-post__head { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
+    .op-avatar { inline-size: 2.5rem; block-size: 2.5rem; border-radius: 50%; }
+    .op-nameline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); min-inline-size: 0; }
+    .op-nameline .ma-post__name { pointer-events: none; }
+    .op-meta { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+    .op-meta .ma-num { unicode-bidi: isolate; }
+    .op-why { grid-column: 1 / -1; justify-self: start; }
+    .op-caption.is-blank { color: var(--text-muted); }
+    .ma-post__more[hidden] { display: none; }
+    .op-list .ma-post__actions .ma-post__offer { margin-inline-start: auto; }
+    .op-dur {
+      position: absolute; inset-block-end: var(--space-3); inset-inline-end: var(--space-3);
+      padding: 0.125rem 0.625rem; border-radius: var(--radius-pill);
+      background: var(--text); color: var(--bg);
+      font-family: var(--font-numeral); font-size: var(--fs-small); line-height: var(--lh-small);
+      direction: ltr; unicode-bidi: isolate;
+    }
+    .op-play {
+      display: inline-flex; align-items: center; justify-content: center;
+      inline-size: 3.5rem; block-size: 3.5rem; border-radius: 50%;
+      background: var(--text); color: var(--bg);
+    }
+    .op-play .ma-icon { inline-size: 1.75rem; block-size: 1.75rem; opacity: 1; }
+
+    /* The owner's menu (live _PostOwnerMenu): a 44px trigger and a small list. */
+    .op-menu { position: relative; }
+    .op-menu__btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+    .op-menu__list {
+      position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: 20;
+      display: grid; min-inline-size: 12rem; margin: 0; padding: var(--space-1); list-style: none;
+      background: var(--surface); border: var(--border); border-radius: var(--radius-md); box-shadow: var(--elev-overlay);
+    }
+    .op-menu__list[hidden] { display: none; }
+    .op-menu__item {
+      display: flex; align-items: center; gap: var(--space-2); inline-size: 100%;
+      min-block-size: var(--tap); padding: var(--space-2) var(--space-3);
+      border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text);
+      font: inherit; text-align: start; cursor: pointer;
+    }
+    .op-menu__item .ma-icon { inline-size: 1.125rem; block-size: 1.125rem; flex: none; }
+    .op-menu__item:hover, .op-menu__item:focus-visible { background: var(--surface-2); outline: none; }
+    .op-menu__item.is-danger { color: var(--danger); }
+    .op-menu__item.is-danger:hover, .op-menu__item.is-danger:focus-visible { background: var(--danger-tint); }
+
+    /* Dialogs: Edit caption, Delete post (live dialogs). */
+    .op-dialog {
+      inline-size: min(32rem, calc(100vw - 2 * var(--gutter)));
+      max-block-size: calc(100dvh - 2 * var(--space-5));
+      padding: var(--space-5); border: var(--border); border-radius: var(--radius-lg);
+      background: var(--surface); color: var(--text);
+    }
+    .op-dialog::backdrop { background: rgba(15, 42, 29, 0.55); }
+    .op-dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin: 0; }
+    .op-dialog p { margin: 0; }
+    .op-dialog .ma-textarea { min-block-size: 7rem; }
+    .op-dialog__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+    .op-empty[hidden] { display: none; }
+    .op-empty .ma-empty__icon { --tint: var(--primary-tint); color: var(--primary); }
+
+    /* ----------------------------------------------------------- Chat tab */
+    .op-chat { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+    .op-clist, .op-cdetail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; align-content: start; }
+    .op-chat[data-view="list"] .op-cdetail { display: none; }
+    .op-chat[data-view="thread"] .op-clist { display: none; }
+    .op-backlink { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; min-block-size: var(--tap); }
+    @media (min-width: 900px) {
+      @container (min-width: 50rem) {
+        .op-chat { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); gap: var(--space-8); }
+        .op-chat[data-view="list"] .op-cdetail,
+        .op-chat[data-view="thread"] .op-clist { display: grid; }
+        .op-backlink { display: none; }
+        .op-clist { position: sticky; inset-block-start: 5rem; }
+        .ma-convrow.op-autosel { background: var(--primary-tint); }
+        .op-cchat .ma-chat__thread { min-block-size: 24rem; max-block-size: 34rem; overflow-y: auto; }
+      }
+    }
+    .ma-convrow { min-block-size: 4.5rem; }
+    .op-cchat { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+    .op-cname { margin: 0; font-family: var(--font-heading); font-size: var(--fs-body); line-height: var(--lh-h3); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .op-cchat .ma-chat__thread { min-block-size: 16rem; }
+    .op-cchat .ma-chatbar__send span { white-space: nowrap; }
+    .op-sendhint { padding: 0 var(--space-4) var(--space-3); }
+    .op-sendhint[hidden] { display: none; }
+    .op-cempty { max-inline-size: 40rem; margin-inline: auto; inline-size: 100%; }
+    .op-cempty .ma-empty__icon { --tint: var(--primary-tint); color: var(--primary); }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div id="op-root"></div>
+  </main>
+  <div class="ma-toast" id="op-toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog class="op-dialog" id="op-editdlg" aria-labelledby="op-editdlg-title">
+    <form id="op-editform" method="dialog" novalidate>
+      <h2 class="op-h2" id="op-editdlg-title"></h2>
+      <div class="ma-field">
+        <label class="ma-field__label" for="op-editta" id="op-editlabel"></label>
+        <textarea class="ma-textarea" id="op-editta" maxlength="300" aria-describedby="op-editerr op-editcount"></textarea>
+        <div class="op-capfoot">
+          <p class="ma-error op-err" id="op-editerr" hidden></p>
+          <span class="ma-hint ma-composer__count" id="op-editcount"></span>
+        </div>
+      </div>
+      <div class="op-dialog__foot">
+        <button type="button" class="ma-btn ma-btn--quiet" id="op-editcancel"></button>
+        <button type="submit" class="ma-btn ma-btn--secondary" id="op-editsave"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="op-dialog" id="op-deldlg" aria-labelledby="op-deldlg-title" aria-describedby="op-deldlg-body">
+    <form method="dialog" novalidate>
+      <h2 class="op-h2" id="op-deldlg-title"></h2>
+      <p id="op-deldlg-body"></p>
+      <div class="op-dialog__foot">
+        <button type="button" class="ma-btn ma-btn--quiet" id="op-delcancel"></button>
+        <button type="button" class="ma-btn ma-btn--danger" id="op-delyes"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'op.remove': 'Remove',
+        'op.composeSub': 'Your posts show in the Feed and on your page.',
+        'op.secMedia': 'Photo or video',
+        'op.secMediaNote': 'Required: a post is built around its photo or video.',
+        'op.required': 'Required',
+        'op.readyPhoto': 'Photo ready to post',
+        'op.readyVideo': 'Video ready to post',
+        'op.change': 'Change the file',
+        'op.fileName': '[file name]',
+        'op.needMedia': 'Choose a photo or a video first.',
+        'op.secWords': 'What to say',
+        'op.secWordsNote': 'The caption under the photo or video.',
+        'op.needCaption': 'Write a caption of at least 4 characters.',
+        'op.preview': 'Preview',
+        'op.previewNote': 'Not published yet. This is how the caption will read.',
+        'op.uploading': 'Uploading your photo or video',
+        'op.publishing': 'Publishing',
+        'op.post': 'Post',
+        'op.published': 'Post published. It is in the Feed and on your page.',
+        'op.saved': 'Caption saved.',
+        'op.deleted': 'Post deleted.',
+        'op.deleteBody': 'This removes the post and its photo or video from your page and the Feed. It can’t be undone.',
+        'op.noCaption': 'No caption',
+        'op.captionLong': '[Caption text: a longer caption, long enough to run past three lines on a phone, so the rest of it opens with “more”. Here it only shows how a long caption folds and opens again.]',
+        'op.postLabel': 'Post {n}',
+        'op.moreFor': 'More options for post {n}',
+        'op.newTime': 'Just now',
+        'op.duration': '[0:15]',
+        'op.durationLabel': 'Length {d}',
+        'op.shared': 'Link copied',
+        'op.monogramBiz': '[B]',
+        'op.customer': '[Customer]',
+        'op.monogram': '[C]',
+        'op.listTitle': 'Messages from customers',
+        'op.chatEmptyBody': 'When a customer writes to you from your page or one of your posts, the conversation shows up here.',
+        'op.chatEmptyCta': 'Write a post',
+        'op.longMessage': '[Longer message text that wraps onto a second line]',
+        'op.justNow': 'Just now',
+        'op.youSaid': 'You: {text}',
+        'op.emptyHint': 'Type a message first.',
+        'op.unreadCount': '{n} unread'
+      },
+      ar: {
+        'op.remove': 'شيلها',
+        'op.composeSub': 'منشوراتك بتظهر في المنشورات وعلى صفحتك.',
+        'op.secMedia': 'صورة أو فيديو',
+        'op.secMediaNote': 'لازم: المنشور بيتبني حوالين الصورة أو الفيديو.',
+        'op.required': 'لازم',
+        'op.readyPhoto': 'الصورة جاهزة للنشر',
+        'op.readyVideo': 'الفيديو جاهز للنشر',
+        'op.change': 'غيّر الملف',
+        'op.fileName': '[اسم الملف]',
+        'op.needMedia': 'اختار صورة أو فيديو الأول.',
+        'op.secWords': 'هتقول إيه',
+        'op.secWordsNote': 'الكلام اللي تحت الصورة أو الفيديو.',
+        'op.needCaption': 'اكتب كلام من 4 حروف على الأقل.',
+        'op.preview': 'معاينة',
+        'op.previewNote': 'لسه متنشرش. ده شكل الكلام لما يتنشر.',
+        'op.uploading': 'بنرفع الصورة أو الفيديو',
+        'op.publishing': 'بننشر',
+        'op.post': 'انشر',
+        'op.published': 'المنشور اتنشر. هتلاقيه في المنشورات وعلى صفحتك.',
+        'op.saved': 'الكلام اتحفظ.',
+        'op.deleted': 'المنشور اتمسح.',
+        'op.deleteBody': 'ده هيمسح المنشور وصورته أو الفيديو بتاعه من صفحتك ومن المنشورات. مينفعش ترجع فيه.',
+        'op.noCaption': 'من غير كلام',
+        'op.captionLong': '[نص المنشور: كلام أطول، طويل كفاية إنه يعدّي تلات سطور على الموبايل، فباقيه يتفتح بـ «أكتر». هنا بس بيوضح الكلام الطويل بيتطوي ويتفتح إزاي.]',
+        'op.postLabel': 'منشور {n}',
+        'op.moreFor': 'اختيارات تانية للمنشور {n}',
+        'op.newTime': 'دلوقتي',
+        'op.duration': '[0:15]',
+        'op.durationLabel': 'المدة {d}',
+        'op.shared': 'اتنسخ اللينك',
+        'op.monogramBiz': '[م]',
+        'op.customer': '[الزبون]',
+        'op.monogram': '[ز]',
+        'op.listTitle': 'رسايل الزباين',
+        'op.chatEmptyBody': 'لما زبون يكتبلك من صفحتك أو من منشور من منشوراتك، المحادثة هتظهر هنا.',
+        'op.chatEmptyCta': 'اكتب منشور',
+        'op.longMessage': '[نص رسالة أطول بيكمّل على سطر تاني]',
+        'op.justNow': 'دلوقتي',
+        'op.youSaid': 'إنت: {text}',
+        'op.emptyHint': 'اكتب رسالة الأول.',
+        'op.unreadCount': '{n} مش مقروءة'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+
+      // ---- Inputs from the URL -------------------------------------------
+      var catId = qs.get('cat');
+      if (!MA.cat(catId)) catId = 'pets';
+      var isEmpty = qs.get('empty') === '1';
+      var CONVS = isEmpty ? [] : [
+        { unread: true,  mine: false },
+        { unread: false, mine: true },
+        { unread: false, mine: false }
+      ];
+      var withN = parseInt(qs.get('with'), 10);
+      var hasWith = qs.has('with') && CONVS.length > 0;
+      if (hasWith && !(withN >= 1 && withN <= CONVS.length)) withN = 1;
+      var tab = (qs.get('tab') === 'chat' || hasWith) ? 'chat' : 'posts';
+      var MAXLEN = 300;   // the [300] in owner.posts.charHint is a placeholder limit
+      var MINCAP = 4;     // live composer and caption dialog: 4+ trimmed characters
+      var selfPath = '~/screens/owner-posts.html';
+      var biz = T('common.placeholderBusiness');
+      var customer = T('op.customer');
+
+      MA.mountShell({ kind: 'owner', active: 'owner-posts', title: T('owner.posts.title'), back: null });
+
+      function num(s) { return '<span class="ma-num">' + E(s) + '</span>'; }
+      function withNum(key, n, extra) {
+        var parts = E(T(key, extra)).split('{n}');
+        return parts[0] + num(n) + (parts[1] || '');
+      }
+      function tFill(key, n) { return T(key, { n: n }); }
+      function bizHref(hash) { return MA.href('~/screens/business.html' + (hash || ''), { cat: catId }); }
+      function rankHtml() {
+        return E(T('common.rankIn', { n: '@@N', cat: MA.catLabel(catId) }))
+          .replace('#@@N', '<bdi dir="ltr" class="ma-num">#[3]</bdi>');
+      }
+
+      // ---- Toast ----------------------------------------------------------
+      var toastEl = document.getElementById('op-toast');
+      var toastTimer = null;
+      function toast(msg) {
+        toastEl.hidden = false;
+        toastEl.textContent = '';
+        window.setTimeout(function () { toastEl.textContent = msg; }, 30);
+        if (toastTimer) window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () { toastEl.hidden = true; toastEl.textContent = ''; }, 4000);
+      }
+
+      // ---- Tabs ---------------------------------------------------------------
+      var unreadCount = CONVS.filter(function (c) { return c.unread; }).length;
+      function tabsHtml() {
+        function tabBtn(id, icon, key, extra) {
+          var on = tab === id;
+          return '<button type="button" role="tab" id="op-tab-' + id + '" aria-controls="op-panel-' + id + '"' +
+            ' aria-selected="' + on + '" tabindex="' + (on ? '0' : '-1') + '" data-tab="' + id + '">' +
+            I(icon) + '<span>' + E(T(key)) + '</span>' + (extra || '') + '</button>';
+        }
+        var dot = unreadCount
+          ? '<span class="op-tabdot" aria-hidden="true">' + unreadCount + '</span><span class="ma-visually-hidden">, ' + E(tFill('op.unreadCount', unreadCount)) + '</span>'
+          : '';
+        return '<div class="ma-tabs" role="tablist" aria-label="' + E(T('owner.posts.tabs')) + '">' +
+          tabBtn('posts', 'posts', 'owner.posts.tabPosts') + tabBtn('chat', 'chat', 'owner.posts.tabChat', dot) + '</div>';
+      }
+
+      // ---- Media slots ------------------------------------------------------------
+      function slotInner(video) {
+        return (video ? '<span class="ma-post__badge">' + I('video') + E(T('feed.video')) + '</span>' : '') +
+          (video ? '<span class="op-play" aria-hidden="true">' + I('play') + '</span>' : I('photo')) +
+          '<span aria-hidden="true">' + E(T(video ? 'feed.videoLabel' : 'feed.photoLabel')) + '</span>' +
+          (video ? '<span class="op-dur" aria-label="' + E(T('op.durationLabel', { d: T('op.duration') })) + '">' + E(T('op.duration')) + '</span>' : '');
+      }
+
+      // ---- Composer (live AddPost, opened in place) --------------------------------
+      function composerHtml() {
+        return '<form class="ma-composer op-composer" id="op-composer" action="#" novalidate aria-labelledby="op-new-title" hidden>' +
+          '<div class="op-composer__head"><h2 class="op-h2" id="op-new-title" tabindex="-1">' + E(T('owner.posts.new')) + '</h2>' +
+            '<p class="op-composer__sub">' + E(T('op.composeSub')) + '</p></div>' +
+          // Section 1: photo or video (required)
+          '<section class="op-sec" aria-labelledby="op-sec1">' +
+            '<h3 class="op-h3" id="op-sec1">' + E(T('op.secMedia')) + '</h3>' +
+            '<p class="op-sec__note">' + E(T('op.secMediaNote')) + '</p>' +
+            '<div class="op-panelbox" id="op-mediapanel">' +
+              '<div class="op-panelhead"><span id="op-panelicon">' + I('image') + '</span>' +
+                '<span class="op-panelhead__title">' + E(T('op.secMedia')) + '</span>' +
+                '<span class="op-req" id="op-req">' + E(T('op.required')) + '</span></div>' +
+              '<p class="op-ready" id="op-ready" hidden></p>' +
+              '<label class="ma-composer__drop" id="op-drop">' +
+                '<input type="file" id="op-file" accept="image/*,video/*" aria-describedby="op-mediahint op-mediaerr">' +
+                '<span class="ma-composer__dropicons">' + I('image') + I('video') + '</span>' +
+                '<span class="ma-composer__droplabel">' + E(T('owner.posts.addMedia')) + '</span>' +
+                '<span class="ma-hint" id="op-mediahint">' + E(T('owner.posts.addMediaHint')) + '</span>' +
+              '</label>' +
+              '<div class="op-chosen" id="op-chosen" hidden>' +
+                '<div class="ma-photo ma-cat-' + catId + '" id="op-chosen-slot"></div>' +
+                '<div class="op-chosen__row"><span class="op-chosen__name" id="op-chosen-name"></span>' +
+                  '<label class="ma-btn ma-btn--quiet op-change"><input type="file" id="op-file2" accept="image/*,video/*">' + I('edit') + '<span>' + E(T('op.change')) + '</span></label>' +
+                  '<button type="button" class="ma-btn ma-btn--quiet" id="op-remove">' + I('close') + E(T('op.remove')) + '</button></div>' +
+              '</div>' +
+              '<p class="ma-error op-err" id="op-mediaerr" hidden>' + I('info') + '<span>' + E(T('op.needMedia')) + '</span></p>' +
+            '</div>' +
+          '</section>' +
+          // Section 2: what to say, then the preview
+          '<section class="op-sec" aria-labelledby="op-sec2">' +
+            '<h3 class="op-h3" id="op-sec2">' + E(T('op.secWords')) + '</h3>' +
+            '<p class="op-sec__note">' + E(T('op.secWordsNote')) + '</p>' +
+            '<div class="ma-field">' +
+              '<label class="ma-field__label" for="op-caption">' + E(T('owner.posts.captionLabel')) + '</label>' +
+              '<textarea class="ma-textarea" id="op-caption" rows="4" maxlength="' + MAXLEN + '" aria-describedby="op-caphint op-caperr op-capcount"></textarea>' +
+              '<p class="ma-error op-err" id="op-caperr" hidden>' + I('info') + '<span>' + E(T('op.needCaption')) + '</span></p>' +
+              '<div class="op-capfoot"><span class="ma-hint" id="op-caphint">' + E(T('owner.posts.captionHint')) + '</span>' +
+                '<span class="ma-hint ma-composer__count" id="op-capcount">' + withNum('owner.posts.charHint', '0') + '</span></div>' +
+            '</div>' +
+            '<div class="op-preview" id="op-preview" hidden>' +
+              '<p class="op-eyebrow">' + E(T('op.preview')) + '</p>' +
+              '<p class="op-preview__text" id="op-preview-text"></p>' +
+              '<span class="op-preview__file" id="op-preview-file" hidden></span>' +
+              '<p class="op-preview__note">' + E(T('op.previewNote')) + '</p>' +
+            '</div>' +
+          '</section>' +
+          // Footer: progress line while publishing, then the one primary
+          '<div class="op-progress" id="op-progress" hidden>' +
+            '<div class="op-progress__track"><span class="op-progress__fill" id="op-progress-fill"></span></div>' +
+            '<span class="op-progress__status" id="op-progress-status" role="status"></span>' +
+          '</div>' +
+          '<div class="ma-composer__foot">' +
+            '<button type="button" class="ma-btn ma-btn--quiet" id="op-cancel">' + E(T('common.cancel')) + '</button>' +
+            '<button type="submit" class="ma-btn ma-btn--primary" id="op-submit">' + I('check') + E(T('op.post')) + '</button>' +
+          '</div>' +
+        '</form>';
+      }
+
+      // ---- Your posts: live feed cards with the owner's menu ------------------------
+      var POSTS = isEmpty ? [] : [
+        { video: false },
+        { video: true },
+        { video: false, long: true },
+        { video: false }
+      ];
+      var seq = 0;
+      function itemHtml(p) {
+        var id = ++seq;
+        var caption = p.caption === undefined ? T(p.long ? 'op.captionLong' : 'feed.caption') : p.caption;
+        var blank = !caption;
+        var nameId = 'op-pl-' + id;
+        return '<li data-id="' + id + '"><article class="ma-post' + (p.isNew ? ' is-new' : '') + '" aria-labelledby="' + nameId + '">' +
+          '<div class="ma-post__head">' +
+            '<span class="ma-avatar ma-avatar--biz op-avatar ma-cat-' + catId + '" aria-hidden="true">' + E(T('op.monogramBiz')) + '</span>' +
+            '<div class="ma-post__who">' +
+              '<h3 class="ma-visually-hidden" id="' + nameId + '">' + E(tFill('op.postLabel', id)) + '</h3>' +
+              '<div class="op-nameline"><span class="ma-post__name">' + E(biz) + '</span>' +
+                '<span class="ma-pill ma-pill--rank">' + rankHtml() + '</span></div>' +
+              '<span class="op-meta">' + E(MA.catLabel(catId)) + ' · <span class="ma-num">' + E(p.isNew ? T('op.newTime') : T('feed.timePlaceholder')) + '</span></span>' +
+            '</div>' +
+            '<div class="op-menu">' +
+              '<button type="button" class="ma-iconbtn op-menu__btn" aria-haspopup="menu" aria-expanded="false" aria-controls="op-menu-' + id + '" aria-label="' + E(tFill('op.moreFor', id)) + '">' + I('more') + '</button>' +
+              '<ul class="op-menu__list" id="op-menu-' + id + '" role="menu" hidden>' +
+                '<li role="none"><button type="button" class="op-menu__item" role="menuitem" tabindex="-1" data-act="edit">' + I('edit') + E(T('owner.posts.editCaption')) + '</button></li>' +
+                '<li role="none"><button type="button" class="op-menu__item is-danger" role="menuitem" tabindex="-1" data-act="delete">' + I('trash') + E(T('owner.posts.delete')) + '</button></li>' +
+              '</ul>' +
+            '</div>' +
+            '<a class="ma-textlink ma-whylink op-why" href="' + E(MA.href('~/screens/earned.html', { 'for': 'business', cat: catId })) + '">' + E(T('common.howEarned')) + I('chevron', { dir: true }) + '</a>' +
+          '</div>' +
+          '<div class="ma-photo ma-post__media ma-cat-' + catId + '" role="img" aria-label="' + E(T(p.video ? 'feed.videoLabel' : 'feed.photoLabel')) + '">' + slotInner(p.video) + '</div>' +
+          '<div class="ma-post__body">' +
+            '<p class="ma-post__caption op-caption is-clamped' + (blank ? ' is-blank' : '') + '" id="op-cap-' + id + '" data-caption="' + E(caption) + '">' + E(blank ? T('op.noCaption') : caption) + '</p>' +
+            '<button type="button" class="ma-post__more" aria-expanded="false" aria-controls="op-cap-' + id + '" data-more="' + E(T('feed.more')) + '" data-less="' + E(T('feed.less')) + '">' + E(T('feed.more')) + '</button>' +
+            '<div class="ma-post__actions">' +
+              '<button type="button" class="ma-btn ma-btn--quiet ma-share" data-share="1">' + I('share') + E(T('feed.share')) + '</button>' +
+              '<a class="ma-btn ma-btn--secondary ma-post__offer" href="' + E(bizHref('#offers')) + '">' + E(T('feed.seeWhatItOffers')) + '</a>' +
+            '</div>' +
+          '</div>' +
+        '</article></li>';
+      }
+      function yoursHtml() {
+        return '<section class="op-yours" aria-labelledby="op-yours-title">' +
+          '<div class="op-yourshead"><h2 class="op-h2" id="op-yours-title" tabindex="-1">' + E(T('owner.posts.yours')) + '</h2>' +
+            '<button type="button" class="ma-btn ma-btn--primary" id="op-newbtn" aria-expanded="false" aria-controls="op-composer">' + I('pen') + E(T('owner.posts.new')) + '</button></div>' +
+          composerHtml() +
+          '<ul class="op-list" id="op-list" role="list">' + POSTS.map(itemHtml).join('') + '</ul>' +
+          '<div class="ma-empty op-empty" id="op-empty"' + (POSTS.length ? ' hidden' : '') + '>' +
+            '<span class="ma-empty__icon">' + I('posts') + '</span>' +
+            '<h3 class="ma-h3">' + E(T('owner.posts.emptyTitle')) + '</h3>' +
+            '<p class="ma-empty__text">' + E(T('owner.posts.emptyBody')) + '</p>' +
+          '</div>' +
+        '</section>';
+      }
+
+      // ---- Chat: list + conversation ------------------------------------------
+      var openThread = hasWith;
+      var current = hasWith ? withN : 1;
+      function avatar() { return '<span class="ma-avatar" aria-hidden="true">' + E(T('op.monogram')) + '</span>'; }
+      function convRow(c, n) {
+        var active = hasWith && n === withN;
+        var auto = !hasWith && n === 1;
+        var unread = c.unread && !active;
+        var last = c.mine ? T('op.youSaid', { text: T('chat.messagePlaceholder') }) : T('chat.messagePlaceholder');
+        return '<li><a class="ma-convrow' + (unread ? ' is-unread' : '') + (active ? ' is-active' : '') + (auto ? ' op-autosel' : '') + '"' +
+          ' href="' + E(MA.href(selfPath, { tab: 'chat', 'with': n, cat: catId })) + '"' + (active ? ' aria-current="page"' : '') + '>' +
+          avatar() +
+          '<span class="ma-convrow__body"><span class="ma-convrow__top"><span class="ma-convrow__name">' + E(customer) + '</span>' +
+            '<span class="ma-convrow__time">' + E(T('chat.timePlaceholder')) + '</span></span>' +
+            '<span class="ma-convrow__last">' + E(last) + '</span></span>' +
+          (unread ? '<span class="ma-convrow__dot" aria-hidden="true"></span><span class="ma-visually-hidden">' + E(T('chat.unread')) + '</span>' : '') +
+        '</a></li>';
+      }
+      function bubble(me, text, time) {
+        return '<li class="ma-bubble ma-bubble--' + (me ? 'me' : 'them') + '">' +
+          '<span class="ma-visually-hidden">' + E(me ? T('chat.you') : customer) + ': </span>' +
+          '<span>' + E(text) + '</span><span class="ma-bubble__time">' + E(time || T('chat.timePlaceholder')) + '</span></li>';
+      }
+      function chatHtml() {
+        if (!CONVS.length) {
+          return '<section class="ma-empty op-cempty" aria-labelledby="op-cempty-title">' +
+            '<span class="ma-empty__icon">' + I('chat') + '</span>' +
+            '<h2 class="ma-h3" id="op-cempty-title">' + E(T('owner.posts.chatEmpty')) + '</h2>' +
+            '<p class="ma-empty__text">' + E(T('op.chatEmptyBody')) + '</p>' +
+            '<div class="ma-empty__actions"><a class="ma-btn ma-btn--secondary" href="' + E(MA.href(selfPath, { tab: null, 'with': null })) + '" data-tab-go="posts">' +
+              I('pen') + E(T('op.chatEmptyCta')) + '</a></div>' +
+          '</section>';
+        }
+        var c = CONVS[current - 1];
+        var msg = T('chat.messagePlaceholder');
+        var bubbles = bubble(false, msg) + bubble(true, msg) + bubble(false, T('op.longMessage')) + bubble(true, msg) +
+          (c.mine ? bubble(true, msg) : bubble(false, msg));
+        var list = '<section class="op-clist" aria-labelledby="op-clist-title">' +
+          '<h2 class="op-h2" id="op-clist-title">' + E(T('op.listTitle')) + '</h2>' +
+          '<ul class="ma-convlist" role="list">' + CONVS.map(function (cv, i) { return convRow(cv, i + 1); }).join('') + '</ul>' +
+        '</section>';
+        var detail = '<section class="op-cdetail" aria-labelledby="op-cname">' +
+          (openThread ? '<a class="ma-textlink op-backlink" href="' + E(MA.href(selfPath, { tab: 'chat', 'with': null, cat: catId })) + '">' +
+            I('back') + E(T('chat.back')) + '</a>' : '') +
+          '<div class="ma-chat op-cchat">' +
+            '<div class="ma-chat__head">' + avatar() +
+              '<div class="ma-chat__headtext"><h2 class="op-cname" id="op-cname">' + E(customer) + '</h2></div></div>' +
+            '<p class="ma-chat__privacy">' + I('info') + '<span>' + E(T('owner.posts.chatIntro')) + '</span></p>' +
+            '<div role="log" aria-live="polite" aria-label="' + E(customer) + '">' +
+              '<ol class="ma-chat__thread" id="op-thread" role="list">' + bubbles + '</ol></div>' +
+            '<form class="ma-chatbar" id="op-chatform" action="#" novalidate>' +
+              '<label class="ma-visually-hidden" for="op-chatinput">' + E(T('chat.label')) + '</label>' +
+              '<textarea class="ma-textarea" id="op-chatinput" rows="1" placeholder="' + E(T('chat.placeholder')) + '" aria-describedby="op-sendhint"></textarea>' +
+              '<button type="submit" class="ma-btn ma-btn--primary ma-chatbar__send">' + I('send') + '<span>' + E(T('chat.send')) + '</span></button>' +
+            '</form>' +
+            '<p class="ma-hint op-sendhint" id="op-sendhint" hidden>' + E(T('op.emptyHint')) + '</p>' +
+          '</div></section>';
+        return '<div class="op-chat" data-view="' + (openThread ? 'thread' : 'list') + '">' + list + detail + '</div>';
+      }
+
+      // ---- Compose the page -------------------------------------------------------
+      document.getElementById('op-root').innerHTML =
+        '<div class="op ma-enter">' + tabsHtml() +
+          '<div class="op-panel" role="tabpanel" id="op-panel-posts" aria-labelledby="op-tab-posts" tabindex="-1"' + (tab === 'posts' ? '' : ' hidden') + '>' +
+            '<div class="op-posts">' + yoursHtml() + '</div></div>' +
+          '<div class="op-panel" role="tabpanel" id="op-panel-chat" aria-labelledby="op-tab-chat" tabindex="-1"' + (tab === 'chat' ? '' : ' hidden') + '>' +
+            chatHtml() + '</div>' +
+        '</div>';
+
+      // ---- "more" only where the caption is actually clamped ----------------------
+      var listEl = document.getElementById('op-list');
+      function syncMore() {
+        listEl.querySelectorAll('.ma-post__more').forEach(function (btn) {
+          if (btn.getAttribute('aria-expanded') === 'true') return;
+          var cap = document.getElementById(btn.getAttribute('aria-controls'));
+          btn.hidden = !cap || !cap.offsetParent || cap.scrollHeight <= cap.clientHeight + 1;
+        });
+      }
+
+      // ---- Tabs behaviour --------------------------------------------------------
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+      function syncShellLinks() {
+        var other = MA.lang === 'ar' ? 'en' : 'ar';
+        document.querySelectorAll('.ma-langswitch').forEach(function (a) { a.setAttribute('href', MA.selfHref({ lang: other })); });
+        var dark = MA.theme === 'dark';
+        document.querySelectorAll('.ma-themeswitch').forEach(function (a) { a.setAttribute('href', MA.selfHref({ theme: dark ? 'light' : 'dark' })); });
+      }
+      function select(id, focusTab) {
+        tab = id;
+        tabs.forEach(function (b) {
+          var on = b.getAttribute('data-tab') === id;
+          b.setAttribute('aria-selected', String(on));
+          b.setAttribute('tabindex', on ? '0' : '-1');
+          if (on && focusTab) b.focus();
+        });
+        document.getElementById('op-panel-posts').hidden = id !== 'posts';
+        document.getElementById('op-panel-chat').hidden = id !== 'chat';
+        try {
+          var keepWith = id === 'chat' && hasWith ? withN : null;
+          window.history.replaceState(null, '', MA.selfHref({ tab: id === 'chat' ? 'chat' : null, 'with': keepWith }));
+        } catch (e) { /* file:// in some browsers */ }
+        syncShellLinks();
+        if (id === 'posts') syncMore();
+      }
+      tabs.forEach(function (b) {
+        b.addEventListener('click', function () { select(b.getAttribute('data-tab'), false); });
+        b.addEventListener('keydown', function (e) {
+          var i = tabs.indexOf(b), to = null;
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') to = tabs[(i + 1) % tabs.length];
+          else if (e.key === 'Home') to = tabs[0];
+          else if (e.key === 'End') to = tabs[tabs.length - 1];
+          if (to) { e.preventDefault(); select(to.getAttribute('data-tab'), true); }
+        });
+      });
+      document.querySelectorAll('[data-tab-go]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          select(a.getAttribute('data-tab-go'), false);
+          openComposer();
+        });
+      });
+
+      // ---- Composer behaviour -------------------------------------------------
+      var form = document.getElementById('op-composer');
+      var file = document.getElementById('op-file');
+      var file2 = document.getElementById('op-file2');
+      var drop = document.getElementById('op-drop');
+      var panelBox = document.getElementById('op-mediapanel');
+      var panelIcon = document.getElementById('op-panelicon');
+      var req = document.getElementById('op-req');
+      var ready = document.getElementById('op-ready');
+      var chosen = document.getElementById('op-chosen');
+      var chosenSlot = document.getElementById('op-chosen-slot');
+      var chosenName = document.getElementById('op-chosen-name');
+      var removeBtn = document.getElementById('op-remove');
+      var mediaErr = document.getElementById('op-mediaerr');
+      var caption = document.getElementById('op-caption');
+      var capErr = document.getElementById('op-caperr');
+      var capCount = document.getElementById('op-capcount');
+      var preview = document.getElementById('op-preview');
+      var previewText = document.getElementById('op-preview-text');
+      var previewFile = document.getElementById('op-preview-file');
+      var progress = document.getElementById('op-progress');
+      var progressFill = document.getElementById('op-progress-fill');
+      var progressStatus = document.getElementById('op-progress-status');
+      var submitBtn = document.getElementById('op-submit');
+      var newBtn = document.getElementById('op-newbtn');
+      var cancelBtn = document.getElementById('op-cancel');
+      var picked = null;     // 'photo' | 'video' | null. The file itself is never read or shown.
+      var submitted = false; // live: errors show only after the first Post press
+      var busy = false;
+
+      function count(el, out) { out.innerHTML = withNum('owner.posts.charHint', String(el.value.length)); }
+      function fileLine() {
+        return I(picked === 'video' ? 'video' : 'image') + '<span>' + E(T('op.fileName')) + '</span>';
+      }
+      function syncMediaPanel() {
+        var missing = submitted && !picked;
+        panelBox.classList.toggle('has-media', !!picked);
+        panelBox.classList.toggle('is-missing', missing);
+        panelIcon.innerHTML = I(picked ? (picked === 'video' ? 'video' : 'check') : 'image');
+        req.hidden = !!picked;
+        ready.hidden = !picked;
+        if (picked) ready.textContent = T(picked === 'video' ? 'op.readyVideo' : 'op.readyPhoto');
+        mediaErr.hidden = !missing;
+        if (missing) file.setAttribute('aria-invalid', 'true'); else file.removeAttribute('aria-invalid');
+      }
+      function syncCaption() {
+        count(caption, capCount);
+        var v = caption.value.trim();
+        var bad = submitted && v.length < MINCAP;
+        capErr.hidden = !bad;
+        caption.classList.toggle('is-invalid', bad);
+        if (bad) caption.setAttribute('aria-invalid', 'true'); else caption.removeAttribute('aria-invalid');
+        preview.hidden = !v;
+        previewText.textContent = v;
+        previewFile.hidden = !picked;
+        if (picked) previewFile.innerHTML = fileLine();
+      }
+      function setPicked(kind) {
+        picked = kind;
+        if (kind) {
+          chosenSlot.className = 'ma-photo ma-cat-' + catId;
+          chosenSlot.setAttribute('role', 'img');
+          chosenSlot.setAttribute('aria-label', T(kind === 'video' ? 'feed.videoLabel' : 'feed.photoLabel'));
+          chosenSlot.innerHTML = slotInner(kind === 'video');
+          chosenName.innerHTML = fileLine();
+          chosen.hidden = false;
+          drop.hidden = true;
+        } else {
+          chosen.hidden = true;
+          drop.hidden = false;
+          file.value = '';
+          file2.value = '';
+        }
+        syncMediaPanel();
+        syncCaption();
+      }
+      function onFile(input) {
+        var f = input.files && input.files[0];
+        if (!f) return;
+        setPicked(/^video\//.test(f.type) ? 'video' : 'photo');
+        removeBtn.focus();
+      }
+      file.addEventListener('change', function () { onFile(file); });
+      file2.addEventListener('change', function () { onFile(file2); });
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); });
+      });
+      ['dragleave', 'dragend'].forEach(function (ev) {
+        drop.addEventListener(ev, function () { drop.classList.remove('is-over'); });
+      });
+      drop.addEventListener('drop', function (e) {
+        e.preventDefault();
+        drop.classList.remove('is-over');
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f || !/^(image|video)\//.test(f.type)) return;
+        setPicked(/^video\//.test(f.type) ? 'video' : 'photo');
+        removeBtn.focus();
+      });
+      removeBtn.addEventListener('click', function () { setPicked(null); file.focus(); });
+      caption.addEventListener('input', syncCaption);
+
+      // New post opens the composer in place of the button; Cancel or a
+      // finished Post closes it and gives the button back.
+      function setComposer(open) {
+        form.hidden = !open;
+        newBtn.hidden = open;
+        newBtn.setAttribute('aria-expanded', String(open));
+        if (!open) {
+          submitted = false;
+          busy = false;
+          caption.value = '';
+          progress.hidden = true;
+          submitBtn.disabled = false;
+          setPicked(null);
+        }
+      }
+      function openComposer() {
+        setComposer(true);
+        var reduce = false;
+        try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+        form.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        document.getElementById('op-new-title').focus({ preventScroll: true });
+      }
+      newBtn.addEventListener('click', openComposer);
+      cancelBtn.addEventListener('click', function () { setComposer(false); newBtn.focus(); });
+
+      var emptyEl = document.getElementById('op-empty');
+      function syncEmpty() { emptyEl.hidden = listEl.children.length > 0; }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (busy) return;
+        submitted = true;
+        syncMediaPanel();
+        syncCaption();
+        if (caption.value.trim().length < MINCAP) { caption.focus(); return; }
+        if (!picked) { file.focus(); return; }
+        // Live: a progress line ("Uploading…", then "Publishing") over the Post button.
+        busy = true;
+        submitBtn.disabled = true;
+        progress.hidden = false;
+        progressFill.style.inlineSize = '35%';
+        progressStatus.textContent = T('op.uploading');
+        window.setTimeout(function () {
+          progressFill.style.inlineSize = '100%';
+          progressStatus.textContent = T('op.publishing');
+          window.setTimeout(function () {
+            var tmp = document.createElement('ul');
+            tmp.innerHTML = itemHtml({ video: picked === 'video', caption: caption.value.trim(), isNew: true });
+            var li = tmp.firstChild;
+            listEl.insertBefore(li, listEl.firstChild);
+            syncEmpty();
+            setComposer(false);
+            syncMore();
+            toast(T('op.published'));
+            li.querySelector('.op-menu__btn').focus();
+          }, 500);
+        }, 600);
+      });
+
+      // ---- Owner's menu ------------------------------------------------------------
+      var openMenu = null;
+      function closeMenu(focusBtn) {
+        if (!openMenu) return;
+        var btn = openMenu.btn;
+        openMenu.list.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        openMenu = null;
+        if (focusBtn) btn.focus();
+      }
+      function showMenu(btn) {
+        closeMenu(false);
+        var list = document.getElementById(btn.getAttribute('aria-controls'));
+        list.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        openMenu = { btn: btn, list: list };
+        list.querySelector('[role="menuitem"]').focus();
+      }
+      document.addEventListener('click', function (e) {
+        if (openMenu && !openMenu.btn.parentNode.contains(e.target)) closeMenu(false);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (!openMenu) return;
+        var items = Array.prototype.slice.call(openMenu.list.querySelectorAll('[role="menuitem"]'));
+        var i = items.indexOf(document.activeElement);
+        if (e.key === 'Escape') { e.preventDefault(); closeMenu(true); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+        else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+        else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+        else if (e.key === 'Tab') { closeMenu(false); }
+      });
+
+      // ---- Dialogs: Edit caption, Delete post ---------------------------------------
+      var editDlg = document.getElementById('op-editdlg');
+      var editTa = document.getElementById('op-editta');
+      var editErr = document.getElementById('op-editerr');
+      var editCount = document.getElementById('op-editcount');
+      var delDlg = document.getElementById('op-deldlg');
+      document.getElementById('op-editdlg-title').textContent = T('owner.posts.editCaption');
+      document.getElementById('op-editlabel').textContent = T('owner.posts.captionLabel');
+      editErr.innerHTML = I('info') + '<span>' + E(T('op.needCaption')) + '</span>';
+      document.getElementById('op-editcancel').textContent = T('common.cancel');
+      document.getElementById('op-editsave').innerHTML = I('check') + E(T('common.save'));
+      document.getElementById('op-deldlg-title').textContent = T('owner.posts.deleteYes');
+      document.getElementById('op-deldlg-body').textContent = T('op.deleteBody');
+      document.getElementById('op-delcancel').textContent = T('common.cancel');
+      document.getElementById('op-delyes').innerHTML = I('trash') + E(T('owner.posts.delete'));
+      var target = null; // { li, btn }
+
+      function openDialog(d) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+      function closeDialog(d) { if (d.close) d.close(); else d.removeAttribute('open'); }
+      [editDlg, delDlg].forEach(function (d) {
+        d.addEventListener('close', function () {
+          if (target && target.refocus && document.body.contains(target.btn)) target.btn.focus();
+        });
+      });
+      editTa.addEventListener('input', function () { count(editTa, editCount); if (editTa.value.trim().length >= MINCAP) { editErr.hidden = true; editTa.classList.remove('is-invalid'); editTa.removeAttribute('aria-invalid'); } });
+      document.getElementById('op-editcancel').addEventListener('click', function () { target.refocus = true; closeDialog(editDlg); });
+      document.getElementById('op-editform').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var cap = target.li.querySelector('.op-caption');
+        var v = editTa.value.trim();
+        if (v === cap.getAttribute('data-caption')) { target.refocus = true; closeDialog(editDlg); return; }
+        if (v.length < MINCAP) {
+          editErr.hidden = false; editTa.classList.add('is-invalid'); editTa.setAttribute('aria-invalid', 'true'); editTa.focus();
+          return;
+        }
+        cap.setAttribute('data-caption', v);
+        cap.textContent = v;
+        cap.classList.remove('is-blank');
+        target.refocus = true;
+        closeDialog(editDlg);
+        syncMore();
+        toast(T('op.saved'));
+      });
+      document.getElementById('op-delcancel').addEventListener('click', function () { target.refocus = true; closeDialog(delDlg); });
+      document.getElementById('op-delyes').addEventListener('click', function () {
+        var li = target.li;
+        var next = li.nextElementSibling || li.previousElementSibling;
+        target.refocus = false;
+        closeDialog(delDlg);
+        li.remove();
+        syncEmpty();
+        toast(T('op.deleted'));
+        var f = next ? next.querySelector('.op-menu__btn') : document.getElementById('op-yours-title');
+        if (f) f.focus();
+      });
+
+      // ---- Delegated post behaviour -------------------------------------------------
+      listEl.addEventListener('click', function (e) {
+        var t = e.target;
+        var btn = t.closest('.op-menu__btn');
+        if (btn) {
+          if (btn.getAttribute('aria-expanded') === 'true') closeMenu(true); else showMenu(btn);
+          return;
+        }
+        var item = t.closest('.op-menu__item');
+        if (item) {
+          var li = item.closest('li[data-id]');
+          var mbtn = li.querySelector('.op-menu__btn');
+          closeMenu(false);
+          target = { li: li, btn: mbtn, refocus: true };
+          if (item.getAttribute('data-act') === 'edit') {
+            var cap = li.querySelector('.op-caption');
+            editTa.value = cap.getAttribute('data-caption');
+            count(editTa, editCount);
+            editErr.hidden = true; editTa.classList.remove('is-invalid'); editTa.removeAttribute('aria-invalid');
+            openDialog(editDlg);
+            editTa.focus();
+          } else {
+            openDialog(delDlg);
+            document.getElementById('op-delcancel').focus();
+          }
+          return;
+        }
+        var more = t.closest('.ma-post__more');
+        if (more) {
+          var open = more.getAttribute('aria-expanded') !== 'true';
+          more.setAttribute('aria-expanded', String(open));
+          more.textContent = more.getAttribute(open ? 'data-less' : 'data-more');
+          var c = document.getElementById(more.getAttribute('aria-controls'));
+          if (c) c.classList.toggle('is-clamped', !open);
+          return;
+        }
+        if (t.closest('[data-share]')) {
+          var url = new URL(bizHref(), window.location.href).href;
+          var done = function () { toast(T('op.shared')); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, done); else done();
+        }
+      });
+
+      syncMore();
+      var rz;
+      window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(syncMore, 120); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncMore);
+
+      // ---- Chat behaviour ---------------------------------------------------------
+      var chatForm = document.getElementById('op-chatform');
+      if (chatForm) {
+        var input = document.getElementById('op-chatinput');
+        var hint = document.getElementById('op-sendhint');
+        var threadEl = document.getElementById('op-thread');
+        var toBottom = function () { if (threadEl.scrollHeight > threadEl.clientHeight) threadEl.scrollTop = threadEl.scrollHeight; };
+        var send = function () {
+          var text = input.value.trim();
+          if (!text) { hint.hidden = false; input.focus(); return; }
+          hint.hidden = true;
+          var tmp = document.createElement('ol');
+          tmp.innerHTML = bubble(true, text, T('op.justNow'));
+          threadEl.appendChild(tmp.firstChild);
+          var last = document.querySelector('.ma-convrow.is-active .ma-convrow__last, .ma-convrow.op-autosel .ma-convrow__last');
+          if (last) last.textContent = T('op.youSaid', { text: text });
+          input.value = '';
+          input.focus();
+          toBottom();
+        };
+        chatForm.addEventListener('submit', function (e) { e.preventDefault(); send(); });
+        input.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+        });
+        input.addEventListener('input', function () { if (input.value.trim()) hint.hidden = true; });
+        if (tab === 'chat') toBottom();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Walk-through · MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <style>
+    .rt-wrap { max-inline-size: var(--content-max); margin-inline: auto; padding-inline: var(--gutter); }
+    .rt-head { background: var(--surface); border-block-end: var(--border); }
+    .rt-head__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: 4rem; }
+    .rt-head__back { margin-inline-end: var(--space-1); }
+    .rt-head__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-inline-start: auto; }
+    .rt-main { padding-block: var(--space-8) var(--space-16); }
+
+    .fl { container-type: inline-size; }
+    .fl__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+    @container (min-width: 56rem) {
+      .fl__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: var(--space-12); }
+      .fl__intro { position: sticky; inset-block-start: var(--space-8); }
+    }
+    .fl__intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); justify-items: start; }
+    .fl__intro p { max-inline-size: var(--measure-narrow); }
+
+    .fl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: fl; }
+    .fl-step {
+      position: relative;
+      display: grid;
+      grid-template-columns: 3rem minmax(0, 1fr);
+      gap: var(--space-1) var(--space-4);
+      padding-block-end: var(--space-6);
+    }
+    .fl-step:last-child { padding-block-end: 0; }
+    .fl-step:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      inset-inline-start: calc(1.5rem - 1px);
+      inset-block-start: 3rem;
+      inset-block-end: 0;
+      inline-size: 2px;
+      background: var(--line-strong);
+    }
+    .fl-step__n {
+      grid-row: 1 / span 3;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 3rem;
+      block-size: 3rem;
+      border-radius: 50%;
+      background: var(--primary-tint);
+      color: var(--primary);
+      font-family: var(--font-numeral);
+      font-size: var(--fs-numeral);
+      font-weight: var(--fw-semibold);
+    }
+    .fl-step__title { padding-block-start: 0.5rem; }
+    .fl-step__text { color: var(--text-muted); max-inline-size: var(--measure); }
+    .fl-step__go { justify-self: start; }
+  </style>
+</head>
+<body>
+  <header class="rt-head">
+    <div class="rt-wrap rt-head__row" id="rt-head"></div>
+  </header>
+
+  <main id="main" class="rt-wrap rt-main" tabindex="-1">
+    <div class="fl">
+      <div class="fl__grid">
+        <section class="fl__intro" aria-labelledby="fl-title">
+          <h1 class="ma-h1" id="fl-title" data-t="fl.title"></h1>
+          <p class="ma-body-lg" data-t="fl.intro"></p>
+          <p class="ma-muted" data-t="fl.hint"></p>
+          <a class="ma-btn ma-btn--primary" id="fl-start"></a>
+        </section>
+
+        <section aria-labelledby="fl-steps-title">
+          <h2 class="ma-visually-hidden" id="fl-steps-title" data-t="fl.stepsTitle"></h2>
+          <ol class="fl-steps" id="fl-steps"></ol>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'fl.title': 'Walk through MyAgora',
+        'fl.intro': 'Five steps, from the home screen to a review of your own. Along the way you see why a business sits where it does.',
+        'fl.hint': 'On each screen a small hint shows the next tap. You can hide it, or leave the walk-through at any time.',
+        'fl.start': 'Start the walk-through',
+        'fl.stepsTitle': 'The five steps',
+        'fl.back': 'All prototype pages',
+        'fl.open': 'Open this step',
+        'fl.s1.t': 'Start on Discover',
+        'fl.s1.d': 'The idea in one line, and every category as an equal tile.',
+        'fl.s2.t': 'Pick a category',
+        'fl.s2.d': 'Its category page opens: every business in it, in the order their customers’ ratings and reviews put them, with Open now, distance and Compare.',
+        'fl.s3.t': 'Open a business',
+        'fl.s3.d': 'What it offers, with photos and prices in EGP, its area and hours, and its reviews.',
+        'fl.s4.t': 'See how it earned its place',
+        'fl.s4.d': 'The rating breakdown, open to everyone.',
+        'fl.s5.t': 'Write a review',
+        'fl.s5.d': 'Your rating and review count toward its place in its category.'
+      },
+      ar: {
+        'fl.title': 'جولة في MyAgora',
+        'fl.intro': 'خمس خطوات، من الشاشة الرئيسية لحد مراجعة تكتبها إنت. وإنت ماشي هتشوف المكان واخد مرتبته ليه.',
+        'fl.hint': 'على كل شاشة فيه تلميح صغير بيوريك تدوس فين بعد كده. تقدر تخبّيه، أو تخرج من الجولة في أي وقت.',
+        'fl.start': 'ابدأ الجولة',
+        'fl.stepsTitle': 'الخمس خطوات',
+        'fl.back': 'كل صفحات النموذج',
+        'fl.open': 'افتح الخطوة دي',
+        'fl.s1.t': 'ابدأ من اكتشف',
+        'fl.s1.d': 'الفكرة في سطر واحد، وكل الأقسام قدامك زي بعض.',
+        'fl.s2.t': 'اختار قسم',
+        'fl.s2.d': 'صفحة القسم بتفتح: كل أماكنه بالترتيب اللي حطّها فيه تقييم ومراجعات الزباين، ومعاها «فاتح دلوقتي» والمسافة والمقارنة.',
+        'fl.s3.t': 'افتح مكان',
+        'fl.s3.d': 'بيقدّم إيه بالصور والأسعار بالجنيه، ومنطقته وساعات شغله، ومراجعاته.',
+        'fl.s4.t': 'شوف وصل لمرتبته إزاي',
+        'fl.s4.d': 'تفاصيل التقييم، مكشوفة لكل الناس.',
+        'fl.s5.t': 'اكتب مراجعة',
+        'fl.s5.d': 'تقييمك ومراجعتك بيتحسبوا في مرتبته في قسمه.'
+      }
+    };
+  </script>
+  <script src="shared/categories.js"></script>
+  <script src="shared/icons.js"></script>
+  <script src="shared/copy.js"></script>
+  <script src="shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var E = MA.escape;
+      function $(id) { return document.getElementById(id); }
+      document.title = MA.t('fl.title') + ' · MyAgora';
+
+      var other = MA.lang === 'ar' ? 'en' : 'ar';
+      var dark = MA.theme === 'dark';
+      $('rt-head').innerHTML =
+        '<a class="ma-iconbtn rt-head__back" href="' + E(MA.href('index.html')) + '" aria-label="' + E(MA.t('fl.back')) + '">' + MA.icon('back') + '</a>' +
+        '<a class="ma-wordmark" href="' + E(MA.href('index.html')) + '" lang="en" dir="ltr">MyAgora</a>' +
+        '<div class="rt-head__actions">' +
+          '<a class="ma-iconbtn ma-langswitch" href="' + E(MA.selfHref({ lang: other })) + '" hreflang="' + other + '" lang="' + other +
+            '" aria-label="' + E(MA.t('nav.languageSwitchLabel')) + '"><span aria-hidden="true">' + E(MA.t('nav.languageSwitch')) + '</span></a>' +
+          '<a class="ma-iconbtn ma-themeswitch" href="' + E(MA.selfHref({ theme: dark ? 'light' : 'dark' })) + '" aria-label="' +
+            E(MA.t(dark ? 'common.themeToLight' : 'common.themeToDark')) + '">' + MA.icon(dark ? 'sun' : 'moon') + '</a>' +
+        '</div>';
+
+      var start = $('fl-start');
+      start.href = MA.href('screens/discover.html', { flow: 1 });
+      start.innerHTML = '<span>' + E(MA.t('fl.start')) + '</span>' + MA.icon('forward');
+
+      // Each step opens its screen mid-walk (flow=1), so the hint shows there too.
+      var STEPS = [
+        ['screens/discover.html', { flow: 1 }],
+        ['screens/category.html', { cat: 'pets', flow: 1 }],
+        ['screens/business.html', { cat: 'pets', flow: 1 }],
+        ['screens/earned.html', { 'for': 'business', cat: 'pets', flow: 1 }],
+        ['screens/review.html', { cat: 'pets', flow: 1 }]
+      ];
+      $('fl-steps').innerHTML = STEPS.map(function (s, i) {
+        var n = i + 1;
+        return '<li class="fl-step">' +
+          '<span class="fl-step__n" aria-hidden="true">' + n + '</span>' +
+          '<h3 class="ma-h3 fl-step__title"><span class="ma-visually-hidden">' + n + '. </span>' + E(MA.t('fl.s' + n + '.t')) + '</h3>' +
+          '<p class="fl-step__text">' + E(MA.t('fl.s' + n + '.d')) + '</p>' +
+          '<a class="ma-textlink fl-step__go" href="' + E(MA.href(s[0], s[1])) + '">' + E(MA.t('fl.open')) + MA.icon('chevron') + '</a>' +
+          '</li>';
+      }).join('');
+
+      MA.applyCopy();
+    })();
+  </script>
+</body>
+</html>

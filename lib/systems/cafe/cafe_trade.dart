@@ -821,8 +821,7 @@ class _Header extends ConsumerWidget {
                       : '${shopName.trim()} · ${cafeFullDate(context, DateTime.now())}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label125)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.inkMuted),
                 ),
               ],
@@ -938,8 +937,7 @@ class _Note extends ConsumerWidget {
     final palette = CafePalette.of(context);
     return Text(
       text,
-      style: ref
-          .localizedStyle(AgoraTokens.label115)
+      style: cafeProse(ref, CafeType.label)
           .copyWith(color: palette.inkMuted),
     );
   }
@@ -1098,7 +1096,7 @@ class _LegendEntry extends ConsumerWidget {
           height: 14,
           decoration: BoxDecoration(
             color: solid ? palette.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(AgoraTokens.r3),
             border: solid
                 ? null
                 : Border.all(
@@ -1121,7 +1119,7 @@ class _LegendEntry extends ConsumerWidget {
             // reader which bar is which (§9 — never the drawing alone), and
             // `AgoraTokens.arabic` would set it at 9.5 px. `Flexible` +
             // ellipsis already absorb the wider line.
-            style: cafeProse(ref, AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkSecondary),
           ),
         ),
@@ -1129,7 +1127,7 @@ class _LegendEntry extends ConsumerWidget {
         MoneyText(
           amount: money,
           numeralStyle: AgoraTokens.numeral17,
-          currencyStyle: AgoraTokens.label115,
+          currencyStyle: CafeType.label,
           color: palette.priceInk,
         ),
       ],
@@ -1296,7 +1294,7 @@ class _Bar extends StatelessWidget {
             decoration: BoxDecoration(
               color: solid ? palette.accent : Colors.transparent,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(3),
+                top: Radius.circular(AgoraTokens.r3),
               ),
               border: solid
                   ? null
@@ -1363,8 +1361,7 @@ class _OrderToTable extends ConsumerWidget {
                   l10n.cafeTradeMinutesAndSeconds,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.inkDim),
                 ),
               ),
@@ -1540,15 +1537,14 @@ class _ZoneFigure extends ConsumerWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: ref
-              .localizedStyle(AgoraTokens.label115)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: palette.inkDim),
         ),
         const SizedBox(height: 2),
         MoneyText(
           amount: money,
           numeralStyle: AgoraTokens.numeral17,
-          currencyStyle: AgoraTokens.label115,
+          currencyStyle: CafeType.label,
           color: palette.priceInk,
         ),
       ],
@@ -1591,8 +1587,7 @@ class _TradeMessage extends ConsumerWidget {
               Text(
                 body,
                 textAlign: TextAlign.center,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
+                style: cafeProse(ref, CafeType.body)
                     .copyWith(color: palette.inkMuted),
               ),
             ],

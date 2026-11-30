@@ -86,6 +86,7 @@ import '../l10n/app_localizations.dart';
 import '../ui/Notification/commerce_ui.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
 import '../ui/checkout/widgets/money_text.dart';
+import 'cafe/cafe_floor_parts.dart' show CafeType, cafeProse;
 import 'cafe/cafe_guest.dart';
 import 'models.dart';
 import 'pos/pos_table_number.dart';
@@ -831,8 +832,7 @@ class _CartTitle extends ConsumerWidget {
               : posTableLabel(ref, l10n, tableId),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: ref
-              .localizedStyle(AgoraTokens.label115)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: cafeGuestPalette.inkMuted),
         ),
       ],
@@ -901,8 +901,7 @@ class _CartLine extends ConsumerWidget {
                       extras,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: ref
-                          .localizedStyle(AgoraTokens.label115)
+                      style: cafeProse(ref, CafeType.label)
                           .copyWith(color: cafeGuestPalette.inkMuted),
                     ),
                   ],
@@ -912,8 +911,7 @@ class _CartLine extends ConsumerWidget {
                       l10n.posCartEachPrice(_posPlainPrice(item.basePrice)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ref
-                          .localizedStyle(AgoraTokens.label115)
+                      style: cafeProse(ref, CafeType.label)
                           .copyWith(color: cafeGuestPalette.inkMuted),
                     ),
                   ],
@@ -1036,8 +1034,7 @@ class _SummaryBlock extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     l10n.checkoutItemCount(itemCount, latinInt(itemCount)),
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: cafeGuestPalette.inkMuted),
                   ),
                 ],
@@ -1063,8 +1060,7 @@ class _SummaryBlock extends ConsumerWidget {
           // One claim, and a sourceable one: `orders.total_price` is the sum
           // of the lines and nothing else.
           l10n.posCartTotalNote,
-          style: ref
-              .localizedStyle(AgoraTokens.label115)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: cafeGuestPalette.inkMuted),
         ),
         // Café pass 2B: options are sent but not charged until the server
@@ -1173,8 +1169,7 @@ class _AttachedOrderNotice extends ConsumerWidget {
           Expanded(
             child: Text(
               l10n.posCartAddToOrderNote(orderNumber),
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: cafeGuestPalette.ink),
             ),
           ),
@@ -1253,8 +1248,7 @@ class _PosEmptyState extends ConsumerWidget {
             Text(
               body,
               textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.body135)
+              style: cafeProse(ref, CafeType.body)
                   .copyWith(color: cafeGuestPalette.inkMuted),
             ),
             if (action != null) ...<Widget>[

@@ -733,6 +733,9 @@ Future<String?> _showReasonDialog(
     context: context,
     builder: (dialogContext) => AlertDialog(
       backgroundColor: palette.card,
+      // Flat, per the redesign: no M3 surface tint and no lift.
+      surfaceTintColor: palette.card,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
       ),
@@ -747,13 +750,11 @@ Future<String?> _showReasonDialog(
         autofocus: true,
         maxLength: 120,
         textInputAction: TextInputAction.done,
-        style: ref
-            .localizedStyle(AgoraTokens.body135)
+        style: cafeProse(ref, CafeType.body)
             .copyWith(color: palette.ink),
         decoration: InputDecoration(
           hintText: l10n.cafeMenuReasonHint,
-          hintStyle: ref
-              .localizedStyle(AgoraTokens.body135)
+          hintStyle: cafeProse(ref, CafeType.body)
               .copyWith(color: palette.inkMuted),
           enabledBorder: UnderlineInputBorder(
             borderSide: BorderSide(color: palette.hairline(0.16)),
@@ -833,8 +834,7 @@ class _Header extends ConsumerWidget {
                     shopName.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label125)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: palette.inkMuted),
                   ),
               ],
@@ -988,8 +988,7 @@ class _OffStrip extends ConsumerWidget {
             child: off.isEmpty
                 ? Text(
                     l10n.cafeMenuNothingOff,
-                    style: ref
-                        .localizedStyle(AgoraTokens.body135)
+                    style: cafeProse(ref, CafeType.body)
                         .copyWith(color: palette.inkSecondary),
                   )
                 : Column(
@@ -998,24 +997,21 @@ class _OffStrip extends ConsumerWidget {
                     children: <Widget>[
                       Text(
                         l10n.cafeMenuOffNow,
-                        style: ref
-                            .localizedStyle(AgoraTokens.eyebrow11)
+                        style: cafeProse(ref, CafeType.eyebrow)
                             .copyWith(color: palette.inkDim),
                       ),
                       const SizedBox(height: 2),
                       // Verbatim, every one of them (§5F).
                       Text(
                         off.map((item) => item.name).join(' · '),
-                        style: ref
-                            .localizedStyle(AgoraTokens.body135)
+                        style: cafeProse(ref, CafeType.body)
                             .copyWith(color: palette.ink),
                       ),
                       if (!list.cafeColumnsKnown) ...<Widget>[
                         const SizedBox(height: 2),
                         Text(
                           l10n.cafeMenuReasonsNotRecorded,
-                          style: ref
-                              .localizedStyle(AgoraTokens.eyebrow11)
+                          style: cafeProse(ref, CafeType.eyebrow)
                               .copyWith(color: palette.inkDim),
                         ),
                       ],
@@ -1124,8 +1120,7 @@ class _GroupFilterRow extends ConsumerWidget {
             const SizedBox(height: 6),
             Text(
               l10n.cafeMenuGroupsFull,
-              style: ref
-                  .localizedStyle(AgoraTokens.eyebrow11)
+              style: cafeProse(ref, CafeType.eyebrow)
                   .copyWith(color: palette.inkDim),
             ),
           ],
@@ -1220,7 +1215,7 @@ class _ItemRow extends ConsumerWidget {
                     MoneyText(
                       amount: item.price,
                       numeralStyle: AgoraTokens.numeral17,
-                      currencyStyle: AgoraTokens.label115,
+                      currencyStyle: CafeType.label,
                       color: palette.priceInk,
                     ),
                     if (groupName != null && groupName.isNotEmpty)
@@ -1228,10 +1223,27 @@ class _ItemRow extends ConsumerWidget {
                         groupName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ref
-                            .localizedStyle(AgoraTokens.label125)
+                        style: cafeProse(ref, CafeType.label)
                             .copyWith(color: palette.inkMuted),
                       ),
+                    // The stock, read with the GREATEST rule (2026-11-30), so
+                    // this one list answers on/off, price, group AND stock.
+                    // At 0 it says "Sold out": once orders decrement stock and
+                    // the café trigger turns a 0-stock item Off, that is the
+                    // reason the row is off, and it is a true one.
+                    Text(
+                      item.hasStock
+                          ? l10n.productStockUnits
+                              .replaceAll('{count}', latinInt(item.stock))
+                          : l10n.productStockSoldOut,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: cafeProse(ref, CafeType.label).copyWith(
+                        color: item.hasStock
+                            ? palette.inkMuted
+                            : palette.accentDeep,
+                      ),
+                    ),
                   ],
                 ),
                 if (off) _OffLine(item: item, list: list, onSayWhy: onSayWhy),
@@ -1348,8 +1360,7 @@ class _OffLine extends ConsumerWidget {
                   : l10n.cafeMenuOffSinceReason(time, reason),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.accentDeep),
             ),
           ),
@@ -1363,7 +1374,7 @@ class _OffLine extends ConsumerWidget {
               onTap: onSayWhy,
               child: Text(
                 l10n.cafeMenuSayWhy,
-                style: ref.localizedStyle(AgoraTokens.label125).copyWith(
+                style: cafeProse(ref, CafeType.label).copyWith(
                       color: palette.inkSecondary,
                       decoration: TextDecoration.underline,
                       decorationColor: palette.hairline(0.4),
@@ -1525,7 +1536,7 @@ class _Segment extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
-        style: ref.localizedStyle(AgoraTokens.label13).copyWith(
+        style: cafeProse(ref, CafeType.label).copyWith(
               color: labelInk,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             ),
@@ -1608,8 +1619,7 @@ class _MenuMessage extends ConsumerWidget {
               Text(
                 body!,
                 textAlign: TextAlign.center,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
+                style: cafeProse(ref, CafeType.body)
                     .copyWith(color: palette.inkMuted),
               ),
             ],

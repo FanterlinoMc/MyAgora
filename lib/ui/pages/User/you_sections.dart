@@ -3,9 +3,8 @@
 //
 // OWN-WORLD: this is the account's page inside the app's chrome, not signage.
 //   Nothing here is a fixed navy or dark surface — every colour comes from the
-//   active theme, and the rules use `AgoraTokens.hairlineOn(context)` so they
-//   are a real line in light rather than the ghost the raw `hairline` computes
-//   to there.
+//   active theme's `colorScheme`, and the rules are `outlineVariant`, a real
+//   line in light rather than the ghost the raw `hairline` computes to there.
 // HONESTY: a tile is a door, so it keeps its label even when its count has not
 //   arrived — only the subtitle waits. The reviews callout drops the helpful
 //   clause rather than printing a zero, and the Business row appears only for

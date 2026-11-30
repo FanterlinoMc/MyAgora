@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Viewer · MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <style>
+    /* Deliverable: every screen framed at its true size, 390 x 844 and
+       1440 x 900, side by side. Page-scoped classes vw-*.
+       ?lang and ?theme drive both this page and every frame. */
+    .rt-wrap { max-inline-size: 110rem; margin-inline: auto; padding-inline: var(--gutter); }
+    .rt-head { background: var(--surface); border-block-end: var(--border); }
+    .rt-head__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: 4rem; }
+    .rt-head__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-inline-start: auto; }
+    .rt-main { padding-block: var(--space-8) var(--space-16); }
+
+    .vw { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+    .vw-intro { display: grid; gap: var(--space-3); }
+    .vw-intro p { max-inline-size: var(--measure); }
+
+    .vw-bar {
+      display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3) var(--space-6);
+      padding: var(--space-4); background: var(--surface); border: var(--border); border-radius: var(--radius-lg);
+    }
+    @media (min-width: 900px) and (min-height: 640px) {
+      .vw-bar { position: sticky; inset-block-start: var(--space-2); z-index: 10; }
+    }
+    .vw-control { display: grid; gap: var(--space-2); min-inline-size: 0; }
+    .vw-control__label { font-size: var(--fs-small); color: var(--text-muted); font-weight: var(--fw-medium); }
+    .vw-control .ma-chips { gap: var(--space-2); }
+    .vw-control .ma-selectwrap { min-inline-size: min(100%, 16rem); }
+
+    .vw-jump { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+    .vw-jump a { font-size: var(--fs-small); }
+
+    .vw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-12); }
+    .vw-screen { display: grid; gap: var(--space-4); scroll-margin-block-start: 9rem; container-type: inline-size; min-inline-size: 0; }
+    .vw-screen__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); border-block-end: var(--border); padding-block-end: var(--space-3); }
+    .vw-screen__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+    .vw-screen__n { font-family: var(--font-numeral); color: var(--text-muted); font-weight: var(--fw-semibold); }
+    .vw-screen__path { font-size: var(--fs-small); color: var(--text-muted); font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+    .vw-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+    /* Wide: the phone at three quarters, the desktop takes the rest. */
+    @container (min-width: 50rem) {
+      .vw-pair { grid-template-columns: minmax(0, 18.3rem) minmax(0, 1fr); }
+    }
+    .vw-cell { display: grid; gap: var(--space-2); min-inline-size: 0; }
+    .vw-cell__label { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--fs-small); color: var(--text-muted); font-weight: var(--fw-medium); }
+    .vw-cell__label strong { color: var(--text); font-weight: var(--fw-semibold); }
+
+    /* The frame. Physical left/top on purpose: the iframe is a fixed-size
+       page scaled down from its top-left corner, and the box is dir=ltr so
+       that corner is the same in an RTL page (in RTL a wide child would
+       otherwise overflow, and shrink, off the visible area). The frame's own
+       content keeps its direction: it comes from the iframe's own lang. */
+    .vw-frame {
+      position: relative;
+      overflow: hidden;
+      border: var(--border-control);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      inline-size: 100%;
+    }
+    .vw-frame iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border: 0;
+      transform-origin: 0 0;
+      background: var(--bg);
+    }
+    .vw-frame--phone { border-radius: var(--radius-lg); }
+  </style>
+</head>
+<body>
+  <header class="rt-head">
+    <div class="rt-wrap rt-head__row" id="rt-head"></div>
+  </header>
+  <main id="main" class="rt-wrap rt-main" tabindex="-1">
+    <div class="vw" id="vw-root"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'vw.title': 'Every screen, at true size',
+        'vw.lead': 'Each screen framed at 390 × 844 (phone) and 1440 × 900 (desktop). The desktop frame is the real 1440 page, scaled down to fit; the percentage says by how much.',
+        'vw.back': 'Back to the prototype index',
+        'vw.language': 'Language',
+        'vw.theme': 'Theme',
+        'vw.jump': 'Jump to a screen',
+        'vw.jumpPick': 'Pick a screen',
+        'vw.allScreens': 'All screens',
+        'vw.phone': 'Phone',
+        'vw.desktop': 'Desktop',
+        'vw.scaled': 'shown at {p}%',
+        'vw.open': 'Open on its own',
+        'vw.frameTitle': '{screen}, {size}',
+        'vw.en': 'English',
+        'vw.ar': 'العربي',
+        'vw.s.discover': 'Discover',
+        'vw.s.discoverOrder': 'Discover, with an active order',
+        'vw.s.feed': 'Feed',
+        'vw.s.feedEmpty': 'Feed, no posts yet',
+        'vw.s.chat': 'Chat: your conversations',
+        'vw.s.chatWith': 'Chat: one conversation',
+        'vw.s.ownerPosts': 'My business: Posts',
+        'vw.s.ownerChat': 'My business: Chat',
+        'vw.s.category': 'Category page: Pets',
+        'vw.s.categoryCompare': 'Category page: two businesses side by side',
+        'vw.s.ranked': 'Ranked: the live board',
+        'vw.s.rankedCat': 'Ranked, filtered to Pets',
+        'vw.s.rankedEmpty': 'Ranked, a category with no businesses yet',
+        'vw.s.near': 'Near me',
+        'vw.s.search': 'Search with results',
+        'vw.s.business': 'Business page: Products',
+        'vw.s.businessPosts': 'Business page: Posts',
+        'vw.s.businessNew': 'Business page, new (nothing yet)',
+        'vw.s.businessAbout': 'Business page, About tab (desktop; Products at 390)',
+        'vw.s.earned': 'How a place is earned',
+        'vw.s.earnedFor': 'How one business earned its place',
+        'vw.s.review': 'Write a review',
+        'vw.s.orders': 'Orders',
+        'vw.s.ordersCompleted': 'Orders, Completed',
+        'vw.s.account': 'Account',
+        'vw.s.insights': 'My business: Insights'
+      },
+      ar: {
+        'vw.title': 'كل الشاشات بمقاسها الحقيقي',
+        'vw.lead': 'كل شاشة في إطار 390 × 844 (موبايل) و1440 × 900 (كمبيوتر). إطار الكمبيوتر هو صفحة 1440 الحقيقية متصغّرة عشان تدخل، والنسبة بتقولك اتصغّرت قد إيه.',
+        'vw.back': 'ارجع لفهرس النموذج',
+        'vw.language': 'اللغة',
+        'vw.theme': 'الشكل',
+        'vw.jump': 'روح لشاشة',
+        'vw.jumpPick': 'اختار شاشة',
+        'vw.allScreens': 'كل الشاشات',
+        'vw.phone': 'موبايل',
+        'vw.desktop': 'كمبيوتر',
+        'vw.scaled': 'معروضة بنسبة {p}%',
+        'vw.open': 'افتحها لوحدها',
+        'vw.frameTitle': '{screen}، {size}',
+        'vw.en': 'English',
+        'vw.ar': 'العربي',
+        'vw.s.discover': 'اكتشف',
+        'vw.s.discoverOrder': 'اكتشف، ومعاك طلب شغال',
+        'vw.s.feed': 'المنشورات',
+        'vw.s.feedEmpty': 'المنشورات، ولسه مفيش منشورات',
+        'vw.s.chat': 'الشات: المحادثات بتاعتك',
+        'vw.s.chatWith': 'الشات: محادثة واحدة',
+        'vw.s.ownerPosts': 'شغلي: المنشورات',
+        'vw.s.ownerChat': 'شغلي: الشات',
+        'vw.s.category': 'صفحة القسم: الحيوانات الأليفة',
+        'vw.s.categoryCompare': 'صفحة القسم: مكانين جنب بعض',
+        'vw.s.ranked': 'الترتيب',
+        'vw.s.rankedCat': 'الترتيب في الحيوانات الأليفة',
+        'vw.s.rankedEmpty': 'الترتيب، قسم لسه مفيهوش أماكن',
+        'vw.s.near': 'جنبي',
+        'vw.s.search': 'دوّر، ومعاها نتايج',
+        'vw.s.business': 'صفحة المكان: المنتجات',
+        'vw.s.businessPosts': 'صفحة المكان: المنشورات',
+        'vw.s.businessNew': 'صفحة مكان جديد (لسه مفيش حاجة)',
+        'vw.s.businessAbout': 'صفحة المكان، «عن المكان» (كمبيوتر؛ المنتجات على الموبايل)',
+        'vw.s.earned': 'المرتبة بتتكسب إزاي',
+        'vw.s.earnedFor': 'مكان واحد وصل لمرتبته إزاي',
+        'vw.s.review': 'اكتب مراجعة',
+        'vw.s.orders': 'طلباتي',
+        'vw.s.ordersCompleted': 'طلباتي، اللي خلصت',
+        'vw.s.account': 'حسابي',
+        'vw.s.insights': 'شغلي: الأرقام'
+      }
+    };
+  </script>
+  <script src="shared/categories.js"></script>
+  <script src="shared/icons.js"></script>
+  <script src="shared/copy.js"></script>
+  <script src="shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      function $(id) { return document.getElementById(id); }
+      document.title = T('vw.title') + ' · MyAgora';
+
+      // Frames always get an explicit theme, so they match this page even
+      // when the page itself follows the OS setting.
+      var theme = MA.themeParam || MA.theme;
+
+      var other = MA.lang === 'ar' ? 'en' : 'ar';
+      var dark = MA.theme === 'dark';
+      $('rt-head').innerHTML =
+        '<a class="ma-iconbtn" href="' + E(MA.href('index.html')) + '" aria-label="' + E(T('vw.back')) + '">' + I('back') + '</a>' +
+        '<a class="ma-wordmark" href="' + E(MA.href('index.html')) + '" lang="en" dir="ltr">MyAgora</a>' +
+        '<div class="rt-head__actions">' +
+          '<a class="ma-iconbtn ma-langswitch" href="' + E(MA.selfHref({ lang: other })) + '" hreflang="' + other + '" lang="' + other +
+            '" aria-label="' + E(T('nav.languageSwitchLabel')) + '"><span aria-hidden="true">' + E(T('nav.languageSwitch')) + '</span></a>' +
+          '<a class="ma-iconbtn ma-themeswitch" href="' + E(MA.selfHref({ theme: dark ? 'light' : 'dark' })) + '" aria-label="' +
+            E(T(dark ? 'common.themeToLight' : 'common.themeToDark')) + '">' + I(dark ? 'sun' : 'moon') + '</a>' +
+        '</div>';
+
+      var SCREENS = [
+        // discover.html shows the order banner by default; ?order=0 is the plain home.
+        ['discover', 'vw.s.discover', 'screens/discover.html', { order: 0 }],
+        ['discover-order', 'vw.s.discoverOrder', 'screens/discover.html', { order: 1 }],
+        ['category', 'vw.s.category', 'screens/category.html', { cat: 'pets' }],
+        ['category-compare', 'vw.s.categoryCompare', 'screens/category.html', { cat: 'pets', compare: 1 }],
+        ['ranked', 'vw.s.ranked', 'screens/ranked.html', null],
+        ['ranked-cat', 'vw.s.rankedCat', 'screens/ranked.html', { cat: 'pets' }],
+        ['ranked-empty', 'vw.s.rankedEmpty', 'screens/ranked.html', { cat: 'cinema', empty: 1 }],
+        ['feed', 'vw.s.feed', 'screens/feed.html', null],
+        ['feed-empty', 'vw.s.feedEmpty', 'screens/feed.html', { empty: 1 }],
+        ['near-me', 'vw.s.near', 'screens/near-me.html', null],
+        ['search', 'vw.s.search', 'screens/search.html', null],
+        ['business', 'vw.s.business', 'screens/business.html', { cat: 'pets' }],
+        ['business-posts', 'vw.s.businessPosts', 'screens/business.html', { cat: 'pets', tab: 'posts' }],
+        ['business-new', 'vw.s.businessNew', 'screens/business.html', { cat: 'pets', 'new': 1 }],
+        ['business-about', 'vw.s.businessAbout', 'screens/business.html', { cat: 'pets', tab: 'about' }],
+        ['earned', 'vw.s.earned', 'screens/earned.html', null],
+        ['earned-for', 'vw.s.earnedFor', 'screens/earned.html', { 'for': 'business', cat: 'pets' }],
+        ['review', 'vw.s.review', 'screens/review.html', { cat: 'pets' }],
+        ['chat', 'vw.s.chat', 'screens/chat.html', null],
+        ['chat-with', 'vw.s.chatWith', 'screens/chat.html', { 'with': 1 }],
+        ['orders', 'vw.s.orders', 'screens/orders.html', null],
+        ['orders-completed', 'vw.s.ordersCompleted', 'screens/orders.html', { tab: 'completed' }],
+        ['account', 'vw.s.account', 'screens/account.html', null],
+        ['owner-posts', 'vw.s.ownerPosts', 'screens/owner-posts.html', null],
+        ['owner-posts-chat', 'vw.s.ownerChat', 'screens/owner-posts.html', { tab: 'chat' }],
+        ['owner-insights', 'vw.s.insights', 'screens/owner-insights.html', null]
+      ];
+      var SIZES = { phone: [390, 844, 0.75], desktop: [1440, 900, 1] }; // w, h, largest scale
+
+      function src(s) {
+        var p = {};
+        if (s[3]) Object.keys(s[3]).forEach(function (k) { p[k] = s[3][k]; });
+        p.theme = theme;
+        return MA.href(s[2], p);
+      }
+      function chip(href, label, on, extra) {
+        return '<a class="ma-chip' + (on ? ' is-selected' : '') + '" href="' + E(href) + '"' + (on ? ' aria-current="true"' : '') + (extra || '') + '>' +
+          '<span class="ma-chip__check">' + I('check') + '</span>' + E(label) + '</a>';
+      }
+
+      var bar = '<div class="vw-bar">' +
+        '<div class="vw-control" role="group" aria-labelledby="vw-l-lang"><span class="vw-control__label" id="vw-l-lang">' + E(T('vw.language')) + '</span>' +
+          '<div class="ma-chips">' +
+            chip(MA.selfHref({ lang: 'en' }), T('vw.en'), MA.lang === 'en', ' lang="en" hreflang="en"') +
+            chip(MA.selfHref({ lang: 'ar' }), T('vw.ar'), MA.lang === 'ar', ' lang="ar" hreflang="ar"') +
+          '</div></div>' +
+        '<div class="vw-control" role="group" aria-labelledby="vw-l-theme"><span class="vw-control__label" id="vw-l-theme">' + E(T('vw.theme')) + '</span>' +
+          '<div class="ma-chips">' +
+            chip(MA.selfHref({ theme: 'light' }), T('nav.themeLight'), theme === 'light') +
+            chip(MA.selfHref({ theme: 'dark' }), T('nav.themeDark'), theme === 'dark') +
+          '</div></div>' +
+        '<div class="vw-control"><label class="vw-control__label" for="vw-jump">' + E(T('vw.jump')) + '</label>' +
+          '<div class="ma-selectwrap"><select class="ma-select" id="vw-jump"><option value="">' + E(T('vw.jumpPick')) + '</option>' +
+            SCREENS.map(function (s, i) { return '<option value="s-' + s[0] + '">' + (i + 1) + '. ' + E(T(s[1])) + '</option>'; }).join('') +
+          '</select>' + I('chevron-down') + '</div></div>' +
+      '</div>';
+
+      var jump = '<nav aria-label="' + E(T('vw.allScreens')) + '"><ul class="vw-jump" role="list">' +
+        SCREENS.map(function (s, i) {
+          return '<li><a class="ma-chip" href="#s-' + s[0] + '"><bdi class="ma-num">' + (i + 1) + '</bdi> ' + E(T(s[1])) + '</a></li>';
+        }).join('') + '</ul></nav>';
+
+      function frame(s, kind) {
+        var sz = SIZES[kind];
+        var label = T(kind === 'phone' ? 'vw.phone' : 'vw.desktop');
+        var dims = sz[0] + ' × ' + sz[1];
+        return '<div class="vw-cell">' +
+          '<p class="vw-cell__label"><strong>' + E(label) + '</strong><bdi dir="ltr" class="ma-num">' + dims + '</bdi>' +
+            '<span data-scale-label></span></p>' +
+          '<div class="vw-frame vw-frame--' + kind + '" dir="ltr" data-w="' + sz[0] + '" data-h="' + sz[1] + '" data-max="' + sz[2] + '">' +
+            '<iframe loading="lazy" width="' + sz[0] + '" height="' + sz[1] + '" src="' + E(src(s)) + '" title="' +
+              E(T('vw.frameTitle', { screen: T(s[1]), size: label + ' ' + dims })) + '"></iframe>' +
+          '</div></div>';
+      }
+
+      var list = '<ol class="vw-list" role="list">' + SCREENS.map(function (s, i) {
+        var path = s[2].replace('screens/', '') + (s[3] ? '?' + Object.keys(s[3]).map(function (k) { return k + '=' + s[3][k]; }).join('&') : '');
+        return '<li class="vw-screen" id="s-' + s[0] + '" aria-labelledby="t-' + s[0] + '">' +
+          '<div class="vw-screen__head"><h2 class="ma-h2 vw-screen__title" id="t-' + s[0] + '"><span class="vw-screen__n ma-num">' + (i + 1) + '</span>' +
+            '<span>' + E(T(s[1])) + '</span></h2>' +
+            '<span class="ma-cluster"><span class="vw-screen__path" dir="ltr" lang="en">' + E(path) + '</span>' +
+            '<a class="ma-textlink" href="' + E(src(s)) + '" target="_blank" rel="noopener">' + E(T('vw.open')) + I('chevron') + '</a></span></div>' +
+          '<div class="vw-pair">' + frame(s, 'phone') + frame(s, 'desktop') + '</div>' +
+        '</li>';
+      }).join('') + '</ol>';
+
+      $('vw-root').innerHTML =
+        '<header class="vw-intro"><h1 class="ma-display">' + E(T('vw.title')) + '</h1><p class="ma-body-lg">' + E(T('vw.lead')) + '</p></header>' +
+        bar + jump + list;
+
+      // ---- scale each frame to its cell --------------------------------------
+      function fit(box) {
+        var w = +box.getAttribute('data-w'), h = +box.getAttribute('data-h'), max = +box.getAttribute('data-max');
+        var cell = box.parentNode;
+        var avail = cell.clientWidth;
+        if (!avail) return;
+        // The phone keeps its true size when the cell is the full page width.
+        var stacked = cell.parentNode.clientWidth - avail < 8;
+        var cap = box.classList.contains('vw-frame--phone') && stacked ? 1 : max;
+        var s = Math.min(cap, avail / w);
+        var bw = Math.floor(w * s), bh = Math.floor(h * s);
+        box.style.inlineSize = bw + 'px';
+        box.style.blockSize = bh + 'px';
+        var f = box.querySelector('iframe');
+        f.style.transform = 'scale(' + s + ')';
+        var lbl = cell.querySelector('[data-scale-label]');
+        if (lbl) lbl.innerHTML = s < 0.995 ? E(T('vw.scaled', { p: '@@P' })).replace('@@P%', '<bdi dir="ltr" class="ma-num">' + Math.round(s * 100) + '%</bdi>') : '';
+      }
+      var boxes = Array.prototype.slice.call(document.querySelectorAll('.vw-frame'));
+      function fitAll() { boxes.forEach(fit); }
+      if ('ResizeObserver' in window) {
+        var ro = new ResizeObserver(function (entries) {
+          entries.forEach(function (en) { var b = en.target.querySelector('.vw-frame'); if (b) fit(b); });
+        });
+        boxes.forEach(function (b) { ro.observe(b.parentNode); });
+      } else {
+        window.addEventListener('resize', fitAll);
+      }
+      fitAll();
+
+      $('vw-jump').addEventListener('change', function () {
+        var id = this.value;
+        if (!id) return;
+        var el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ block: 'start' });
+          var h = el.querySelector('h2');
+          if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -20,6 +20,7 @@ import '../ui/pages/explore/home_page.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/shopping_feed.dart';
+import '../ui/store/components/owner_chrome.dart';
 import 'design_tokens.dart';
 
 /// Web app shell, MyAgora redesign (2026-11-22): the prototype's side
@@ -58,8 +59,11 @@ import 'design_tokens.dart';
 /// * **Owner mode** ([ownerModeProvider], store owners only) swaps the list
 ///   for the owner's: Page · What you offer · Orders · Posts & chat ·
 ///   Insights, under a "My business" context line, with "Back to browsing" in
-///   the foot. Page is the storefront this shell already keeps; the rest push
-///   `/EditProduct`, `/OrderPage`, `/OwnerPosts` and `/Dashboard`.
+///   the foot. Page is the storefront this shell already keeps; the rest are
+///   the routes `/EditProduct`, `/OrderPage`, `/OwnerPosts` and `/Dashboard`,
+///   which draw this same side nav and strip around themselves through
+///   [OwnerSideNavLayout] (`OwnerChrome`, 2026-11-30), with their own item
+///   selected and Orders carrying the open-orders count.
 /// * **The top strip keeps the old bar's tools:** the search field (a button
 ///   onto the one search surface — see [_SearchAffordance]), EN / ع, and the
 ///   cart with its count. The side nav sits on the start side, so in Arabic it
@@ -95,6 +99,36 @@ const double _expandMinViewport =
 /// SharedPreferences key for the viewer's collapsed choice.
 const String _collapsedPrefKey = 'agora_sidenav_collapsed';
 
+/// The viewer's collapsed choice, shared by this shell and every owner route
+/// drawn in [OwnerSideNavLayout], so the nav keeps its width as the owner
+/// moves between them. Read from storage once per session.
+final ValueNotifier<bool> _sideNavCollapsed = ValueNotifier<bool>(false);
+bool _sideNavCollapsedLoaded = false;
+
+Future<void> _loadSideNavCollapsed() async {
+  if (_sideNavCollapsedLoaded) return;
+  _sideNavCollapsedLoaded = true;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    _sideNavCollapsed.value = prefs.getBool(_collapsedPrefKey) ?? false;
+  } catch (e) {
+    // No storage (private mode): the nav opens expanded, which is the
+    // default anyway.
+    AppLogger.warning('Side nav: could not read the collapsed choice: $e');
+  }
+}
+
+Future<void> _toggleSideNavCollapsed() async {
+  final bool next = !_sideNavCollapsed.value;
+  _sideNavCollapsed.value = next;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_collapsedPrefKey, next);
+  } catch (e) {
+    AppLogger.warning('Side nav: could not store the collapsed choice: $e');
+  }
+}
+
 class _MyTabState extends ConsumerState<MyTab> {
   /// Opens on Discover, like the mobile shell, unless [MyTab.initialTab] names
   /// another destination.
@@ -108,10 +142,6 @@ class _MyTabState extends ConsumerState<MyTab> {
   /// a page is a placeholder until it is first visited and retained for the
   /// rest of the session afterwards.
   late final Set<_Destination> _visited = <_Destination>{_selected};
-
-  /// The viewer's choice; the nav may still be drawn collapsed when the
-  /// window is too narrow (see [_expandMinViewport]).
-  bool _collapsed = false;
 
   /// Order follows [_Destination]. Discover is the front door; its links to
   /// another tab switch tabs here.
@@ -130,32 +160,7 @@ class _MyTabState extends ConsumerState<MyTab> {
   @override
   void initState() {
     super.initState();
-    _loadCollapsed();
-  }
-
-  Future<void> _loadCollapsed() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final bool stored = prefs.getBool(_collapsedPrefKey) ?? false;
-      if (mounted && stored != _collapsed) {
-        setState(() => _collapsed = stored);
-      }
-    } catch (e) {
-      // No storage (private mode): the nav opens expanded, which is the
-      // default anyway.
-      AppLogger.warning('Side nav: could not read the collapsed choice: $e');
-    }
-  }
-
-  Future<void> _toggleCollapsed() async {
-    final bool next = !_collapsed;
-    setState(() => _collapsed = next);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_collapsedPrefKey, next);
-    } catch (e) {
-      AppLogger.warning('Side nav: could not store the collapsed choice: $e');
-    }
+    _loadSideNavCollapsed();
   }
 
   void _select(_Destination destination) {
@@ -195,8 +200,6 @@ class _MyTabState extends ConsumerState<MyTab> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     // Owner mode only for an owner who switched into it; the owner's Page is
     // the Account page this shell already keeps, so it is shown, and leaving
     // owner mode returns to whatever was open before.
@@ -206,68 +209,159 @@ class _MyTabState extends ConsumerState<MyTab> {
     final _Destination shown = ownerMode ? _Destination.account : _selected;
     _visited.add(shown);
 
+    return _ShellLayout(
+      ownerMode: ownerMode,
+      isStoreOwner: isStoreOwner,
+      ownerCurrent: OwnerDestination.page,
+      selected: _selected,
+      onSelect: _select,
+      searchSelected: shown == _Destination.search,
+      onSearch: () => _select(_Destination.search),
+      content: IndexedStack(
+        // The pages are Scaffolds; without this they would be sized by the
+        // smallest child, a placeholder.
+        sizing: StackFit.expand,
+        index: shown.index,
+        children: <Widget>[
+          for (final destination in _Destination.values)
+            _visited.contains(destination)
+                // Paused while hidden, as in the mobile shell: animations stop
+                // and Near me drops its map (it reads TickerMode).
+                ? TickerMode(
+                    enabled: destination == shown,
+                    child: _pages[destination.index],
+                  )
+                : const SizedBox.shrink(),
+        ],
+      ),
+    );
+  }
+}
+
+/// The owner's side nav and top strip around an owner route, with [current]
+/// selected: what `OwnerChrome` draws from [AgoraTokens.webBreakpoint] up, so
+/// What you offer, Orders, Posts & chat and Insights keep the navigation the
+/// shell shows on Page. Same frame as [MyTab]: same nav, same collapsed
+/// choice, and the page told its real width.
+class OwnerSideNavLayout extends StatefulWidget {
+  const OwnerSideNavLayout({
+    super.key,
+    required this.current,
+    required this.child,
+  });
+
+  final OwnerDestination current;
+  final Widget child;
+
+  @override
+  State<OwnerSideNavLayout> createState() => _OwnerSideNavLayoutState();
+}
+
+class _OwnerSideNavLayoutState extends State<OwnerSideNavLayout> {
+  @override
+  void initState() {
+    super.initState();
+    _loadSideNavCollapsed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _ShellLayout(
+      ownerMode: true,
+      isStoreOwner: true,
+      ownerCurrent: widget.current,
+      // Unused in owner mode: the owner list does not show the shopper's
+      // destinations, and the strip has no search there.
+      selected: _Destination.account,
+      onSelect: (_) {},
+      searchSelected: false,
+      onSearch: () {},
+      content: widget.child,
+    );
+  }
+}
+
+/// The desktop frame both [MyTab] and [OwnerSideNavLayout] draw: the side nav
+/// on the start side, the top strip over the content, and the content given a
+/// [MediaQuery] whose width is its box's, so a page's
+/// `AgoraTokens.isWeb(context)` answers for the space it actually has.
+class _ShellLayout extends StatelessWidget {
+  final bool ownerMode;
+  final bool isStoreOwner;
+  final OwnerDestination ownerCurrent;
+  final _Destination selected;
+  final ValueChanged<_Destination> onSelect;
+  final bool searchSelected;
+  final VoidCallback onSearch;
+  final Widget content;
+
+  const _ShellLayout({
+    required this.ownerMode,
+    required this.isStoreOwner,
+    required this.ownerCurrent,
+    required this.selected,
+    required this.onSelect,
+    required this.searchSelected,
+    required this.onSearch,
+    required this.content,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
-      body: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final bool roomToExpand = constraints.maxWidth >= _expandMinViewport;
-          final bool collapsed = _collapsed || !roomToExpand;
-          final double navWidth =
-              collapsed ? _navCollapsedWidth : _navExpandedWidth;
-          final double contentWidth =
-              math.max(0, constraints.maxWidth - navWidth);
-          final MediaQueryData media = MediaQuery.of(context);
+      body: ValueListenableBuilder<bool>(
+        valueListenable: _sideNavCollapsed,
+        builder: (BuildContext context, bool chosenCollapsed, Widget? _) {
+          return LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final bool roomToExpand =
+                  constraints.maxWidth >= _expandMinViewport;
+              final bool collapsed = chosenCollapsed || !roomToExpand;
+              final double navWidth =
+                  collapsed ? _navCollapsedWidth : _navExpandedWidth;
+              final double contentWidth =
+                  math.max(0, constraints.maxWidth - navWidth);
+              final MediaQueryData media = MediaQuery.of(context);
 
-          // A Row reverses in Arabic, so the nav lands on the right there.
-          return Row(
-            children: <Widget>[
-              _SideNav(
-                width: navWidth,
-                collapsed: collapsed,
-                canToggle: roomToExpand,
-                onToggle: _toggleCollapsed,
-                ownerMode: ownerMode,
-                isStoreOwner: isStoreOwner,
-                selected: _selected,
-                onSelect: _select,
-              ),
-              Expanded(
-                child: Column(
-                  children: <Widget>[
-                    _TopStrip(
-                      ownerMode: ownerMode,
-                      searchSelected: shown == _Destination.search,
-                      onSearch: () => _select(_Destination.search),
-                    ),
-                    Expanded(
-                      child: MediaQuery(
-                        data: media.copyWith(
-                          size: Size(contentWidth, media.size.height),
+              // A Row reverses in Arabic, so the nav lands on the right there.
+              return Row(
+                children: <Widget>[
+                  _SideNav(
+                    width: navWidth,
+                    collapsed: collapsed,
+                    canToggle: roomToExpand,
+                    onToggle: _toggleSideNavCollapsed,
+                    ownerMode: ownerMode,
+                    isStoreOwner: isStoreOwner,
+                    ownerCurrent: ownerCurrent,
+                    selected: selected,
+                    onSelect: onSelect,
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: <Widget>[
+                        _TopStrip(
+                          ownerMode: ownerMode,
+                          searchSelected: searchSelected,
+                          onSearch: onSearch,
                         ),
-                        child: IndexedStack(
-                          // The pages are Scaffolds; without this they would
-                          // be sized by the smallest child, a placeholder.
-                          sizing: StackFit.expand,
-                          index: shown.index,
-                          children: <Widget>[
-                            for (final destination in _Destination.values)
-                              _visited.contains(destination)
-                                  // Paused while hidden, as in the mobile
-                                  // shell: animations stop and Near me drops
-                                  // its map (it reads TickerMode).
-                                  ? TickerMode(
-                                      enabled: destination == shown,
-                                      child: _pages[destination.index],
-                                    )
-                                  : const SizedBox.shrink(),
-                          ],
+                        Expanded(
+                          child: MediaQuery(
+                            data: media.copyWith(
+                              size: Size(contentWidth, media.size.height),
+                            ),
+                            child: content,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+              );
+            },
           );
         },
       ),
@@ -290,6 +384,10 @@ class _SideNav extends ConsumerWidget {
   final VoidCallback onToggle;
   final bool ownerMode;
   final bool isStoreOwner;
+
+  /// The owner destination selected in owner mode: Page in the shell, the
+  /// route's own in [OwnerSideNavLayout].
+  final OwnerDestination ownerCurrent;
   final _Destination selected;
   final ValueChanged<_Destination> onSelect;
 
@@ -300,6 +398,7 @@ class _SideNav extends ConsumerWidget {
     required this.onToggle,
     required this.ownerMode,
     required this.isStoreOwner,
+    required this.ownerCurrent,
     required this.selected,
     required this.onSelect,
   });
@@ -315,44 +414,24 @@ class _SideNav extends ConsumerWidget {
         ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
     final int? badge = unread > 0 ? unread : null;
 
+    // Orders still open at the store, on the owner's Orders; watched only
+    // while the owner list is drawn.
+    final int? openOrders = ownerMode ? ref.watch(ownerOpenOrdersProvider) : null;
+
     final List<Widget> items = ownerMode
         ? <Widget>[
-            _SideNavItem(
-              icon: Icons.storefront_rounded,
-              label: ref.l((l) => l.ownerNavPage),
-              selected: true,
-              collapsed: collapsed,
-              badgeCount: badge,
-              onTap: () {},
-            ),
-            _SideNavItem(
-              icon: Icons.inventory_2_outlined,
-              label: ref.l((l) => l.ownerNavOffer),
-              selected: false,
-              collapsed: collapsed,
-              onTap: () => context.push('/EditProduct'),
-            ),
-            _SideNavItem(
-              icon: Icons.receipt_long_outlined,
-              label: ref.l((l) => l.orders),
-              selected: false,
-              collapsed: collapsed,
-              onTap: () => context.push('/OrderPage'),
-            ),
-            _SideNavItem(
-              icon: Icons.forum_outlined,
-              label: ref.l((l) => l.navOwnerPosts),
-              selected: false,
-              collapsed: collapsed,
-              onTap: () => context.push('/OwnerPosts'),
-            ),
-            _SideNavItem(
-              icon: Icons.insights_outlined,
-              label: ref.l((l) => l.ownerNavInsights),
-              selected: false,
-              collapsed: collapsed,
-              onTap: () => context.push('/Dashboard'),
-            ),
+            for (final destination in OwnerDestination.values)
+              _ownerItem(
+                context,
+                ref,
+                destination,
+                badgeCount: switch (destination) {
+                  OwnerDestination.page => badge,
+                  OwnerDestination.orders =>
+                    (openOrders ?? 0) > 0 ? openOrders : null,
+                  _ => null,
+                },
+              ),
           ]
         : <Widget>[
             _destinationItem(ref, _Destination.discover,
@@ -398,7 +477,9 @@ class _SideNav extends ConsumerWidget {
           selected: false,
           collapsed: collapsed,
           color: scheme.primary,
-          onTap: () => ref.read(ownerModeProvider.notifier).state = false,
+          // In the shell only the flag changes; on an owner route it also
+          // returns to the shell.
+          onTap: () => leaveOwnerMode(context, ref),
         )
       else if (isStoreOwner)
         _SideNavItem(
@@ -453,7 +534,10 @@ class _SideNav extends ConsumerWidget {
                     child: _Wordmark(
                       onTap: ownerMode
                           // The prototype's owner home is Insights.
-                          ? () => context.push('/Dashboard')
+                          ? () => openOwnerDestination(
+                                context,
+                                OwnerDestination.insights,
+                              )
                           : () => onSelect(_Destination.discover),
                     ),
                   ),
@@ -486,6 +570,47 @@ class _SideNav extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+
+  /// One of the owner's five, selected when it is [ownerCurrent]. A tap
+  /// opens it without growing the stack ([openOwnerDestination]); on a detail
+  /// screen the selected item leads back to its parent list.
+  Widget _ownerItem(
+    BuildContext context,
+    WidgetRef ref,
+    OwnerDestination destination, {
+    int? badgeCount,
+  }) {
+    final (IconData icon, String label) = switch (destination) {
+      OwnerDestination.page => (
+          Icons.storefront_rounded,
+          ref.l((l) => l.ownerNavPage),
+        ),
+      OwnerDestination.offer => (
+          Icons.inventory_2_outlined,
+          ref.l((l) => l.ownerNavOffer),
+        ),
+      OwnerDestination.orders => (
+          Icons.receipt_long_outlined,
+          ref.l((l) => l.orders),
+        ),
+      OwnerDestination.posts => (
+          Icons.forum_outlined,
+          ref.l((l) => l.navOwnerPosts),
+        ),
+      OwnerDestination.insights => (
+          Icons.insights_outlined,
+          ref.l((l) => l.ownerNavInsights),
+        ),
+    };
+    return _SideNavItem(
+      icon: icon,
+      label: label,
+      selected: destination == ownerCurrent,
+      collapsed: collapsed,
+      badgeCount: badgeCount,
+      onTap: () => openOwnerDestination(context, destination),
     );
   }
 

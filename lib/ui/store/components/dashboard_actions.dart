@@ -13,6 +13,12 @@
 //   The Orders tile carries a count of the orders still open. When that count
 //   cannot be sourced the tile keeps its label and drops the badge, rather
 //   than showing a zero nobody counted.
+// OWNER MODE (2026-11-30, audit C1/C5): inside `OwnerChrome` the owner bar
+//   under this page already has What you offer, Orders (with the same count)
+//   and Posts & chat, so the grid keeps only what the bar lacks. Reviews is a
+//   tile in both modes: before this a phone owner reached their reviews only
+//   through their Page. The store form is "Edit store" (`ownerEditStore`),
+//   the owner header's word for it.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +29,7 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import 'dashboard_data.dart';
+import 'owner_chrome.dart';
 
 /// Spec 2h: "3-col gap 10 · pad 13/10 · r14 · icon 20". The padding is read as
 /// vertical/horizontal, the reading `store_stat_tiles.dart` gives the spec's
@@ -32,7 +39,8 @@ const double _tilePadVertical = 13;
 const double _tilePadHorizontal = AgoraTokens.s10;
 const int _columns = 3;
 
-/// The seven things an owner does, or six for a store with no counter service.
+/// The things an owner does: nine, or eight for a store with no counter
+/// service; in owner mode six or five, without the bar's three.
 class DashboardActions extends ConsumerWidget {
   final StoreModel? store;
 
@@ -50,6 +58,8 @@ class DashboardActions extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final resolved = store;
+    // The owner bar is under this page: leave its destinations to it.
+    final bool inOwnerChrome = OwnerChromeScope.isActive(context);
 
     final actions = <_Action>[
       _Action(
@@ -62,15 +72,25 @@ class DashboardActions extends ConsumerWidget {
         // Add button leads back here.
         route: '/AddProduct',
       ),
-      _Action(
-        icon: Icons.receipt_long_outlined,
-        label: l10n.orders,
-        route: '/OrderPage',
-        // Nought open orders is a real and useful answer, but it is not worth
-        // a badge — the badge exists to pull an owner toward work waiting for
-        // them, and there is none.
-        badge: (openOrders ?? 0) > 0 ? openOrders : null,
-      ),
+      // The owner's own catalogue, as the desktop rail's row and the owner
+      // bar have it. Without this tile a phone owner on this screen had no way
+      // to their products except listing a new one.
+      if (!inOwnerChrome)
+        _Action(
+          icon: Icons.inventory_2_outlined,
+          label: l10n.ownerNavOffer,
+          route: '/EditProduct',
+        ),
+      if (!inOwnerChrome)
+        _Action(
+          icon: Icons.receipt_long_outlined,
+          label: l10n.orders,
+          route: '/OrderPage',
+          // Nought open orders is a real and useful answer, but it is not
+          // worth a badge — the badge exists to pull an owner toward work
+          // waiting for them, and there is none.
+          badge: (openOrders ?? 0) > 0 ? openOrders : null,
+        ),
       _Action(
         icon: Icons.post_add_outlined,
         label: l10n.dashboardNewPost,
@@ -79,11 +99,12 @@ class DashboardActions extends ConsumerWidget {
       // The owner's own posts (edit caption, delete) and their customers'
       // conversations: `owner_posts_page.dart`. Beside New post rather than
       // replacing it, so writing a post stays one tap.
-      _Action(
-        icon: Icons.forum_outlined,
-        label: l10n.ownerPostsTitle,
-        route: '/OwnerPosts',
-      ),
+      if (!inOwnerChrome)
+        _Action(
+          icon: Icons.forum_outlined,
+          label: l10n.ownerPostsTitle,
+          route: '/OwnerPosts',
+        ),
       _Action(
         icon: Icons.insights_outlined,
         label: l10n.dashboardAnalytics,
@@ -93,9 +114,19 @@ class DashboardActions extends ConsumerWidget {
         route: resolved == null ? null : '/AnalyticsDashboard',
         extra: resolved?.id,
       ),
+      // The store's own reviews (screen 2c, the `storeReviews` route), as
+      // the desktop rail and 3c's masthead offer them. Only once the store
+      // has resolved: an empty id would open nobody's reviews.
+      _Action(
+        icon: Icons.reviews_outlined,
+        label: l10n.reviews,
+        route: resolved == null || resolved.id.isEmpty
+            ? null
+            : '/store/${resolved.id}/reviews',
+      ),
       _Action(
         icon: Icons.storefront_outlined,
-        label: l10n.dashboardEditProfile,
+        label: l10n.ownerEditStore,
         route: '/EditStoreProfilePage',
       ),
       if (resolved != null && dashboardHasInStoreService(resolved))

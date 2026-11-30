@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Near me, after the live app's 9b / 8f (phone) and 4e (desktop):
+       lib/ui/pages/near_me_page.dart and lib/ui/pages/near_me/**.
+       Page-scoped classes are nm-*. Logical properties only.
+       URL states: view=list|map (map = the live "Full map"), hide=1 (map band
+       hidden), cat=<id>, open=1|0 (Open now, off by default as live), loc=off
+       (no location yet), area=<1..4>, sel=<1..6>, closed=1 (nothing open:
+       turns Open now on), empty=1 (with cat: none in that category).
+       Pins are plain dots (live near_me_pin.dart): no rank on this screen. */
+    .nm { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); container-type: inline-size; container-name: nm; min-inline-size: 0; }
+
+    /* ---- header (live _LocatedHeader / _RailSub): title, "[n] places · from [Area]" */
+    .nm-title { font-family: var(--font-heading); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: var(--fw-semibold); }
+    .nm-phone .nm-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .nm-sub { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--tap); padding: 0; border: 0; background: none;
+      color: var(--text-muted); font: inherit; font-size: var(--fs-small); font-weight: var(--fw-medium); text-align: start; cursor: pointer; max-inline-size: 100%; }
+    .nm-sub:hover { color: var(--text); }
+    .nm-sub span { overflow-wrap: anywhere; }
+    .nm-sub .ma-icon { flex: none; inline-size: 1rem; block-size: 1rem; }
+    .nm-where { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .nm-where[hidden] { display: none; }
+    .nm-where .ma-selectwrap { flex: 1 1 12rem; min-inline-size: 0; max-inline-size: 20rem; }
+
+    /* ---- the map placeholder (live _MapPlaceholder: flat fill with stripes) */
+    .nm-map { position: relative; overflow: hidden; border: var(--border); border-radius: var(--radius-lg);
+      background-color: var(--surface-2);
+      background-image: repeating-linear-gradient(135deg, transparent 0 12px, color-mix(in srgb, var(--text) 5%, transparent) 12px 24px); }
+    .nm-map__note { position: absolute; inset-block-start: var(--space-3); inset-inline-start: var(--space-3); z-index: 2; max-inline-size: calc(100% - 1.5rem);
+      display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3);
+      background: var(--surface); border: var(--border); border-radius: var(--radius-pill);
+      color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-medium); }
+    .nm-map__note .ma-icon { inline-size: 1rem; block-size: 1rem; flex: none; }
+    .nm-map__wait { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-6); text-align: center; color: var(--text-muted); }
+    /* Pins: a 44px target around a painted dot. The nearest (or picked) shop
+       gets the larger plum dot; the rest a small ink dot (live NearMePinSpec). */
+    .nm-pins { list-style: none; margin: 0; padding: 0; }
+    .nm-pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center;
+      inline-size: var(--tap); block-size: var(--tap); padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+    [dir="rtl"] .nm-pin { transform: translate(50%, -50%); }
+    .nm-pin::before { content: ''; inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%;
+      background: var(--text); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-strong);
+      transition: inline-size var(--dur) var(--ease-out), block-size var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out); }
+    .nm-pin.is-primary::before { inline-size: 1.125rem; block-size: 1.125rem; background: var(--primary); border-width: 3px; }
+    /* Pills on the band (live _MapPill): Hide map at the start, Full map at the end. */
+    .nm-pill { position: absolute; inset-block-end: var(--space-3); z-index: 2; display: inline-flex; align-items: center; gap: var(--space-2);
+      min-block-size: var(--tap); padding: var(--space-1) var(--space-3); white-space: nowrap;
+      background: var(--surface); border: var(--border-control); border-radius: var(--radius-md);
+      color: var(--text); font: inherit; font-size: var(--fs-small); font-weight: var(--fw-semibold); cursor: pointer; text-decoration: none; }
+    .nm-pill .ma-icon { inline-size: 1rem; block-size: 1rem; color: var(--primary); }
+    .nm-pill:hover { border-color: var(--primary); }
+    .nm-pill--start { inset-inline-start: var(--space-3); }
+    .nm-pill--end { inset-inline-end: var(--space-3); }
+    .nm-band { block-size: 13.5rem; }
+    .nm-full { block-size: max(24rem, calc(100dvh - 17rem)); }
+    .nm-showmap { inline-size: 100%; justify-content: center; }
+
+    /* ---- chips (live NearMeFilterChips): Nearest, Open now, categories present */
+    .nm-chips .ma-chip .nm-chipcount { color: var(--text-muted); font-family: var(--font-heading); font-size: var(--fs-small); margin-inline-start: var(--space-1); }
+    .nm-chips .ma-chip[aria-pressed="true"] .nm-chipcount { color: inherit; }
+
+    /* ---- shop rows (live NearMeShopRow): thumb, name, meta, hours | distance, Go */
+    .nm-list { list-style: none; margin: 0; padding: 0; }
+    .nm-list > li + li { border-block-start: var(--border); }
+    .nm-row { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
+      padding: var(--space-3) var(--space-2); margin-inline: calc(-1 * var(--space-2)); border-radius: var(--radius-md);
+      transition: background-color var(--dur) var(--ease-out); animation: ma-rise var(--dur-slow) var(--ease-out) both; }
+    .nm-row.is-selected { background: var(--primary-tint); }
+    .nm-thumb { inline-size: 3.75rem; block-size: 3.75rem; aspect-ratio: auto; border-radius: var(--radius-lg); }
+    .nm-thumb .ma-icon { inline-size: 1.375rem; block-size: 1.375rem; }
+    .nm-row__body { display: grid; gap: 0.125rem; min-inline-size: 0; }
+    .nm-row__name { display: inline-flex; align-items: center; min-block-size: var(--tap); justify-self: start; max-inline-size: 100%;
+      font-family: var(--font-heading); font-weight: var(--fw-semibold); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+    .nm-row__name:hover { color: var(--primary); }
+    .nm-row__meta, .nm-row__hours { color: var(--text-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+    .nm-row__hours.is-open { color: var(--success); font-weight: var(--fw-medium); }
+    .nm-row__end { display: grid; justify-items: end; gap: var(--space-1); max-inline-size: 6.5rem; }
+    .nm-dist { display: inline-flex; align-items: baseline; gap: 0.2rem; white-space: nowrap; }
+    .nm-dist__n { font-family: var(--font-heading); font-size: var(--fs-numeral); font-weight: var(--fw-semibold); }
+    .nm-dist__u { color: var(--text-muted); font-size: var(--fs-small); }
+    .nm-go { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--tap); min-inline-size: var(--tap); justify-content: center;
+      padding: 0 var(--space-3); border: var(--border-control); border-radius: var(--radius-md); background: var(--surface);
+      color: var(--primary); font-size: var(--fs-small); font-weight: var(--fw-semibold); text-decoration: none; white-space: nowrap; }
+    .nm-go:hover { border-color: var(--primary); background: var(--primary-tint); }
+    .nm-go .ma-icon { inline-size: 1rem; block-size: 1rem; }
+
+    /* ---- state messages (live: one centred line under the chips) */
+    .nm-msg { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-8) var(--space-4); text-align: center; }
+    .nm-msg p { max-inline-size: var(--measure-narrow); color: var(--text-muted); }
+    .nm-msg strong { font-family: var(--font-heading); font-size: var(--fs-h3); color: var(--text); }
+
+    /* ---- no location yet (live NearMePermissionCard, 8f) */
+    .nm-perm { display: grid; gap: var(--space-4); padding: var(--space-6) var(--space-5); background: var(--surface); border: var(--border); border-radius: var(--radius-xl); }
+    .nm-perm__icon { display: inline-flex; align-items: center; justify-content: center; inline-size: 3.25rem; block-size: 3.25rem;
+      border-radius: 50%; background: var(--brand-tint); color: var(--on-brand-tint); }
+    .nm-perm__icon .ma-icon { inline-size: 1.5rem; block-size: 1.5rem; }
+    .nm-perm__head { font-family: var(--font-heading); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: var(--fw-semibold); }
+    .nm-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+    .nm-reason { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-3); align-items: start; }
+    .nm-reason__n { display: inline-flex; align-items: center; justify-content: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%;
+      background: var(--primary-tint); color: var(--primary); font-family: var(--font-heading); font-weight: var(--fw-semibold); font-size: var(--fs-small); }
+    .nm-reason strong { display: block; font-weight: var(--fw-semibold); }
+    .nm-reason span { color: var(--text-muted); font-size: var(--fs-small); }
+    .nm-perm__actions { display: grid; gap: var(--space-3); }
+    .nm-perm__actions .ma-btn--primary { justify-self: stretch; }
+    .nm-areaform { display: grid; gap: var(--space-3); padding-block-start: var(--space-4); border-block-start: var(--border); }
+    .nm-areaform > .ma-h3 { line-height: var(--lh-body); }
+    .nm-areaform__row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
+    .nm-areaform__row .ma-field { flex: 1 1 12rem; min-inline-size: 0; }
+    .nm-fallback { display: flex; align-items: center; min-block-size: var(--tap); }
+
+    /* ---- phone composition */
+    .nm-phone { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-inline-size: 0; }
+    .nm-desk { display: none; }
+
+    /* ---- desktop composition (live NearMeDesktopLayout): rail | map */
+    @container nm (min-width: 52rem) {
+      .nm-phone { display: none; }
+      .nm-desk { display: grid; grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr); gap: 0;
+        block-size: max(36rem, calc(100dvh - 8.5rem)); border: var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+      .nm-rail { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-5); overflow-y: auto; min-inline-size: 0;
+        border-inline-end: var(--border); background: var(--surface); }
+      .nm-rail .nm-chips { margin-block-start: var(--space-1); }
+      .nm-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+      .nm-cards .nm-row { margin: 0; padding: var(--space-3); border: var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+      .nm-cards .nm-row.is-selected { background: var(--primary-tint); border-color: var(--primary); }
+      .nm-pane { position: relative; min-inline-size: 0; }
+      .nm-pane .nm-map { position: absolute; inset: 0; border: 0; border-radius: 0; }
+      .nm-ctrls { position: absolute; inset-block-start: var(--space-4); inset-inline-end: var(--space-4); z-index: 3; display: grid; gap: var(--space-2); }
+      .nm-ctrls__zoom { display: grid; background: var(--surface); border: var(--border-control); border-radius: var(--radius-md); overflow: hidden; }
+      .nm-ctrls__zoom .ma-iconbtn + .ma-iconbtn { border-block-start: var(--border); border-radius: 0; }
+      .nm-ctrls > .ma-iconbtn { background: var(--surface); border: var(--border-control); }
+      .nm-ctrls .nm-minus { font-family: var(--font-heading); font-size: 1.5rem; line-height: 1; }
+      .nm-float { position: absolute; inset-block-end: var(--space-4); inset-inline-start: var(--space-4); z-index: 3;
+        inline-size: min(24rem, calc(100% - 2rem)); display: grid; gap: var(--space-1); padding: var(--space-4);
+        background: var(--surface); border: var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-overlay); }
+      .nm-float__top { display: flex; align-items: center; gap: var(--space-2); }
+      .nm-float__name { flex: 1 1 auto; min-inline-size: 0; font-family: var(--font-heading); font-size: var(--fs-h3); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+      .nm-float__actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-block-start: var(--space-3); }
+      .nm-float__actions .ma-btn { justify-content: center; }
+      .nm-pane .nm-map__wait { z-index: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div class="nm" id="nm"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'nm.count.one': '[{n}] place',
+        'nm.count.two': '[{n}] places',
+        'nm.count.few': '[{n}] places',
+        'nm.count.other': '[{n}] places',
+        'nm.fromArea': 'from {area}',
+        'nm.myLocation': 'My location',
+        'nm.areaN': '[Area {n}]',
+        'nm.changeLoc': 'Change location',
+        'nm.where': 'Around',
+        'nm.street': '[Street]',
+        'nm.nearest': 'Nearest',
+        'nm.catGroup': 'Filter by category',
+        'nm.hideMap': 'Hide map',
+        'nm.showMap': 'Show map',
+        'nm.fullMap': 'Full map',
+        'nm.backToList': 'Back to list',
+        'nm.mapNote': 'Map placeholder: dots are not real positions',
+        'nm.pin': 'Place {n} of {total}',
+        'nm.km': 'km',
+        'nm.kmSpoken': '{n} kilometres away',
+        'nm.go': 'Go',
+        'nm.goTo': 'Directions to {name}',
+        'nm.hoursOpen': 'Open · closes [22:00]',
+        'nm.hoursClosed': 'Closed · opens [09:00]',
+        'nm.hoursWritten': 'Hours as written: {hours}',
+        'nm.openEmpty': 'No place that lists its opening hours is open right now.',
+        'nm.openEmptyOff': 'Show everything nearby',
+        'nm.catEmpty': 'No {cat} near you yet.',
+        'nm.catEmptyAll': 'Show all nearby',
+        'nm.openStore': 'Open its page',
+        'nm.directions': 'Directions',
+        'nm.zoomIn': 'Zoom in',
+        'nm.zoomOut': 'Zoom out',
+        'nm.locate': 'Use my location',
+        'nm.closeCard': 'Close',
+        'nm.shownCount.one': 'Showing {n} place',
+        'nm.shownCount.two': 'Showing {n} places',
+        'nm.shownCount.few': 'Showing {n} places',
+        'nm.shownCount.other': 'Showing {n} places',
+        'nm.perm.head': 'Turn on location, and two things change',
+        'nm.perm.r1t': 'Distances appear here',
+        'nm.perm.r1b': 'Until then we won’t guess one.',
+        'nm.perm.r2t': 'Nearest comes first',
+        'nm.perm.r2b': 'Your location only sorts this list. It never changes a place’s rank.',
+        'nm.perm.use': 'Use my location',
+        'nm.perm.or': 'Rather not? Choose an area instead',
+        'nm.perm.area': 'Area',
+        'nm.perm.areaPick': 'Pick an area',
+        'nm.perm.show': 'Show this area',
+        'nm.perm.ranked': 'Meanwhile, see the board',
+        'nm.perm.mapWait': 'The map shows up once you share your location or pick an area.'
+      },
+      ar: {
+        'nm.count.one': '[{n}] مكان',
+        'nm.count.two': '[{n}] مكانين',
+        'nm.count.few': '[{n}] أماكن',
+        'nm.count.other': '[{n}] مكان',
+        'nm.fromArea': 'من {area}',
+        'nm.myLocation': 'مكاني',
+        'nm.areaN': '[المنطقة {n}]',
+        'nm.changeLoc': 'غيّر المكان',
+        'nm.where': 'حوالين',
+        'nm.street': '[الشارع]',
+        'nm.nearest': 'الأقرب',
+        'nm.catGroup': 'فلتر بالقسم',
+        'nm.hideMap': 'خبّي الخريطة',
+        'nm.showMap': 'وريني الخريطة',
+        'nm.fullMap': 'الخريطة كلها',
+        'nm.backToList': 'ارجع للقايمة',
+        'nm.mapNote': 'مكان الخريطة بس: النقط مش في أماكنها الحقيقية',
+        'nm.pin': 'المكان {n} من {total}',
+        'nm.km': 'كم',
+        'nm.kmSpoken': 'على بعد {n} كيلو',
+        'nm.go': 'روح',
+        'nm.goTo': 'الطريق لـ{name}',
+        'nm.hoursOpen': 'فاتح · بيقفل [22:00]',
+        'nm.hoursClosed': 'مقفول · بيفتح [09:00]',
+        'nm.hoursWritten': 'مواعيده المكتوبة: {hours}',
+        'nm.openEmpty': 'مفيش مكان من اللي كاتبين مواعيدهم فاتح دلوقتي.',
+        'nm.openEmptyOff': 'وريني كل اللي جنبي',
+        'nm.catEmpty': 'لسه مفيش {cat} جنبك.',
+        'nm.catEmptyAll': 'وريني كل اللي جنبي',
+        'nm.openStore': 'افتح صفحته',
+        'nm.directions': 'الطريق',
+        'nm.zoomIn': 'قرّب',
+        'nm.zoomOut': 'بعّد',
+        'nm.locate': 'استخدم مكاني',
+        'nm.closeCard': 'اقفل',
+        'nm.shownCount.one': 'بنوريك مكان واحد',
+        'nm.shownCount.two': 'بنوريك مكانين',
+        'nm.shownCount.few': 'بنوريك {n} أماكن',
+        'nm.shownCount.other': 'بنوريك {n} مكان',
+        'nm.perm.head': 'شغّل اللوكيشن، وحاجتين هيتغيروا',
+        'nm.perm.r1t': 'المسافات هتظهر هنا',
+        'nm.perm.r1b': 'ولحد ساعتها مش هنخمّن أي مسافة.',
+        'nm.perm.r2t': 'الأقرب ييجي الأول',
+        'nm.perm.r2b': 'مكانك بيرتّب القايمة دي بس، وعمره ما بيغيّر مرتبة أي مكان.',
+        'nm.perm.use': 'استخدم مكاني',
+        'nm.perm.or': 'مش عايز؟ اختار منطقة بدل كده',
+        'nm.perm.area': 'المنطقة',
+        'nm.perm.areaPick': 'اختار منطقة',
+        'nm.perm.show': 'وريني المنطقة دي',
+        'nm.perm.ranked': 'لحد ما تختار، شوف الترتيب',
+        'nm.perm.mapWait': 'الخريطة هتظهر لما تشارك مكانك أو تختار منطقة.'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      function P(key, n) {
+        var m = n % 100, f = n === 1 ? 'one' : n === 2 ? 'two' : (m >= 3 && m <= 10) ? 'few' : 'other';
+        return T(key + '.' + f, { n: n });
+      }
+      var qs = new URLSearchParams(window.location.search);
+      var AREAS = 4;
+
+      MA.mountShell({ kind: 'customer', active: 'near-me', title: T('near.title'), back: null });
+
+      // ---- State from the URL ---------------------------------------------
+      var allClosed = qs.get('closed') === '1';
+      var state = {
+        full: qs.get('view') === 'map',
+        hidden: qs.get('hide') === '1',
+        cat: MA.cat(qs.get('cat')) ? qs.get('cat') : '',
+        open: allClosed || qs.get('open') === '1',          // live default: off
+        where: (function () { var a = parseInt(qs.get('area'), 10); return a >= 1 && a <= AREAS ? String(a) : 'me'; })(),
+        sel: (function () { var s = parseInt(qs.get('sel'), 10); return s >= 1 && s <= 6 ? s : 1; })(),
+        whereOpen: false
+      };
+      var locOff = qs.get('loc') === 'off' && !qs.get('area');
+      var catEmpty = qs.get('empty') === '1';
+
+      // ---- Placeholder shops (nothing here is data) -------------------------
+      // Sorted by distance as live does. hours: 'open' | 'closed' | 'written'
+      // ('written' = free-text hours only: never counted as open now, live
+      // filterNearMeOpenNow). Dot spots are a fixed scatter, not geography.
+      var SHOPS = [
+        { i: 1, cat: 'coffee-shops', hours: 'open',    km: '[0.3]', spot: [46, 46] },
+        { i: 2, cat: 'pets',         hours: 'open',    km: '[0.6]', spot: [64, 30] },
+        { i: 3, cat: 'beauty-spa',   hours: 'closed',  km: '[0.9]', spot: [28, 62] },
+        { i: 4, cat: 'coffee-shops', hours: 'open',    km: '[1.2]', spot: [76, 64] },
+        { i: 5, cat: 'tech-stores',  hours: 'written', km: '[1.8]', spot: [20, 28] },
+        { i: 6, cat: 'pets',         hours: 'closed',  km: '[2.4]', spot: [58, 80] }
+      ];
+      var PRESENT = ['coffee-shops', 'pets', 'beauty-spa', 'tech-stores'];
+
+      function isOpen(s) { return !allClosed && s.hours === 'open'; }
+      function inCat(s) { return !state.cat || s.cat === state.cat; }
+      function listed() {
+        if (state.cat && (catEmpty || PRESENT.indexOf(state.cat) < 0)) return [];
+        return SHOPS.filter(function (s) { return inCat(s) && (!state.open || isOpen(s)); });
+      }
+      function areaText() { return state.where === 'me' ? T('common.placeholderArea') : T('nm.areaN', { n: state.where }); }
+
+      function syncUrl() {
+        try {
+          window.history.replaceState(null, '', MA.selfHref({
+            view: state.full ? 'map' : null, hide: state.hidden ? '1' : null, cat: state.cat || null,
+            open: state.open ? '1' : null, closed: allClosed && state.open ? '1' : null,
+            area: state.where === 'me' ? null : state.where, sel: state.sel === 1 ? null : String(state.sel), loc: null
+          }));
+        } catch (e) { /* some file:// contexts */ }
+      }
+      function bizHref(s) { return MA.href('business.html', { cat: s.cat }); }
+      function dirHref() { return MA.href('stub.html', { s: 'directions' }); }
+
+      // ---- Header -----------------------------------------------------------
+      function header(idp) {
+        var n = listed().length;
+        var o = '<option value="me"' + (state.where === 'me' ? ' selected' : '') + '>' + E(T('nm.myLocation')) + '</option>';
+        for (var a = 1; a <= AREAS; a++) o += '<option value="' + a + '"' + (state.where === String(a) ? ' selected' : '') + '>' + E(T('nm.areaN', { n: a })) + '</option>';
+        return '<h1 class="nm-title">' + E(T('near.title')) + '</h1>' +
+          '<button type="button" class="nm-sub" data-where aria-expanded="' + state.whereOpen + '" aria-controls="' + idp + '-where" title="' + E(T('nm.changeLoc')) + '">' +
+            '<span><bdi class="ma-num">' + E(P('nm.count', n)) + '</bdi> · ' + E(T('nm.fromArea', { area: areaText() })) + '</span>' + I('chevron-down') + '</button>' +
+          '<div class="nm-where" id="' + idp + '-where"' + (state.whereOpen ? '' : ' hidden') + '>' +
+            '<label class="ma-visually-hidden" for="' + idp + '-wsel">' + E(T('nm.changeLoc')) + '</label>' +
+            '<div class="ma-selectwrap"><select class="ma-select" id="' + idp + '-wsel" data-wsel>' + o + '</select>' + I('chevron-down') + '</div></div>';
+      }
+
+      // ---- Chips: Nearest · Open now · categories present -------------------
+      function chips(withCounts) {
+        var base = SHOPS.filter(function (s) { return !state.open || isOpen(s); });
+        function count(n) { return withCounts ? '<span class="nm-chipcount ma-num">[' + n + ']</span>' : ''; }
+        var cats = PRESENT.slice();
+        if (state.cat && cats.indexOf(state.cat) < 0) cats.push(state.cat);
+        var out = '<li><button type="button" class="ma-chip" data-cat="" aria-pressed="' + (!state.cat) + '">' +
+          I('check', { class: 'ma-chip__check' }) + E(T('nm.nearest')) + count(base.length) + '</button></li>' +
+          '<li><button type="button" class="ma-chip" data-open aria-pressed="' + state.open + '">' +
+          I('check', { class: 'ma-chip__check' }) + I('clock') + E(T('near.openNow')) +
+          count(SHOPS.filter(function (s) { return inCat(s) && isOpen(s); }).length) + '</button></li>';
+        cats.forEach(function (c) {
+          var n = (catEmpty && c === state.cat) ? 0 : base.filter(function (s) { return s.cat === c; }).length;
+          out += '<li><button type="button" class="ma-chip" data-cat="' + c + '" aria-pressed="' + (state.cat === c) + '">' +
+            I('check', { class: 'ma-chip__check' }) + E(MA.catLabel(c)) + count(n) + '</button></li>';
+        });
+        return '<ul class="ma-chiprow nm-chips' + (withCounts ? ' ma-chiprow--wrap' : '') + '" role="list" aria-label="' + E(T('nm.catGroup')) + '">' + out + '</ul>';
+      }
+
+      // ---- A shop (row on phones, card in the desktop rail) ------------------
+      function hoursLine(s) {
+        if (s.hours === 'written') return '<p class="nm-row__hours">' + E(T('nm.hoursWritten', { hours: T('common.placeholderHours') })) + '</p>';
+        var open = isOpen(s);
+        return '<p class="nm-row__hours' + (open ? ' is-open' : '') + '">' + E(T(open ? 'nm.hoursOpen' : 'nm.hoursClosed')) + '</p>';
+      }
+      function dist(s) {
+        return '<span class="nm-dist" role="text" aria-label="' + E(T('nm.kmSpoken', { n: s.km })) + '">' +
+          '<bdi dir="ltr" class="nm-dist__n ma-num" aria-hidden="true">' + E(s.km) + '</bdi><span class="nm-dist__u" aria-hidden="true">' + E(T('nm.km')) + '</span></span>';
+      }
+      function row(s) {
+        var name = T('common.placeholderBusiness');
+        return '<li class="nm-row' + (s.i === state.sel ? ' is-selected' : '') + '" data-i="' + s.i + '">' +
+          '<span class="ma-photo nm-thumb ma-cat-' + s.cat + '" aria-hidden="true">' + MA.catIcon(s.cat) + '</span>' +
+          '<div class="nm-row__body">' +
+            '<a class="nm-row__name" href="' + E(bizHref(s)) + '">' + E(name) + '</a>' +
+            '<p class="nm-row__meta">' + E(MA.catLabel(s.cat)) + ' · ' + E(T('nm.street')) + '</p>' + hoursLine(s) +
+          '</div>' +
+          '<div class="nm-row__end">' + dist(s) +
+            '<a class="nm-go" href="' + E(dirHref()) + '" aria-label="' + E(T('nm.goTo', { name: name })) + '">' + I('forward', { dir: true }) + E(T('nm.go')) + '</a>' +
+          '</div></li>';
+      }
+      function emptyMsg() {
+        if (state.cat && !listed().length && (catEmpty || PRESENT.indexOf(state.cat) < 0 || !state.open)) {
+          return '<div class="nm-msg"><p>' + E(T('nm.catEmpty', { cat: MA.catLabel(state.cat) })) + '</p>' +
+            '<button type="button" class="ma-btn ma-btn--quiet" data-cat="">' + E(T('nm.catEmptyAll')) + '</button></div>';
+        }
+        return '<div class="nm-msg"><p>' + E(T('nm.openEmpty')) + '</p>' +
+          '<button type="button" class="ma-btn ma-btn--quiet" data-open-off>' + E(T('nm.openEmptyOff')) + '</button></div>';
+      }
+      function shops(cls) {
+        var l = listed();
+        return l.length ? '<ol class="' + cls + '" role="list">' + l.map(row).join('') + '</ol>' : emptyMsg();
+      }
+
+      // ---- The map ------------------------------------------------------------
+      function primaryId(l) { return l.some(function (s) { return s.i === state.sel; }) ? state.sel : (l[0] && l[0].i); }
+      function pins() {
+        var l = listed(), p = primaryId(l);
+        return '<ul class="nm-pins" role="list">' + l.map(function (s, k) {
+          return '<li><button type="button" class="nm-pin' + (s.i === p ? ' is-primary' : '') + '" data-pin="' + s.i + '"' +
+            ' style="inset-inline-start:' + s.spot[0] + '%;inset-block-start:' + s.spot[1] + '%"' +
+            ' aria-pressed="' + (s.i === state.sel) + '" aria-label="' + E(T('nm.pin', { n: k + 1, total: l.length })) + '"></button></li>';
+        }).join('') + '</ul>';
+      }
+      function mapNote() { return '<span class="nm-map__note">' + I('map') + E(T('nm.mapNote')) + '</span>'; }
+      function band() {
+        if (state.hidden) {
+          return '<button type="button" class="ma-btn ma-btn--secondary nm-showmap" data-showmap>' + I('map') + E(T('nm.showMap')) + '</button>';
+        }
+        return '<div class="nm-map nm-band" role="region" aria-label="' + E(T('near.map')) + '">' + mapNote() + pins() +
+          '<button type="button" class="nm-pill nm-pill--start" data-hidemap>' + I('collapse') + E(T('nm.hideMap')) + '</button>' +
+          (listed().length ? '<button type="button" class="nm-pill nm-pill--end" data-fullmap>' + I('map') + E(T('nm.fullMap')) + '</button>' : '') +
+          '</div>';
+      }
+      function fullMap() {
+        return '<div class="nm-map nm-full" role="region" aria-label="' + E(T('near.map')) + '">' + mapNote() + pins() +
+          '<button type="button" class="nm-pill nm-pill--end" data-backlist>' + I('list') + E(T('nm.backToList')) + '</button></div>';
+      }
+      function floatCard() {
+        var l = listed();
+        var s = l.filter(function (x) { return x.i === state.sel; })[0];
+        if (!s) return '';
+        var name = T('common.placeholderBusiness');
+        return '<section class="nm-float" aria-label="' + E(name) + '">' +
+          '<div class="nm-float__top"><h2 class="nm-float__name">' + E(name) + '</h2>' + dist(s) +
+            '<button type="button" class="ma-iconbtn" data-closecard aria-label="' + E(T('nm.closeCard')) + '">' + I('close') + '</button></div>' +
+          '<p class="nm-row__meta">' + E(MA.catLabel(s.cat)) + ' · ' + E(T('nm.street')) + '</p>' + hoursLine(s) +
+          '<div class="nm-float__actions">' +
+            '<a class="ma-btn ma-btn--primary" href="' + E(bizHref(s)) + '">' + E(T('nm.openStore')) + '</a>' +
+            '<a class="ma-btn ma-btn--secondary" href="' + E(dirHref()) + '">' + E(T('nm.directions')) + '</a>' +
+          '</div></section>';
+      }
+      function controls() {
+        return '<div class="nm-ctrls"><div class="nm-ctrls__zoom">' +
+          '<button type="button" class="ma-iconbtn" aria-label="' + E(T('nm.zoomIn')) + '">' + I('plus') + '</button>' +
+          '<button type="button" class="ma-iconbtn" aria-label="' + E(T('nm.zoomOut')) + '">' + I('minus') + '</button></div>' +
+          '<button type="button" class="ma-iconbtn" aria-label="' + E(T('nm.locate')) + '">' + I('near-me') + '</button></div>';
+      }
+
+      // ---- No location yet (8f) ---------------------------------------------
+      function permission(idp) {
+        var o = '<option value="" selected disabled>' + E(T('nm.perm.areaPick')) + '</option>';
+        for (var a = 1; a <= AREAS; a++) o += '<option value="' + a + '">' + E(T('nm.areaN', { n: a })) + '</option>';
+        return '<section class="nm-perm" aria-labelledby="' + idp + '-ph">' +
+          '<span class="nm-perm__icon" aria-hidden="true">' + I('near-me') + '</span>' +
+          '<h2 class="nm-perm__head" id="' + idp + '-ph">' + E(T('nm.perm.head')) + '</h2>' +
+          '<ol class="nm-reasons" role="list">' +
+            '<li class="nm-reason"><span class="nm-reason__n ma-num" aria-hidden="true">1</span><p><strong>' + E(T('nm.perm.r1t')) + '</strong><span>' + E(T('nm.perm.r1b')) + '</span></p></li>' +
+            '<li class="nm-reason"><span class="nm-reason__n ma-num" aria-hidden="true">2</span><p><strong>' + E(T('nm.perm.r2t')) + '</strong><span>' + E(T('nm.perm.r2b')) + '</span></p></li>' +
+          '</ol>' +
+          '<div class="nm-perm__actions"><a class="ma-btn ma-btn--primary" href="' + E(MA.selfHref({ loc: null, area: null })) + '">' + I('pin') + E(T('nm.perm.use')) + '</a></div>' +
+          '<form class="nm-areaform" data-areaform>' +
+            '<p class="ma-h3">' + E(T('nm.perm.or')) + '</p>' +
+            '<div class="nm-areaform__row"><div class="ma-field"><label class="ma-field__label" for="' + idp + '-area">' + E(T('nm.perm.area')) + '</label>' +
+              '<div class="ma-selectwrap"><select class="ma-select" id="' + idp + '-area" required>' + o + '</select>' + I('chevron-down') + '</div></div>' +
+              '<button type="submit" class="ma-btn ma-btn--secondary">' + E(T('nm.perm.show')) + '</button></div>' +
+          '</form></section>' +
+          '<p class="nm-fallback"><a class="ma-textlink" href="' + E(MA.href('ranked.html')) + '">' + I('ranked') + E(T('nm.perm.ranked')) + I('chevron', { dir: true }) + '</a></p>';
+      }
+
+      // ---- Compose ---------------------------------------------------------
+      var root = document.getElementById('nm');
+      function render() {
+        var phone, desk;
+        if (locOff) {
+          phone = '<h1 class="nm-title">' + E(T('near.title')) + '</h1>' + permission('nm-pp');
+          desk = '<div class="nm-rail"><h1 class="nm-title">' + E(T('near.title')) + '</h1>' + permission('nm-dp') + '</div>' +
+            '<div class="nm-pane"><div class="nm-map" aria-hidden="true"><p class="nm-map__wait">' + E(T('nm.perm.mapWait')) + '</p></div></div>';
+        } else {
+          phone = header('nm-ph') + (state.full ? fullMap() : band() + chips(false) + shops('nm-list'));
+          desk = '<div class="nm-rail">' + header('nm-dh') + chips(true) + shops('nm-cards') + '</div>' +
+            '<div class="nm-pane"><div class="nm-map" role="region" aria-label="' + E(T('near.map')) + '">' + mapNote() + pins() + '</div>' +
+              controls() + floatCard() + '</div>';
+        }
+        root.innerHTML = '<div class="nm-phone">' + phone + '</div><div class="nm-desk">' + desk + '</div>' +
+          '<p class="ma-visually-hidden" id="nm-live" aria-live="polite"></p>';
+      }
+      render();
+
+      function update(announce) {
+        var focusSel = document.activeElement && document.activeElement.getAttribute && (
+          document.activeElement.hasAttribute('data-open') ? '[data-open]' :
+          document.activeElement.hasAttribute('data-cat') ? '[data-cat="' + document.activeElement.getAttribute('data-cat') + '"]' : null);
+        var inDesk = document.activeElement && document.activeElement.closest && document.activeElement.closest('.nm-desk');
+        render();
+        if (announce) document.getElementById('nm-live').textContent = P('nm.shownCount', listed().length);
+        if (focusSel) { var f = document.querySelector((inDesk ? '.nm-desk ' : '.nm-phone ') + '.nm-chips ' + focusSel); if (f) f.focus(); }
+        syncUrl();
+      }
+
+      root.addEventListener('click', function (e) {
+        var el = e.target.closest('button');
+        if (!el) return;
+        if (el.matches('[data-open]')) { state.open = !state.open; update(true); return; }
+        if (el.matches('[data-open-off]')) { state.open = false; allClosed = false; update(true); return; }
+        if (el.matches('[data-cat]')) { state.cat = el.getAttribute('data-cat'); catEmpty = false; update(true); return; }
+        if (el.matches('[data-hidemap]')) { state.hidden = true; update(); var b = root.querySelector('[data-showmap]'); if (b) b.focus(); return; }
+        if (el.matches('[data-showmap]')) { state.hidden = false; update(); return; }
+        if (el.matches('[data-fullmap]')) { state.full = true; update(); var bl = root.querySelector('.nm-phone [data-backlist]'); if (bl) bl.focus(); return; }
+        if (el.matches('[data-backlist]')) { state.full = false; update(); return; }
+        if (el.matches('[data-closecard]')) { state.sel = 0; update(); return; }
+        if (el.matches('[data-where]')) { state.whereOpen = !state.whereOpen; update(); return; }
+        if (el.matches('[data-pin]')) {
+          state.sel = parseInt(el.getAttribute('data-pin'), 10);
+          var inDesk = !!el.closest('.nm-desk');
+          update();
+          var r = root.querySelector((inDesk ? '.nm-desk' : '.nm-phone') + ' .nm-row[data-i="' + state.sel + '"]');
+          if (r) {
+            var reduce = false;
+            try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (x) { reduce = false; }
+            r.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+          }
+          var p = root.querySelector((inDesk ? '.nm-desk' : '.nm-phone') + ' [data-pin="' + state.sel + '"]'); if (p) p.focus();
+        }
+      });
+      root.addEventListener('change', function (e) {
+        if (e.target.matches('[data-wsel]')) { state.where = e.target.value; state.whereOpen = false; update(true); }
+      });
+      root.addEventListener('submit', function (e) {
+        if (!e.target.matches('[data-areaform]')) return;
+        e.preventDefault();
+        var v = e.target.querySelector('select').value;
+        if (v) window.location.href = MA.selfHref({ loc: null, area: v });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -137,7 +137,7 @@ class _OwnerStorefront extends ConsumerWidget {
   }
 }
 
-/// "Your store" · the store's name · Dashboard · Edit store · Account.
+/// "Your store" · the store's name · Insights · Edit store · Account.
 ///
 /// WHY IT CANNOT OVERFLOW. Three nested [Wrap]s and no fixed-width anything.
 /// The outer one holds two blocks — identity and actions — with
@@ -282,9 +282,11 @@ class _OwnerActions extends StatelessWidget {
       runSpacing: AgoraTokens.s10,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
+        // "Insights", the owner nav's name for `/Dashboard` (audit C1: one
+        // name per destination; it said "Dashboard").
         _OwnerAction(
-          icon: Icons.space_dashboard_rounded,
-          label: l10n.dashboard,
+          icon: Icons.insights_outlined,
+          label: l10n.ownerNavInsights,
           filled: true,
           onTap: () => context.push('/Dashboard'),
         ),

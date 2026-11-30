@@ -1,6 +1,7 @@
 // DIRECTION CONTRACT — the product manager and the product editor. Routed at
-// `/EditProduct`, and pushed by the add-product form the moment a product is
-// saved.
+// `/EditProduct`. The add-product form returns here after a save (a pop when
+// it was opened from here, else it replaces itself with this route), and the
+// header's group action opens `/ProductType`, whose save pops back.
 //
 // THERE IS NO SPEC SCREEN FOR EITHER. The specification is 26 screens and none
 //   of them is a seller-side catalogue. Both compositions here extend the
@@ -70,7 +71,10 @@ import '../../helpers/streams_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/repository_providers.dart';
+import '../../services/supabase/database/db_service.dart';
+import '../../systems/cafe/cafe_menu_manager.dart' show showCafeMenuManager;
 import '../../ui/pages/explore/category_theme.dart';
+import '../../ui/store/components/dashboard_data.dart';
 import '../../ui/store/products/components/product_detail_data.dart';
 import '../design_tokens.dart';
 import 'merchant_form_parts.dart';
@@ -132,6 +136,18 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
 
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    // A café's items have one editor, the café menu manager (CTO, 2026-11-30,
+    // decision D): it holds the On/Off flag the till and the QR menu read,
+    // and its item panel edits price, stock, group and options. Here a café
+    // owner still sees, searches and deletes items, but a tap opens the menu
+    // manager instead of this file's editor. Same café test as the dashboard's
+    // Tables tile (`dashboardHasInStoreService`).
+    final cafeStore = ref.watch(dashboardStoreProvider).valueOrNull;
+    final cafeStoreId = cafeStore != null &&
+            cafeStore.id.isNotEmpty &&
+            dashboardHasInStoreService(cafeStore)
+        ? cafeStore.id
+        : null;
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -149,7 +165,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                _buildHeader(l10n, inset, contentMax, isWide),
+                _buildHeader(l10n, inset, contentMax, isWide, cafeStoreId),
                 Expanded(
                   child: _CategoryProductGrid(
                     group: _group,
@@ -157,8 +173,18 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
                     isWide: isWide,
                     inset: inset,
                     contentMax: contentMax,
-                    onEdit: (ProductModel product) =>
-                        setState(() => _editingProduct = product),
+                    onEdit: (ProductModel product) {
+                      // The café menu lists only active IN_STORE rows
+                      // (`CafeMenuReads`); anything else stays editable here.
+                      if (cafeStoreId != null &&
+                          product.isActive &&
+                          product.productType.trim().toUpperCase() ==
+                              'IN_STORE') {
+                        showCafeMenuManager(context, storeId: cafeStoreId);
+                        return;
+                      }
+                      setState(() => _editingProduct = product);
+                    },
                   ),
                 ),
               ],
@@ -174,6 +200,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
     double inset,
     double contentMax,
     bool isWide,
+    String? cafeStoreId,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -184,7 +211,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
         color: colorScheme.surface,
         border: Border(
           bottom: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
+            color: colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -216,7 +243,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
                         Text(
                           l10n.productManagerSubtitle,
                           style: ref
-                              .localizedStyle(AgoraTokens.footnote115)
+                              .localizedStyle(kMerchantSmallStyle)
                               .copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ],
@@ -231,6 +258,21 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
                   ),
                 ],
               ),
+              if (cafeStoreId != null) ...<Widget>[
+                const SizedBox(height: AgoraTokens.s14),
+                MerchantNote(text: l10n.productManagerCafeNote),
+                const SizedBox(height: kMerchantControlGap),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MerchantPanelAction(
+                    label: l10n.tableGoToMenuAction,
+                    icon: Icons.restaurant_menu_rounded,
+                    isPrimary: true,
+                    onPressed: () =>
+                        showCafeMenuManager(context, storeId: cafeStoreId),
+                  ),
+                ),
+              ],
               const SizedBox(height: AgoraTokens.s14),
               _buildSearchField(l10n),
               const SizedBox(height: AgoraTokens.s14),
@@ -247,27 +289,27 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
     final radius = BorderRadius.circular(AgoraTokens.r12);
 
     return SizedBox(
-      height: AgoraTokens.searchFieldMobile,
+      height: kMerchantFieldMinHeight,
       child: TextField(
         controller: _searchController,
         onChanged: (String value) {
           _onSearchChanged(value);
           setState(() {});
         },
-        cursorColor: AgoraTokens.accentOn(context),
+        cursorColor: colorScheme.primary,
         style: ref
-            .localizedStyle(AgoraTokens.body135)
+            .localizedStyle(kMerchantBodyStyle)
             .copyWith(color: colorScheme.onSurface),
         decoration: InputDecoration(
           hintText: l10n.productManagerSearch,
           hintStyle: ref
-              .localizedStyle(AgoraTokens.body135)
+              .localizedStyle(kMerchantBodyStyle)
               .copyWith(color: colorScheme.onSurfaceVariant),
           // Same reason as the merchant field's suffix: Material's unstated
-          // 48×48 minimum for an icon box would force this 42-high search
-          // field to 48.
+          // 48×48 minimum for an icon box would otherwise decide this field's
+          // height instead of [kMerchantFieldMinHeight].
           prefixIconConstraints: const BoxConstraints(
-            minWidth: AgoraTokens.minTarget,
+            minWidth: kMerchantTapMin,
             minHeight: 0,
           ),
           prefixIcon: Padding(
@@ -279,7 +321,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
             ),
           ),
           suffixIconConstraints: const BoxConstraints(
-            minWidth: AgoraTokens.minTarget,
+            minWidth: kMerchantTapMin,
             minHeight: 0,
           ),
           suffixIcon: _searchController.text.isEmpty
@@ -287,8 +329,8 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
               : IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
-                    minWidth: AgoraTokens.minTarget,
-                    minHeight: AgoraTokens.minTarget,
+                    minWidth: kMerchantTapMin,
+                    minHeight: kMerchantTapMin,
                   ),
                   icon: Icon(
                     Icons.clear_rounded,
@@ -307,7 +349,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
           contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
           border: OutlineInputBorder(
             borderRadius: radius,
-            borderSide: BorderSide(color: AgoraTokens.hairlineOn(context)),
+            borderSide: BorderSide(color: colorScheme.outlineVariant),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: radius,
@@ -316,7 +358,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
           focusedBorder: OutlineInputBorder(
             borderRadius: radius,
             borderSide: BorderSide(
-              color: AgoraTokens.accentOn(context),
+              color: colorScheme.primary,
               width: AgoraTokens.focusRingWidth,
             ),
           ),
@@ -330,7 +372,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
 
     return categoriesAsync.when(
       loading: () => const SizedBox(
-        height: AgoraTokens.minTarget,
+        height: kMerchantTapMin,
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: SizedBox(
@@ -368,6 +410,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
         return Wrap(
           spacing: AgoraTokens.s10,
           runSpacing: AgoraTokens.s10,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             MerchantChoiceChip(
               label: l10n.productManagerAll,
@@ -383,6 +426,15 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
                 isSelected: _group == group,
                 onTap: () => setState(() => _group = group),
               ),
+            // Naming the groups, beside the groups. Before this the only way
+            // to `/ProductType` was the add form's empty state. Its save pops
+            // back here, after invalidating `getStoreProductCategories`, so
+            // these chips redraw with the new names.
+            MerchantPanelAction(
+              label: l10n.productCategoryAction,
+              icon: Icons.sell_outlined,
+              onPressed: () => context.push('/ProductType'),
+            ),
           ],
         );
       },
@@ -615,6 +667,13 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
     final product = widget.product;
     final stock = productEffectiveStock(product);
     final soldOut = stock <= 0;
+    // `is_available = false` (switched Off in the café menu manager, or by the
+    // café trigger at stock 0): checkout refuses it, so the card says Off
+    // rather than "N in stock".
+    final isOff = !product.isAvailable;
+    final stockLine = soldOut
+        ? l10n.productStockSoldOut
+        : l10n.productStockUnits.replaceAll('{count}', '$stock');
 
     return Semantics(
       label: product.name,
@@ -630,8 +689,8 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
             borderRadius: BorderRadius.circular(AgoraTokens.r16),
             border: Border.all(
               color: _isHovering
-                  ? AgoraTokens.accentOn(context)
-                  : AgoraTokens.hairlineOn(context),
+                  ? colorScheme.primary
+                  : colorScheme.outlineVariant,
               width: _isHovering
                   ? AgoraTokens.focusRingWidth
                   : AgoraTokens.hairlineWidth,
@@ -648,16 +707,6 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                     fit: StackFit.expand,
                     children: <Widget>[
                       _buildMedia(colorScheme),
-                      if (product.hasOffer)
-                        PositionedDirectional(
-                          top: kMerchantControlGap,
-                          start: kMerchantControlGap,
-                          child: _OfferBadge(
-                            text: (product.offerText ?? '').trim().isEmpty
-                                ? l10n.productOfferToggle
-                                : product.offerText!,
-                          ),
-                        ),
                       // The card's own tap, for touch. It sits BELOW the hover
                       // overlay in the stack: above it, this ink would swallow
                       // every press meant for the two quick actions.
@@ -673,21 +722,23 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                         child: IgnorePointer(
                           ignoring: !_isHovering,
                           child: Container(
-                            color: AgoraTokens.navy.withOpacity(0.55),
+                            // The theme's scrim, so the two white buttons
+                            // read over any photo in either theme.
+                            color: colorScheme.scrim.withOpacity(0.45),
                             child: Center(
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: <Widget>[
                                   _QuickActionBtn(
                                     icon: Icons.edit_rounded,
-                                    color: AgoraTokens.accent,
+                                    color: colorScheme.primary,
                                     onTap: widget.onEdit,
                                     tooltip: l10n.edit,
                                   ),
                                   const SizedBox(width: AgoraTokens.s16),
                                   _QuickActionBtn(
                                     icon: Icons.delete_outline_rounded,
-                                    color: AgoraTokens.movementDown,
+                                    color: colorScheme.error,
                                     onTap: widget.onDelete,
                                     tooltip: l10n.delete,
                                   ),
@@ -718,7 +769,10 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                           ),
                         ),
                         const SizedBox(height: 6),
+                        // "250.00 EGP" in both languages, pinned LTR as the
+                        // dashboard's amounts are.
                         Row(
+                          textDirection: TextDirection.ltr,
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: <Widget>[
@@ -731,15 +785,13 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                                 textDirection: TextDirection.ltr,
                                 style:
                                     AgoraTokens.numerals(AgoraTokens.numeral17)
-                                        .copyWith(
-                                            color:
-                                                AgoraTokens.accentOn(context)),
+                                        .copyWith(color: colorScheme.primary),
                               ),
                             ),
                             const SizedBox(width: 4),
                             Text(
                               l10n.egp,
-                              style: AgoraTokens.numerals(AgoraTokens.label115)
+                              style: AgoraTokens.numerals(kMerchantSmallStrongStyle)
                                   .copyWith(
                                       color: colorScheme.onSurfaceVariant),
                             ),
@@ -747,15 +799,12 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          soldOut
-                              ? l10n.productStockSoldOut
-                              : l10n.productStockUnits
-                                  .replaceAll('{count}', '$stock'),
+                          isOff ? '${l10n.cafeMenuOff} · $stockLine' : stockLine,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style:
-                              ref.localizedStyle(AgoraTokens.label115).copyWith(
-                                    color: soldOut
+                              ref.localizedStyle(kMerchantSmallStrongStyle).copyWith(
+                                    color: soldOut || isOff
                                         ? colorScheme.error
                                         : colorScheme.onSurfaceVariant,
                                   ),
@@ -809,40 +858,6 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
   }
 }
 
-/// The offer word on a product's media.
-///
-/// The redesign's discount badge: `--danger` on `--danger-tint`
-/// (`onErrorContainer` on `errorContainer`). It was `Colors.red` with white
-/// text behind a blur, which is neither a system colour nor a legible pair.
-class _OfferBadge extends ConsumerWidget {
-  const _OfferBadge({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AgoraTokens.statusPillPadH,
-        vertical: AgoraTokens.statusPillPadV,
-      ),
-      decoration: BoxDecoration(
-        color: colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(AgoraTokens.pill),
-      ),
-      child: Text(
-        ref.eyebrow(text),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: ref
-            .localizedStyle(AgoraTokens.title115)
-            .copyWith(color: colorScheme.onErrorContainer),
-      ),
-    );
-  }
-}
-
 class _QuickActionBtn extends StatelessWidget {
   const _QuickActionBtn({
     required this.icon,
@@ -872,11 +887,13 @@ class _QuickActionBtn extends StatelessWidget {
               onTap();
             },
             child: Container(
-              width: AgoraTokens.minTarget,
-              height: AgoraTokens.minTarget,
+              width: kMerchantTapMin,
+              height: kMerchantTapMin,
               alignment: Alignment.center,
+              // A white disc with the action's colour on its glyph and
+              // edge: legible over the scrim on any photo.
               decoration: BoxDecoration(
-                color: color.withOpacity(0.2),
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 shape: BoxShape.circle,
                 border: Border.all(color: color),
               ),
@@ -913,7 +930,7 @@ class _SkeletonCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
-        border: Border.all(color: AgoraTokens.hairlineOn(context)),
+        border: Border.all(color: colorScheme.outlineVariant),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
@@ -962,7 +979,6 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
   final _description = TextEditingController();
   final _price = TextEditingController();
   final _stock = TextEditingController();
-  final _offerController = TextEditingController();
 
   final FocusNode _nameFocus = FocusNode();
   final FocusNode _descriptionFocus = FocusNode();
@@ -974,7 +990,6 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
   double _uploadProgress = 0.0;
   String _stepStatus = '';
   bool _isSaving = false;
-  bool _hasOffer = false;
   bool _submitted = false;
   String? _selectedGroup;
   String _selectedProductType = 'DELIVERY';
@@ -991,8 +1006,6 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     // `quantity` alone and write `quantity` alone, so a row whose stock lived
     // in the other column was silently rewritten down to it.
     _stock.text = '${productEffectiveStock(p)}';
-    _hasOffer = p.hasOffer;
-    _offerController.text = p.offerText ?? '';
     _selectedGroup = p.category;
     _selectedProductType = p.productType;
   }
@@ -1003,7 +1016,6 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     _description.dispose();
     _price.dispose();
     _stock.dispose();
-    _offerController.dispose();
     _nameFocus.dispose();
     _descriptionFocus.dispose();
     _priceFocus.dispose();
@@ -1124,6 +1136,16 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
                 ),
               ),
               MerchantNote(text: l10n.productStockNote),
+              // "Available to order" (CTO, 2026-12-01): the owner's own
+              // On/Off for `is_available`, so an item that is Off with stock
+              // can be put back on here, not only from the café menu.
+              _buildAvailabilitySwitch(l10n),
+              if (!_availableAfterSave(_parsedStock ?? 0) &&
+                  (_parsedStock ?? 0) <= 0)
+                MerchantNote(
+                  text: '${l10n.cafeMenuOff} · ${l10n.cafeMenuNeedsStock}',
+                  color: Theme.of(context).colorScheme.error,
+                ),
             ],
           ),
           MerchantSection(
@@ -1139,12 +1161,63 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
             note: l10n.productSectionMediaNote,
             children: <Widget>[_buildMediaPanel(l10n)],
           ),
-          MerchantSection(
-            title: l10n.productSectionOffer,
-            note: l10n.productSectionOfferNote,
-            children: <Widget>[_buildOfferPanel(l10n)],
-          ),
         ],
+      ),
+    );
+  }
+
+  /// Off and out of stock when the editor opened.
+  bool get _wasSoldOutOff =>
+      !widget.product.isAvailable && productEffectiveStock(widget.product) <= 0;
+
+  /// The `is_available` this save writes. Restocking an Off item from 0 to
+  /// more than 0 puts it back on; anything else keeps the row's flag. Once
+  /// `20260920_cafe_item_options.sql` is applied its trigger forces Off at
+  /// stock 0, so without this a restock here would have left the item Off.
+  bool _availableAfterSave(int stock) {
+    // The owner's own choice on the switch wins.
+    final bool? chosen = _availableChoice;
+    if (chosen != null) return chosen;
+    if (_wasSoldOutOff && stock > 0) return true;
+    return widget.product.isAvailable;
+  }
+
+  /// Set only when the owner flips "Available to order"; null keeps the
+  /// automatic rule above (restocking a sold-out Off item puts it back on).
+  bool? _availableChoice;
+
+  Widget _buildAvailabilitySwitch(AppLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
+    final bool on = _availableAfterSave(_parsedStock ?? 0);
+    return MergeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                l10n.productAvailableToOrder,
+                style: ref.localizedStyle(
+                  AgoraTokens.title15.copyWith(color: scheme.onSurface),
+                ),
+              ),
+            ),
+            Text(
+              on ? l10n.cafeMenuOn : l10n.cafeMenuOff,
+              style: ref.localizedStyle(
+                AgoraTokens.body125.copyWith(
+                  color: on ? scheme.onSurfaceVariant : scheme.error,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Switch(
+              value: on,
+              onChanged: (bool value) =>
+                  setState(() => _availableChoice = value),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1180,8 +1253,9 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
                 price: double.tryParse(_price.text) ?? widget.product.price,
                 quantity: _parsedStock ?? 0,
                 stockCount: _parsedStock ?? 0,
-                hasOffer: _hasOffer,
-                offerText: _offerController.text,
+                isAvailable: _availableAfterSave(_parsedStock ?? 0),
+                hasOffer: false,
+                offerText: '',
               ),
               onEdit: () {},
               onDelete: () {},
@@ -1297,7 +1371,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
                 : Icons.add_photo_alternate_outlined,
             title: l10n.productSectionMedia,
             tint: hasNewMedia
-                ? AgoraTokens.accentOn(context)
+                ? Theme.of(context).colorScheme.primary
                 : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           if (hasStoredPhoto && !hasNewMedia) ...<Widget>[
@@ -1330,71 +1404,6 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
               AppLogger.debug('Media uploaded: $url');
             },
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOfferPanel(AppLocalizations l10n) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return MerchantPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      l10n.productOfferToggle,
-                      style: ref
-                          .localizedStyle(AgoraTokens.title15)
-                          .copyWith(color: colorScheme.onSurface),
-                    ),
-                    const SizedBox(height: 4),
-                    MerchantNote(text: l10n.productOfferToggleNote),
-                  ],
-                ),
-              ),
-              const SizedBox(width: kMerchantControlGap),
-              Switch(
-                value: _hasOffer,
-                thumbColor: WidgetStateProperty.resolveWith(
-                  (Set<WidgetState> states) =>
-                      states.contains(WidgetState.selected)
-                          ? colorScheme.onPrimary
-                          : colorScheme.onSurfaceVariant,
-                ),
-                trackColor: WidgetStateProperty.resolveWith(
-                  (Set<WidgetState> states) =>
-                      states.contains(WidgetState.selected)
-                          ? colorScheme.primary
-                          : colorScheme.surfaceContainer,
-                ),
-                trackOutlineColor: WidgetStateProperty.resolveWith(
-                  (Set<WidgetState> states) =>
-                      states.contains(WidgetState.selected)
-                          ? colorScheme.primary
-                          : colorScheme.outline,
-                ),
-                onChanged: (bool v) => setState(() => _hasOffer = v),
-              ),
-            ],
-          ),
-          if (_hasOffer) ...<Widget>[
-            const SizedBox(height: AgoraTokens.s14),
-            MerchantTextField(
-              controller: _offerController,
-              label: l10n.productOfferTextLabel,
-              hint: l10n.productOfferTextHint,
-              onChanged: (_) => setState(() {}),
-            ),
-          ],
         ],
       ),
     );
@@ -1485,8 +1494,6 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
         if (mounted) setState(() => _stepStatus = l10n.productSavingRecord);
       }
 
-      // Update product using Supabase repository
-      final productRepo = ref.read(productRepositoryProvider);
       final updatedProduct = widget.product.copyWith(
         name: _name.text,
         description: _description.text,
@@ -1494,15 +1501,47 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
         // One number, two columns — see the file header.
         quantity: stock,
         stockCount: stock,
-        hasOffer: _hasOffer,
-        offerText: _offerController.text,
+        isAvailable: _availableAfterSave(stock),
+        // Offers were dropped from the forms (CTO, 2026-11-30); saving
+        // clears one left on the row, so no badge outlives its control.
+        hasOffer: false,
+        offerText: '',
         category: _selectedGroup ?? widget.product.category,
         productType: _selectedProductType,
         photoUrl: photoUrl,
         updatedAt: DateTime.now(),
       );
 
-      await productRepo.updateProduct(updatedProduct);
+      // LOST UPDATE GUARD (2026-11-30, before `20261130_orders_reduce_stock.sql`,
+      // where orders decrement stock). `toInsertMap` always carries
+      // `quantity` / `stock_count` / `is_available`, so a price-only save
+      // wrote back the stock loaded when this editor opened and undid every
+      // order placed meanwhile (and an Off the café trigger set at stock 0).
+      // The row is written here instead of through
+      // `ProductRepository.updateProduct` (storefront's, which sends the whole
+      // map), with the same table, filter and `updated_at`:
+      //   * stock unchanged -> neither stock column is sent; changed -> both,
+      //     from the one field (the stock rule is unchanged);
+      //   * `is_available` only when this save changes it (`_availableAfterSave`).
+      final updates = updatedProduct.toInsertMap()
+        ..['updated_at'] = DateTime.now().toIso8601String();
+      if (stock == productEffectiveStock(widget.product)) {
+        updates
+          ..remove('quantity')
+          ..remove('stock_count');
+      }
+      if (updatedProduct.isAvailable == widget.product.isAvailable) {
+        updates.remove('is_available');
+      }
+      if (widget.product.id.isEmpty) {
+        throw StateError('Product has no id');
+      }
+      await SupabaseDBService().update(
+        table: 'products',
+        data: updates,
+        filters: <String, dynamic>{'id': widget.product.id},
+        returnData: false,
+      );
       if (context.mounted) {
         SnackBarHelper.success(context, l10n.productChangesSaved);
         widget.onBack();

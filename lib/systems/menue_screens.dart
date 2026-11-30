@@ -59,6 +59,7 @@ import '../helpers/localization_helper.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt;
 import '../ui/checkout/widgets/money_text.dart';
+import 'cafe/cafe_floor_parts.dart' show CafeType, cafeProse;
 import 'cafe/cafe_guest.dart';
 import 'components/menu_grid.dart' show MenuItemCard, PosMenuMetrics;
 import 'models.dart';
@@ -99,8 +100,7 @@ class _ScanTableCodeNotice extends ConsumerWidget {
           Expanded(
             child: Text(
               l10n.posOrderScanTableCode,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: cafeGuestPalette.ink),
             ),
           ),
@@ -462,6 +462,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
       context: context,
       isScrollControlled: true,
       backgroundColor: cafeGuestPalette.card,
+      elevation: 0,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AgoraTokens.sheetTopRadius),
@@ -518,8 +519,7 @@ class _MenuTitle extends ConsumerWidget {
             storeName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: cafeGuestPalette.inkMuted),
           ),
       ],
@@ -575,8 +575,7 @@ class _CategoryRail extends ConsumerWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: cafeGuestPalette.inkMuted),
             ),
           ),
@@ -754,8 +753,7 @@ class _RoundRail extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(
                   l10n.posMenuThisRoundBody,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ],
@@ -771,8 +769,7 @@ class _RoundRail extends ConsumerWidget {
                       child: Text(
                         l10n.posMenuThisRoundEmpty,
                         textAlign: TextAlign.center,
-                        style: ref
-                            .localizedStyle(AgoraTokens.body135)
+                        style: cafeProse(ref, CafeType.body)
                             .copyWith(color: cafeGuestPalette.inkMuted),
                       ),
                     ),
@@ -888,8 +885,7 @@ class _RoundRailLine extends ConsumerWidget {
                   extras,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ],
@@ -897,7 +893,7 @@ class _RoundRailLine extends ConsumerWidget {
               Text(
                 l10n.checkoutLineQuantity(latinInt(line.quantity)),
                 textDirection: TextDirection.ltr,
-                style: AgoraTokens.numerals(AgoraTokens.label12)
+                style: AgoraTokens.numerals(CafeType.label)
                     .copyWith(color: cafeGuestPalette.inkMuted),
               ),
             ],
@@ -912,7 +908,7 @@ class _RoundRailLine extends ConsumerWidget {
             child: MoneyText(
               amount: line.total,
               numeralStyle: AgoraTokens.numeral17,
-              currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+              currencyStyle: CafeType.label,
               color: cafeGuestPalette.priceInk,
             ),
           ),
@@ -1005,8 +1001,7 @@ class _PosEmptyState extends ConsumerWidget {
               Text(
                 body,
                 textAlign: TextAlign.center,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
+                style: cafeProse(ref, CafeType.body)
                     .copyWith(color: cafeGuestPalette.inkMuted),
               ),
               if (action != null) ...<Widget>[

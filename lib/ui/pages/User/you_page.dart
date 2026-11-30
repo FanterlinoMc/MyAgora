@@ -7,9 +7,8 @@
 //   reviews did to the board. The Business switch is the last row of settings,
 //   not a tab, because it is a mode of one account rather than a place.
 // OWN-WORLD: this is the account's page inside the app's chrome, so it is
-//   theme-driven throughout — `colorScheme` roles, `hairlineOn(context)`,
-//   `accentOn(context)`. The fixed navy and dark canvases belong to signage
-//   (1a) and to onboarding (2i); nothing here is signage.
+//   theme-driven throughout — `colorScheme` roles only, so the dark theme and
+//   the reader's colour palette carry through. Nothing here is signage.
 // HONESTY: every count comes from the provider that backs the page it opens
 //   (see `you_data.dart`), and "not loaded yet" renders as no subtitle rather
 //   than as a zero. The reviews callout drops its helpful clause instead of

@@ -5,7 +5,8 @@
 //   than discovered at the end, and payment says plainly that cash on delivery
 //   is the only live method instead of offering a chooser with one option.
 // OWN-WORLD: this is a page inside the app's chrome, so it is theme-driven
-//   throughout — `colorScheme` roles, `hairlineOn(context)`, `accentOn`. The
+//   throughout — `colorScheme` roles, `hairlineOn(context)`; plum is
+//   `colorScheme.primary`, never the fixed `accentOn` (redesign 2026-11-30). The
 //   fixed navy and dark canvases belong to signage (1a) and onboarding (2i).
 // HONESTY: this is the screen where money changes hands, so no figure on it is
 //   a fallback. The delivery fee appears only when both ends of the distance
@@ -1110,33 +1111,9 @@ class _CheckoutHeader extends ConsumerWidget {
       ),
       child: Row(
         children: <Widget>[
-          Tooltip(
-            message: l10n.back,
-            child: Material(
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AgoraTokens.r12),
-                side: BorderSide(color: AgoraTokens.hairlineOn(context)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onBack,
-                child: SizedBox(
-                  width: AgoraTokens.iconButton34,
-                  height: AgoraTokens.iconButton34,
-                  child: Icon(
-                    // A back arrow carries reading direction and mirrors in
-                    // Arabic — unlike the vertical rank arrows, which do not.
-                    // `Icons.arrow_back` declares that itself
-                    // (`matchTextDirection`); the rounded variant does not.
-                    Icons.arrow_back,
-                    size: AgoraTokens.icon19,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // The shopper order page's back box in a 44 tap area, shared with
+          // 4c (`checkout_desktop.dart`). Its chevron mirrors in Arabic.
+          CheckoutBackButton(onPressed: onBack),
           const SizedBox(width: AgoraTokens.s10),
           Expanded(
             child: Text(

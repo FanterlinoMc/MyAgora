@@ -76,9 +76,9 @@ extension LocalizationExtension on WidgetRef {
 
   /// An [AgoraTokens] text style adjusted for the active locale.
   ///
-  /// The redesign spec sets Arabic 2px smaller with 1.4–1.5 leading
-  /// (`AgoraTokens.arabic`), because Alexandria runs taller than Roboto at the
-  /// same nominal size. Directional insets get RTL *mirroring* right; they do
+  /// Arabic keeps the Latin size, clears tracking and takes 1.45 leading
+  /// (`AgoraTokens.arabic`; the old −2px rule was dropped 2026-11-30).
+  /// Directional insets get RTL *mirroring* right; they do
   /// nothing for type, so every localised label needs this as well.
   ///
   /// Do **not** apply it to rank numerals, prices, or clock values: the spec

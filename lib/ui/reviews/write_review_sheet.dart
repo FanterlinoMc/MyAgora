@@ -13,6 +13,8 @@ import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/review_providers.dart';
+import '../../helpers/streams_providers.dart' show selectedStoreStream;
+import '../../providers/repository_providers.dart' show storeRepositoryProvider;
 import '../../providers/store_review_provider.dart' show storeDetailProvider;
 import '../pages/explore/components/ranked_formatting.dart';
 
@@ -49,10 +51,49 @@ class WriteReviewSheet extends ConsumerStatefulWidget {
   /// "Sheet top 120 · r24 · handle 44×4". Both entry points route through
   /// here; the handle is drawn by the sheet itself because Material's own is a
   /// fixed 32×4 that no parameter can resize.
+  ///
+  /// Refuses the store's owner with a snackbar (`reviewOwnerCannotReview`)
+  /// instead of opening, so every entry point is covered, including ones
+  /// outside 2c/4g. The check reads the store row the screen already holds
+  /// when it can, else asks once; a failed lookup opens the sheet, because
+  /// the `reviews_reject_self` trigger is the rule and a shopper must not be
+  /// locked out by a network blip.
   static Future<void> show(
     BuildContext context, {
     required String storeId,
-  }) {
+  }) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = AppLocalizations.of(context)!;
+    final userId = container.read(currentUserIdProvider)?.trim() ?? '';
+    if (userId.isNotEmpty) {
+      bool owns;
+      // Only when the screen already holds the store row: reading the
+      // provider cold would start a fetch and drop it at once.
+      final known = container.exists(selectedStoreStream(storeId))
+          ? container.read(storeOwnershipProvider(storeId))
+          : StoreOwnership.unknown;
+      if (known != StoreOwnership.unknown) {
+        owns = known == StoreOwnership.owner;
+      } else {
+        try {
+          final store = await container
+              .read(storeRepositoryProvider)
+              .getStoreById(storeId)
+              .timeout(const Duration(seconds: 8));
+          owns = storeOwnedByUser(store, userId);
+        } catch (_) {
+          owns = false;
+        }
+      }
+      if (owns) {
+        messenger?.showSnackBar(
+          SnackBar(content: Text(l10n.reviewOwnerCannotReview)),
+        );
+        return;
+      }
+      if (!context.mounted) return;
+    }
     final double height = MediaQuery.sizeOf(context).height;
     return showModalBottomSheet<void>(
       context: context,

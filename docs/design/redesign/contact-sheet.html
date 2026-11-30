@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Category contact sheet · MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <style>
+    .cs { max-inline-size: 96rem; margin-inline: auto; padding: var(--space-6) var(--gutter) var(--space-16); display: grid; gap: var(--space-8); }
+    .cs-head { display: grid; gap: var(--space-3); }
+    .cs-head__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+    .cs-head p { max-inline-size: var(--measure); }
+    .cs-controls { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); }
+    .cs-control { display: grid; gap: var(--space-2); }
+    .cs-control__label { font-size: var(--fs-small); color: var(--text-muted); font-weight: var(--fw-medium); }
+    .cs-control .ma-chips { gap: var(--space-2); }
+    .cs-control a.ma-chip.is-selected .ma-chip__check { display: inline-block; }
+
+    .cs-section { display: grid; gap: var(--space-4); }
+    .cs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+      gap: var(--space-6) var(--space-4);
+      list-style: none; margin: 0; padding: 0;
+    }
+    .cs[data-w="1440"] .cs-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); }
+    .cs-card { display: grid; gap: var(--space-2); align-content: start; min-inline-size: 0; grid-row: span 2; grid-template-rows: subgrid; }
+    .cs-card__label { align-self: end; }
+    .cs-card__label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+    .cs-card__name { display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-heading); font-size: var(--fs-body); font-weight: var(--fw-semibold); margin: 0; overflow-wrap: anywhere; }
+    .cs-card__swatch { display: inline-flex; align-items: center; justify-content: center; inline-size: 2rem; block-size: 2rem; border-radius: var(--radius-sm); background: var(--tint); color: var(--on-cat); flex: none; }
+    .cs-card__swatch .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+    .cs-card__open { font-size: var(--fs-small); }
+
+    /* The frame: a fixed-size page scaled down to the card's width.
+       The box is dir=ltr so the scale origin is its physical start. */
+    .cs-frame {
+      position: relative;
+      inline-size: 100%;
+      overflow: hidden;
+      border: var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+    .cs-frame iframe {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      border: 0;
+      transform-origin: 0 0;
+      background: var(--bg);
+    }
+  </style>
+</head>
+<body>
+  <main id="main" class="cs" data-w="390">
+    <header class="cs-head">
+      <div class="cs-head__top">
+        <a class="ma-wordmark" href="index.html" lang="en" dir="ltr">MyAgora</a>
+        <a class="ma-textlink" id="cs-index" href="index.html"><span data-t="cs.back"></span></a>
+      </div>
+      <h1 class="ma-h1" data-t="cs.title"></h1>
+      <p class="ma-body-lg" data-t="cs.intro"></p>
+      <div class="cs-controls">
+        <div class="cs-control">
+          <span class="cs-control__label" id="cs-lang-label" data-t="cs.lang"></span>
+          <div class="ma-chips" role="group" aria-labelledby="cs-lang-label" id="cs-lang"></div>
+        </div>
+        <div class="cs-control">
+          <span class="cs-control__label" id="cs-w-label" data-t="cs.width"></span>
+          <div class="ma-chips" role="group" aria-labelledby="cs-w-label" id="cs-w"></div>
+        </div>
+      </div>
+    </header>
+
+    <section class="cs-section" aria-labelledby="cs-all-title">
+      <h2 class="ma-h2" id="cs-all-title" data-t="cs.allCats"></h2>
+      <ul class="cs-grid" role="list" id="cs-all"></ul>
+    </section>
+
+    <section class="cs-section" aria-labelledby="cs-states-title">
+      <h2 class="ma-h2" id="cs-states-title" data-t="cs.states"></h2>
+      <p class="ma-muted ma-prose" data-t="cs.statesIntro"></p>
+      <ul class="cs-grid" role="list" id="cs-states"></ul>
+    </section>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'cs.back': 'Prototype index',
+        'cs.title': 'The category page, on every category',
+        'cs.intro': 'Each category has its own page, opened from its tile on Discover. Each frame is that real page at the width you pick, so nothing here is a picture. All names, areas, ratings and counts are placeholders in brackets.',
+        'cs.lang': 'Language',
+        'cs.width': 'Width',
+        'cs.en': 'English',
+        'cs.ar': 'عربي',
+        'cs.w390': '390 · phone',
+        'cs.w1440': '1440 · desktop',
+        'cs.allCats': 'Every category',
+        'cs.states': 'States',
+        'cs.statesIntro': 'The same page when a category has no businesses yet.',
+        'cs.empty': 'Empty: {cat}',
+        'cs.open': 'Open the page',
+        'cs.frameTitle': 'Category page: {cat}'
+      },
+      ar: {
+        'cs.back': 'فهرس النموذج',
+        'cs.title': 'صفحة القسم، على كل الأقسام',
+        'cs.intro': 'لكل قسم صفحته، بتفتح من المربع بتاعه في اكتشف. كل إطار هو الصفحة دي نفسها بالعرض اللي تختاره، يعني مفيش هنا صور. كل الأسامي والمناطق والتقييمات والأعداد أمثلة بين أقواس.',
+        'cs.lang': 'اللغة',
+        'cs.width': 'العرض',
+        'cs.en': 'English',
+        'cs.ar': 'عربي',
+        'cs.w390': '390 · موبايل',
+        'cs.w1440': '1440 · كمبيوتر',
+        'cs.allCats': 'كل الأقسام',
+        'cs.states': 'الحالات',
+        'cs.statesIntro': 'نفس الصفحة لما القسم يكون لسه مفيهوش أماكن.',
+        'cs.empty': 'فاضي: {cat}',
+        'cs.open': 'افتح الصفحة',
+        'cs.frameTitle': 'صفحة القسم: {cat}'
+      }
+    };
+  </script>
+  <script src="shared/categories.js"></script>
+  <script src="shared/icons.js"></script>
+  <script src="shared/copy.js"></script>
+  <script src="shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+      var w = qs.get('w') === '1440' ? 1440 : 390;
+      var FRAME = w === 1440 ? { w: 1440, h: 1000 } : { w: 390, h: 1200 };
+      var main = document.getElementById('main');
+      main.setAttribute('data-w', String(w));
+      document.title = T('cs.title') + ' · MyAgora';
+      document.getElementById('cs-index').href = MA.href('index.html');
+      document.querySelector('.cs-head .ma-wordmark').href = MA.href('index.html');
+
+      // Switches are links: each keeps every other parameter.
+      function chip(hrefStr, label, selected, attrs) {
+        return '<a class="ma-chip' + (selected ? ' is-selected' : '') + '" href="' + E(hrefStr) + '"' +
+          (selected ? ' aria-current="true"' : '') + (attrs || '') + '>' +
+          I('check', { class: 'ma-chip__check' }) + '<span>' + E(label) + '</span></a>';
+      }
+      document.getElementById('cs-lang').innerHTML =
+        chip(MA.selfHref({ lang: 'en' }), T('cs.en'), MA.lang === 'en', ' lang="en" hreflang="en"') +
+        chip(MA.selfHref({ lang: 'ar' }), T('cs.ar'), MA.lang === 'ar', ' lang="ar" hreflang="ar"');
+      document.getElementById('cs-w').innerHTML =
+        chip(MA.selfHref({ w: '390' }), T('cs.w390'), w === 390) +
+        chip(MA.selfHref({ w: '1440' }), T('cs.w1440'), w === 1440);
+
+      function card(c, label, params) {
+        var src = MA.href('screens/category.html', params);
+        return '<li class="cs-card">' +
+          '<div class="cs-card__label"><h3 class="cs-card__name"><span class="cs-card__swatch ma-cat-' + c.id + '">' + MA.catIcon(c.id) + '</span>' +
+            '<span>' + E(label) + '</span></h3>' +
+            '<a class="ma-textlink cs-card__open" href="' + E(src) + '">' + E(T('cs.open')) + I('chevron') + '</a></div>' +
+          '<div class="cs-frame" dir="ltr" style="aspect-ratio: ' + FRAME.w + ' / ' + FRAME.h + '">' +
+            '<iframe src="' + E(src) + '" width="' + FRAME.w + '" height="' + FRAME.h + '" loading="lazy" tabindex="-1" ' +
+            'title="' + E(T('cs.frameTitle', { cat: label })) + '" style="inline-size: ' + FRAME.w + 'px; block-size: ' + FRAME.h + 'px"></iframe>' +
+          '</div></li>';
+      }
+
+      var cats = MA.categories();
+      document.getElementById('cs-all').innerHTML = cats.map(function (c) {
+        return card(c, c[MA.lang], { cat: c.id });
+      }).join('');
+
+      // Each frame is category.html?cat=<id>; its unranked rows sit at the end of
+      // every list, so the one extra state is the empty category. (Compare,
+      // Open now and the rest are in viewer.html and the render check.)
+      var cinema = MA.cat('cinema');
+      document.getElementById('cs-states').innerHTML =
+        card(cinema, T('cs.empty', { cat: cinema[MA.lang] }), { cat: 'cinema', empty: 1 });
+
+      // Scale each frame to its card's width.
+      function fit(box) {
+        var f = box.querySelector('iframe');
+        var s = box.clientWidth / FRAME.w;
+        f.style.transform = 'scale(' + s + ')';
+      }
+      var boxes = document.querySelectorAll('.cs-frame');
+      if ('ResizeObserver' in window) {
+        var ro = new ResizeObserver(function (entries) { entries.forEach(function (en) { fit(en.target); }); });
+        boxes.forEach(function (b) { ro.observe(b); });
+      } else {
+        boxes.forEach(fit);
+        window.addEventListener('resize', function () { boxes.forEach(fit); });
+      }
+    })();
+  </script>
+</body>
+</html>

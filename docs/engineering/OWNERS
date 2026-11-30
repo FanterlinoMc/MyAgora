@@ -153,6 +153,7 @@ lib/ui/checkout/                                           commerce
 lib/ui/store/orders.dart                                   commerce
 lib/ui/store/order_detail.dart                             commerce
 lib/ui/store/components/order_fulfilment.dart              commerce
+lib/ui/store/components/owner_chrome.dart                  merchant
 lib/ui/pages/User/delivery_cart.dart                       commerce
 lib/ui/pages/User/orders.dart                              commerce
 lib/ui/pages/User/order_page.dart                          commerce

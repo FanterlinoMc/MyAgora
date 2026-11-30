@@ -29,6 +29,7 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../checkout_data.dart';
+import 'checkout_metrics.dart';
 import 'money_text.dart';
 
 /// Spec 2e: "Totals bar pad 16/18/18".
@@ -48,6 +49,18 @@ const double _figureMaxFraction = 0.62;
 const double _rowGap = 6;
 const double _rowsToAction = 12;
 const double _actionToFootnote = 8;
+
+/// The ceiling on the notes inside the totals (not final, blocked, courier).
+///
+/// These sit in the pinned bar, a Scaffold `bottomNavigationBar` whose height
+/// is taken from the body (see the trap at the top of checkout.dart). At 14
+/// (the redesign's floor, 2026-11-30) and unbounded text scale, Arabic at 360
+/// at 200% would make the bar taller than the screen and the body 0 high.
+/// Capped at 1.3, the ceiling `MoneyText` and the multiplier already use.
+const double _noteMaxScale = 1.3;
+
+TextScaler _noteScaler(BuildContext context) =>
+    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _noteMaxScale);
 
 /// Subtotal, delivery, total, and the button that commits to them.
 class ShowOrderSummary extends ConsumerWidget {
@@ -202,8 +215,9 @@ class CheckoutTotals extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             l10n.checkoutTotalNotFinal,
+            textScaler: _noteScaler(context),
             style: ref
-                .localizedStyle(AgoraTokens.footnote115)
+                .localizedStyle(checkoutSmallStyle)
                 .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ],
@@ -221,8 +235,9 @@ class CheckoutTotals extends ConsumerWidget {
               Expanded(
                 child: Text(
                   blockedReason!,
+                  textScaler: _noteScaler(context),
                   style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                      .localizedStyle(checkoutSmallStyle)
                       .copyWith(color: colorScheme.error),
                 ),
               ),
@@ -243,8 +258,9 @@ class CheckoutTotals extends ConsumerWidget {
             // records the items, and the carriage is settled at the door.
             l10n.checkoutCourierNote,
             textAlign: TextAlign.center,
+            textScaler: _noteScaler(context),
             style: ref
-                .localizedStyle(AgoraTokens.footnote115)
+                .localizedStyle(checkoutSmallStyle)
                 .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ],
@@ -430,10 +446,14 @@ class CheckoutPlaceOrderButton extends ConsumerWidget {
         child: Material(
           // The screen's one filled primary: plum with `onPrimary` content
           // (white in light, deep plum on the light-plum fill in dark).
+          // Disabled: the M3 disabled container (`onSurface` at 12%), which
+          // follows a custom colour theme where `disabledColor` did not.
           color: enabled
               ? theme.colorScheme.primary
-              : theme.disabledColor.withOpacity(0.2),
-          borderRadius: BorderRadius.circular(AgoraTokens.r13),
+              : theme.colorScheme.onSurface.withOpacity(0.12),
+          // The redesign's control radius (`--radius-md`), as the merchant
+          // forms' primary button.
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: enabled ? onPressed : null,

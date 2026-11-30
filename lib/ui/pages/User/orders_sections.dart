@@ -53,6 +53,8 @@ import '../../../helpers/media_url_resolver.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/review_providers.dart'
+    show StoreOwnership, storeOwnershipProvider;
 import '../../../providers/repository_providers.dart';
 import '../../reviews/write_review_sheet.dart';
 import '../chat_screen.dart';
@@ -1124,15 +1126,19 @@ class _CardActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final ownStoreId = ref.watch(orderOwnStoreIdProvider);
-    // Fails open, the direction 2c documents: only a known, equal pair of ids
-    // hides the store's actions. Offering the owner of a store a review of it
-    // is offering a button the `reviews_reject_self` trigger will refuse.
-    final isOwnStore =
-        order.hasStore && ownStoreId.isNotEmpty && ownStoreId == order.storeId;
+    // Who owns this order's store, from the store row itself
+    // (`storeOwnershipProvider`, ranking's review_providers.dart), so an owner
+    // of several stores is recognised at every one of them, not only the first
+    // (`orderOwnStoreIdProvider` read one). The store's action — a review the
+    // `reviews_reject_self` trigger would refuse, or a chat with yourself —
+    // shows only once the row says `notOwner`; while it is `unknown` it is
+    // hidden, so nothing flashes and then vanishes.
+    final storeActionAllowed = order.hasStore &&
+        ref.watch(storeOwnershipProvider(order.storeId)) ==
+            StoreOwnership.notOwner;
 
     final Widget? leading;
-    if (isOwnStore) {
+    if (!storeActionAllowed) {
       leading = null;
     } else if (order.canReview) {
       // Secondary, not the plum fill: a list of finished orders would
@@ -1146,14 +1152,12 @@ class _CardActions extends ConsumerWidget {
         // call site that rolled its own lost all three.
         onTap: () => WriteReviewSheet.show(context, storeId: order.storeId),
       );
-    } else if (order.hasStore) {
+    } else {
       leading = _OrderAction(
         icon: Icons.chat_bubble_outline_rounded,
         label: l10n.storeChatAction,
         onTap: () => openOrderStoreChat(context, ref, order),
       );
-    } else {
-      leading = null;
     }
 
     final details = _OrderAction(
@@ -1659,13 +1663,19 @@ class OrderDetailsContent extends ConsumerWidget {
         ? l10n.ordersDeliveryDistance(orderPriceNumerals(km))
         : null;
 
-    // 2f's card rule, failing open: only a known, equal pair of ids hides the
-    // store's action.
-    final ownStoreId = ref.watch(orderOwnStoreIdProvider);
-    final isOwnStore =
-        order.hasStore && ownStoreId.isNotEmpty && ownStoreId == order.storeId;
+    // 2f's card rule (`_CardActions`).
+    // Who owns this order's store, from the store row itself
+    // (`storeOwnershipProvider`, ranking's review_providers.dart), so an owner
+    // of several stores is recognised at every one of them, not only the first
+    // (`orderOwnStoreIdProvider` read one). The store's action — a review the
+    // `reviews_reject_self` trigger would refuse, or a chat with yourself —
+    // shows only once the row says `notOwner`; while it is `unknown` it is
+    // hidden, so nothing flashes and then vanishes.
+    final storeActionAllowed = order.hasStore &&
+        ref.watch(storeOwnershipProvider(order.storeId)) ==
+            StoreOwnership.notOwner;
     final Widget? storeAction;
-    if (isOwnStore || !order.hasStore) {
+    if (!storeActionAllowed) {
       storeAction = null;
     } else if (order.canReview) {
       storeAction = _OrderAction(

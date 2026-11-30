@@ -6,12 +6,18 @@
 //   selected row is the plum tint. The rows the prototype's owner nav names
 //   (Page · What you offer · Orders · Insights) come first, in its order and
 //   with its labels (Page · What you offer · Orders · Posts & chat ·
-//   Insights): Page is the store form, What you offer the product manager
+//   Insights): the store form (labelled "Edit store", `ownerEditStore`, as
+//   the owner header names it; the owner nav's Page is the storefront), What
+//   you offer the product manager
 //   (`/EditProduct`, owner-scoped via `productRow`), Posts & chat the owner's
 //   posts and conversations (`/OwnerPosts`, `owner_posts_page.dart`, which
 //   draws this rail too, with its own row selected), Insights this dashboard.
 //   The live rows the owner nav does not name (Reviews, Analytics, Tables)
 //   follow.
+// OWNER MODE (2026-11-30): the rail is drawn only OUTSIDE owner mode. In it,
+//   `OwnerChrome` draws the shell's owner side nav around `/Dashboard` and
+//   `/OwnerPosts`, both pages skip this rail, and 3c's masthead takes
+//   Reviews, Analytics and Tables.
 // HONESTY: Every row goes somewhere that exists and works for this owner.
 //   · Products — `/ProductView` watches `allProductsStreamProvider`, the whole
 //     marketplace's catalogue, not this store's, so it is not drawn. "What
@@ -35,6 +41,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../../pages/explore/category_theme.dart' show localizedCategoryTitle;
 import '../components/dashboard_data.dart';
+import '../components/owner_chrome.dart';
 
 /// Spec 3c: "rows pad 10/11" — 10 vertical, 11 horizontal, the
 /// vertical/horizontal reading `store_stat_tiles.dart` gives "pad 11/12".
@@ -77,9 +84,11 @@ class DashboardDesktopNav extends ConsumerWidget {
     final rows = <_NavRow>[
       // The spec's "Settings", then 2h's "Edit profile": the store's own
       // page and form (`/Settings` is the app's settings, not the store's).
+      // "Edit store", not "Page": in the owner nav Page is the storefront,
+      // and this row opens the form (audit C1, one name per destination).
       _NavRow(
         icon: Icons.storefront_outlined,
-        label: l10n.ownerNavPage,
+        label: l10n.ownerEditStore,
         onTap: () => context.push('/EditStoreProfilePage'),
       ),
       // The owner's own catalogue: `productRow` reads the signed-in owner's
@@ -185,19 +194,11 @@ class DashboardDesktopNav extends ConsumerWidget {
                   const SizedBox(height: AgoraTokens.s18),
                   _NavRow(
                     icon: Icons.shopping_bag_outlined,
-                    label: l10n.dashboardSwitchToShopping,
-                    // Pops when there is something beneath; `/Dashboard` is
-                    // also directly routable, and on a cold open it goes home
-                    // instead. The same pair of outcomes 2h's header carries.
-                    // On Posts & chat, pushed over the dashboard, a pop would
-                    // land in business mode again, so it goes home.
-                    onTap: () {
-                      if (!onPosts && Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      } else {
-                        context.go('/');
-                      }
-                    },
+                    label: l10n.navBackToShopping,
+                    // Leaves owner mode, then lands on the shopper shell,
+                    // the same as 2h's header and the owner strip: pops to
+                    // the shell beneath, or `go('/')` on a cold link.
+                    onTap: () => leaveOwnerMode(context, ref),
                   ),
                 ],
               ),

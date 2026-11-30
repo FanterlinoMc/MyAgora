@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora components</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <style>
+    .cs-intro { color: var(--text-muted); max-inline-size: var(--measure); margin-block-end: var(--space-8); }
+    .cs-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-end: var(--space-10); padding: 0; list-style: none; }
+    .cs-item { margin-block-end: var(--space-12); scroll-margin-block-start: 6rem; }
+    .cs-item > h2 { margin-block-end: var(--space-1); }
+    .cs-item > .cs-desc { color: var(--text-muted); max-inline-size: var(--measure); margin-block-end: var(--space-4); }
+    .cs-dirs { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+    .cs-dir { min-inline-size: 0; padding: var(--space-4); border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); background: var(--bg); }
+    .cs-dirlabel { font-size: var(--fs-small); color: var(--text-muted); margin-block-end: var(--space-3); font-family: ui-monospace, Consolas, monospace; }
+    .cs-frame { max-inline-size: 390px; border: var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
+    .cs-frame + .cs-frame { margin-block-start: var(--space-3); }
+    /* Nav bars shown in place, not fixed to the window. */
+    .cs-frame .ma-topbar { position: static; }
+    .cs-frame .ma-bottombar { position: static; display: block !important; }
+    .cs-navs { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; }
+    .cs-navs .ma-sidenav { display: flex !important; position: static; block-size: auto; min-block-size: 28rem; border: var(--border); border-radius: var(--radius-md); }
+    .cs-navs .ma-sidenav:not(.is-collapsed) { inline-size: var(--sidenav-w); max-inline-size: 100%; }
+    .cs-navs .ma-sidenav { min-inline-size: 0; }
+    .cs-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+    .cs-stack > * + * { margin-block-start: var(--space-4); }
+    .cs-sub { font-size: var(--fs-small); color: var(--text-muted); margin-block: var(--space-4) var(--space-2); font-weight: var(--fw-medium); }
+    /* Ranked sample: the chip row scrolls inside the sample box, not past it. */
+    .cs-dir .ma-chiprow { margin-inline: 0; padding-inline: 0; }
+    .cs-rankchips { margin-block-end: var(--space-4); }
+    .cs-rankhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-3); }
+    .cs-rankhead__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 2.75rem; block-size: 2.75rem; border-radius: var(--radius-md); background: var(--tint, var(--surface-2)); color: var(--on-cat); }
+    .cs-rankhead__icon .ma-icon { inline-size: 1.5rem; block-size: 1.5rem; }
+    .cs-rankhead__title { flex: 1 1 10rem; min-inline-size: 0; margin: 0; }
+    .cs-rankhead__updated { flex: 1 0 100%; margin: 0; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); font-size: var(--fs-small); }
+    .cs-rankhead__updated .ma-icon { inline-size: 1rem; block-size: 1rem; flex: none; }
+    .cs-dir .ma-rankrow__rank { min-inline-size: 3.5ch; }
+    .cs-emptyowner { display: grid; justify-items: center; gap: var(--space-1); font-size: var(--fs-body); line-height: var(--lh-body); }
+    .cs-emptyowner p { margin: 0; }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <p class="cs-intro ma-body-lg" data-t="cs.intro"></p>
+    <ul class="cs-toc" id="cs-toc"></ul>
+    <div id="cs-items"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'cs.title': 'Components',
+        'cs.intro': 'Every component, rendered left-to-right in English and mirrored right-to-left in Arabic on the same page. Nav bars show as they render at this window width; open a screen at 390px for the phone composition.',
+        'cs.dirEn': 'English · LTR',
+        'cs.dirAr': 'Arabic · RTL',
+        // section names
+        'cs.s.topbar': 'Top bar', 'cs.d.topbar': 'Visible title and a way back on every screen. Top-level tabs show the wordmark as the home link. Search, language and theme on the inline end.',
+        'cs.s.bottombar': 'Mobile bottom bar', 'cs.d.bottombar': 'Five items, each an icon and a word. Search is in the top bar instead.',
+        'cs.s.sidenav': 'Desktop side nav', 'cs.d.sidenav': 'Expanded, and collapsed to icons (the word shows on hover or focus). The owner nav says where you are and has a way back to shopping.',
+        'cs.s.buttons': 'Buttons and links', 'cs.d.buttons': 'One primary (plum) action per screen. Secondary and quiet are visibly calmer.',
+        'cs.s.chips': 'Chips and pills', 'cs.d.chips': 'Filters are Open now, Area and category; nothing the ranking does not use. Pills state a status in words, never colour alone.',
+        'cs.s.cattile': 'Category tiles', 'cs.d.cattile': 'All categories as equals: a flat tint, a line icon, a name. Alphabetical in English, the app’s labels in Arabic.',
+        'cs.s.rankrow': 'Ranked: category chips and rows', 'cs.d.rankrow': 'The live board. One row of category chips that scrolls inside itself (the selected one keeps its tint and gains a ring and a check), the category’s head, then the rows: place, name, area, rating, review count, and how it earned its place. A business with no reviews yet is listed without a number.',
+        'cs.s.bizcard': 'Business card', 'cs.d.bizcard': 'For short horizontal lists such as Near you, open now.',
+        'cs.s.featcard': 'Feature cards', 'cs.d.featcard': 'One per feature; each opens the screen where the feature lives.',
+        'cs.s.review': 'Review', 'cs.d.review': 'Written by a customer, with a helpful vote.',
+        'cs.s.breakdown': 'Rating breakdown', 'cs.d.breakdown': 'Visible to everyone. The meter shows that a rating counts for more as reviews add up.',
+        'cs.s.steps': 'Order status', 'cs.d.steps': 'The status the business records. Vertical on a phone, a row where there is room.',
+        'cs.s.inputs': 'Inputs', 'cs.d.inputs': 'Text, search, textarea, select and star input. Labels above, 44px targets.',
+        'cs.s.empty': 'Empty state', 'cs.d.empty': 'A designed screen that invites, with a way onward and a line for owners.',
+        'cs.s.toggle': 'List / map toggle and map placeholder', 'cs.d.toggle': 'The map is a labelled placeholder in this pass.',
+        'cs.s.photo': 'Photo placeholder', 'cs.d.photo': 'Flat tinted boxes, labelled. Never images.',
+        'cs.s.sechead': 'Section header and tabs', 'cs.d.sechead': 'A title with See all at the inline end; tabs for a business page.',
+        // demo content
+        'x.title.discover': 'Discover',
+        'x.title.business': '[Business name]',
+        'x.title.insights': 'Insights',
+        'x.search': 'Search businesses, categories, areas',
+        'x.btn.primary': 'Write a review',
+        'x.btn.secondary': 'Chat with the business',
+        'x.btn.quiet': 'Cancel',
+        'x.btn.disabled': 'Send',
+        'x.link': 'How a place is earned',
+        'x.openNow': 'Open now',
+        'x.closed': 'Closed',
+        'x.area': 'Area',
+        'x.rank': '#[3] in Pets',
+        'x.cat': 'Pets',
+        'x.name': '[Business name]',
+        'x.areaName': '[Area]',
+        'x.reviews': '[128] reviews',
+        'x.why': 'How it earned its place',
+        'x.place': 'Place',
+        'x.photo': '[Photo]',
+        'x.map': '[Map]',
+        'x.list': 'List',
+        'x.mapBtn': 'Map',
+        'x.feat1.t': 'See what’s near you',
+        'x.feat1.d': 'What’s open now, as a list or on a map.',
+        'x.feat2.t': 'Chat with a business',
+        'x.feat2.d': 'Ask a business your question in a chat.',
+        'x.open': 'Open',
+        'x.rev.name': '[Customer name]',
+        'x.rev.date': '[Date]',
+        'x.rev.text': '[Review text written by a customer goes here, in their own words.]',
+        'x.helpful': 'Helpful',
+        'x.bd.title': 'Rating breakdown',
+        'x.bd.stars': 'stars',
+        'x.conf.t': 'How much this rating counts',
+        'x.conf.v': '[5] reviews so far',
+        'x.conf.d': 'A rating counts for more as reviews add up. One five-star review can’t buy the top spot.',
+        'x.conf.lo': 'Few reviews',
+        'x.conf.hi': 'Many reviews',
+        'x.st.placed': 'Placed',
+        'x.st.confirmed': 'Confirmed',
+        'x.st.preparing': 'Preparing',
+        'x.st.picked': 'Picked up',
+        'x.st.note': 'The business updates this status itself.',
+        'x.in.name': 'Your name',
+        'x.in.nameHint': 'Shown with your review.',
+        'x.in.review': 'Your review',
+        'x.in.reviewHint': 'Say what you liked and what could be better.',
+        'x.in.reviewErr': 'Write a few words before sending.',
+        'x.in.area': 'Area',
+        'x.in.areaAny': 'Any area',
+        'x.in.clear': 'Clear search',
+        'x.in.rating': 'Your rating',
+        'x.in.star': '[n] stars',
+        'x.sec.t': 'Near you, open now',
+        'x.seeAll': 'See all',
+        'x.cats': 'Categories',
+        'x.updated': 'Updated [2 min] ago',
+        'x.unranked': 'Not ranked yet',
+        'x.noRatings': 'No ratings yet',
+        'x.tab.offer': 'What it offers',
+        'x.tab.reviews': 'Reviews',
+        'x.tab.hours': 'Hours',
+        'cs.s.post': 'Post card', 'cs.d.post': 'A post in the Feed: the business with its place in its category and how it earned it, a photo or video, a caption that opens with more, Share, Chat and See what it offers.',
+        'cs.s.postgrid': 'Post grid', 'cs.d.postgrid': 'Posts on a business page, and the owner’s own posts with edit caption and delete.',
+        'cs.s.composer': 'Post composer', 'cs.d.composer': 'For owners: one photo or video and a caption, then Publish.',
+        'cs.s.convlist': 'Conversation list', 'cs.d.convlist': 'Chats with businesses, newest first. Unread rows are bold, with a dot and a hidden word.',
+        'cs.s.chat': 'Chat thread', 'cs.d.chat': 'Your messages sit at the inline end, the business’s at the inline start, so the thread mirrors in Arabic.',
+        'cs.s.orderbanner': 'Your order banner', 'cs.d.orderbanner': 'On Discover while an order is active: the status the business set, and a way into the order. Not tracking.'
+      },
+      ar: {
+        'cs.title': 'المكوّنات',
+        'cs.intro': 'كل مكوّن معروض من الشمال لليمين بالإنجليزي، ومتعكس من اليمين للشمال بالعربي، في نفس الصفحة. القوايم بتظهر زي ما هي على عرض الشاشة دي؛ افتح أي شاشة على 390px عشان تشوف شكل الموبايل.',
+        'cs.dirEn': 'English · LTR',
+        'cs.dirAr': 'العربي · RTL',
+        'cs.s.topbar': 'الشريط اللي فوق', 'cs.d.topbar': 'عنوان واضح وطريق للرجوع في كل شاشة. التابات الرئيسية بيبان فيها اسم MyAgora كلينك للرئيسية. البحث واللغة والوضع في آخر الشريط.',
+        'cs.s.bottombar': 'الشريط اللي تحت في الموبايل', 'cs.d.bottombar': 'خمس اختيارات، كل واحد أيقونة وكلمة. البحث موجود في الشريط اللي فوق.',
+        'cs.s.sidenav': 'القايمة الجانبية في الكمبيوتر', 'cs.d.sidenav': 'مفتوحة، ومصغّرة لأيقونات (الكلمة بتظهر لما تقف عليها). قايمة صاحب المكان بتقولك إنت فين وفيها رجوع للتسوق.',
+        'cs.s.buttons': 'الزراير واللينكات', 'cs.d.buttons': 'زرار أساسي واحد (برقوقي) في كل شاشة. التانيين أهدى بوضوح.',
+        'cs.s.chips': 'الفلاتر والعلامات', 'cs.d.chips': 'الفلاتر: فاتح دلوقتي والمنطقة والقسم، ومفيش حاجة الترتيب مش بيستخدمها. العلامات بتقول الحالة بالكلام، مش باللون بس.',
+        'cs.s.cattile': 'مربعات الأقسام', 'cs.d.cattile': 'كل الأقسام زي بعض: لون هادي وأيقونة واسم. بنفس ترتيب الأسماء الإنجليزي، وبأسامي التطبيق بالعربي.',
+        'cs.s.rankrow': 'الترتيب: أزرار الأقسام والصفوف', 'cs.d.rankrow': 'القايمة اللايف. سطر واحد من أزرار الأقسام بيتحرك جوّه نفسه (المختار بيفضل بلونه وبياخد إطار وعلامة صح)، وراس القسم، وبعدين الصفوف: المرتبة، الاسم، المنطقة، التقييم، عدد المراجعات، وإزاي وصل لمرتبته. المكان اللي لسه ملوش مراجعات بيظهر من غير رقم.',
+        'cs.s.bizcard': 'كارت المكان', 'cs.d.bizcard': 'للقوايم القصيرة اللي بتتحرك بالعرض، زي "قريب منك وفاتح دلوقتي".',
+        'cs.s.featcard': 'كروت المميزات', 'cs.d.featcard': 'كارت لكل ميزة؛ كل واحد بيفتح الشاشة اللي الميزة فيها.',
+        'cs.s.review': 'المراجعة', 'cs.d.review': 'زبون كتبها، ومعاها تصويت "مفيدة".',
+        'cs.s.breakdown': 'تفاصيل التقييم', 'cs.d.breakdown': 'باينة لكل الناس. المقياس بيوضح إن التقييم بيتحسب أكتر كل ما المراجعات تزيد.',
+        'cs.s.steps': 'حالة الطلب', 'cs.d.steps': 'الحالة اللي المكان بيسجلها. بالطول في الموبايل، وبالعرض لما يبقى فيه مساحة.',
+        'cs.s.inputs': 'الخانات', 'cs.d.inputs': 'كلام، بحث، كلام طويل، اختيار من قايمة، ونجوم. العنوان فوق الخانة، والضغطة 44px.',
+        'cs.s.empty': 'لما مفيش حاجة', 'cs.d.empty': 'شاشة متصممة بتعزم عليك، فيها طريق تكمل منه وسطر لأصحاب الأماكن.',
+        'cs.s.toggle': 'قايمة / خريطة ومكان الخريطة', 'cs.d.toggle': 'الخريطة هنا مكان فاضي عليه اسمه في المرحلة دي.',
+        'cs.s.photo': 'مكان الصورة', 'cs.d.photo': 'مربعات ملونة عليها اسمها. مفيش صور.',
+        'cs.s.sechead': 'عنوان الجزء والتابات', 'cs.d.sechead': 'عنوان وجنبه "شوف الكل"، وتابات لصفحة المكان.',
+        'x.title.discover': 'اكتشف',
+        'x.title.business': '[اسم المكان]',
+        'x.title.insights': 'الأرقام',
+        'x.search': 'دوّر على مكان أو قسم أو منطقة',
+        'x.btn.primary': 'اكتب مراجعة',
+        'x.btn.secondary': 'كلّم المكان',
+        'x.btn.quiet': 'إلغاء',
+        'x.btn.disabled': 'ابعت',
+        'x.link': 'المرتبة بتتكسب إزاي',
+        'x.openNow': 'فاتح دلوقتي',
+        'x.closed': 'مقفول',
+        'x.area': 'المنطقة',
+        'x.rank': 'المرتبة #[3] في الحيوانات الأليفة',
+        'x.cat': 'الحيوانات الأليفة',
+        'x.name': '[اسم المكان]',
+        'x.areaName': '[المنطقة]',
+        'x.reviews': '[128] مراجعة',
+        'x.why': 'إزاي وصل لمرتبته',
+        'x.place': 'المرتبة',
+        'x.photo': '[صورة]',
+        'x.map': '[خريطة]',
+        'x.list': 'قايمة',
+        'x.mapBtn': 'خريطة',
+        'x.feat1.t': 'شوف اللي حواليك',
+        'x.feat1.d': 'اللي فاتح دلوقتي، في قايمة أو على الخريطة.',
+        'x.feat2.t': 'كلّم المكان',
+        'x.feat2.d': 'اسأل المكان اللي عايزه في شات.',
+        'x.open': 'افتح',
+        'x.rev.name': '[اسم الزبون]',
+        'x.rev.date': '[التاريخ]',
+        'x.rev.text': '[هنا مراجعة كتبها زبون بكلامه هو.]',
+        'x.helpful': 'مفيدة',
+        'x.bd.title': 'تفاصيل التقييم',
+        'x.bd.stars': 'نجوم',
+        'x.conf.t': 'التقييم ده واخد وزن قد إيه',
+        'x.conf.v': '[5] مراجعات لحد دلوقتي',
+        'x.conf.d': 'التقييم بيتحسب أكتر كل ما المراجعات تزيد. مراجعة واحدة بخمس نجوم مش هتجيب أول مرتبة.',
+        'x.conf.lo': 'مراجعات قليلة',
+        'x.conf.hi': 'مراجعات كتير',
+        'x.st.placed': 'اتطلب',
+        'x.st.confirmed': 'اتأكد',
+        'x.st.preparing': 'بيتجهز',
+        'x.st.picked': 'اتسلّم',
+        'x.st.note': 'المكان نفسه هو اللي بيحدّث الحالة دي.',
+        'x.in.name': 'اسمك',
+        'x.in.nameHint': 'هيظهر مع مراجعتك.',
+        'x.in.review': 'مراجعتك',
+        'x.in.reviewHint': 'قول إيه اللي عجبك وإيه اللي ممكن يبقى أحسن.',
+        'x.in.reviewErr': 'اكتب كلمتين قبل ما تبعت.',
+        'x.in.area': 'المنطقة',
+        'x.in.areaAny': 'أي منطقة',
+        'x.in.clear': 'امسح البحث',
+        'x.in.rating': 'تقييمك',
+        'x.in.star': '[n] نجوم',
+        'x.sec.t': 'قريب منك وفاتح دلوقتي',
+        'x.seeAll': 'شوف الكل',
+        'x.cats': 'الأقسام',
+        'x.updated': 'اتحدّث من [2 دقيقة]',
+        'x.unranked': 'لسه ملوش مرتبة',
+        'x.noRatings': 'لسه مفيش تقييمات',
+        'x.tab.offer': 'اللي بيقدمه',
+        'x.tab.reviews': 'المراجعات',
+        'x.tab.hours': 'ساعات الشغل',
+        'cs.s.post': 'كارت المنشور', 'cs.d.post': 'منشور في المنشورات: المكان ومرتبته في قسمه وإزاي وصلها، صورة أو فيديو، كلام بيتفتح بـ «أكتر»، شارك، شات، وشوف بيقدّم إيه.',
+        'cs.s.postgrid': 'شبكة المنشورات', 'cs.d.postgrid': 'المنشورات على صفحة المكان، ومنشورات صاحب المكان ومعاها عدّل الكلام وامسح.',
+        'cs.s.composer': 'كتابة منشور', 'cs.d.composer': 'لأصحاب الأماكن: صورة أو فيديو واحد وكلام، وبعدين انشر.',
+        'cs.s.convlist': 'قايمة المحادثات', 'cs.d.convlist': 'الشات مع الأماكن، الأحدث الأول. اللي مش مقروء مكتوب تقيل وجنبه نقطة وكلمة مستخبية.',
+        'cs.s.chat': 'المحادثة', 'cs.d.chat': 'رسايلك في آخر السطر ورسايل المكان في أوله، فالمحادثة بتتعكس لوحدها بالعربي.',
+        'cs.s.orderbanner': 'شريط طلبك', 'cs.d.orderbanner': 'على اكتشف وطلبك شغال: الحالة اللي المكان حددها، وطريق تدخل منه على الطلب. مش تتبّع.'
+      }
+    };
+  </script>
+  <script src="shared/categories.js"></script>
+  <script src="shared/icons.js"></script>
+  <script src="shared/copy.js"></script>
+  <script src="shared/shell.js"></script>
+  <script>
+    (function () {
+      MA.mountShell({ kind: 'customer', active: null, title: MA.t('cs.title'), back: '~/index.html' });
+      var I = MA.icon, E = MA.escape;
+      var uid = 0;
+
+      // Each builder gets T(key) for ONE language, so both directions render together.
+      function topbar(T, opts) {
+        var back = opts.top
+          ? '<a class="ma-wordmark ma-topbar__wordmark" href="#" lang="en" dir="ltr">MyAgora</a>'
+          : '<a class="ma-iconbtn ma-topbar__back" href="#" aria-label="' + E(T('nav.back')) + '">' + I('back') + '</a>';
+        return '<div class="cs-frame"><header class="ma-topbar' + (opts.top ? ' is-top' : '') + (opts.owner ? ' ma-topbar--owner' : '') + '">' +
+          '<div class="ma-topbar__row">' + back + '<div class="ma-topbar__title">' + E(T(opts.title)) + '</div>' +
+          '<div class="ma-topbar__actions">' +
+          (opts.owner ? '' : '<a class="ma-topbar__search-field" href="#">' + I('search') + '<span>' + E(T('x.search')) + '</span></a>' +
+            '<a class="ma-iconbtn ma-topbar__search-btn" href="#" aria-label="' + E(T('nav.search')) + '">' + I('search') + '</a>') +
+          '<a class="ma-iconbtn ma-langswitch" href="#"><span>' + E(T('nav.languageSwitch')) + '</span></a>' +
+          '<a class="ma-iconbtn ma-themeswitch" href="#" aria-label="' + E(T('common.themeToDark')) + '">' + I('moon') + '</a>' +
+          '</div></div>' +
+          (opts.top && !opts.owner ? '<div class="ma-topbar__searchrow"><a class="ma-searchentry" href="#">' + I('search') + '<span>' + E(T('x.search')) + '</span></a></div>' : '') +
+          (opts.owner ? '<div class="ma-topbar__context"><span class="ma-topbar__context-label">' + I('store') + '<span>' + E(T('nav.myBusiness')) + '</span></span><a class="ma-textlink" href="#">' + E(T('nav.backToShopping')) + '</a></div>' : '') +
+          '</header></div>';
+      }
+      function bottombar(T, owner) {
+        var items = owner ? MA.OWNER_NAV : MA.CUSTOMER_NAV.filter(function (i) { return i.bar; });
+        var active = owner ? 'owner-insights' : 'discover';
+        return '<div class="cs-frame"><nav class="ma-bottombar" aria-label="' + E(T('nav.main')) + '"><ul role="list">' +
+          items.map(function (it) {
+            return '<li><a class="ma-bottombar__item' + (it.id === active ? ' is-active' : '') + '" href="#"' + (it.id === active ? ' aria-current="page"' : '') + '>' +
+              I(it.icon) + '<span class="ma-bottombar__label">' + E(T(it.key)) + '</span></a></li>';
+          }).join('') + '</ul></nav></div>';
+      }
+      function sidenav(T, owner, collapsed) {
+        var items = owner ? MA.OWNER_NAV : MA.CUSTOMER_NAV;
+        var active = owner ? 'owner-insights' : 'discover';
+        return '<nav class="ma-sidenav ' + (collapsed ? 'is-collapsed' : 'is-expanded') + '" aria-label="' + E(T(owner ? 'nav.ownerMain' : 'nav.main')) + '">' +
+          '<div class="ma-sidenav__head"><a class="ma-wordmark ma-sidenav__wordmark" href="#" lang="en" dir="ltr">MyAgora</a></div>' +
+          (owner ? '<p class="ma-sidenav__context"><span class="ma-sidenav__context-icon">' + I('store') + '</span><span class="ma-sidenav__label">' + E(T('nav.myBusiness')) + '</span></p>' : '') +
+          '<ul class="ma-sidenav__list" role="list">' + items.map(function (it) {
+            return '<li><a class="ma-sidenav__item' + (it.id === active ? ' is-active' : '') + '" href="#" data-tip="' + E(T(it.key)) + '"' + (it.id === active ? ' aria-current="page"' : '') + '>' +
+              I(it.icon) + '<span class="ma-sidenav__label">' + E(T(it.key)) + '</span></a></li>';
+          }).join('') + '</ul><div class="ma-sidenav__foot">' +
+          (owner ? '<a class="ma-sidenav__item ma-sidenav__exit" href="#" data-tip="' + E(T('nav.backToShopping')) + '">' + I('back') + '<span class="ma-sidenav__label">' + E(T('nav.backToShopping')) + '</span></a>' : '') +
+          '<button type="button" class="ma-sidenav__item ma-sidenav__collapse" data-tip="' + E(T(collapsed ? 'nav.expand' : 'nav.collapse')) + '">' + I('collapse') +
+          '<span class="ma-sidenav__label">' + E(T(collapsed ? 'nav.expand' : 'nav.collapse')) + '</span></button></div></nav>';
+      }
+      function rating(T) {
+        return '<span class="ma-rating">' + I('star-filled') + '<span class="ma-rating__value">[4.6]</span></span>';
+      }
+      // Same markup as screens/ranked.html.
+      function rankrow(T, n) {
+        var unranked = n === null;
+        return '<li class="ma-rankrow"><span class="ma-rankrow__rank"' + (unranked ? ' aria-hidden="true">–' : '><span class="ma-visually-hidden">' + E(T('x.place')) + ' </span>#' + n) + '</span>' +
+          '<div class="ma-rankrow__body"><a class="ma-rankrow__name" href="#">' + E(T('x.name')) + '</a>' +
+          '<p class="ma-meta ma-rankrow__meta"><span>' + I('pin') + E(T('x.areaName')) + '</span>' +
+          (unranked ? '<span>' + E(T('x.noRatings')) + '</span>' : rating(T) + '<span>' + E(T('x.reviews')) + '</span>') +
+          '</p></div><a class="ma-textlink ma-whylink ma-rankrow__why" href="#">' + E(T(unranked ? 'x.link' : 'x.why')) + I('chevron') + '</a></li>';
+      }
+      function rankchips(lang) {
+        return '<ul class="ma-chiprow" role="list">' + MA.categories().map(function (c) {
+          var on = c.id === 'active-life'; // first chip, so the selected state is in view
+          return '<li><a class="ma-chip ma-chip--cat ma-cat-' + c.id + (on ? ' is-selected' : '') + '" href="#"' + (on ? ' aria-current="page"' : '') + '>' +
+            I('check', { class: 'ma-chip__check' }) + MA.catIcon(c.id) + '<span>' + E(c[lang]) + '</span></a></li>';
+        }).join('') + '</ul>';
+      }
+      function starRadios(T, lang) {
+        var id = 'st' + (uid++);
+        var out = '<fieldset class="ma-starinput ma-starinput--asc"><legend class="ma-starinput__legend">' + E(T('x.in.rating')) + '</legend><div class="ma-starinput__stars">';
+        for (var n = 1; n <= 5; n++) {
+          out += '<input type="radio" name="' + id + '" id="' + id + '-' + n + '" value="' + n + '"' + (n === 4 ? ' checked' : '') + '>' +
+            '<label for="' + id + '-' + n + '"><span class="ma-visually-hidden">' + E(T('x.in.star').replace('[n]', n)) + '</span>' +
+            I('star', { class: 'ma-star-off' }) + I('star-filled', { class: 'ma-star-on' }) + '</label>';
+        }
+        return out + '</div></fieldset>';
+      }
+
+      // ---- Social layer helpers ----
+      // "#[3] in Pets" with the number kept whole and LTR.
+      function rankPill(T, lang) {
+        var s = E(T('common.rankIn').replace('{n}', '@@').replace('{cat}', MA.cat('pets')[lang]));
+        return '<span class="ma-pill ma-pill--rank">' + s.replace('#@@', '<bdi dir="ltr" class="ma-num">#[3]</bdi>') + '</span>';
+      }
+      function timeFoot(T) {
+        return '<div class="ma-posttile__foot"><span class="ma-num">' + E(T('feed.timePlaceholder')) + '</span></div>';
+      }
+      function post(T, lang, o) {
+        var media = o.video
+          ? '<div class="ma-photo ma-post__media ma-cat-pets"><span class="ma-post__badge">' + I('video') + E(T('feed.video')) + '</span>' +
+            '<button type="button" class="ma-post__play" aria-label="' + E(T('feed.play')) + '">' + I('play') + '</button><span>' + E(T('feed.videoLabel')) + '</span></div>'
+          : '<div class="ma-photo ma-post__media ma-cat-pets">' + I('photo') + '<span>' + E(T('feed.photoLabel')) + '</span></div>';
+        return '<article class="ma-post" aria-label="' + E(T('feed.postBy').replace('{business}', T('x.name'))) + '">' +
+          '<div class="ma-post__head"><span class="ma-avatar ma-avatar--biz ma-cat-pets" aria-hidden="true">[B]</span>' +
+          '<div class="ma-post__who"><a class="ma-post__name" href="#">' + E(T('x.name')) + '</a><span class="ma-post__sub">' + E(MA.cat('pets')[lang]) + ' · ' + E(T('x.areaName')) + '</span></div>' +
+          '<span class="ma-post__time">' + E(T('feed.timePlaceholder')) + '</span>' +
+          '<div class="ma-post__rank">' + rankPill(T, lang) + '<a class="ma-textlink ma-whylink" href="#">' + E(T('common.howEarned')) + I('chevron') + '</a></div></div>' +
+          media +
+          '<div class="ma-post__body"><p class="ma-post__caption is-clamped">' + E(T('feed.caption')) + '</p>' +
+          '<button type="button" class="ma-post__more" aria-expanded="false" data-more="' + E(T('feed.more')) + '" data-less="' + E(T('feed.less')) + '">' + E(T('feed.more')) + '</button>' +
+          '<div class="ma-post__actions">' +
+          '<button type="button" class="ma-btn ma-btn--quiet ma-share">' + I('share') + E(T('feed.share')) + '</button>' +
+          '<a class="ma-btn ma-btn--quiet ma-share" href="#">' + I('chat') + E(T('common.chat')) + '</a>' +
+          '<a class="ma-textlink ma-post__offer" href="#">' + E(T('feed.seeWhatItOffers')) + I('chevron') + '</a></div></div></article>';
+      }
+
+      var ITEMS = [
+        ['topbar', function (T) {
+          return topbar(T, { top: true, title: 'x.title.discover' }) + topbar(T, { top: false, title: 'x.title.business' }) +
+            topbar(T, { top: true, owner: true, title: 'x.title.insights' });
+        }],
+        ['bottombar', function (T) { return bottombar(T, false) + bottombar(T, true); }],
+        ['sidenav', function (T) {
+          return '<div class="cs-navs">' + sidenav(T, false, false) + sidenav(T, false, true) + sidenav(T, true, false) + sidenav(T, true, true) + '</div>';
+        }],
+        ['buttons', function (T) {
+          return '<div class="cs-row"><a class="ma-btn ma-btn--primary" href="#">' + I('pen') + E(T('x.btn.primary')) + '</a>' +
+            '<a class="ma-btn ma-btn--secondary" href="#">' + I('chat') + E(T('x.btn.secondary')) + '</a>' +
+            '<button type="button" class="ma-btn ma-btn--quiet">' + E(T('x.btn.quiet')) + '</button>' +
+            '<button type="button" class="ma-btn ma-btn--primary" disabled>' + E(T('x.btn.disabled')) + '</button></div>' +
+            '<p style="margin-block-start: var(--space-3)"><a class="ma-textlink" href="#">' + E(T('x.link')) + I('chevron') + '</a></p>';
+        }],
+        ['chips', function (T) {
+          return '<div class="ma-chips" role="group"><button type="button" class="ma-chip" aria-pressed="true">' + I('check', { class: 'ma-chip__check' }) + I('clock') + E(T('x.openNow')) + '</button>' +
+            '<button type="button" class="ma-chip" aria-pressed="false">' + I('check', { class: 'ma-chip__check' }) + I('clock') + E(T('x.openNow')) + '</button>' +
+            '<button type="button" class="ma-chip" aria-haspopup="listbox">' + I('pin') + E(T('x.area')) + I('chevron-down') + '</button></div>' +
+            '<div class="ma-cluster" style="margin-block-start: var(--space-4)"><span class="ma-pill ma-pill--open">' + E(T('x.openNow')) + '</span>' +
+            '<span class="ma-pill ma-pill--closed">' + E(T('x.closed')) + '</span><span class="ma-pill ma-pill--rank">' + E(T('x.rank')) + '</span>' +
+            '<span class="ma-pill ma-pill--cat ma-cat-pets">' + E(T('x.cat')) + '</span>' + rating(T) + '</div>';
+        }],
+        ['cattile', function (T, lang) {
+          return '<ul class="ma-catgrid" role="list">' + MA.categories().map(function (c) {
+            return '<li><a class="ma-cattile ma-cat-' + c.id + '" href="#"><span class="ma-cattile__icon">' + MA.catIcon(c.id) + '</span>' +
+              '<span class="ma-cattile__label">' + E(c[lang]) + '</span></a></li>';
+          }).join('') + '</ul><p class="cs-sub">.ma-cattile--row</p>' +
+            '<a class="ma-cattile ma-cattile--row ma-cat-tech-stores" href="#"><span class="ma-cattile__icon">' + MA.catIcon('tech-stores') + '</span><span class="ma-cattile__label">' + E(MA.categories()[13][lang]) + '</span></a>';
+        }],
+        ['rankrow', function (T, lang) {
+          return '<nav class="cs-rankchips" aria-label="' + E(T('x.cats')) + '">' + rankchips(lang) + '</nav>' +
+            '<div class="cs-rankhead ma-cat-active-life"><span class="cs-rankhead__icon">' + MA.catIcon('active-life') + '</span>' +
+              '<h3 class="ma-sechead__title cs-rankhead__title">' + E(MA.cat('active-life')[lang]) + '</h3>' +
+              '<p class="cs-rankhead__updated">' + I('clock') + '<span>' + E(T('x.updated')) + '</span></p></div>' +
+            '<ol class="ma-ranklist" role="list">' + rankrow(T, 1) + rankrow(T, 2) + rankrow(T, 3) + '</ol>' +
+            '<p class="cs-sub">' + E(T('x.unranked')) + '</p><ul class="ma-ranklist" role="list">' + rankrow(T, null) + '</ul>';
+        }],
+        ['bizcard', function (T) {
+          var card = '<li><article class="ma-bizcard"><div class="ma-photo ma-photo--wide ma-cat-pets">' + I('photo') + '<span>' + E(T('x.photo')) + '</span></div>' +
+            '<div class="ma-bizcard__body"><a class="ma-bizcard__name" href="#">' + E(T('x.name')) + '</a>' +
+            '<p class="ma-meta"><span>' + I('pin') + E(T('x.areaName')) + '</span>' + rating(T) + '<span>' + E(T('x.reviews')) + '</span></p>' +
+            '<div class="ma-cluster"><span class="ma-pill ma-pill--open">' + E(T('x.openNow')) + '</span><span class="ma-pill ma-pill--rank">' + E(T('x.rank')) + '</span></div>' +
+            '<a class="ma-textlink ma-whylink" href="#">' + E(T('x.why')) + I('chevron') + '</a></div></article></li>';
+          return '<ul class="ma-hscroll" role="list" style="margin-inline: 0; padding-inline: 0">' + card + card + card + '</ul>';
+        }],
+        ['featcard', function (T) {
+          function f(icon, t, d) {
+            return '<li><a class="ma-featcard" href="#"><span class="ma-featcard__icon">' + I(icon) + '</span><span class="ma-featcard__title">' + E(T(t)) + '</span>' +
+              '<span class="ma-featcard__text">' + E(T(d)) + '</span><span class="ma-featcard__go">' + E(T('x.open')) + I('forward') + '</span></a></li>';
+          }
+          return '<ul class="ma-featgrid" role="list">' + f('near-me', 'x.feat1.t', 'x.feat1.d') + f('chat', 'x.feat2.t', 'x.feat2.d') + '</ul>';
+        }],
+        ['review', function (T) {
+          function r(pressed) {
+            return '<article class="ma-review"><div class="ma-review__head"><span class="ma-avatar" aria-hidden="true">[A]</span>' +
+              '<div class="ma-review__who"><span class="ma-review__name">' + E(T('x.rev.name')) + '</span><span class="ma-review__date">' + E(T('x.rev.date')) + '</span></div>' +
+              '<span class="ma-stars" aria-label="[4]/5">' + I('star-filled') + I('star-filled') + I('star-filled') + I('star-filled') + I('star') + '</span></div>' +
+              '<p class="ma-review__text">' + E(T('x.rev.text')) + '</p><div class="ma-review__foot">' +
+              '<button type="button" class="ma-helpful" aria-pressed="' + pressed + '">' + I('helpful') + '<span>' + E(T('x.helpful')) + '</span><span class="ma-helpful__count">[12]</span></button></div></article>';
+          }
+          return '<div class="ma-card">' + r(false) + r(true) + '</div>';
+        }],
+        ['breakdown', function (T) {
+          var rows = [[5, 62, '[80]'], [4, 24, '[31]'], [3, 8, '[10]'], [2, 4, '[5]'], [1, 2, '[2]']];
+          return '<section class="ma-breakdown" aria-label="' + E(T('x.bd.title')) + '"><div class="ma-breakdown__summary">' +
+            '<span class="ma-breakdown__score">[4.6]</span><span class="ma-stars">' + I('star-filled') + I('star-filled') + I('star-filled') + I('star-filled') + I('star-filled') + '</span>' +
+            '<span class="ma-muted">' + E(T('x.reviews')) + '</span></div><ul class="ma-breakdown__bars" role="list">' +
+            rows.map(function (r) {
+              return '<li class="ma-breakdown__row"><span class="ma-breakdown__label">' + r[0] + I('star-filled') + '<span class="ma-visually-hidden"> ' + E(T('x.bd.stars')) + '</span></span>' +
+                '<span class="ma-bar" aria-hidden="true"><span class="ma-bar__fill" style="--value: ' + r[1] + '%"></span></span><span class="ma-breakdown__count">' + r[2] + '</span></li>';
+            }).join('') + '</ul></section>' +
+            '<div class="ma-confidence" style="margin-block-start: var(--space-4)"><div class="ma-confidence__head"><span>' + E(T('x.conf.t')) + '</span><span class="ma-muted">' + E(T('x.conf.v')) + '</span></div>' +
+            '<div class="ma-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="45" aria-label="' + E(T('x.conf.t')) + '"><span class="ma-bar__fill" style="--value: 45%"></span></div>' +
+            '<div class="ma-confidence__scale"><span>' + E(T('x.conf.lo')) + '</span><span>' + E(T('x.conf.hi')) + '</span></div>' +
+            '<p>' + E(T('x.conf.d')) + '</p></div>';
+        }],
+        ['steps', function (T) {
+          var st = [['x.st.placed', 'is-done'], ['x.st.confirmed', 'is-done'], ['x.st.preparing', 'is-current'], ['x.st.picked', '']];
+          var list = '<div class="ma-steps-wrap"><ol class="ma-steps">' + st.map(function (s) {
+            return '<li class="ma-step ' + s[1] + '"' + (s[1] === 'is-current' ? ' aria-current="step"' : '') + '><span class="ma-step__dot">' + (s[1] === 'is-done' ? I('check') : '') + '</span>' +
+              '<span class="ma-step__label">' + E(T(s[0])) + '</span></li>';
+          }).join('') + '</ol><p class="ma-steps__note">' + I('info') + '<span>' + E(T('x.st.note')) + '</span></p></div>';
+          return '<div class="ma-card">' + list + '</div><p class="cs-sub">max-inline-size: 22rem</p><div class="ma-card" style="max-inline-size: 22rem">' + list + '</div>';
+        }],
+        ['inputs', function (T) {
+          var a = 'in' + (uid++);
+          return '<div class="cs-stack">' +
+            '<div class="ma-field"><label class="ma-field__label" for="' + a + 'n">' + E(T('x.in.name')) + '</label><input class="ma-input" id="' + a + 'n" type="text" placeholder="[Name]" aria-describedby="' + a + 'nh"><span class="ma-hint" id="' + a + 'nh">' + E(T('x.in.nameHint')) + '</span></div>' +
+            '<div class="ma-search">' + '<span class="ma-search__icon">' + I('search') + '</span><input class="ma-input" type="search" aria-label="' + E(T('nav.search')) + '" placeholder="' + E(T('x.search')) + '">' +
+            '<button type="button" class="ma-iconbtn ma-search__clear" aria-label="' + E(T('x.in.clear')) + '">' + I('close') + '</button></div>' +
+            '<div class="ma-field"><label class="ma-field__label" for="' + a + 'r">' + E(T('x.in.review')) + '</label><textarea class="ma-textarea" id="' + a + 'r" aria-invalid="true" aria-describedby="' + a + 'rh ' + a + 're"></textarea>' +
+            '<span class="ma-hint" id="' + a + 'rh">' + E(T('x.in.reviewHint')) + '</span><span class="ma-error" id="' + a + 're">' + E(T('x.in.reviewErr')) + '</span></div>' +
+            '<div class="ma-field"><label class="ma-field__label" for="' + a + 's">' + E(T('x.in.area')) + '</label><div class="ma-selectwrap"><select class="ma-select" id="' + a + 's">' +
+            '<option>' + E(T('x.in.areaAny')) + '</option><option>' + E(T('x.areaName')) + '</option></select>' + I('chevron-down') + '</div></div>' +
+            starRadios(T) + '</div>';
+        }],
+        // Same shape as the empty category on screens/ranked.html.
+        ['empty', function (T, lang) {
+          var cat = MA.cat('cinema')[lang];
+          return '<section class="ma-empty ma-cat-cinema"><span class="ma-empty__icon">' + MA.catIcon('cinema') + '</span><h3 class="ma-h2">' + E(T('empty.category.title')) + '</h3>' +
+            '<p class="ma-empty__text">' + E(T('empty.category.body').replace('{cat}', cat)) + '</p>' +
+            '<div class="ma-empty__owner cs-emptyowner"><p>' + E(T('empty.category.owner').replace('{cat}', cat)) + '</p>' +
+            '<a class="ma-textlink" href="#">' + E(T('empty.category.ownerCta')) + I('chevron') + '</a></div></section>';
+        }],
+        ['toggle', function (T) {
+          return '<div class="ma-segmented" role="group"><button type="button" aria-pressed="true">' + I('list') + E(T('x.list')) + '</button>' +
+            '<button type="button" aria-pressed="false">' + I('map') + E(T('x.mapBtn')) + '</button></div>' +
+            '<div class="ma-mapbox" style="margin-block-start: var(--space-4)">' + I('map') + '<span>' + E(T('x.map')) + '</span></div>';
+        }],
+        ['photo', function (T) {
+          return '<div class="cs-row" style="align-items: stretch">' +
+            '<div style="inline-size: 10rem"><div class="ma-photo ma-cat-coffee-shops">' + I('photo') + '<span>' + E(T('x.photo')) + '</span></div></div>' +
+            '<div style="inline-size: 6rem"><div class="ma-photo ma-photo--square">' + I('photo') + '<span>' + E(T('x.photo')) + '</span></div></div>' +
+            '<div style="inline-size: 14rem"><div class="ma-photo ma-photo--wide ma-cat-shopping">' + I('photo') + '<span>' + E(T('x.photo')) + '</span></div></div></div>';
+        }],
+        ['sechead', function (T) {
+          return '<div class="ma-sechead"><h3 class="ma-sechead__title">' + E(T('x.sec.t')) + '</h3><a class="ma-textlink ma-seeall" href="#">' + E(T('x.seeAll')) + I('chevron') + '</a></div>' +
+            '<div class="ma-tabs" role="tablist"><button type="button" role="tab" aria-selected="true">' + E(T('x.tab.offer')) + '</button>' +
+            '<button type="button" role="tab" aria-selected="false">' + E(T('x.tab.reviews')) + '</button><button type="button" role="tab" aria-selected="false">' + E(T('x.tab.hours')) + '</button></div>' +
+            '<div class="ma-note" style="margin-block-start: var(--space-4)">' + I('info') + '<p>' + E(T('x.st.note')) + '</p></div>';
+        }],
+        // ---- Social layer (BRIEF 1b) ----
+        ['post', function (T, lang) {
+          return '<div class="cs-stack">' + post(T, lang, { video: false }) + post(T, lang, { video: true }) + '</div>';
+        }],
+        ['postgrid', function (T, lang) {
+          function tile(video) {
+            return '<li><a class="ma-posttile" href="#" aria-label="' + E(T('feed.postBy').replace('{business}', T('x.name'))) + '">' +
+              '<div class="ma-photo ma-cat-pets">' + (video ? '<span class="ma-post__badge">' + I('play') + E(T('feed.video')) + '</span>' : '') +
+              I(video ? 'video' : 'photo') + '<span>' + E(T(video ? 'feed.videoLabel' : 'feed.photoLabel')) + '</span></div>' +
+              timeFoot(T) + '</a></li>';
+          }
+          function ownerTile(video) {
+            return '<li><article class="ma-posttile"><div class="ma-photo ma-cat-pets">' + (video ? '<span class="ma-post__badge">' + I('play') + E(T('feed.video')) + '</span>' : '') +
+              I(video ? 'video' : 'photo') + '<span>' + E(T(video ? 'feed.videoLabel' : 'feed.photoLabel')) + '</span></div>' +
+              '<p class="ma-posttile__caption">' + E(T('feed.caption')) + '</p>' +
+              timeFoot(T) +
+              '<div class="ma-posttile__actions"><button type="button" class="ma-btn ma-btn--secondary">' + I('edit') + E(T('owner.posts.editCaption')) + '</button>' +
+              '<button type="button" class="ma-btn ma-btn--danger">' + I('trash') + E(T('owner.posts.delete')) + '</button></div></article></li>';
+          }
+          return '<p class="cs-sub">' + E(T('business.posts')) + '</p><ul class="ma-postgrid" role="list">' + tile(false) + tile(true) + tile(false) + tile(false) + '</ul>' +
+            '<p class="cs-sub">' + E(T('owner.posts.yours')) + '</p><ul class="ma-postgrid" role="list">' + ownerTile(false) + ownerTile(true) + '</ul>' +
+            '<p class="cs-sub">' + E(T('business.postsEmpty')) + '</p>';
+        }],
+        ['composer', function (T) {
+          var a = 'cp' + (uid++);
+          return '<form class="ma-composer" action="#" onsubmit="return false"><h3 class="ma-h3">' + E(T('owner.posts.new')) + '</h3>' +
+            '<label class="ma-composer__drop"><input type="file" accept="image/*,video/*" aria-describedby="' + a + 'mh">' +
+            '<span class="ma-composer__dropicons">' + I('image') + I('video') + '</span>' +
+            '<span class="ma-composer__droplabel">' + E(T('owner.posts.addMedia')) + '</span><span class="ma-hint" id="' + a + 'mh">' + E(T('owner.posts.addMediaHint')) + '</span></label>' +
+            '<div class="ma-field"><label class="ma-field__label" for="' + a + 'c">' + E(T('owner.posts.captionLabel')) + '</label>' +
+            '<textarea class="ma-textarea" id="' + a + 'c" aria-describedby="' + a + 'ch ' + a + 'cc"></textarea>' +
+            '<span class="ma-hint" id="' + a + 'ch">' + E(T('owner.posts.captionHint')) + '</span>' +
+            '<span class="ma-hint ma-composer__count" id="' + a + 'cc">' + E(T('owner.posts.charHint').replace('{n}', '0')) + '</span></div>' +
+            '<div class="ma-composer__foot"><button type="button" class="ma-btn ma-btn--quiet">' + E(T('common.cancel')) + '</button>' +
+            '<button type="submit" class="ma-btn ma-btn--primary">' + I('check') + E(T('owner.posts.publish')) + '</button></div></form>';
+        }],
+        ['convlist', function (T) {
+          function row(unread, cat) {
+            return '<li><a class="ma-convrow' + (unread ? ' is-unread' : '') + '" href="#"><span class="ma-avatar ma-avatar--biz ma-cat-' + cat + '" aria-hidden="true">[B]</span>' +
+              '<span class="ma-convrow__body"><span class="ma-convrow__top"><span class="ma-convrow__name">' + E(T('x.name')) + '</span>' +
+              '<span class="ma-convrow__time">' + E(T('chat.timePlaceholder')) + '</span></span>' +
+              '<span class="ma-convrow__last">' + E(T('chat.messagePlaceholder')) + '</span></span>' +
+              (unread ? '<span class="ma-convrow__dot" aria-hidden="true"></span><span class="ma-visually-hidden">' + E(T('chat.unread')) + '</span>' : '') + '</a></li>';
+          }
+          return '<div class="cs-stack"><div class="ma-search"><span class="ma-search__icon">' + I('search') + '</span>' +
+            '<input class="ma-input" type="search" aria-label="' + E(T('chat.search')) + '" placeholder="' + E(T('chat.search')) + '"></div>' +
+            '<ul class="ma-convlist" role="list">' + row(true, 'pets') + row(false, 'coffee-shops') + row(false, 'tech-stores') + '</ul>' +
+            '<p class="ma-hint">' + E(T('chat.privacy')) + '</p></div>';
+        }],
+        ['chat', function (T, lang) {
+          var a = 'ch' + (uid++);
+          function b(me) {
+            return '<li class="ma-bubble ma-bubble--' + (me ? 'me' : 'them') + '"><span class="ma-visually-hidden">' + E(me ? T('chat.you') : T('x.name')) + ': </span>' +
+              '<span>' + E(T('chat.messagePlaceholder')) + '</span><span class="ma-bubble__time">' + E(T('chat.timePlaceholder')) + '</span></li>';
+          }
+          return '<section class="ma-chat" aria-label="' + E(T('chat.with').replace('{business}', T('x.name'))) + '">' +
+            '<div class="ma-chat__head"><span class="ma-avatar ma-avatar--biz ma-cat-pets" aria-hidden="true">[B]</span><div class="ma-chat__headtext">' +
+            '<a class="ma-post__name" href="#">' + E(T('x.name')) + '</a><span class="ma-post__sub">' + E(MA.cat('pets')[lang]) + '</span></div></div>' +
+            '<p class="ma-chat__privacy">' + I('info') + '<span>' + E(T('chat.privacy')) + '</span></p>' +
+            '<ol class="ma-chat__thread" role="list">' + b(true) + b(false) + b(true) + b(false) + '</ol>' +
+            '<form class="ma-chatbar" action="#" onsubmit="return false"><label class="ma-visually-hidden" for="' + a + '">' + E(T('chat.label')) + '</label>' +
+            '<textarea class="ma-textarea" id="' + a + '" rows="1" placeholder="' + E(T('chat.placeholder')) + '"></textarea>' +
+            '<button type="submit" class="ma-btn ma-btn--primary ma-chatbar__send">' + I('send') + '<span>' + E(T('chat.send')) + '</span></button></form></section>';
+        }],
+        ['orderbanner', function (T) {
+          var st = [['orders.status.placed', 'is-done'], ['orders.status.confirmed', 'is-done'], ['orders.status.preparing', 'is-current'], ['orders.status.pickedUp', '']];
+          var id = 'ob' + (uid++);
+          return '<section class="ma-orderbanner" aria-labelledby="' + id + '"><div class="ma-orderbanner__head"><span class="ma-orderbanner__icon">' + I('orders') + '</span>' +
+            '<h3 class="ma-orderbanner__title" id="' + id + '">' + E(T('discover.orderBannerTitle')) + '</h3>' +
+            '<span class="ma-orderbanner__status">' + E(T('discover.orderBannerStatus').replace('{business}', T('x.name')).replace('{status}', T('orders.status.preparing'))) + '</span></div>' +
+            '<div class="ma-steps-wrap"><ol class="ma-steps">' + st.map(function (s) {
+              return '<li class="ma-step ' + s[1] + '"' + (s[1] === 'is-current' ? ' aria-current="step"' : '') + '><span class="ma-step__dot">' + (s[1] === 'is-done' ? I('check') : '') + '</span>' +
+                '<span class="ma-step__label">' + E(T(s[0])) + '</span></li>';
+            }).join('') + '</ol></div>' +
+            '<div class="ma-orderbanner__foot"><p class="ma-orderbanner__note">' + E(T('discover.orderBannerNote')) + '</p>' +
+            '<a class="ma-textlink" href="#">' + E(T('discover.orderBannerCta')) + I('chevron') + '</a></div></section>';
+        }]
+
+      ];
+
+      var toc = document.getElementById('cs-toc');
+      var host = document.getElementById('cs-items');
+      ITEMS.forEach(function (item) {
+        var id = item[0];
+        var sec = document.createElement('section');
+        sec.className = 'cs-item';
+        sec.id = 'c-' + id;
+        sec.setAttribute('aria-labelledby', 'c-' + id + '-h');
+        var html = '<h2 id="c-' + id + '-h">' + E(MA.t('cs.s.' + id)) + '</h2><p class="cs-desc">' + E(MA.t('cs.d.' + id)) + '</p><div class="cs-dirs">';
+        ['en', 'ar'].forEach(function (lang) {
+          var T = function (k) { return MA.tFor(lang, k); };
+          html += '<div class="cs-dir" lang="' + lang + '" dir="' + (lang === 'ar' ? 'rtl' : 'ltr') + '"><p class="cs-dirlabel">' +
+            E(MA.t(lang === 'ar' ? 'cs.dirAr' : 'cs.dirEn')) + '</p>' + item[1](T, lang) + '</div>';
+        });
+        sec.innerHTML = html + '</div>';
+        host.appendChild(sec);
+        var li = document.createElement('li');
+        li.innerHTML = '<a class="ma-chip" href="#c-' + id + '"></a>';
+        li.firstChild.textContent = MA.t('cs.s.' + id);
+        toc.appendChild(li);
+      });
+
+      // Make the demo toggles respond (prototype behaviour only).
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest('a[href="#"]');
+        if (a) e.preventDefault();
+        var more = e.target.closest('.ma-post__more');
+        if (more) {
+          var open = more.getAttribute('aria-expanded') !== 'true';
+          more.setAttribute('aria-expanded', String(open));
+          more.textContent = more.getAttribute(open ? 'data-less' : 'data-more');
+          var cap = more.parentNode.querySelector('.ma-post__caption');
+          if (cap) cap.classList.toggle('is-clamped', !open);
+          return;
+        }
+        var b = e.target.closest('.ma-chip[aria-pressed], .ma-helpful, .ma-segmented button');
+        if (!b) return;
+        if (b.parentNode.classList.contains('ma-segmented')) {
+          b.parentNode.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        } else {
+          b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

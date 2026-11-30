@@ -21,6 +21,10 @@
 //   The migration was applied on 2026-09-12. Callers still gate the sentence
 //   on `ReviewAggregates.earnsHelpfulBonus`, so it shows only where the term
 //   is demonstrably nonzero. A signed-in vote has not yet been tested.
+// REPLIES (2026-11-30): the business's one public reply sits under the
+//   review. Only this store's owner sees Reply / Edit / Delete, and only once
+//   `review_replies` exists; before its migration the section draws nothing.
+//   Replies are display only: the ranking never reads them.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +37,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/review_providers.dart';
 import '../../providers/supabase_auth_providers.dart';
 import '../pages/explore/components/ranked_formatting.dart';
+import 'review_repository.dart' show ReviewReply, kMaxReplyLength;
 
 /// Spec 2c: "Review avatar 34 · helpful button 6×11 r9".
 const double _helpfulPadVertical = 6;
@@ -132,6 +137,7 @@ class _ReviewItemState extends ConsumerState<ReviewItem> {
             showsHelpfulHint: widget.showsHelpfulHint,
             helpfulHintInline: widget.helpfulHintInline,
           ),
+          _ReviewReplySection(storeId: widget.storeId, reviewId: review.id),
         ],
       ),
     );
@@ -667,6 +673,406 @@ class _ReactionButton extends ConsumerWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The business's reply under a review, and the owner's Reply controls.
+///
+/// Draws nothing at all unless there is a reply to show or the viewer owns
+/// this store and replies are available, so an unmigrated database (no
+/// `review_replies`) leaves the row exactly as it was.
+class _ReviewReplySection extends ConsumerWidget {
+  final String storeId;
+  final String reviewId;
+
+  const _ReviewReplySection({required this.storeId, required this.reviewId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final replies = ref.watch(storeReviewRepliesProvider(storeId)).valueOrNull;
+    final available = replies?.available ?? false;
+    final reply = available ? replies!.byReviewId[reviewId] : null;
+    final isOwner = available &&
+        ref.watch(storeOwnershipProvider(storeId)) == StoreOwnership.owner;
+
+    if (reply == null && !isOwner) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: AgoraTokens.s10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (reply != null) _ReplyInset(reply: reply),
+          if (isOwner)
+            _OwnerReplyActions(
+              storeId: storeId,
+              reviewId: reviewId,
+              reply: reply,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The reply itself: a quiet inset with a rule along its start edge, so it
+/// reads as an answer to the review above rather than a second review.
+class _ReplyInset extends ConsumerWidget {
+  final ReviewReply reply;
+
+  const _ReplyInset({required this.reply});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.s14,
+        AgoraTokens.s10,
+        AgoraTokens.s14,
+        AgoraTokens.s10,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        // Directional, so the rule sits on the right in Arabic.
+        border: BorderDirectional(
+          start: BorderSide(color: scheme.primary, width: 2),
+        ),
+        borderRadius: const BorderRadiusDirectional.only(
+          topEnd: Radius.circular(AgoraTokens.r10),
+          bottomEnd: Radius.circular(AgoraTokens.r10),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            l10n.reviewReplyFromBusiness,
+            style: ref.localizedStyle(AgoraTokens.label11).copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            reply.body.trim(),
+            style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                  color: scheme.onSurface,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reply (no reply yet), or Edit reply and Delete reply. Text buttons: the
+/// screen's one filled button is not this.
+class _OwnerReplyActions extends ConsumerStatefulWidget {
+  final String storeId;
+  final String reviewId;
+  final ReviewReply? reply;
+
+  const _OwnerReplyActions({
+    required this.storeId,
+    required this.reviewId,
+    required this.reply,
+  });
+
+  @override
+  ConsumerState<_OwnerReplyActions> createState() => _OwnerReplyActionsState();
+}
+
+class _OwnerReplyActionsState extends ConsumerState<_OwnerReplyActions> {
+  bool _deleting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    final style = ref.localizedStyle(AgoraTokens.label12);
+    ButtonStyle buttonStyle(Color ink) => TextButton.styleFrom(
+          foregroundColor: ink,
+          minimumSize:
+              const Size(AgoraTokens.minTarget, AgoraTokens.minTarget),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AgoraTokens.s10,
+          ),
+        );
+
+    return Wrap(
+      spacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        if (widget.reply == null)
+          TextButton.icon(
+            style: buttonStyle(scheme.primary),
+            onPressed: _openComposer,
+            icon: const Icon(Icons.reply_rounded, size: AgoraTokens.icon15),
+            label: Text(l10n.reviewReply, style: style),
+          )
+        else ...<Widget>[
+          TextButton(
+            style: buttonStyle(scheme.primary),
+            onPressed: _deleting ? null : _openComposer,
+            child: Text(l10n.reviewReplyEdit, style: style),
+          ),
+          TextButton(
+            style: buttonStyle(scheme.error),
+            onPressed: _deleting ? null : _confirmDelete,
+            child: Text(l10n.reviewReplyDelete, style: style),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _openComposer() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AgoraTokens.sheetTopRadiusMax),
+        ),
+      ),
+      builder: (_) => _ReplyComposer(
+        storeId: widget.storeId,
+        reviewId: widget.reviewId,
+        initialText: widget.reply?.body ?? '',
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete() async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          l10n.reviewReplyDelete,
+          style: ref.localizedStyle(AgoraTokens.title15),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _deleting = true);
+    try {
+      await ref.read(reviewRepositoryProvider).deleteReply(widget.reviewId);
+      ref.invalidate(storeReviewRepliesProvider(widget.storeId));
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.reviewReplyDeleted)),
+      );
+    } catch (_) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.reviewReplySaveFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+}
+
+/// Write or edit the reply: one field, a note that it is public and does not
+/// change the score, and Post reply.
+///
+/// A failed save is said inside the sheet rather than in a snackbar, which
+/// would land on the page underneath the sheet and could not be seen.
+class _ReplyComposer extends ConsumerStatefulWidget {
+  final String storeId;
+  final String reviewId;
+  final String initialText;
+
+  const _ReplyComposer({
+    required this.storeId,
+    required this.reviewId,
+    required this.initialText,
+  });
+
+  @override
+  ConsumerState<_ReplyComposer> createState() => _ReplyComposerState();
+}
+
+class _ReplyComposerState extends ConsumerState<_ReplyComposer> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialText);
+  bool _saving = false;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// The trimmed text, if it can be sent. `char_length` on the server counts
+  /// code points, so the limit is measured in runes, not UTF-16 units.
+  String? get _sendable {
+    final text = _controller.text.trim();
+    if (text.isEmpty || text.runes.length > kMaxReplyLength) return null;
+    return text;
+  }
+
+  Future<void> _save() async {
+    final text = _sendable;
+    final userId = ref.read(currentUserIdProvider)?.trim() ?? '';
+    if (text == null || userId.isEmpty || _saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await ref.read(reviewRepositoryProvider).upsertReply(
+            reviewId: widget.reviewId,
+            storeId: widget.storeId,
+            authorId: userId,
+            body: text,
+          );
+      ref.invalidate(storeReviewRepliesProvider(widget.storeId));
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s18,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s18 + (keyboard > 0 ? keyboard : bottomInset),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              widget.initialText.trim().isEmpty
+                  ? l10n.reviewReply
+                  : l10n.reviewReplyEdit,
+              style: ref
+                  .localizedStyle(AgoraTokens.title15)
+                  .copyWith(color: scheme.onSurface),
+            ),
+            const SizedBox(height: AgoraTokens.s14),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              enabled: !_saving,
+              minLines: 3,
+              maxLines: 8,
+              maxLength: kMaxReplyLength,
+              maxLengthEnforcement: MaxLengthEnforcement.enforced,
+              textInputAction: TextInputAction.newline,
+              keyboardType: TextInputType.multiline,
+              onChanged: (_) => setState(() => _failed = false),
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: scheme.onSurface),
+              decoration: InputDecoration(
+                hintText: l10n.reviewReplyHint,
+                hintStyle: ref
+                    .localizedStyle(AgoraTokens.body135)
+                    .copyWith(color: scheme.onSurfaceVariant),
+                filled: true,
+                fillColor: scheme.surfaceContainer,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                  borderSide: BorderSide(color: scheme.outlineVariant),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                  borderSide: BorderSide(color: scheme.outlineVariant),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                  borderSide: BorderSide(color: scheme.primary),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.reviewReplyPublicNote,
+              style: ref
+                  .localizedStyle(AgoraTokens.label12)
+                  .copyWith(color: scheme.onSurfaceVariant),
+            ),
+            if (_failed) ...<Widget>[
+              const SizedBox(height: AgoraTokens.s10),
+              Text(
+                l10n.reviewReplySaveFailed,
+                style: ref
+                    .localizedStyle(AgoraTokens.label12)
+                    .copyWith(color: scheme.error),
+              ),
+            ],
+            const SizedBox(height: AgoraTokens.s16),
+            SizedBox(
+              height: AgoraTokens.primaryButtonMin,
+              child: FilledButton(
+                onPressed: _saving || _sendable == null ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                  ),
+                ),
+                child: _saving
+                    ? SizedBox(
+                        width: AgoraTokens.icon17,
+                        height: AgoraTokens.icon17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: scheme.onPrimary,
+                        ),
+                      )
+                    : Text(
+                        l10n.reviewReplySend,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ref.localizedStyle(AgoraTokens.title15),
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );

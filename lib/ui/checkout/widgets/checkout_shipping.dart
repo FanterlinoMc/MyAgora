@@ -36,7 +36,11 @@ const double _feeRuleGap = 12;
 /// is about 90 at body 13.5) and 280 of the desktop step's 374. The label is
 /// allowed two lines rather than a fixed one, so "رقم الهاتف" at a raised text
 /// setting wraps instead of losing its last glyph.
-const double _summaryLabelWidth = 84;
+///
+/// 96 since the 2026-11-30 redesign, which sets the label at 14: "Phone
+/// number" at 14 is ~92, and the value (16) keeps 190 of a 360 phone's
+/// 296-wide step against the ~120 a phone number needs.
+const double _summaryLabelWidth = 96;
 const double _summaryRowGap = 6;
 
 /// How many lines of the street field are shown before it scrolls inside its
@@ -62,11 +66,16 @@ const int checkoutAreaMaxLength = 100;
 ///
 /// The height is a minimum rather than a fixed height — at a large text scale
 /// a 44 that is enforced clips the text it exists to hold — and it comes from
-/// [CheckoutMetrics.of]: 44 on the mobile composition, 46 on the desktop one.
-/// The radius is the same 11 in both.
-const double _fieldRadius = AgoraTokens.r11;
-const double _fieldPadHorizontal = 12;
+/// [CheckoutMetrics.of], the same on both compositions.
+///
+/// Redesign (2026-11-30): the merchant forms' field — radius `--radius-md`
+/// (12), pad 16/12, floor 48 (`checkoutFieldMinHeight`), label above it.
+const double _fieldRadius = AgoraTokens.r12;
+const double _fieldPadHorizontal = 16;
 const double _fieldPadVertical = 12;
+
+/// Between a field's standing label and its box.
+const double _labelToField = 8;
 
 /// Step 1 — who to hand the order to.
 ///
@@ -344,7 +353,7 @@ class _FeePricedRow extends ConsumerWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: ref
-                    .localizedStyle(AgoraTokens.label125)
+                    .localizedStyle(checkoutSmallStyle)
                     .copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ),
@@ -370,7 +379,7 @@ class _FeePricedRow extends ConsumerWidget {
                     localeDistance(context, distanceKm!),
                   ),
             style: ref
-                .localizedStyle(AgoraTokens.footnote115)
+                .localizedStyle(checkoutSmallStyle)
                 .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ],
@@ -421,13 +430,20 @@ class CheckoutTextField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(_fieldRadius);
 
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(_fieldRadius),
-      borderSide: BorderSide(color: AgoraTokens.hairlineOn(context)),
-    );
+    OutlineInputBorder edge(Color color, double width) => OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: color, width: width),
+        );
 
-    return TextField(
+    // Redesign (2026-11-30), the merchant forms' `.ma-field`: a white field
+    // on the step card, edged with the control line (`outline`, 3:1 against
+    // white, so the field keeps its shape on a card of the same white) and
+    // plum at the focus ring. Every input behaviour below — the caps, the
+    // hidden counter, the line counts, the direction, `onChanged` — is the
+    // one this field has always had.
+    final Widget field = TextField(
       controller: controller,
       onChanged: onChanged,
       keyboardType: keyboardType,
@@ -445,26 +461,14 @@ class CheckoutTextField extends ConsumerWidget {
         required int? maxLength,
       }) =>
           null,
+      cursorColor: colorScheme.primary,
       style: ref
-          .localizedStyle(AgoraTokens.body135)
+          .localizedStyle(checkoutBodyStyle)
           .copyWith(color: colorScheme.onSurface),
       decoration: InputDecoration(
-        labelText: label,
-        labelStyle: ref
-            .localizedStyle(AgoraTokens.body135)
-            .copyWith(color: colorScheme.onSurfaceVariant),
-        // Lifted onto the border once the field holds text or focus. The
-        // accent only while focused, the same signal the focus ring gives.
-        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
-          (states) => ref.localizedStyle(AgoraTokens.label12).copyWith(
-                color: states.contains(WidgetState.focused)
-                    ? AgoraTokens.accentOn(context)
-                    : colorScheme.onSurfaceVariant,
-              ),
-        ),
         isDense: true,
         filled: true,
-        fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+        fillColor: colorScheme.surfaceContainerLow,
         constraints: BoxConstraints(
           minHeight: CheckoutMetrics.of(context).fieldMinHeight,
         ),
@@ -472,15 +476,30 @@ class CheckoutTextField extends ConsumerWidget {
           horizontal: _fieldPadHorizontal,
           vertical: _fieldPadVertical,
         ),
-        border: border,
-        enabledBorder: border,
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(_fieldRadius),
-          borderSide: BorderSide(
-            color: AgoraTokens.accentOn(context),
-            width: AgoraTokens.focusRingWidth,
+        border: edge(colorScheme.outlineVariant, AgoraTokens.hairlineWidth),
+        enabledBorder: edge(colorScheme.outline, AgoraTokens.hairlineWidth),
+        focusedBorder: edge(colorScheme.primary, AgoraTokens.focusRingWidth),
+      ),
+    );
+
+    // The name stands above the field rather than floating on its border:
+    // it is never a placeholder (name and phone arrive pre-filled, and a
+    // vanished placeholder left bare values), and a label above is how every
+    // redesigned form reads. One node for a screen reader.
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            label,
+            style: ref
+                .localizedStyle(checkoutLabelStyle)
+                .copyWith(color: colorScheme.onSurface),
           ),
-        ),
+          const SizedBox(height: _labelToField),
+          field,
+        ],
       ),
     );
   }
@@ -502,9 +521,11 @@ class _StepTextAction extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A text action in the theme's primary (the redesign's link colour), so a
+    // custom colour theme carries here; muted while disabled.
     final tint = onPressed == null
         ? Theme.of(context).colorScheme.onSurfaceVariant
-        : AgoraTokens.accentOn(context);
+        : Theme.of(context).colorScheme.primary;
 
     return Semantics(
       button: true,
@@ -544,7 +565,7 @@ class _StepTextAction extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: ref
-                        .localizedStyle(AgoraTokens.label12)
+                        .localizedStyle(checkoutActionStyle)
                         .copyWith(color: tint),
                   ),
                 ],
@@ -594,7 +615,7 @@ class _StepValueRow extends ConsumerWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: ref
-                .localizedStyle(AgoraTokens.label115)
+                .localizedStyle(checkoutSmallStyle)
                 .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ),
@@ -610,7 +631,7 @@ class _StepValueRow extends ConsumerWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: ref
-                .localizedStyle(AgoraTokens.body135)
+                .localizedStyle(checkoutBodyStyle)
                 .copyWith(color: colorScheme.onSurface),
           ),
         ),
@@ -631,7 +652,8 @@ class _StepNote extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Text(
       text,
-      style: ref.localizedStyle(AgoraTokens.footnote115).copyWith(color: color),
+      // 14, the redesign's floor for secondary text.
+      style: ref.localizedStyle(checkoutSmallStyle).copyWith(color: color),
     );
   }
 }

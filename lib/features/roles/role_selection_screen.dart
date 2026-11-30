@@ -4,37 +4,37 @@
 //   product's one-line case, while the form beside it asks the same question 2i
 //   asks. The role cards grow a short list of what each side actually gets
 //   once it chooses, so the decision is about outcomes and not labels.
-// OWN-WORLD: Onboarding is fixed signage in both themes. First run happens
-//   before anyone has picked a theme, so the value panel is
-//   `AgoraTokens.onboardingPanel` on `onboardingCanvas` in light mode too, and
-//   everything on it uses the `ink` roles.
-// HONESTY: The value panel is public copy, and MARKETING_BRIEF.md §8 governs it.
-//   The spec's "42 stores ranked in Cairo" is not drawn: §8 bans any merchant
-//   count or city claim. In its place is a number the product can stand
-//   behind. It is computed from the shipped confidence term rather than
-//   typed, and it is the review count at which a rating stops being
-//   discounted. The headline drops "live", because nothing writes ranking
-//   scores in production. The body drops "which reviews other shoppers found
-//   helpful", because that term is 0 until 20260910_wire_review_helpful.sql is
-//   applied. Each card bullet names a surface that ships: 2h's climb panel,
-//   2f's orders, 1a's category board, 1e's Near me.
+// REDESIGN (2026-11-30, `docs/design/redesign/BRIEF.md` Part 1 and 1d): the
+//   dark signage canvas is retired for the light paper page, in MyAgora's own
+//   colours whatever palette the shopper picked ([OnboardingBrandTheme], by
+//   the app's brightness, so dark works too). Role cards are white
+//   (`surfaceContainerLow`) with a 1px `outlineVariant` edge; their icon sits
+//   on the mint tile (`secondaryContainer`). Choosing a card is the selected
+//   state — a plum edge, the plum-tint icon tile and the filled check — and
+//   Continue is the one plum action. The desktop value panel, the EN/ع switch,
+//   the step rail and the form column are the shared frame's own widgets
+//   (`onboarding_scaffold.dart`), so this screen and the other three cannot
+//   drift. The screen still lays out its own frame (Known issue 16): its
+//   desktop Continue row and the blocking states do not fit the scaffold.
+// HONESTY: The value panel is public copy, and MARKETING_BRIEF.md §8 governs it
+//   (see [OnboardingValuePanel]). Each card bullet names a surface that ships:
+//   2h's climb panel, 2f's orders, 1a's category board, 1e's Near me.
 //
 // WIDTHS THIS WAS BUILT AGAINST
 //   Below `webBreakpoint` (900) the build goes to `_buildChooser`, which is 2i
-//   plus one addition: the EN | ع toggle beside the step rail (founder
-//   decision, 2026-09-13; spec 2i draws none). 899 is the phone composition
+//   plus one addition: the EN | ع switch beside the step rail (founder
+//   decision 5, 2026-09-13; spec 2i draws none). 899 is the phone composition
 //   stretched, as it always was.
 //   Phone head row (page inset 22 each side): the rail is Expanded, then 16,
-//   then the toggle, which is 3 tray pad + 1 border each side plus two options
-//   of max(40, 2×10 + glyph) → 88 at 1×, about 108 at 1.5×, about 130 at 3×.
-//     424 → 380 content: 380 − 16 − 88 = 276 for the rail; the 100 bar fits.
-//     320 → 276 content: 172 at 1×, 152 at 1.5×, 130 at 3×; still over 100.
+//   then the switch, which is 2 tray pad + 1 border each side plus two options
+//   of max(44, 2×10 + glyph) → 94 at 1×, about 112 at 1.5×, about 134 at 3×.
+//     424 → 380 content: 380 − 16 − 94 = 270 for the rail; the 100 bar fits.
+//     320 → 276 content: 166 at 1×, about 126 at 3×; still over 100.
 //     Arabic changes none of it: the glyphs are fixed and the "Step 1 of 2"
-//     caption wraps inside the Expanded. The toggle sits on the left there.
+//     caption wraps inside the Expanded. The switch sits on the left there.
 //   The blocking states (preparing, verify failed, welcome back) carry no
-//   toggle: they are transient, centred, and last until the profile resolves.
-//   Split floor 1008 = 520 panel + 2×64 form pad + 360 narrowest form column.
-//     This is a layout threshold inside this screen only, not a breakpoint.
+//   switch: they are transient, centred, and last until the profile resolves.
+//   Split floor 1008 = [AgoraTokens.onboardingSplitFloor].
 //   1440: panel 520 (content 424), form side 920 → column capped at 460 and
 //     centred. Role card copy = 460 − 2×24 − 50 − 16 = 346; title 314 beside
 //     the 22 badge.
@@ -43,25 +43,22 @@
 //   1008: column 360. Card copy 246, title 214. The narrowest split.
 //   900–1007: the panel stacks as a band over the form and the page scrolls
 //     as one. Panel content is still 424, and the form column is 460.
-//   Height: at 900 tall and 1× the form measures about 650 above a pinned CTA,
-//   and the panel about 600. Both scroll on their own, so Arabic at raised
-//   text scale runs longer instead of overflowing.
+//   Height: the form scrolls above a pinned CTA, and the panel scrolls on its
+//   own, so Arabic at raised text scale runs longer instead of overflowing.
 
-import '../../config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../Widgets/design_tokens.dart';
+import '../../features/onboarding/onboarding_scaffold.dart';
 import '../../helpers/app_logger.dart';
 import '../../helpers/error_handler.dart';
 import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/auth_user_state.dart';
-import '../../providers/language_provider.dart';
 import '../../providers/supabase_auth_providers.dart';
 import '../../services/supabase/auth/auth_redirect_config.dart';
-import '../../ui/reviews/realtime_ranking_service.dart';
 import 'role_provider.dart';
 
 /// Screen 2i — onboarding, role selection.
@@ -91,69 +88,13 @@ class RoleSelectionScreen extends ConsumerStatefulWidget {
 const String _kStoreOwner = 'store_owner';
 const String _kCustomer = 'customer';
 
-// Spec 4h measurements that belong to this screen alone. Pads read
-// vertical/horizontal, the way 2h reads "pad 15/16".
-
-/// "Value panel 520 w · pad 44/48".
-const double _valuePanelWidth = 520;
-const double _panelPadV = 44;
-const double _panelPadH = 48;
-
-/// The panel's content width: 520 − 2×48.
-const double _panelContent = _valuePanelWidth - _panelPadH * 2;
-
-/// "body 14.5/1.7 max 380".
-const double _panelBodyMeasure = 380;
-
-/// Each of the two facts at the panel's foot. Two of them plus the 26 gap fit
-/// the 424 content side by side; the [Wrap] stacks them if they ever cannot.
-const double _panelFactWidth = 190;
-
-/// "Form side pad 44/64".
-const double _formPadV = 44;
-const double _formPadH = 64;
-
-/// The form column's cap. At 1440 the form side would otherwise hand a role
-/// card 792px, which reads as a banner rather than a choice.
-const double _formColumnMax = 460;
-
-/// The narrowest form column the split will accept. Below it a role card's
-/// copy drops under ~240 beside the 50 icon box and the check badge.
-const double _formColumnMin = 360;
-
-/// Where the panel and the form stop fitting side by side: 520 + 2×64 + 360.
-const double _splitFloor =
-    _valuePanelWidth + _formPadH * 2 + _formColumnMin;
-
-/// "Role cards pad 24 r20 gap 20". 24 and 20 are off the spacing rhythm and
-/// nobody else asks for them.
+/// "Role cards pad 24 · gap 20" (spec 4h). 24 and 20 are off the spacing
+/// rhythm and nobody else asks for them.
 const double _roleCardPad = 24;
 const double _roleCardGap = 20;
 
 /// Below this column width the footnote stops sitting beside the CTA.
 const double _ctaInlineMin = 400;
-
-/// Each EN / ع option is at least this wide, so the two-letter and
-/// one-letter labels sit in buttons of the same size.
-const double _languageOptionMinWidth = 40;
-
-/// The fewest reviews at which the shipped formula counts a rating at full
-/// strength, i.e. its confidence term reaches 1. It is 9 today, because
-/// log₁₀(9 + 1) = 1. It is derived from [RealtimeRankingService] rather than
-/// typed, so the value panel's claim follows the formula if the formula
-/// changes. Null means the term never saturates, and the fact is not shown.
-final int? _reviewsToFullStrength = () {
-  for (var n = 1; n <= 1000; n++) {
-    final terms = RealtimeRankingService.calculateExplainability(
-      averageRating: 5,
-      reviewCount: n,
-      helpfulCount: 0,
-      reviewsLast30Days: 0,
-    );
-    if ((terms['confidence'] as double) >= 1.0) return n;
-  }
-  return null;
-}();
 
 class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
   bool _isLoading = false;
@@ -233,65 +174,74 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
         AuthRedirectConfig.returnPathOf(GoRouterState.of(context).uri);
     final authUserState = ref.watch(authUserStateProvider);
 
-    return authUserState.when(
-      loading: () => _BlockingState(
-        title: ref.l((l) => l.rolePreparingTitle),
-        subtitle: ref.l((l) => l.rolePreparingBody),
-      ),
-      error: (_, __) => _BlockingState(
-        title: ref.l((l) => l.roleVerifyFailedTitle),
-        subtitle: ref.l((l) => l.roleVerifyFailedBody),
-        actionLabel: ref.l((l) => l.retry),
-        onAction: _retryRoleCheck,
-      ),
-      data: (state) {
-        if (state.user == null || state.isLoading || state.profile == null) {
-          return _BlockingState(
-            title: ref.l((l) => l.rolePreparingTitle),
-            subtitle: ref.l((l) => l.rolePreparingBody),
-          );
-        }
+    // MyAgora's colours go on first; everything below reads them through the
+    // Builder's context, never `context` above (which holds the palette).
+    return OnboardingBrandTheme(
+      child: Builder(
+        builder: (BuildContext themed) {
+          final ColorScheme scheme = Theme.of(themed).colorScheme;
 
-        // A returning user already has a role; the onboarding redirect is
-        // about to move them on. Say so rather than offering the choice again
-        // for one frame.
-        if (state.profile!.role != null) {
-          return _BlockingState(
-            title: ref.l((l) => l.roleWelcomeBackTitle),
-            subtitle: ref.l((l) => l.roleWelcomeBackBody),
-          );
-        }
+          return authUserState.when(
+            loading: () => _BlockingState(
+              title: ref.l((l) => l.rolePreparingTitle),
+              subtitle: ref.l((l) => l.rolePreparingBody),
+            ),
+            error: (_, __) => _BlockingState(
+              title: ref.l((l) => l.roleVerifyFailedTitle),
+              subtitle: ref.l((l) => l.roleVerifyFailedBody),
+              actionLabel: ref.l((l) => l.retry),
+              onAction: _retryRoleCheck,
+            ),
+            data: (state) {
+              if (state.user == null ||
+                  state.isLoading ||
+                  state.profile == null) {
+                return _BlockingState(
+                  title: ref.l((l) => l.rolePreparingTitle),
+                  subtitle: ref.l((l) => l.rolePreparingBody),
+                );
+              }
 
-        // Spec 4h is the same choice at desktop width, composed differently.
-        // Everything below 900 is 2i and is reached unchanged.
-        return LayoutBuilder(
-          builder: (context, constraints) =>
-              constraints.maxWidth >= AgoraTokens.webBreakpoint
-                  ? _buildDesktopChooser()
-                  : _buildChooser(),
-        );
-      },
+              // A returning user already has a role; the onboarding redirect
+              // is about to move them on. Say so rather than offering the
+              // choice again for one frame.
+              if (state.profile!.role != null) {
+                return _BlockingState(
+                  title: ref.l((l) => l.roleWelcomeBackTitle),
+                  subtitle: ref.l((l) => l.roleWelcomeBackBody),
+                );
+              }
+
+              // Spec 4h is the same choice at desktop width, composed
+              // differently. Everything below 900 is 2i.
+              return LayoutBuilder(
+                builder: (context, constraints) =>
+                    constraints.maxWidth >= AgoraTokens.webBreakpoint
+                        ? _buildDesktopChooser(scheme)
+                        : _buildChooser(scheme),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 
-  /// Spec 4h: value panel and form side by side, or stacked below
-  /// [_splitFloor]. See the widths in the header.
-  Widget _buildDesktopChooser() {
+  /// Spec 4h: the mint value panel and the form side by side, or stacked
+  /// below [AgoraTokens.onboardingSplitFloor]. See the widths in the header.
+  Widget _buildDesktopChooser(ColorScheme scheme) {
     return Scaffold(
-      backgroundColor: AgoraTokens.onboardingCanvas,
+      backgroundColor: scheme.surface,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            if (constraints.maxWidth >= _splitFloor) {
+            if (constraints.maxWidth >= AgoraTokens.onboardingSplitFloor) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   const SizedBox(
-                    width: _valuePanelWidth,
-                    child: ColoredBox(
-                      color: AgoraTokens.onboardingPanel,
-                      child: _ValuePanel(fillHeight: true),
-                    ),
+                    width: AgoraTokens.onboardingPanelWidth,
+                    child: OnboardingValuePanel(fillHeight: true),
                   ),
                   Expanded(
                     child: Column(
@@ -301,22 +251,26 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                         Expanded(
                           child: SingleChildScrollView(
                             padding: const EdgeInsetsDirectional.fromSTEB(
-                              _formPadH,
-                              _formPadV,
-                              _formPadH,
+                              AgoraTokens.onboardingFormPadH,
+                              AgoraTokens.onboardingFormPadV,
+                              AgoraTokens.onboardingFormPadH,
                               AgoraTokens.s22,
                             ),
-                            child: _FormColumn(child: _buildDesktopForm()),
+                            child: OnboardingFormColumn(
+                              child: _buildDesktopForm(scheme),
+                            ),
                           ),
                         ),
                         Padding(
                           padding: const EdgeInsetsDirectional.fromSTEB(
-                            _formPadH,
+                            AgoraTokens.onboardingFormPadH,
                             0,
-                            _formPadH,
-                            _formPadV,
+                            AgoraTokens.onboardingFormPadH,
+                            AgoraTokens.onboardingFormPadV,
                           ),
-                          child: _FormColumn(child: _buildDesktopContinue()),
+                          child: OnboardingFormColumn(
+                            child: _buildDesktopContinue(scheme),
+                          ),
                         ),
                       ],
                     ),
@@ -331,23 +285,20 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const ColoredBox(
-                    color: AgoraTokens.onboardingPanel,
-                    child: _ValuePanel(fillHeight: false),
-                  ),
+                  const OnboardingValuePanel(fillHeight: false),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: _formPadH,
-                      vertical: _formPadV,
+                      horizontal: AgoraTokens.onboardingFormPadH,
+                      vertical: AgoraTokens.onboardingFormPadV,
                     ),
-                    child: _FormColumn(
+                    child: OnboardingFormColumn(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          _buildDesktopForm(),
+                          _buildDesktopForm(scheme),
                           const SizedBox(height: AgoraTokens.s26),
-                          _buildDesktopContinue(),
+                          _buildDesktopContinue(scheme),
                         ],
                       ),
                     ),
@@ -361,7 +312,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     );
   }
 
-  Widget _buildDesktopForm() {
+  Widget _buildDesktopForm(ColorScheme scheme) {
     final selected = _selectedRole;
 
     // Same size and tracking as the 2i headline, one step up the display
@@ -375,7 +326,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // The toggle is fixed-width; the rail's column absorbs the rest, and
+        // The switch is fixed-width; the rail's column absorbs the rest, and
         // at the 360 floor that still leaves it about 250.
         const _RailAndLanguageRow(
           railWidth: AgoraTokens.onboardingRailWidthWeb,
@@ -383,14 +334,14 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
         const SizedBox(height: AgoraTokens.s26),
         Text(
           ref.l((l) => l.roleWhichSideTitle),
-          style: headlineStyle.copyWith(color: AgoraTokens.ink),
+          style: headlineStyle.copyWith(color: scheme.onSurface),
         ),
         const SizedBox(height: AgoraTokens.s10),
         Text(
           ref.l((l) => l.roleSwitchLaterBody),
           style: ref
-              .localizedStyle(AgoraTokens.body145)
-              .copyWith(color: AgoraTokens.inkMuted),
+              .localizedStyle(OnboardingType.body)
+              .copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: AgoraTokens.s26),
         _RoleCardDesktop(
@@ -420,12 +371,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     );
   }
 
-  /// Spec 4h: "CTA 52 h r14 with 26px horizontal pad". The button is sized to
-  /// its label and the footnote wraps beside it. The button is capped at 60%
-  /// of the column so a long Arabic label at a raised text scale ellipsises
+  /// Spec 4h: "CTA 52 h with 26px horizontal pad". The button is sized to its
+  /// label and the footnote wraps beside it. The button is capped at 60% of
+  /// the column so a long Arabic label at a raised text scale ellipsises
   /// instead of pushing the row wide. Below [_ctaInlineMin] the footnote drops
   /// under the button.
-  Widget _buildDesktopContinue() {
+  Widget _buildDesktopContinue(ColorScheme scheme) {
     final role = _selectedRole;
     final isLoading = _isLoading;
 
@@ -450,18 +401,10 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
             height: AgoraTokens.primaryButtonMax,
             child: ElevatedButton(
               onPressed: role == null || isLoading ? null : _handleContinue,
-              style: ElevatedButton.styleFrom(
-                // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-                backgroundColor: AgoraTokens.accent,
-                foregroundColor: AgoraTokens.onAccent,
-                disabledBackgroundColor: AgoraTokens.hairlineStrong,
-                disabledForegroundColor: AgoraTokens.inkMuted,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AgoraTokens.s26,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
+              // The one plum action; disabled until a card is chosen.
+              style: onboardingPrimaryButtonStyle(scheme).copyWith(
+                padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                  EdgeInsets.symmetric(horizontal: AgoraTokens.s26),
                 ),
               ),
               // The label keeps its width while saving, so the button does
@@ -478,17 +421,20 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ref.localizedStyle(AgoraTokens.title15),
+                      style: ref.localizedStyle(
+                        AgoraTokens.title15.copyWith(fontSize: 16),
+                      ),
                     ),
                   ),
                   if (isLoading)
-                    const SizedBox(
+                    SizedBox(
                       width: AgoraTokens.icon19,
                       height: AgoraTokens.icon19,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(AgoraTokens.onAccent),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                 ],
@@ -500,8 +446,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
         final note = Text(
           footnote,
           style: ref
-              .localizedStyle(AgoraTokens.footnote115)
-              .copyWith(color: AgoraTokens.inkMuted),
+              .localizedStyle(OnboardingType.secondary)
+              .copyWith(color: scheme.onSurfaceVariant),
         );
 
         if (constraints.maxWidth < _ctaInlineMin) {
@@ -527,19 +473,18 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     );
   }
 
-  Widget _buildChooser() {
+  Widget _buildChooser(ColorScheme scheme) {
     final selected = _selectedRole;
 
-    // The spec sets the headline at 30/900 with −1.2px tracking. Negative
-    // tracking is a Latin device — Arabic is a connected script and pulling
-    // the letters together damages the joins — so Arabic takes the −2px size
-    // step alone, as screen 1a's masthead does.
+    // Negative tracking is a Latin device — Arabic is a connected script and
+    // pulling the letters together damages the joins — so Arabic takes the
+    // −2px size step alone, as screen 1a's masthead does.
     final headlineStyle = ref.isArabic
         ? AgoraTokens.arabic(AgoraTokens.displayMobile30)
         : AgoraTokens.displayMobile30.copyWith(letterSpacing: -1.2);
 
     return Scaffold(
-      backgroundColor: AgoraTokens.onboardingCanvas,
+      backgroundColor: scheme.surface,
       body: SafeArea(
         child: Column(
           children: <Widget>[
@@ -548,34 +493,28 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
             // must never put the CTA out of reach.
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AgoraTokens.s22,
-                  AgoraTokens.s22,
-                  AgoraTokens.s22,
-                  AgoraTokens.s22,
-                ),
+                padding: const EdgeInsets.all(AgoraTokens.s22),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     // Spec 2i draws the rail alone; the founder added the
-                    // language toggle beside it (2026-09-13), because a phone
-                    // starts in its system language and many Arabic readers
-                    // in Egypt keep theirs in English. See the widths in the
-                    // header.
+                    // language switch beside it (decision 5, 2026-09-13),
+                    // because a phone starts in its system language and many
+                    // Arabic readers in Egypt keep theirs in English.
                     const _RailAndLanguageRow(
                       railWidth: AgoraTokens.onboardingRailWidth,
                     ),
                     const SizedBox(height: AgoraTokens.s22),
                     Text(
                       ref.l((l) => l.roleWhichSideTitle),
-                      style: headlineStyle.copyWith(color: AgoraTokens.ink),
+                      style: headlineStyle.copyWith(color: scheme.onSurface),
                     ),
                     const SizedBox(height: AgoraTokens.s10),
                     Text(
                       ref.l((l) => l.roleSwitchLaterBody),
                       style: ref
-                          .localizedStyle(AgoraTokens.body135)
-                          .copyWith(color: AgoraTokens.inkMuted),
+                          .localizedStyle(OnboardingType.body)
+                          .copyWith(color: scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: AgoraTokens.s22),
                     _RoleCard(
@@ -610,89 +549,77 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 }
 
 /// The head of the form: the step rail at the leading edge and the EN | ع
-/// toggle at the trailing edge, on phones (2i) and desktop (4h) alike. One
-/// widget for both so the two cannot drift.
+/// switch at the trailing edge, on phones (2i) and desktop (4h) alike. Both
+/// pieces are the shared frame's, so this row and `OnboardingScaffold`'s head
+/// row cannot drift.
 ///
-/// The rail sits in an [Expanded], so the toggle keeps its intrinsic width
-/// and the rail is handed whatever is left: a `Container` with a width is
-/// still bound by its parent's maximum, so a 100 bar offered 80 draws 80 and
-/// the caption wraps, and the row never overflows. The whole row is
-/// directional, so the toggle is on the right in English and the left in
-/// Arabic.
-class _RailAndLanguageRow extends StatelessWidget {
+/// The rail sits in an [Expanded], so the switch keeps its intrinsic width
+/// and the rail is handed whatever is left, and the row never overflows. The
+/// whole row is directional, so the switch is on the right in English and the
+/// left in Arabic.
+class _RailAndLanguageRow extends ConsumerWidget {
   final double railWidth;
 
   const _RailAndLanguageRow({required this.railWidth});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         Expanded(
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: _StepRail(progress: 0.5, railWidth: railWidth),
+            child: OnboardingStepRail(
+              label: ref.l((l) => l.step1of2),
+              progress: 0.5,
+              railWidth: railWidth,
+            ),
           ),
         ),
         const SizedBox(width: AgoraTokens.s16),
-        const _LanguageToggle(),
+        const OnboardingLanguageToggle(),
       ],
     );
   }
 }
 
-/// "Step 1 of 2" over a 100×5 rail (spec 2i). The rail fills from the leading
-/// edge, so it runs right-to-left in Arabic without a mirrored asset.
-class _StepRail extends ConsumerWidget {
-  /// How far along onboarding this screen sits, 0–1.
-  final double progress;
+/// The card's colours for its state: a white card with a hairline, or the
+/// chosen one with a plum edge and the plum-tint icon tile.
+class _RoleCardColors {
+  final Color edge;
+  final double edgeWidth;
+  final Color iconFill;
+  final Color iconInk;
 
-  /// 100 on mobile (2i); desktop passes [AgoraTokens.onboardingRailWidthWeb].
-  final double railWidth;
+  const _RoleCardColors._(
+    this.edge,
+    this.edgeWidth,
+    this.iconFill,
+    this.iconInk,
+  );
 
-  const _StepRail({
-    required this.progress,
-    this.railWidth = AgoraTokens.onboardingRailWidth,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          ref.l((l) => l.step1of2),
-          style: ref
-              .localizedStyle(AgoraTokens.label115)
-              .copyWith(color: AgoraTokens.inkMuted),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          width: railWidth,
-          height: AgoraTokens.bar5,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: AgoraTokens.hairlineStrong,
-            borderRadius: BorderRadius.circular(AgoraTokens.r3),
-          ),
-          child: FractionallySizedBox(
-            alignment: AlignmentDirectional.centerStart,
-            widthFactor: progress,
-            heightFactor: 1,
-            child: const ColoredBox(color: AgoraTokens.accent),
-          ),
-        ),
-      ],
-    );
+  factory _RoleCardColors.of(ColorScheme scheme, bool isSelected) {
+    return isSelected
+        ? _RoleCardColors._(
+            scheme.primary,
+            AgoraTokens.focusRingWidth,
+            scheme.primaryContainer,
+            scheme.onPrimaryContainer,
+          )
+        : _RoleCardColors._(
+            scheme.outlineVariant,
+            AgoraTokens.hairlineWidth,
+            scheme.secondaryContainer,
+            scheme.onSecondaryContainer,
+          );
   }
 }
 
 /// One role, and the sentence that says what picking it means.
 ///
-/// The check badge is drawn in both states — a hairline ring unselected, a
-/// filled accent disc selected — so choosing does not shift the row.
+/// The check badge is drawn in both states — an outlined ring unselected, a
+/// filled plum disc selected — so choosing does not shift the row.
 class _RoleCard extends ConsumerWidget {
   final IconData icon;
   final String title;
@@ -710,6 +637,9 @@ class _RoleCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final _RoleCardColors colors = _RoleCardColors.of(scheme, isSelected);
+
     return Semantics(
       button: true,
       selected: isSelected,
@@ -717,21 +647,15 @@ class _RoleCard extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r18),
+          borderRadius: BorderRadius.circular(AgoraTokens.r16),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,
             padding: const EdgeInsets.all(AgoraTokens.s18),
             decoration: BoxDecoration(
-              color: AgoraTokens.surfaceDark,
-              borderRadius: BorderRadius.circular(AgoraTokens.r18),
-              border: Border.all(
-                color:
-                    isSelected ? AgoraTokens.accent : AgoraTokens.hairlineStrong,
-                width: isSelected
-                    ? AgoraTokens.focusRingWidth
-                    : AgoraTokens.hairlineWidth,
-              ),
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AgoraTokens.r16),
+              border: Border.all(color: colors.edge, width: colors.edgeWidth),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -740,15 +664,13 @@ class _RoleCard extends ConsumerWidget {
                   width: AgoraTokens.iconBox44,
                   height: AgoraTokens.iconBox44,
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AgoraTokens.accent
-                        : AgoraTokens.hairlineStrong,
-                    borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                    color: colors.iconFill,
+                    borderRadius: BorderRadius.circular(AgoraTokens.r12),
                   ),
                   child: Icon(
                     icon,
-                    size: AgoraTokens.icon21,
-                    color: isSelected ? AgoraTokens.onAccent : AgoraTokens.ink,
+                    size: AgoraTokens.icon22,
+                    color: colors.iconInk,
                   ),
                 ),
                 const SizedBox(width: AgoraTokens.s14),
@@ -768,8 +690,8 @@ class _RoleCard extends ConsumerWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: ref
-                                  .localizedStyle(AgoraTokens.title15)
-                                  .copyWith(color: AgoraTokens.ink),
+                                  .localizedStyle(AgoraTokens.title17)
+                                  .copyWith(color: scheme.onSurface),
                             ),
                           ),
                           const SizedBox(width: AgoraTokens.s10),
@@ -780,8 +702,8 @@ class _RoleCard extends ConsumerWidget {
                       Text(
                         body,
                         style: ref
-                            .localizedStyle(AgoraTokens.body135)
-                            .copyWith(color: AgoraTokens.inkMuted),
+                            .localizedStyle(OnboardingType.body)
+                            .copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -804,6 +726,8 @@ class _CheckBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
     return ExcludeSemantics(
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
@@ -812,17 +736,17 @@ class _CheckBadge extends StatelessWidget {
         height: AgoraTokens.checkBadge22,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isSelected ? AgoraTokens.accent : Colors.transparent,
+          color: isSelected ? scheme.primary : Colors.transparent,
           border: Border.all(
-            color: isSelected ? AgoraTokens.accent : AgoraTokens.hairlineStrong,
+            color: isSelected ? scheme.primary : scheme.outline,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
         child: isSelected
-            ? const Icon(
+            ? Icon(
                 Icons.check_rounded,
-                size: AgoraTokens.icon13,
-                color: AgoraTokens.onAccent,
+                size: AgoraTokens.icon15,
+                color: scheme.onPrimary,
               )
             : null,
       ),
@@ -830,7 +754,8 @@ class _CheckBadge extends StatelessWidget {
   }
 }
 
-/// The 52h call to action and the footnote under it.
+/// The pinned 52h call to action and the footnote under it, on the page's
+/// white action bar (the same bar `OnboardingScaffold` pins on phones).
 ///
 /// The footnote names what the *next* screen actually asks for, per role. It
 /// is not the spec's wording, because the spec promises a city and favourite
@@ -849,6 +774,7 @@ class _ContinueBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final role = selectedRole;
     final isStoreOwner = role == _kStoreOwner;
 
@@ -865,68 +791,72 @@ class _ContinueBar extends ConsumerWidget {
       footnote = ref.l((l) => l.roleNextForShopper);
     }
 
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AgoraTokens.s22,
-        0,
-        AgoraTokens.s22,
-        AgoraTokens.s22,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        border: Border(
+          top: BorderSide(
+            color: scheme.outlineVariant,
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          SizedBox(
-            width: double.infinity,
-            height: AgoraTokens.primaryButtonMax,
-            child: ElevatedButton(
-              onPressed: role == null || isLoading ? null : onContinue,
-              style: ElevatedButton.styleFrom(
-                // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-                backgroundColor: AgoraTokens.accent,
-                foregroundColor: AgoraTokens.onAccent,
-                disabledBackgroundColor: AgoraTokens.hairlineStrong,
-                disabledForegroundColor: AgoraTokens.inkMuted,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
-                ),
-              ),
-              child: isLoading
-                  ? const SizedBox(
-                      width: AgoraTokens.icon19,
-                      height: AgoraTokens.icon19,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(AgoraTokens.onAccent),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AgoraTokens.s22,
+          AgoraTokens.s14,
+          AgoraTokens.s22,
+          AgoraTokens.s18,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SizedBox(
+              width: double.infinity,
+              height: AgoraTokens.primaryButtonMax,
+              child: ElevatedButton(
+                onPressed: role == null || isLoading ? null : onContinue,
+                style: onboardingPrimaryButtonStyle(scheme),
+                child: isLoading
+                    ? SizedBox(
+                        width: AgoraTokens.icon19,
+                        height: AgoraTokens.icon19,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ref.localizedStyle(
+                          AgoraTokens.title15.copyWith(fontSize: 16),
+                        ),
                       ),
-                    )
-                  : Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ref.localizedStyle(AgoraTokens.title15),
-                    ),
+              ),
             ),
-          ),
-          const SizedBox(height: AgoraTokens.s10),
-          Text(
-            footnote,
-            textAlign: TextAlign.center,
-            style: ref
-                .localizedStyle(AgoraTokens.footnote115)
-                .copyWith(color: AgoraTokens.inkMuted),
-          ),
-        ],
+            const SizedBox(height: AgoraTokens.s10),
+            Text(
+              footnote,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(OnboardingType.secondary)
+                  .copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 /// What this screen shows while the profile is still resolving, when it could
-/// not be read, and for a returning user who already has a role. Same canvas
-/// as the chooser, so the transition between them is not a flash of a
-/// different screen.
+/// not be read, and for a returning user who already has a role. Same page as
+/// the chooser, so the transition between them is not a flash of a different
+/// screen.
 class _BlockingState extends ConsumerWidget {
   final String title;
   final String subtitle;
@@ -942,75 +872,75 @@ class _BlockingState extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final label = actionLabel;
     final action = onAction;
 
     return Scaffold(
-      backgroundColor: AgoraTokens.onboardingCanvas,
+      backgroundColor: scheme.surface,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AgoraTokens.s22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                if (action == null)
-                  const SizedBox(
-                    width: AgoraTokens.icon24,
-                    height: AgoraTokens.icon24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(AgoraTokens.accent),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AgoraTokens.onboardingFormColumnMax,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (action == null)
+                    SizedBox(
+                      width: AgoraTokens.icon24,
+                      height: AgoraTokens.icon24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(scheme.primary),
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: AgoraTokens.icon24,
+                      color: scheme.error,
                     ),
-                  )
-                else
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    size: AgoraTokens.icon24,
-                    color: AgoraTokens.inkMuted,
-                  ),
-                const SizedBox(height: AgoraTokens.s18),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: ref
-                      .localizedStyle(AgoraTokens.title17)
-                      .copyWith(color: AgoraTokens.ink),
-                ),
-                const SizedBox(height: AgoraTokens.s10),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: ref
-                      .localizedStyle(AgoraTokens.body135)
-                      .copyWith(color: AgoraTokens.inkMuted),
-                ),
-                if (label != null && action != null) ...<Widget>[
                   const SizedBox(height: AgoraTokens.s18),
-                  SizedBox(
-                    height: AgoraTokens.primaryButtonMin,
-                    child: ElevatedButton(
-                      onPressed: action,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AgoraTokens.accent,
-                        foregroundColor: AgoraTokens.onAccent,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AgoraTokens.r14),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title20)
+                        .copyWith(color: scheme.onSurface),
+                  ),
+                  const SizedBox(height: AgoraTokens.s10),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: ref
+                        .localizedStyle(OnboardingType.body)
+                        .copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  if (label != null && action != null) ...<Widget>[
+                    const SizedBox(height: AgoraTokens.s22),
+                    SizedBox(
+                      height: AgoraTokens.primaryButtonMin,
+                      child: ElevatedButton(
+                        onPressed: action,
+                        style: onboardingPrimaryButtonStyle(scheme),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ref.localizedStyle(
+                            AgoraTokens.title15.copyWith(fontSize: 16),
+                          ),
                         ),
                       ),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ref.localizedStyle(AgoraTokens.title15),
-                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -1021,206 +951,8 @@ class _BlockingState extends ConsumerWidget {
 
 // ── Spec 4h — desktop ───────────────────────────────────────────────────────
 
-/// Centres the form at [_formColumnMax] and lets it shrink to the space it
-/// is given. The explicit infinite width is what makes the column fill up to
-/// the cap instead of shrink-wrapping to its widest line.
-class _FormColumn extends StatelessWidget {
-  final Widget child;
-
-  const _FormColumn({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _formColumnMax),
-        child: SizedBox(width: double.infinity, child: child),
-      ),
-    );
-  }
-}
-
-/// The half of the window a phone does not have: the product's case in one
-/// line, the two sentences that make it specific, and two facts.
-///
-/// [fillHeight] is the split layout, where the panel is full height, its
-/// facts sit at the foot and it scrolls on its own. Otherwise it is the band
-/// stacked over the form, and it takes only the height its content needs.
-class _ValuePanel extends ConsumerWidget {
-  final bool fillHeight;
-
-  const _ValuePanel({required this.fillHeight});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // "Headline 40/900 (−1.8px)". The tracking is Latin only: Arabic takes
-    // the −2px step and no tracking, the same as every other headline here.
-    final headlineStyle = ref.isArabic
-        ? AgoraTokens.arabic(AgoraTokens.displayWeb40)
-        : AgoraTokens.displayWeb40.copyWith(letterSpacing: -1.8);
-
-    // "body 14.5/1.7". Arabic keeps the 1.45 leading `arabic()` sets; 1.7 is
-    // Latin leading.
-    final bodyStyle = ref.isArabic
-        ? AgoraTokens.arabic(AgoraTokens.body145)
-        : AgoraTokens.body145.copyWith(height: 1.7);
-
-    final pitch = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        // The in-app brand (CTO, 2026-09-17). Not translated: it is a name.
-        Text(
-          AppConfig.appName,
-          style: AgoraTokens.title17.copyWith(
-            fontWeight: FontWeight.w900,
-            color: AgoraTokens.accent,
-          ),
-        ),
-        const SizedBox(height: AgoraTokens.s26),
-        Text(
-          ref.l((l) => l.roleValueHeadline),
-          style: headlineStyle.copyWith(color: AgoraTokens.ink),
-        ),
-        const SizedBox(height: AgoraTokens.s18),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _panelBodyMeasure),
-          child: Text(
-            ref.l((l) => l.roleValueBody),
-            style: bodyStyle.copyWith(color: AgoraTokens.inkMuted),
-          ),
-        ),
-      ],
-    );
-
-    final reviews = _reviewsToFullStrength;
-    final facts = Wrap(
-      spacing: AgoraTokens.s26,
-      runSpacing: AgoraTokens.s18,
-      children: <Widget>[
-        if (reviews != null)
-          _ValueFact(
-            value: Text(
-              '$reviews',
-              style: AgoraTokens.numerals(AgoraTokens.numeral44)
-                  .copyWith(color: AgoraTokens.accent),
-            ),
-            label: ref.l((l) => l.roleValueReviewsLabel),
-          ),
-        _ValueFact(
-          // Always "EN / ع", in both languages, so the fact reads the same in
-          // either. Each half is set in the face that owns its script, because
-          // the Roboto that `numerals` selects has no Arabic glyphs.
-          value: Text.rich(
-            TextSpan(
-              style: AgoraTokens.numerals(AgoraTokens.numeral44)
-                  .copyWith(color: AgoraTokens.ink),
-              children: const <InlineSpan>[
-                TextSpan(text: 'EN / '),
-                TextSpan(
-                  text: 'ع',
-                  style: TextStyle(fontFamily: 'Alexandria'),
-                ),
-              ],
-            ),
-            textDirection: TextDirection.ltr,
-          ),
-          label: ref.l((l) => l.roleValueRtlLabel),
-        ),
-      ],
-    );
-
-    // In the split, [minHeight] is the panel's inner height and the facts are
-    // pushed to its foot. The column is unbounded inside the scroll view, so
-    // `spaceBetween` spends only what `minHeight` adds and never asserts. The
-    // fixed 26 keeps the facts off the body when there is nothing to spend.
-    Widget content(double minHeight) {
-      return ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: _panelContent,
-          minHeight: minHeight,
-        ),
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              pitch,
-              const SizedBox(height: AgoraTokens.s26),
-              facts,
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (!fillHeight) {
-      // The stacked band spans the window, so its content is centred at the
-      // same 424 it has in the split rather than running 800 wide.
-      return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: _panelPadH,
-          vertical: _panelPadV,
-        ),
-        child: Center(child: content(0)),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double inner = constraints.maxHeight - _panelPadV * 2;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: _panelPadH,
-            vertical: _panelPadV,
-          ),
-          child: content(inner > 0 ? inner : 0),
-        );
-      },
-    );
-  }
-}
-
-/// One of the panel's two facts: a figure over the sentence that says what
-/// it counts.
-class _ValueFact extends ConsumerWidget {
-  final Widget value;
-  final String label;
-
-  const _ValueFact({required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _panelFactWidth),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          // A figure is one line. FittedBox shrinks it rather than letting a
-          // raised text scale break "EN / ع" across two.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: value,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: ref
-                .localizedStyle(AgoraTokens.label125)
-                .copyWith(color: AgoraTokens.inkMuted),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The 2i role card at desktop measurements ("pad 24 r20 · icon box 50 r15"),
-/// plus what the role gets once chosen.
+/// The 2i role card at desktop measurements ("pad 24 · icon box 50"), plus
+/// what the role gets once chosen.
 ///
 /// Every entry in [gets] names a surface that ships behind the choice: see
 /// the HONESTY note in the header. The check badge is the same one 2i draws,
@@ -1244,8 +976,11 @@ class _RoleCardDesktop extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final itemStyle =
-        ref.localizedStyle(AgoraTokens.label125).copyWith(color: AgoraTokens.ink);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final _RoleCardColors colors = _RoleCardColors.of(scheme, isSelected);
+    final itemStyle = ref
+        .localizedStyle(OnboardingType.secondary)
+        .copyWith(color: scheme.onSurface);
 
     return Semantics(
       button: true,
@@ -1254,21 +989,15 @@ class _RoleCardDesktop extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r20),
+          borderRadius: BorderRadius.circular(AgoraTokens.r16),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,
             padding: const EdgeInsets.all(_roleCardPad),
             decoration: BoxDecoration(
-              color: AgoraTokens.surfaceDark,
-              borderRadius: BorderRadius.circular(AgoraTokens.r20),
-              border: Border.all(
-                color:
-                    isSelected ? AgoraTokens.accent : AgoraTokens.hairlineStrong,
-                width: isSelected
-                    ? AgoraTokens.focusRingWidth
-                    : AgoraTokens.hairlineWidth,
-              ),
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AgoraTokens.r16),
+              border: Border.all(color: colors.edge, width: colors.edgeWidth),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1277,15 +1006,13 @@ class _RoleCardDesktop extends ConsumerWidget {
                   width: AgoraTokens.iconBox50,
                   height: AgoraTokens.iconBox50,
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AgoraTokens.accent
-                        : AgoraTokens.hairlineStrong,
-                    borderRadius: BorderRadius.circular(AgoraTokens.r15),
+                    color: colors.iconFill,
+                    borderRadius: BorderRadius.circular(AgoraTokens.r12),
                   ),
                   child: Icon(
                     icon,
                     size: AgoraTokens.icon24,
-                    color: isSelected ? AgoraTokens.onAccent : AgoraTokens.ink,
+                    color: colors.iconInk,
                   ),
                 ),
                 const SizedBox(width: AgoraTokens.s16),
@@ -1307,7 +1034,7 @@ class _RoleCardDesktop extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                               style: ref
                                   .localizedStyle(AgoraTokens.title17)
-                                  .copyWith(color: AgoraTokens.ink),
+                                  .copyWith(color: scheme.onSurface),
                             ),
                           ),
                           const SizedBox(width: AgoraTokens.s10),
@@ -1318,8 +1045,8 @@ class _RoleCardDesktop extends ConsumerWidget {
                       Text(
                         body,
                         style: ref
-                            .localizedStyle(AgoraTokens.body135)
-                            .copyWith(color: AgoraTokens.inkMuted),
+                            .localizedStyle(OnboardingType.body)
+                            .copyWith(color: scheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: AgoraTokens.s14),
                       for (final item in gets)
@@ -1329,17 +1056,18 @@ class _RoleCardDesktop extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               // A dot, not a check: the badge above already
-                              // uses the check to mean "chosen".
+                              // uses the check to mean "chosen". Brand green,
+                              // so plum stays the selected state alone.
                               ExcludeSemantics(
                                 child: Padding(
                                   padding: const EdgeInsetsDirectional.only(
-                                    top: 6,
+                                    top: 8,
                                   ),
                                   child: Container(
                                     width: AgoraTokens.bar5,
                                     height: AgoraTokens.bar5,
-                                    decoration: const BoxDecoration(
-                                      color: AgoraTokens.accent,
+                                    decoration: BoxDecoration(
+                                      color: scheme.secondary,
                                       shape: BoxShape.circle,
                                     ),
                                   ),
@@ -1354,94 +1082,6 @@ class _RoleCardDesktop extends ConsumerWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "EN | ع" on the form side (spec 4h). This is a real control: it writes
-/// the same preference as the You tab's language row, and the app's locale,
-/// direction and type follow it. Spec page 3's segmented control: 34 h
-/// buttons in a 3px tray, r8 in r11.
-class _LanguageToggle extends ConsumerWidget {
-  const _LanguageToggle();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Semantics(
-      container: true,
-      label: ref.l((l) => l.language),
-      child: Container(
-        padding: const EdgeInsets.all(AgoraTokens.segmentedTrayPad),
-        decoration: BoxDecoration(
-          color: AgoraTokens.surfaceDark,
-          borderRadius: BorderRadius.circular(AgoraTokens.r11),
-          border: Border.all(color: AgoraTokens.hairlineStrong),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            _LanguageOption(code: 'en', glyph: 'EN', fontFamily: 'Roboto'),
-            _LanguageOption(code: 'ar', glyph: 'ع', fontFamily: 'Alexandria'),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LanguageOption extends ConsumerWidget {
-  final String code;
-
-  /// Each option names itself in its own script, so neither depends on the
-  /// reader already being able to read the other.
-  final String glyph;
-  final String fontFamily;
-
-  const _LanguageOption({
-    required this.code,
-    required this.glyph,
-    required this.fontFamily,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isSelected = ref.watch(currentLanguageProvider) == code;
-
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: LanguageProvider.languageNames[code],
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AgoraTokens.r8),
-          onTap: isSelected
-              ? null
-              : () => ref.read(languageProviderInstance).changeLanguage(code),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-            height: AgoraTokens.segmentedButtonHeight,
-            constraints:
-                const BoxConstraints(minWidth: _languageOptionMinWidth),
-            padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isSelected ? AgoraTokens.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(AgoraTokens.r8),
-            ),
-            child: Text(
-              glyph,
-              maxLines: 1,
-              style: AgoraTokens.label13.copyWith(
-                fontFamily: fontFamily,
-                color: isSelected ? AgoraTokens.onAccent : AgoraTokens.inkMuted,
-              ),
             ),
           ),
         ),

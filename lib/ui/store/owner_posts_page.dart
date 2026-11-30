@@ -4,7 +4,9 @@
 // tabs, Posts and Chat, on the themed paper page. Phone (<900) in the 424
 // frame with a back arrow; desktop (>=900) beside the dashboard's own rail
 // (`DashboardDesktopNav`, this screen's row selected), content centred at the
-// feed column's 620, as the prototype's `.op-posts`.
+// feed column's 620, as the prototype's `.op-posts`. In owner mode the page is
+// inside `OwnerChrome` (the shell's owner navigation, Posts & chat selected),
+// so it draws neither the rail nor the phone back arrow (2026-11-30).
 //
 // EVERYTHING HERE IS SOMEBODY ELSE'S WORKING PART, NOT A COPY:
 //   · New post opens the live composer, feed's `/AddPost` (`post_from.dart`).
@@ -55,6 +57,7 @@ import '../pages/chat_sections.dart'
         conversationEntriesProvider,
         conversationNameLabel;
 import 'components/dashboard_data.dart';
+import 'components/owner_chrome.dart';
 import 'web/dashboard_desktop_nav.dart';
 
 enum _OwnerPostsTab { posts, chat }
@@ -124,10 +127,17 @@ class _OwnerPostsPageState extends ConsumerState<OwnerPostsPage> {
             },
           );
 
+    // Inside the owner navigation this is a destination of its own: the
+    // owner bar or side nav is the way on, so no back arrow and no rail.
+    final bool inOwnerChrome = OwnerChromeScope.isActive(context);
+
     Widget column(bool wide) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _Header(wide: wide, onBack: wide ? null : _back),
+            _Header(
+              wide: wide,
+              onBack: wide || inOwnerChrome ? null : _back,
+            ),
             _Tabs(
               wide: wide,
               current: _tab,
@@ -147,7 +157,7 @@ class _OwnerPostsPageState extends ConsumerState<OwnerPostsPage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  _DesktopRail(store: store),
+                  if (!inOwnerChrome) _DesktopRail(store: store),
                   Expanded(child: column(true)),
                 ],
               ),
@@ -217,8 +227,11 @@ class _Header extends ConsumerWidget {
               AgoraTokens.webContentInset,
               AgoraTokens.s14,
             )
-          : const EdgeInsetsDirectional.fromSTEB(
-              AgoraTokens.s10,
+          // The narrow start inset makes room for the back arrow's own
+          // padding; without the arrow (inside the owner navigation) the
+          // title takes the page inset.
+          : EdgeInsetsDirectional.fromSTEB(
+              back == null ? AgoraTokens.mobilePageInset : AgoraTokens.s10,
               AgoraTokens.s10,
               AgoraTokens.mobilePageInset,
               AgoraTokens.s10,

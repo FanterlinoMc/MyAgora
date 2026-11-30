@@ -1850,3 +1850,164 @@ before it verified or reported anything. Everything below was checked by the lea
     - the editor at 320–424 in Arabic (the status chips, the number/seats pair, the save bar with Delete + Save at 320)
     - the 360 end column at exactly 900
   - Not run against the database: the create round trip and "Show its code", the delete refusal, and the QR download/share after the layout change (the `RepaintBoundary` now sits in a non-lazy `SingleChildScrollView`, so it is always built).
+
+## 2026-11-30 — Café suite brought into the redesign's layout language (warm palette kept)
+- **Built:**
+  - **`CafeType`** (`lib/systems/cafe/cafe_floor_parts.dart`) puts the café's text roles on the redesign's readability floor. It has five `const` roles: `body` 16, `small` 14, `label` 14/600, `eyebrow` 14/700 and `button` 16/600.
+    - 206 sites across 19 files moved off `AgoraTokens.label11–13`, `body125–135` and `eyebrow10–11`. They now use `cafeProse(ref, CafeType.<role>)`, which keeps the Latin size in Arabic. `ref.localizedStyle` takes 2 px off, so 11.5 px labels had been rendering at 9.5 in Arabic.
+    - `currencyStyle` is now `CafeType.label`. That includes the three currency words that were 10 px.
+    - The late-count badge went from 11/12 px to 14.
+  - **`CafeButton` follows the one-primary rule.**
+    - `primary` and `accent` both draw the café accent. Card on accent measures 4.6:1.
+    - New tone `dark`: the spec's `c-dark` fill. It is used for Take payment beside the accent Another round, and for the per-tab status step, so the step never reads as the till's accent action.
+    - New tone `selected`: the chosen chip in a set (till categories, options, quick cash, cancel reason, pay method). It looks the same as before; it is kept apart so a chosen chip is not counted as an action.
+    - Labels are 16/600 full size and 14/600 compact.
+  - **The table editor now has one primary action.** Save (`_SaveButton`) moved from dark to accent. "Make code" and "Go to menu" became quiet. On the item panel, "Add option" became quiet, because Save is that panel's action.
+  - **Flat surfaces.**
+    - The six café dialogs that had no tint override now set `surfaceTintColor` equal to their ground and `elevation: 0`: item panel, menu manager, slip, and three in the table detail. Under M3 they were picking up an accent surface tint.
+    - The guest item sheet (`menue_screens.dart`) sets `elevation: 0`.
+    - The three dialog scrims (`Color(0x66000000)`) are now `CafePalette.warm.dark` at .4.
+    - Trade's two literal `Radius.circular(3)` are now `AgoraTokens.r3`.
+  - **`analytics_dashboard.dart` stays on the app theme.** It is not a café surface: any store type opens it from the owner dashboard (`dashboard_actions.dart`, `dashboard_desktop_nav.dart`). So it stays on the app's redesign theme, not `CafePalette`.
+    - The rank chip used the fixed `AgoraTokens.accent`/`onAccent`. It now uses `colorScheme.primary`/`onPrimary`.
+    - Its 13 small-type sites moved to a private `_AnalyticsType` through `_analyticsText`, which keeps the Arabic size.
+    - The chart's two end-date labels fit at 14.
+- **Fixed:**
+  - The brief's named "worst offenders" (till, floor parts, table detail, item panel, menu manager, wall, trade, the stragglers) already had no hard-coded colours. The only off-palette colour in `lib/systems/` was analytics, the three scrims above, and the M3 dialog tint.
+  - **Stale font notes**, in `cafeFigured`'s doc and in the map, still named Roboto/Alexandria. Since 2cfbc645 the faces are Readex Pro for numerals and headings and IBM Plex Sans Arabic for body.
+- **Planned:**
+  - Run a render pass in English and Arabic at 320–424 and at 900 on:
+    - the till (the 296 column)
+    - the table detail (460)
+    - the floor tiles
+    - the pay sheet
+  - Then decide whether the per-tab status step goes quiet.
+  - Dead code: the three dead files in the map's list are already gone. `MenuGrid` stays inside `components/menu_grid.dart` (restyled here), because its file also holds the live `MenuItemCard`; it is still pending the lead's agreement.
+- **Needs from the lead:**
+  - **Radii.** `lib/Widgets/cafe_palette.dart` is `shared`, so I did not touch it. Every café surface reads `CafeMetrics`, so changing these values puts the whole suite on the redesign radii with no call-site changes:
+    - `radiusControl` 11→12
+    - `radiusCta` 13→12
+    - `radiusCard` 15→16
+    - `radiusChip` 9→12
+    - `radiusShellPhone` 26→24
+    - Keep `radiusBadge` 6 and `radiusShellTablet` 20.
+  - **Flat themes in `cafeTheme`** (same file, optional): `dialogTheme` and `bottomSheetTheme` with `elevation: 0` and `surfaceTintColor: Colors.transparent`, and `snackBarTheme` with `elevation: 0`. The café SnackBars (floor parts, table detail, editor, cart, order page, item sheet) still take M3's default lift, and fixing that one by one would be 12 call sites.
+  - Strings: none. No palette role is missing.
+- **Needs from other teams:** none.
+- **Needs from the CTO:** one product call. The table detail footer keeps two filled buttons, as the spec draws it: "Another round" in accent and "Take payment" in `c-dark`. If "one primary per view" is meant strictly there, say which one goes quiet.
+- **Files touched:**
+  - `lib/systems/cafe/cafe_floor_parts.dart`: `CafeType` added. `CafeButtonTone` gained `dark`/`selected`, and `primary` is now accent. Button and badge type moved to the roles. 14 type sites. Font doc corrected.
+  - `lib/systems/cafe/cafe_floor_tablet.dart`: 8 type sites.
+  - `lib/systems/cafe/cafe_floor_phone.dart`: 3 type sites.
+  - `lib/systems/cafe/cafe_guest.dart`: 6 type sites. The import shows `CafeType`/`cafeProse`.
+  - `lib/systems/cafe/cafe_item_panel.dart`: 13 type sites. Add option is quiet. Scrim on the palette. The off dialog is flat.
+  - `lib/systems/cafe/cafe_menu_manager.dart`: 14 type sites. The reason dialog is flat.
+  - `lib/systems/cafe/cafe_slip.dart`: 15 prose sites (not the mono columns). Scrim on the palette. The dialog is flat.
+  - `lib/systems/cafe/cafe_table_detail.dart`: 22 type sites. Take payment and the status step are `dark`. Scrim on the palette. Three dialogs are flat.
+  - `lib/systems/cafe/cafe_till.dart`: 25 type sites. Category and option chips are `selected`.
+  - `lib/systems/cafe/cafe_till_pay.dart`: 11 type sites. Quick-cash, reason and method chips are `selected`. Money-row labels are `CafeType.small`.
+  - `lib/systems/cafe/cafe_trade.dart`: 8 type sites. Bar radii are `AgoraTokens.r3`.
+  - `lib/systems/components/menu_grid.dart`: 2 type sites, plus the import.
+  - `lib/systems/edit_table_v2.dart`: 19 type sites. Save is accent. Make code and Go to menu are quiet.
+  - `lib/systems/In_store_cart.dart`: 7 type sites, plus the import.
+  - `lib/systems/in_store_order_page.dart`: 18 type sites, plus the import.
+  - `lib/systems/menue_screens.dart`: 9 type sites, plus the import. The item sheet is flat.
+  - `lib/systems/optimize_widgets.dart`: 4 type sites, plus the import.
+  - `lib/systems/pos/notification_panel.dart`: 3 type sites. The import shows `CafeType`.
+  - `lib/systems/table_page_v2.dart`: 5 type sites, plus the import.
+  - `lib/systems/analytics_dashboard.dart`: `_AnalyticsType`/`_analyticsText` added. 13 type sites. The rank chip is on scheme roles. Header note updated.
+  - `docs/engineering/teams/pos.md`: `cafe_floor_parts` entry and the Arabic-type rule (sweep done, `CafeType`, tones, faces).
+  - `docs/engineering/reports/pos.md`
+- **Verified:**
+  ```
+  == 20 file(s) for pos
+  == lane
+    ok    every file is pos's
+  == parse
+    ok    20 Dart file(s) parse
+  == strings and invisible characters
+    ok    invisible characters: 20/20 files add none
+    ok    strings: 708 uses checked against 2132 AppLocalizations members, 0 missing
+    ok    l10n: app_localizations.dart unchanged from HEAD
+  == owners
+    ok    443  total
+  PASS
+  ```
+  - `dart format --output=none` on the 20 files: all parse.
+  - No `AgoraTokens.label11–13`/`body125–135`/`eyebrow10–11` is left in `lib/systems/` outside comments.
+  - Imports:
+    - Every `cafe_floor_parts.dart` import with a `show` clause now names what its file uses (`cafe_guest.dart`, `notification_panel.dart`, the six new imports). The rest import it unrestricted.
+    - `cafe_guest.dart` neither exports nor redefines `cafeProse`.
+  - `localization_helper.dart`:
+    - Still used, through a `ref` receiver, in every swept file that imports it.
+    - `cafe_till_pay.dart` and `notification_panel.dart` already had no use of it at HEAD. That is untouched.
+  - Contrast arithmetic: card on accent 4.60, card on dark 14.57.
+  - The floor tile foot and meta lines keep `maxLines` with ellipsis, or sit inside `Expanded`/`Flexible`.
+  - Left alone on purpose:
+    - the QR plate's two `Colors.white` (scanning)
+    - `cafe_guest.dart`'s `colorScheme.copyWith` (the documented guest patch; the guest screens stay on `cafeGuestPalette` per CAFE_BUILD_PLAN, still-open item 1)
+    - the wall (its own 15 px floor and signage theme)
+    - the slip's mono columns
+    - the bottom-only `EdgeInsets.only` in `optimize_widgets.dart` and `table_page_v2.dart` (direction-neutral)
+    - the 44 px floors (already `CafeHitArea` / `CafeMetrics.minTapTarget`)
+    - state fills (the On/Off segment, Trade's bars)
+  - No order, money, round, table, QR-token or RPC code changed.
+- **Not verified:**
+  - Nothing was rendered, and `flutter analyze` was not run (per the brief).
+  - Overflow from the type rise (11.5→14 and 13.5→16) is the likeliest defect, especially in Arabic at 320–424:
+    - the till's 296 column
+    - the detail's 460 panel
+    - the floor tiles
+    - the pay sheet's quick-cash `Wrap`
+    - the guest menu's price row
+  - Type errors are not checked by the gate.
+
+### 2026-11-30 (lead) — Take payment is the quiet action
+
+- CTO ruling on the table detail: "Another round" stays the filled accent action; "Take payment" moved from `CafeButtonTone.dark` to `quiet` (`cafe_table_detail.dart`).
+
+## 2026-11-30 — Analytics hands "what is selling" to Insights; the menu manager is the café item editor; stock writes only when edited
+- **Built:**
+  - `lib/systems/analytics_dashboard.dart`: the "Most ordered items" panel is gone (CTO, merchant audit item 9). Its pieces are deleted: `_TopItemsPanel`, `_ItemRow`, `_topItemCount`, and the split layout (`_minChartColumn`, `_itemsColumn`, `_splitFloor`). `_Figures` (~:458) now draws the KPI row, the chart at full width, and `_InsightsLink` (~:494-566).
+    - The link reads "What is selling · Insights" with an arrow, which mirrors in Arabic, and has a 44 px target. It reuses `dashboardSellingTitle` and `ownerNavInsights`.
+    - `_open` (~:553): if the screen was opened from `/Dashboard` it pops back there. Otherwise it calls `pushReplacement('/Dashboard')`, and on a cold link it uses `go`. This is merchant's `_returnToManager` pattern. The rail also draws on `/OwnerPosts`, so a plain pop could land there instead of on Insights.
+    - `AnalyticsData.mostOrderedItems` and `OrderedItemStats` are kept, because `analytics_repository.dart` and `servicescoffee_shop_service.dart` construct them. They are now computed and drawn nowhere.
+  - `lib/systems/cafe/cafe_menu_manager.dart` `_ItemRow` (~:1229-1246): each row now shows its stock (`productStockUnits`, the GREATEST rule), or "Sold out" (`productStockSoldOut`, in the accent-deep ink) at 0. The list now shows On/Off, price, group and stock, and edits On/Off. A tap opens the item panel, which edits price, stock, group, description and options.
+  - **Entry point for merchant** (decision D, café items in one editor): `showCafeMenuManager(context, storeId: <store id>)` from `lib/systems/cafe/cafe_menu_manager.dart`.
+    - It is an imperative `Navigator.push` of a `MaterialPageRoute` that wraps itself in `CafeSurface`. There is no GoRouter path, and no router change is needed.
+    - Pass the store id explicitly. `''` falls back to `posActiveStoreIdProvider`.
+    - It lists only that store's rows with `product_type = IN_STORE` and `is_active` (`CafeMenuReads.load` / `_isInStore`). For a Coffee Shops store, merchant should send only IN_STORE products there, and keep DELIVERY and inactive items in the generic editor. Otherwise the owner loses the editor for those items.
+- **Fixed:**
+  - **Stock overwrite on save** (lead's add-on, before `20261130_orders_reduce_stock.sql` is applied):
+    - The cause: `CafeItemReads.saveFields` always wrote absolute `stock_count` and `quantity`. Once that migration is live, a price edit would overwrite whatever the till sold after the panel opened.
+    - The fix: `saveFields(stock:)` is now `int?` (~:298, ~:312, ~:345). `_saveFields` (~:820-832) sends both stock columns together, and availability, only when the stock field differs from the row the panel read. If the stock IS edited, the owner's count is written as an absolute value. That is intended.
+  - **Restock turns an item back On**: this already worked and is unchanged. `_availabilityFor` sends `is_available: true` in the same write when stock goes from 0 to above 0 on an Off item, on both sides of the 0920 migration. An item switched Off for its own reason while it still has stock stays Off when restocked (by design, §6).
+  - **Sold out with no reason shown**: an item that sells down to 0, and that the 0920 trigger turns Off, now says "Sold out" on its row. This needed no new string.
+  - **C2 cleanup in `analytics_dashboard.dart`:**
+    - `hairlineOn` was replaced by `colorScheme.outlineVariant` (~:430, ~:699, ~:969), and `accentOn` by `colorScheme.primary` (~:760, ~:1110). These are the roles the 2h/3c siblings use.
+    - The page stays on the app theme, not `CafePalette`, because every store type opens it.
+    - The stale `DashboardDesktopNav` note and its pointer are deleted.
+    - `_analyticsText` (the Arabic keep-the-size workaround) is deleted, and every call is now `ref.localizedStyle`. `AgoraTokens.arabic` no longer shrinks text.
+    - All five `formatMediumDate` sites now go through `latinDigits` (~:895, :1025, :1045, :1055, :1223).
+    - The header comments (OWN-WORLD, HONESTY, WIDTHS) are updated to match.
+- **Planned:** none.
+- **Needs from the lead:**
+  - Four strings now have no reader in `lib/`: `mostOrderedItems`, `analyticsNoItemBreakdown`, `analyticsSoldCount` and `analyticsUnnamedItem`. Delete them from both maps, or keep them, as you prefer.
+  - No new strings.
+- **Needs from other teams:**
+  - merchant → the generic product editor and the What you offer card: for Coffee Shops stores, open `showCafeMenuManager(context, storeId: store.id)` for IN_STORE items (see above).
+  - pos (this team) owns `analytics_repository.dart`. It still computes `mostOrderedItems`, and that could be dropped in a later pass. It was left unchanged here, because the brief said no change to figures.
+- **Needs from the CTO:** none. The 0920 and 20261130 migrations are already in hand.
+- **Files touched:** `lib/systems/analytics_dashboard.dart`, `lib/systems/cafe/cafe_menu_manager.dart`, `lib/systems/cafe/cafe_item_panel.dart`, `docs/engineering/teams/pos.md` (Flow 4, the menu manager and item panel entries, and the Screens entry for analytics), `docs/engineering/reports/pos.md`.
+- **Verified:**
+  - `bash tool/team_verify.sh --team pos <3 files>`:
+    - lane ok
+    - parse ok (3 files)
+    - invisible characters: 3/3 add none
+    - strings: 124 uses, 0 missing
+    - l10n: unchanged by this team. The +12 keys and +219 Arabic characters come from other teams' concurrent edits.
+    - owners ok
+    - **PASS**
+  - `dart.bat analyze` on the 3 files: **No issues found!**
+  - No money figure changed: the KPI, chart and period code is untouched apart from colour, type helper and date digits.
+- **Not verified:** nothing was rendered, at any width or in Arabic. That covers the link's wrap at 320, and the extra stock line on the narrow (<480) manager row, which is a `Wrap`, so it drops to its own line. The pop/pushReplacement branch was read from go_router 14's API (as in `product.dart`), not run.

@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Business page = the live app's store page, in the redesign's colours
+       (BRIEF Part 1d). Source of truth: lib/ui/pages/StoerViews/.
+       Phone (2b, profile_view.dart), in the live order:
+         cover 216 · identity row (58 logo, name, category · area) ·
+         about (description 3 lines + More, hours status line that opens a
+         Saturday-first week) · stat tiles Rank | Score | Distance ·
+         [new] Order for pickup · action pills Chat | Reviews | Map ·
+         pinned section bar Products n | Posts n, category pills under it ·
+         2-column grid · posts list. Reviews live on review.html (Reviews pill / See all).
+       Desktop (4b, web/store_profile_desktop*.dart): a 22rem (352) card
+         column: 76 logo, name, meta, description (4 lines), hours,
+         standing chip, stat row Score | Reviews, [new] Order for pickup,
+         Chat + Share, review summary with mention chips; beside it the
+         catalogue: cover 228, unpinned bar Products | Posts | About with a
+         category menu and an order menu, 4-column grid, posts, About.
+       One .bz-side holds both branches; branch-only parts are .bz-m (phone)
+       and .bz-d (desktop), switched by a container query in rem, so 200%
+       text falls back to the phone composition. Logical properties only. */
+    .bz-wrap { container: bz / inline-size; }
+    .bz {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "cover" "side" "main";
+      gap: var(--space-4);
+    }
+    .bz-d { display: none !important; }
+
+    /* Cover: flat placeholder, full-bleed on phones (216), 228 on desktop
+       with only its top corners rounded. No scrim, no fade: flat colour. */
+    .bz-cover {
+      grid-area: cover;
+      aspect-ratio: auto; block-size: 13.5rem;
+      margin-inline: calc(-1 * var(--gutter));
+      inline-size: calc(100% + 2 * var(--gutter));
+      border-radius: 0;
+    }
+    .bz-side { grid-area: side; container: bzside / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; min-inline-size: 0; }
+    .bz-main { grid-area: main; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); align-content: start; min-inline-size: 0; }
+
+    @container bz (min-width: 56rem) {
+      .bz {
+        grid-template-columns: 22rem minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+        grid-template-areas: "side cover" "side main";
+        column-gap: 1.75rem;
+        row-gap: 0;
+        align-items: start;
+      }
+      .bz-m { display: none !important; }
+      .bz-d { display: revert !important; }
+      .bz-standing.bz-d { display: flex !important; }
+      .bz-bar [role="tab"].bz-d { display: inline-flex !important; }
+      .bz-cover {
+        block-size: 14.25rem; margin-inline: 0; inline-size: 100%;
+        border-start-start-radius: var(--radius-xl); border-start-end-radius: var(--radius-xl);
+      }
+      .bz-side {
+        padding: var(--space-5);
+        background: var(--surface);
+        border: var(--border);
+        border-radius: var(--radius-xl);
+      }
+    }
+
+    /* ---- Identity row: monogram tile (never a logo), name, meta ---------- */
+    .bz-id { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+    .bz-mark {
+      inline-size: 3.625rem; block-size: 3.625rem;
+      display: grid; place-items: center;
+      font-family: var(--font-heading); font-size: var(--fs-h3); font-weight: var(--fw-semibold);
+      border-radius: var(--radius-lg);
+      border: 2px solid var(--line);
+    }
+    .bz-name { font-size: var(--fs-h2); line-height: var(--lh-h2); overflow-wrap: anywhere; margin: 0; }
+    .bz-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin: 0; color: var(--text-muted); }
+    .bz-meta a { color: var(--text-muted); font-weight: var(--fw-medium); min-block-size: var(--tap); min-inline-size: var(--tap); display: inline-flex; align-items: center; }
+    .bz-meta a:hover { color: var(--primary); }
+    @container bz (min-width: 56rem) {
+      .bz-id { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+      .bz-mark { inline-size: 4.75rem; block-size: 4.75rem; font-size: var(--fs-h2); }
+      .bz-name { font-size: var(--fs-h1); line-height: var(--lh-h1); }
+      .bz-id > div { display: grid; gap: var(--space-1); }
+    }
+
+    /* ---- About: description (3 lines + More on phones; 4 lines on desktop,
+       where the About tab holds the rest), then the hours block. ----------- */
+    .bz-about { display: grid; gap: var(--space-1); justify-items: start; min-inline-size: 0; }
+    .bz-desc { margin: 0; max-inline-size: var(--measure); overflow-wrap: anywhere; }
+    .bz-desc.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+    @container bz (min-width: 56rem) {
+      .bz-desc, .bz-desc.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+      .bz-more { display: none !important; }
+    }
+    .bz-hoursd { inline-size: 100%; }
+    .bz-hoursd > summary {
+      display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2);
+      min-block-size: var(--tap); cursor: pointer; list-style: none;
+    }
+    .bz-hoursd > summary::-webkit-details-marker { display: none; }
+    .bz-dot { inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--success); flex: none; }
+    .bz-hoursnow { flex: 0 1 auto; min-inline-size: 0; font-weight: var(--fw-medium); }
+    .bz-hoursd > summary .bz-chev { flex: none; color: var(--text-muted); transition: transform var(--dur) var(--ease-out); }
+    .bz-hoursd[open] > summary .bz-chev { transform: rotate(180deg); }
+    .bz-week { margin: 0 0 var(--space-2); display: grid; gap: 0; max-inline-size: 26rem; }
+    .bz-week > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-4); padding: var(--space-1) 0; color: var(--text-muted); }
+    .bz-week dt, .bz-week dd { margin: 0; }
+    .bz-week > div.is-today { color: var(--text); font-weight: var(--fw-bold); }
+    .bz-week dd { font-family: var(--font-numeral); }
+
+    /* ---- Phone stat tiles: Rank | Score | Distance (one column at 200%) ---- */
+    .bz-stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5625rem; list-style: none; margin: 0; padding: 0; }
+    @container bzside (min-width: 20rem) {
+      .bz-stats { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+    }
+    .bz-stat {
+      display: grid; align-content: start; justify-items: start; gap: var(--space-1);
+      min-inline-size: 0; padding: 0.6875rem var(--space-3);
+      border-radius: 0.875rem; background: var(--surface-2); border: var(--border);
+    }
+    .bz-stat__label { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-muted); font-weight: var(--fw-medium); margin: 0; }
+    .bz-stat__value { font-family: var(--font-numeral); font-size: 1.375rem; font-weight: var(--fw-semibold); line-height: 1.3; display: inline-flex; align-items: baseline; gap: var(--space-1); margin: 0; }
+    .bz-stat__value.is-score { color: var(--primary); }
+    .bz-stat__value.is-dash { color: var(--text-muted); }
+    .bz-stat__unit { font-family: var(--font-body); font-size: var(--fs-small); font-weight: var(--fw-medium); color: var(--text-muted); }
+    .bz-stat__foot { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-muted); overflow-wrap: anywhere; }
+
+    /* The one link to how the place was earned (shared by both branches). */
+    .bz-why { min-block-size: var(--tap); justify-self: start; }
+
+    /* ---- Desktop: standing chip, stat row --------------------------------- */
+    .bz-standing { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+    .bz-standing .ma-pill--rank { font-size: var(--fs-small); }
+    .bz-statrow { list-style: none; margin: 0; padding: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+    @container bz (min-width: 56rem) { .bz-statrow { display: grid !important; } }
+    .bz-statrow > li { display: grid; gap: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); min-inline-size: 0; }
+    .bz-statrow__v { font-family: var(--font-numeral); font-size: var(--fs-numeral); font-weight: var(--fw-semibold); margin: 0; }
+    .bz-statrow__v.is-score { color: var(--primary); }
+    .bz-statrow__l { margin: 0; color: var(--text-muted); font-size: var(--fs-small); }
+
+    /* ---- Actions: the one primary, then phone pills / desktop buttons ----- */
+    .bz-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .bz-pills .ma-chip { border-radius: 0.6875rem; padding-inline: 0.875rem; gap: 0.4375rem; font-weight: var(--fw-semibold); }
+    .bz-pills .ma-chip .ma-icon { inline-size: 1.0625rem; block-size: 1.0625rem; }
+    .bz-cardbtns { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-2); }
+    @container bz (min-width: 56rem) { .bz-cardbtns { display: grid !important; } }
+
+    /* ---- Desktop review summary: Reviews · See all, score + stars, mentions */
+    .bz-rsum { border-block-start: var(--border); padding-block-start: var(--space-4); gap: var(--space-3); }
+    @container bz (min-width: 56rem) { .bz-rsum { display: grid !important; } }
+    .bz-rsum__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+    .bz-rsum__title { margin: 0; font-size: var(--fs-body-lg); }
+    .bz-rsum__score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+    .bz-rsum__num { font-family: var(--font-numeral); font-size: 1.875rem; font-weight: var(--fw-semibold); line-height: 1.2; }
+    .bz-rsum__none { margin: 0; color: var(--text-muted); }
+    .bz-mentions { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4375rem; }
+    .bz-mentions > li { display: inline-flex; align-items: center; gap: 0.375rem; padding: var(--space-1) 0.625rem; border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-small); }
+    .bz-mentions .ma-num { color: var(--text-muted); }
+
+    /* ---- The section bar ---------------------------------------------------
+       Phone: pinned under the top bar, tabs with counts, category pills
+       under Products. Desktop: unpinned, tabs + About, menus at the end. */
+    .bz-shop { container: bzshop / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; position: relative; }
+    .bz-anchor { position: absolute; inset-block-start: 0; display: block; block-size: 0; inline-size: 0; scroll-margin-block-start: var(--bz-top, var(--topbar-h)); }
+    .bz-bar {
+      position: sticky; inset-block-start: var(--bz-top, var(--topbar-h)); z-index: 10;
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1);
+      margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
+      padding-block-end: var(--space-1);
+      background: var(--bg);
+    }
+    .bz-barrow { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-2) var(--space-4); border-block-end: var(--border); }
+    .bz-bar .ma-tabs { border-block-end: 0; gap: 0 1.375rem; flex-wrap: wrap; min-inline-size: 0; }
+    .bz-bar [role="tab"] {
+      display: inline-flex; align-items: center; gap: 0.375rem;
+      padding-inline: 0; font-size: var(--fs-body);
+    }
+    .bz-bar [role="tab"][aria-selected="true"]::after { inset-inline: 0; }
+    .bz-bar [role="tab"][aria-selected="true"] { color: var(--text); }
+    .bz-tabcount { color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-medium); font-family: var(--font-numeral); }
+    .bz-menus { display: none; flex-wrap: wrap; gap: var(--space-2); padding-block-end: var(--space-2); }
+    .bz-menus[hidden] { display: none !important; }
+    .bz-menu { display: inline-flex; align-items: center; gap: var(--space-2); }
+    .bz-menu label { color: var(--text-muted); font-weight: var(--fw-medium); white-space: nowrap; font-size: var(--fs-small); }
+    .bz-menu .ma-select { inline-size: auto; min-inline-size: 11rem; min-block-size: var(--tap); padding-block: var(--space-2); }
+    .bz-chiprow {
+      display: flex; flex-wrap: nowrap; gap: 0.4375rem;
+      overflow-x: auto; overscroll-behavior-inline: contain;
+      margin-inline: calc(-1 * var(--gutter)); padding: var(--space-1) var(--gutter);
+      scrollbar-width: thin;
+    }
+    .bz-chiprow[hidden] { display: none; }
+    .bz-chiprow .ma-chip { flex: none; white-space: nowrap; border-radius: 0.5625rem; padding-inline: var(--space-3); }
+    @container bz (min-width: 56rem) {
+      .bz-bar { position: static; margin-inline: 0; padding-inline: 0; background: transparent; }
+      .bz-chiprow { display: none !important; }
+      .bz-menus { display: flex; }
+    }
+    .bz-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+    .bz-panel:focus-visible { outline-offset: 6px; }
+
+    /* ---- Products: 2 columns on phones, 4 on desktop, 1 at 200% text ------ */
+    .bz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-3); list-style: none; margin: 0; padding: 0; }
+    @container bzshop (max-width: 17rem) { .bz-grid { grid-template-columns: minmax(0, 1fr); } }
+    @container bzshop (min-width: 40rem) { .bz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); } }
+    .bz-grid > li { display: grid; min-inline-size: 0; }
+    .bz-item { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-1); scroll-margin-block: 14rem 2rem; border-radius: 0.875rem; }
+    .bz-item:focus-visible, .bz-item.is-hit { outline: 3px solid var(--primary); outline-offset: 3px; }
+    .bz-item__media { aspect-ratio: auto; block-size: 9.5rem; border-radius: 0.875rem; margin-block-end: var(--space-1); }
+    @container bzshop (min-width: 40rem) { .bz-item__media { block-size: 10.5rem; } }
+    .bz-item p, .bz-item h3 { margin: 0; }
+    .bz-item__name { font-size: var(--fs-body); font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bz-item__price { font-family: var(--font-numeral); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+    .bz-add { justify-self: start; margin-block-start: var(--space-1); padding-inline: var(--space-3); }
+    .bz-add[aria-pressed="true"] { background: var(--primary-tint); border-color: var(--primary); }
+    .bz-add .bz-add__on { display: none; }
+    .bz-add[aria-pressed="true"] .bz-add__on { display: inline-flex; }
+    .bz-add[aria-pressed="true"] .bz-add__off { display: none; }
+    .bz-add span { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+    /* ---- Posts: one column (live 2b list; 4b card column) ---------------- */
+    .bz-posts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); list-style: none; margin: 0; padding: 0; justify-items: start; }
+    .bz-posts > li { display: grid; min-inline-size: 0; inline-size: 100%; max-inline-size: 36rem; }
+    .bz-posts .ma-post { max-inline-size: 100%; border-radius: 1.25rem; overflow: hidden; }
+    .bz-posts .ma-post__media { --ratio: 4 / 5; }
+    .bz-linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); cursor: pointer; text-align: start; min-block-size: var(--tap); }
+
+    /* ---- About tab (desktop) ---------------------------------------------- */
+    .bz-aboutpanel { display: grid; gap: var(--space-5); max-inline-size: 40rem; }
+    .bz-aboutpanel p { margin: 0; }
+    .bz-fact { display: grid; gap: var(--space-1); }
+    .bz-fact__label { color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-medium); }
+
+    /* ---- Order strip: once something is added; its Place order is then the
+       one primary action. ---------------------------------------------------- */
+    .bz-orderstrip {
+      position: sticky; inset-block-end: calc(var(--bottombar-h) + var(--space-2)); z-index: 9;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);
+      padding: var(--space-3) var(--space-4);
+      border: 2px solid var(--primary); border-radius: var(--radius-lg);
+      background: var(--surface); box-shadow: var(--shadow-overlay);
+    }
+    @media (min-width: 900px) { .bz-orderstrip { inset-block-end: var(--space-4); } }
+    .bz-orderstrip[hidden] { display: none; }
+    .bz-orderstrip__text { display: grid; min-inline-size: 0; }
+    .bz-orderstrip__text p { margin: 0; }
+    .bz-orderstrip__title { font-family: var(--font-heading); font-weight: var(--fw-semibold); }
+    .bz-orderstrip__btns { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+    /* ---- Reviews, after the section's content ------------------------------ */
+    .bz-reviewlist { display: grid; }
+    .bz-helpfulnote { color: var(--text-muted); font-size: var(--fs-small); }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div data-flow-step="3" data-flow-next=".bz-side .bz-why"></div>
+    <div class="bz-wrap" id="bz-root"></div>
+  </main>
+  <div class="ma-toast" id="bz-toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'bz.added': 'Added',
+        'bz.addItem': 'Add {item} to your order',
+        'bz.removeItem': '{item} is in your order. Tap to take it out.',
+        'bz.orderTitle': 'Your order',
+        'bz.orderCount': 'Items in your order: {n}',
+        'bz.emptyOrder': 'Empty the order',
+        'bz.reviewer': '[Name]',
+        'bz.date': '[Date]',
+        'bz.reviewText': '[Review text]',
+        'bz.offersEmpty.title': 'Nothing listed yet',
+        'bz.offersEmpty.body': '{business} hasn’t added what it offers yet. You can ask in a chat.',
+        'bz.reviewsIntro': 'Written by customers. Mark the ones that helped you.',
+        'bz.postsEmptyBody': 'When it posts photos or videos, they show up here and in the Feed.',
+        'bz.monogram': '[B]',
+        'bz.about': '[A few lines the business writes about itself and what it offers. When it runs longer than the space here, More opens the rest, and the About tab shows all of it.]',
+        'bz.map': 'Map',
+        'bz.tabs': 'What this page shows',
+        'bz.tab.products': 'Products',
+        'bz.tab.posts': 'Posts',
+        'bz.tab.about': 'About',
+        'bz.groups': 'Groups of what it offers',
+        'bz.allGroups': 'All',
+        'bz.show': 'Show',
+        'bz.order': 'Order',
+        'bz.sortNewest': 'Newest',
+        'bz.sortPriceLow': 'Price: low first',
+        'bz.sortPriceHigh': 'Price: high first',
+        'bz.shareFail': 'The link couldn’t be copied.',
+        'bz.share': 'Share',
+        'bz.linkCopied': 'Link copied',
+        // Hours (live: storeHours*, workingHours). Saturday first, as the app.
+        'bz.hoursOpen': 'Open · closes {time}',
+        'bz.hoursWeek': 'Hours this week',
+        'bz.closed': 'Closed',
+        'bz.today': 'Today',
+        'bz.day.0': 'Saturday', 'bz.day.1': 'Sunday', 'bz.day.2': 'Monday', 'bz.day.3': 'Tuesday',
+        'bz.day.4': 'Wednesday', 'bz.day.5': 'Thursday', 'bz.day.6': 'Friday',
+        // Stat tiles (live: storeRankEyebrow, storeScoreEyebrow, storeDistanceEyebrow)
+        'bz.rank': 'Rank',
+        'bz.score': 'Score',
+        'bz.distance': 'Distance',
+        'bz.km': 'km',
+        'bz.rankedIn': 'in {cat}, live',
+        'bz.live': ', live',
+        'bz.pickupOnly': 'Pickup from the business',
+        'bz.noReviewsYet': 'No reviews yet',
+        'bz.scoreLabel': 'score',
+        'bz.reviewsLabel': 'reviews',
+        'bz.rankSpoken': 'Rank {n} in {cat}',
+        'bz.howPlace': 'How a place is earned',
+        // Desktop card
+        'bz.seeAll': 'See all {n}',
+        'bz.mentions': 'Words customers use in reviews',
+        'bz.mention': '[Word {k}]',
+        'bz.mentionSpoken': 'Mentioned in {n} reviews: {phrase}',
+        'bz.location': 'Location',
+        'bz.g.generic.1': '[Group 1]', 'bz.g.generic.2': '[Group 2]', 'bz.g.generic.3': '[Group 3]', 'bz.g.generic.4': '[Group 4]',
+        'bz.g.pets.1': '[Food]', 'bz.g.pets.2': '[Toys]', 'bz.g.pets.3': '[Grooming]', 'bz.g.pets.4': '[Accessories]',
+        'bz.g.coffee-shops.1': '[Hot drinks]', 'bz.g.coffee-shops.2': '[Cold drinks]', 'bz.g.coffee-shops.3': '[Pastries]', 'bz.g.coffee-shops.4': '[Beans]',
+        'bz.g.fashion.1': '[Tops]', 'bz.g.fashion.2': '[Bottoms]', 'bz.g.fashion.3': '[Shoes]', 'bz.g.fashion.4': '[Bags]',
+        'bz.g.beauty-spa.1': '[Hair]', 'bz.g.beauty-spa.2': '[Skin care]', 'bz.g.beauty-spa.3': '[Nails]', 'bz.g.beauty-spa.4': '[Make-up]',
+        'bz.g.tech-stores.1': '[Phones]', 'bz.g.tech-stores.2': '[Laptops]', 'bz.g.tech-stores.3': '[Audio]', 'bz.g.tech-stores.4': '[Accessories]',
+        'bz.g.local-flavor.1': '[Mains]', 'bz.g.local-flavor.2': '[Sides]', 'bz.g.local-flavor.3': '[Desserts]', 'bz.g.local-flavor.4': '[Drinks]'
+      },
+      ar: {
+        'bz.added': 'اتضاف',
+        'bz.addItem': 'ضيف {item} لطلبك',
+        'bz.removeItem': '{item} في طلبك. دوس تاني عشان تشيله.',
+        'bz.orderTitle': 'طلبك',
+        'bz.orderCount': 'عدد الأصناف في طلبك: {n}',
+        'bz.emptyOrder': 'فضّي الطلب',
+        'bz.reviewer': '[الاسم]',
+        'bz.date': '[التاريخ]',
+        'bz.reviewText': '[نص المراجعة]',
+        'bz.offersEmpty.title': 'لسه مفيش حاجة متضافة',
+        'bz.offersEmpty.body': '{business} لسه مضافش اللي بيقدّمه. تقدر تسأله في الشات.',
+        'bz.reviewsIntro': 'مكتوبة من الزباين. علّم على اللي فادتك.',
+        'bz.postsEmptyBody': 'لما ينشر صور أو فيديوهات، هتظهر هنا وفي المنشورات.',
+        'bz.monogram': '[م]',
+        'bz.about': '[كام سطر المكان بيكتبهم عن نفسه وعن اللي بيقدّمه. لو الكلام أطول من المساحة هنا، «أكتر» بتفتح الباقي، و«عن المكان» بتعرضه كله.]',
+        'bz.map': 'الخريطة',
+        'bz.tabs': 'الصفحة بتعرض إيه',
+        'bz.tab.products': 'المنتجات',
+        'bz.tab.posts': 'المنشورات',
+        'bz.tab.about': 'عن المكان',
+        'bz.groups': 'مجموعات اللي بيقدّمه',
+        'bz.allGroups': 'الكل',
+        'bz.show': 'اعرض',
+        'bz.order': 'الترتيب',
+        'bz.sortNewest': 'الأحدث',
+        'bz.sortPriceLow': 'السعر: الأقل الأول',
+        'bz.sortPriceHigh': 'السعر: الأعلى الأول',
+        'bz.shareFail': 'مقدرناش ننسخ اللينك.',
+        'bz.share': 'شارك',
+        'bz.linkCopied': 'اتنسخ اللينك',
+        'bz.hoursOpen': 'فاتح · بيقفل {time}',
+        'bz.hoursWeek': 'مواعيد الأسبوع',
+        'bz.closed': 'مقفول',
+        'bz.today': 'النهارده',
+        'bz.day.0': 'السبت', 'bz.day.1': 'الأحد', 'bz.day.2': 'الاتنين', 'bz.day.3': 'التلات',
+        'bz.day.4': 'الأربع', 'bz.day.5': 'الخميس', 'bz.day.6': 'الجمعة',
+        'bz.rank': 'المرتبة',
+        'bz.score': 'النتيجة',
+        'bz.distance': 'المسافة',
+        'bz.km': 'كم',
+        'bz.rankedIn': 'في {cat}، مباشر',
+        'bz.live': '، مباشر',
+        'bz.pickupOnly': 'استلام من المكان',
+        'bz.noReviewsYet': 'لسه مفيش مراجعات',
+        'bz.scoreLabel': 'النتيجة',
+        'bz.reviewsLabel': 'مراجعات',
+        'bz.rankSpoken': 'المرتبة {n} في {cat}',
+        'bz.howPlace': 'المكان بيوصل لمرتبته إزاي',
+        'bz.seeAll': 'شوف الكل {n}',
+        'bz.mentions': 'كلمات بيستخدمها الزباين في المراجعات',
+        'bz.mention': '[كلمة {k}]',
+        'bz.mentionSpoken': 'اتذكرت في {n} مراجعة: {phrase}',
+        'bz.location': 'الموقع',
+        'bz.g.generic.1': '[مجموعة 1]', 'bz.g.generic.2': '[مجموعة 2]', 'bz.g.generic.3': '[مجموعة 3]', 'bz.g.generic.4': '[مجموعة 4]',
+        'bz.g.pets.1': '[أكل]', 'bz.g.pets.2': '[لعب]', 'bz.g.pets.3': '[عناية ونضافة]', 'bz.g.pets.4': '[إكسسوارات]',
+        'bz.g.coffee-shops.1': '[مشروبات سخنة]', 'bz.g.coffee-shops.2': '[مشروبات ساقعة]', 'bz.g.coffee-shops.3': '[مخبوزات]', 'bz.g.coffee-shops.4': '[بُن]',
+        'bz.g.fashion.1': '[تيشيرتات وقمصان]', 'bz.g.fashion.2': '[بناطيل]', 'bz.g.fashion.3': '[جزم]', 'bz.g.fashion.4': '[شنط]',
+        'bz.g.beauty-spa.1': '[شعر]', 'bz.g.beauty-spa.2': '[عناية بالبشرة]', 'bz.g.beauty-spa.3': '[ضوافر]', 'bz.g.beauty-spa.4': '[مكياج]',
+        'bz.g.tech-stores.1': '[موبايلات]', 'bz.g.tech-stores.2': '[لابتوبات]', 'bz.g.tech-stores.3': '[سماعات]', 'bz.g.tech-stores.4': '[إكسسوارات]',
+        'bz.g.local-flavor.1': '[أطباق رئيسية]', 'bz.g.local-flavor.2': '[أطباق جانبية]', 'bz.g.local-flavor.3': '[حلويات]', 'bz.g.local-flavor.4': '[مشروبات]'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+
+      // ---- Inputs from the URL -------------------------------------------
+      // ?cat=<id> (default pets) · ?tab=products|posts|about (about: desktop
+      // only; older tab=all / shop / reviews open Products) · ?group=1..4 ·
+      // ?sort=price|price-desc (desktop menu) · ?new=1 no reviews, nothing
+      // listed, no posts · ?reviews=0 · ?offers=0 · ?posts=0.
+      // #offers opens Products, #posts opens Posts, #reviews redirects to review.html.
+      var catId = qs.get('cat');
+      if (!MA.cat(catId)) catId = 'pets';
+      var catName = MA.catLabel(catId);
+      var isNew = qs.get('new') === '1';
+      var noReviews = isNew || qs.get('reviews') === '0';
+      var noOffers = isNew || qs.get('offers') === '0';
+      var noPosts = isNew || qs.get('posts') === '0';
+      var biz = T('common.placeholderBusiness');
+      var itemName = T('common.placeholderItem');
+
+      MA.mountShell({ kind: 'customer', active: null, title: biz, back: 'ranked.html?cat=' + catId, heading: false });
+
+      // ---- Placeholder data: the business's OWN product groups -------------
+      var GROUP_SIZES = [6, 5, 4, 3];
+      var PRICES = ['250', '120', '85', '340', '60', '175', '95', '410', '150', '220', '70', '130', '300', '45', '190', '260', '110', '80'];
+      var groupKey = MA.has('bz.g.' + catId + '.1') ? catId : 'generic';
+      function groupName(g) { return T('bz.g.' + groupKey + '.' + g); }
+      var ITEMS = [];
+      var n = 0;
+      GROUP_SIZES.forEach(function (size, gi) {
+        for (var i = 0; i < size; i++) {
+          ITEMS.push({ id: (gi + 1) + '-' + (i + 1), g: gi + 1, price: PRICES[n % PRICES.length], order: n });
+          n++;
+        }
+      });
+      if (noOffers) ITEMS = [];
+      function itemById(id) { for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id) return ITEMS[i]; return null; }
+
+      // Posts, newest first. "item" is the item a post shows (null = none).
+      var POSTS = [
+        { video: false, item: '1-1' }, { video: true, item: '2-1' }, { video: false, item: '3-2' },
+        { video: false, item: '1-3' }, { video: true, item: '4-1' }, { video: false, item: null }
+      ].map(function (p, k) { p.k = k; if (noOffers) p.item = null; return p; });
+      if (noPosts) POSTS = [];
+
+      // ---- State --------------------------------------------------------------
+      var TABS = ['products', 'posts', 'about'];
+      var tabQ = qs.get('tab');
+      var tab = tabQ === 'posts' ? 'posts' : tabQ === 'about' ? 'about' : 'products';
+      if (window.location.hash === '#posts') tab = 'posts';
+      else if (window.location.hash === '#offers') tab = 'products';
+      var group = parseInt(qs.get('group'), 10);
+      if (!(group >= 1 && group <= GROUP_SIZES.length)) group = 0; // 0 = All
+      var sortQ = qs.get('sort');
+      var sort = sortQ === 'price' ? 'price' : sortQ === 'price-desc' ? 'price-desc' : 'newest';
+      var picked = {};      // item id -> true
+      function pickedCount() { return Object.keys(picked).length; }
+
+      function whyHref() { return noReviews ? MA.href('earned.html') : MA.href('earned.html', { 'for': 'business', cat: catId }); }
+      // Reviews have one home, review.html (live 2c/4g); this page keeps the summary.
+      function reviewHref() { return MA.href('review.html', noReviews ? { cat: catId, reviews: 0 } : { cat: catId }); }
+      function chatHref() { return MA.href('~/screens/chat.html', { biz: catId }); }
+      function mapHref() { return MA.href('~/screens/near-me.html', { view: 'map' }); }
+
+      function ltr(s, cls) { return '<bdi dir="ltr"' + (cls ? ' class="' + cls + '"' : '') + '>' + E(s) + '</bdi>'; }
+      function rankHtml() { // "#[3] in Pets": the number keeps its order inside Arabic text
+        return E(T('common.rankIn', { n: '@@N', cat: catName }))
+          .replace('#@@N', '<bdi dir="ltr" class="ma-num">#[3]</bdi>');
+      }
+      function money(v) { return '<bdi dir="ltr" class="ma-money">' + E(T('common.price', { n: '[' + v + ']' })) + '</bdi>'; }
+      function num(template, val, extra) { // a counted phrase with the number kept LTR
+        var p = { n: '@@N@@' }; if (extra) for (var k in extra) p[k] = extra[k];
+        return E(T(template, p)).replace('@@N@@', '<bdi dir="ltr" class="ma-num">' + E(val) + '</bdi>');
+      }
+      function stars(filled) {
+        var out = '';
+        for (var s = 1; s <= 5; s++) out += I(s <= filled ? 'star-filled' : 'star');
+        return out;
+      }
+      function photo(cls) {
+        return '<div class="ma-photo ' + (cls || '') + ' ma-cat-' + catId + '" role="img" aria-label="' + E(T('common.photo')) + '">' +
+          I('photo') + '<span aria-hidden="true">' + E(T('common.photo')) + '</span></div>';
+      }
+
+      // =====================================================================
+      // The card column: 2b's header on phones, 4b's card on desktop.
+      // =====================================================================
+      var TODAY = 1;   // placeholder: Sunday is "today"
+      var CLOSED = 6;  // placeholder: Friday is closed
+      function hoursBlock() {
+        var rows = '';
+        for (var d = 0; d < 7; d++) {
+          var val = d === CLOSED ? E(T('bz.closed')) : ltr(d === 5 ? '[12:00–23:00]' : '[10:00–22:00]');
+          rows += '<div' + (d === TODAY ? ' class="is-today"' : '') + '><dt>' + E(T('bz.day.' + d)) +
+            (d === TODAY ? '<span class="ma-visually-hidden"> (' + E(T('bz.today')) + ')</span>' : '') + '</dt><dd>' + val + '</dd></div>';
+        }
+        var now = E(T('bz.hoursOpen', { time: '@@T@@' })).replace('@@T@@', ltr('[22:00]', 'ma-num'));
+        return '<details class="bz-hoursd"><summary><span class="bz-dot" aria-hidden="true"></span>' +
+            '<span class="bz-hoursnow">' + now + '</span>' +
+            '<span class="ma-visually-hidden">, ' + E(T('bz.hoursWeek')) + '</span>' +
+            I('chevron-down', { class: 'bz-chev' }) +
+          '</summary><dl class="bz-week">' + rows + '</dl></details>';
+      }
+
+      function side() {
+        var id = '<div class="bz-id ma-enter">' +
+          '<span class="ma-avatar ma-avatar--biz bz-mark ma-cat-' + catId + '" aria-hidden="true">' + E(T('bz.monogram')) + '</span>' +
+          '<div><h1 class="bz-name">' + E(biz) + '</h1>' +
+            '<p class="bz-meta"><a href="' + E(MA.href('ranked.html', { cat: catId })) + '">' + E(catName) + '</a>' +
+              '<span aria-hidden="true">·</span><span>' + E(T('common.placeholderArea')) + '</span></p>' +
+          '</div></div>';
+
+        var about = '<div class="bz-about">' +
+          '<p class="bz-desc is-clamped" id="bz-desc">' + E(T('bz.about')) + '</p>' +
+          '<button type="button" class="ma-post__more bz-more" id="bz-more" aria-expanded="false" aria-controls="bz-desc">' + E(T('feed.more')) + '</button>' +
+          hoursBlock() +
+        '</div>';
+
+        // Phone: Rank (absent when unranked, as live) | Score | Distance.
+        var rankTile = noReviews ? '' :
+          '<li class="bz-stat"><p class="bz-stat__label">' + E(T('bz.rank')) + '</p>' +
+            '<p class="bz-stat__value"><span class="ma-visually-hidden">' + E(T('bz.rankSpoken', { n: '[3]', cat: catName })) + '</span>' +
+              '<bdi dir="ltr" aria-hidden="true">#[3]</bdi></p>' +
+            '<p class="bz-stat__foot">' + E(T('bz.rankedIn', { cat: catName })) + '</p></li>';
+        var scoreTile = '<li class="bz-stat"><p class="bz-stat__label">' + E(T('bz.score')) + '</p>' +
+          (noReviews
+            ? '<p class="bz-stat__value is-dash" aria-hidden="true">—</p><p class="bz-stat__foot">' + E(T('bz.noReviewsYet')) + '</p>'
+            : '<p class="bz-stat__value is-score"><bdi dir="ltr">[4.6]</bdi></p><p class="bz-stat__foot">' + num('common.reviews', '[128]') + '</p>') +
+          '</li>';
+        var distTile = '<li class="bz-stat"><p class="bz-stat__label">' + E(T('bz.distance')) + '</p>' +
+          '<p class="bz-stat__value"><bdi dir="ltr">[1.2]</bdi><span class="bz-stat__unit">' + E(T('bz.km')) + '</span></p>' +
+          '<p class="bz-stat__foot">' + E(T('bz.pickupOnly')) + '</p></li>';
+        var tiles = '<ul class="bz-stats bz-m" role="list">' + rankTile + scoreTile + distTile + '</ul>';
+
+        // Desktop: the standing chip ("#[3] in Pets", "live") and the stat row.
+        var standing = noReviews ? '' :
+          '<div class="bz-standing bz-d"><span class="ma-pill ma-pill--rank">' + rankHtml() + E(T('bz.live')) + '</span></div>';
+        var statrow = '<ul class="bz-statrow bz-d" role="list">' +
+          '<li><p class="bz-statrow__v' + (noReviews ? '' : ' is-score') + '"><bdi dir="ltr">' + (noReviews ? '—' : '[4.6]') + '</bdi></p><p class="bz-statrow__l">' + E(T('bz.scoreLabel')) + '</p></li>' +
+          '<li><p class="bz-statrow__v"><bdi dir="ltr">' + (noReviews ? '0' : '[128]') + '</bdi></p><p class="bz-statrow__l">' + E(T('bz.reviewsLabel')) + '</p></li>' +
+        '</ul>';
+
+        // The one link to how the place was earned (the flow's step-3 target).
+        var why = '<a class="ma-textlink ma-whylink bz-why" href="' + E(whyHref()) + '">' +
+          E(T(noReviews ? 'bz.howPlace' : 'common.howEarned')) + I('chevron', { dir: true }) + '</a>';
+
+        // The one primary action. Nothing listed: nothing to order, so Chat is it.
+        var act = noOffers
+          ? '<a class="ma-btn ma-btn--primary ma-btn--block" href="' + E(chatHref()) + '">' + I('chat') + E(T('business.chat')) + '</a>'
+          : '<a class="ma-btn ma-btn--primary ma-btn--block" id="bz-orderbtn" href="#offers">' + I('orders') + E(T('business.order')) + '</a>';
+
+        var pills = '<div class="bz-pills bz-m">' +
+          (noOffers ? '' : '<a class="ma-chip" href="' + E(chatHref()) + '">' + I('chat') + E(T('common.chat')) + '</a>') +
+          '<a class="ma-chip" href="' + E(reviewHref()) + '">' + I('star') + E(T('common.reviewsLabel')) + '</a>' +
+          '<a class="ma-chip" href="' + E(mapHref()) + '">' + I('map') + E(T('bz.map')) + '</a>' +
+        '</div>';
+
+        var cardbtns = '<div class="bz-cardbtns bz-d">' +
+          (noOffers ? '' : '<a class="ma-btn ma-btn--secondary" href="' + E(chatHref()) + '">' + I('chat') + E(T('common.chat')) + '</a>') +
+          '<button type="button" class="ma-btn ma-btn--secondary" data-share="store">' + I('share') + E(T('bz.share')) + '</button>' +
+        '</div>';
+
+        var rsum;
+        if (noReviews) {
+          rsum = '<p class="bz-rsum__none">' + E(T('bz.noReviewsYet')) + '</p>';
+        } else {
+          var m = [[1, 14], [2, 9], [3, 6], [4, 4]].map(function (x) {
+            var phrase = T('bz.mention', { k: x[0] });
+            return '<li><span class="ma-visually-hidden">' + E(T('bz.mentionSpoken', { n: '[' + x[1] + ']', phrase: phrase })) + '</span>' +
+              '<span aria-hidden="true">' + E(phrase) + '</span><bdi dir="ltr" class="ma-num" aria-hidden="true">[' + x[1] + ']</bdi></li>';
+          }).join('');
+          rsum = '<div class="bz-rsum__score"><span class="bz-rsum__num"><bdi dir="ltr">[4.6]</bdi></span>' +
+              '<span class="ma-stars" role="img" aria-label="' + E(T('common.ratingOutOf', { n: '[4.6]' })) + '">' + stars(5) + '</span></div>' +
+            '<ul class="bz-mentions" role="list" aria-label="' + E(T('bz.mentions')) + '">' + m + '</ul>';
+        }
+        var summary = '<section class="bz-rsum bz-d" aria-labelledby="bz-rsum-title"><div class="bz-rsum__head">' +
+            '<h2 class="bz-rsum__title" id="bz-rsum-title">' + E(T('common.reviewsLabel')) + '</h2>' +
+            (noReviews ? '' : '<a class="ma-textlink" href="' + E(reviewHref()) + '">' + num('bz.seeAll', '[128]') + '</a>') +
+          '</div>' + rsum + '</section>';
+
+        return '<aside class="bz-side" aria-label="' + E(biz) + '">' + id + about + tiles + standing + why + statrow + act + pills + cardbtns + summary + '</aside>';
+      }
+
+      // =====================================================================
+      // The section bar and the panel
+      // =====================================================================
+      function bar() {
+        var tabs = TABS.map(function (t) {
+          var on = t === tab;
+          var count = t === 'products' ? ITEMS.length : t === 'posts' ? POSTS.length : null;
+          return '<button type="button" role="tab" id="bz-tab-' + t + '" data-tab="' + t + '" aria-controls="bz-panel"' +
+            (t === 'about' ? ' class="bz-d"' : '') +
+            ' aria-selected="' + on + '" tabindex="' + (on ? '0' : '-1') + '"><span>' + E(T('bz.tab.' + t)) + '</span>' +
+            (count === null ? '' : '<span class="bz-tabcount"><bdi dir="ltr">[' + count + ']</bdi></span>') + '</button>';
+        }).join('');
+        return '<div class="bz-bar" id="bz-bar">' +
+          '<div class="bz-barrow">' +
+            '<div class="ma-tabs" role="tablist" aria-label="' + E(T('bz.tabs')) + '">' + tabs + '</div>' +
+            '<div class="bz-menus" id="bz-menus" hidden></div>' +
+          '</div>' +
+          '<div class="bz-chiprow" id="bz-chips" role="group" aria-label="' + E(T('bz.groups')) + '" hidden></div>' +
+        '</div>';
+      }
+      function groupList() { return [0].concat(GROUP_SIZES.map(function (s, i) { return i + 1; })); }
+      function chipsHtml() {
+        return groupList().map(function (g) {
+          return '<button type="button" class="ma-chip" data-group="' + g + '" aria-pressed="' + (g === group) + '">' +
+            E(g ? groupName(g) : T('bz.allGroups')) + '</button>';
+        }).join('');
+      }
+      function menusHtml() {
+        var gOpts = groupList().map(function (g) {
+          return '<option value="' + g + '"' + (g === group ? ' selected' : '') + '>' + E(g ? groupName(g) : T('bz.allGroups')) + '</option>';
+        }).join('');
+        var sOpts = [['newest', 'bz.sortNewest'], ['price', 'bz.sortPriceLow'], ['price-desc', 'bz.sortPriceHigh']].map(function (o) {
+          return '<option value="' + o[0] + '"' + (sort === o[0] ? ' selected' : '') + '>' + E(T(o[1])) + '</option>';
+        }).join('');
+        return '<div class="bz-menu"><label for="bz-group">' + E(T('bz.show')) + '</label>' +
+            '<div class="ma-selectwrap"><select class="ma-select" id="bz-group">' + gOpts + '</select>' + I('chevron-down') + '</div></div>' +
+          '<div class="bz-menu"><label for="bz-sort">' + E(T('bz.order')) + '</label>' +
+            '<div class="ma-selectwrap"><select class="ma-select" id="bz-sort">' + sOpts + '</select>' + I('chevron-down') + '</div></div>';
+      }
+
+      function addBtn(it) {
+        var on = !!picked[it.id];
+        return '<button type="button" class="ma-btn ma-btn--secondary bz-add" data-add="' + it.id + '" aria-pressed="' + on + '"' +
+          ' aria-label="' + E(T(on ? 'bz.removeItem' : 'bz.addItem', { item: itemName })) + '">' +
+          '<span class="bz-add__off">' + I('plus') + E(T('business.addToOrder')) + '</span>' +
+          '<span class="bz-add__on">' + I('check') + E(T('bz.added')) + '</span></button>';
+      }
+      // Live tile: media, name (one line), price. No stock badge (Part 1).
+      function itemCard(it) {
+        return '<li><article class="bz-item" id="bz-item-' + it.id + '" tabindex="-1" aria-labelledby="bz-iname-' + it.id + '">' +
+          photo('bz-item__media') +
+          '<h3 class="bz-item__name" id="bz-iname-' + it.id + '">' + E(itemName) + '</h3>' +
+          '<p class="bz-item__price">' + money(it.price) + '</p>' +
+          addBtn(it) + '</article></li>';
+      }
+      function panelProducts() {
+        if (!ITEMS.length) {
+          return '<div class="ma-empty ma-cat-' + catId + '"><span class="ma-empty__icon">' + I('offer') + '</span>' +
+            '<h2 class="ma-h3">' + E(T('bz.offersEmpty.title')) + '</h2>' +
+            '<p class="ma-empty__text">' + E(T('bz.offersEmpty.body', { business: biz })) + '</p>' +
+            '<div class="ma-empty__actions"><a class="ma-btn ma-btn--secondary" href="' + E(chatHref()) + '">' + I('chat') + E(T('business.chat')) + '</a></div></div>';
+        }
+        var list = group ? ITEMS.filter(function (it) { return it.g === group; }) : ITEMS.slice();
+        if (sort === 'price') list.sort(function (a, b) { return Number(a.price) - Number(b.price) || a.order - b.order; });
+        if (sort === 'price-desc') list.sort(function (a, b) { return Number(b.price) - Number(a.price) || a.order - b.order; });
+        return '<h2 class="ma-visually-hidden">' + E(T('bz.tab.products')) + '</h2>' +
+          '<ul class="bz-grid" role="list">' + list.map(itemCard).join('') + '</ul>';
+      }
+
+      // A post (live EnhancedFeedPost): who and when, media, caption, Share,
+      // See what it offers. No likes, no Follow.
+      function postCard(p) {
+        var nameId = 'bz-pname-' + p.k;
+        var media = '<div class="ma-photo ma-post__media ma-cat-' + catId + '" role="img" aria-label="' + E(T(p.video ? 'feed.videoLabel' : 'feed.photoLabel')) + '">' +
+          (p.video ? '<span class="ma-post__badge">' + I('video') + E(T('feed.video')) + '</span><span class="ma-post__play" aria-hidden="true">' + I('play') + '</span>' : I('photo')) +
+          '<span aria-hidden="true">' + E(T(p.video ? 'feed.videoLabel' : 'feed.photoLabel')) + '</span></div>';
+        var offer = noOffers ? '' :
+          '<button type="button" class="ma-textlink bz-linkbtn ma-post__offer" data-show-item="' + (p.item || '') + '">' +
+            E(T('feed.seeWhatItOffers')) + I('chevron', { dir: true }) + '</button>';
+        return '<li><article class="ma-post" aria-labelledby="' + nameId + '">' +
+          '<div class="ma-post__head">' +
+            '<span class="ma-avatar ma-avatar--biz ma-cat-' + catId + '" aria-hidden="true">' + E(T('bz.monogram')) + '</span>' +
+            '<div class="ma-post__who"><span class="ma-post__name" id="' + nameId + '">' + E(biz) + '</span>' +
+              '<span class="ma-post__sub">' + E(catName) + ' · ' + E(T('common.placeholderArea')) + '</span></div>' +
+            '<span class="ma-post__time">' + E(T('feed.timePlaceholder')) + '</span>' +
+          '</div>' + media +
+          '<div class="ma-post__body">' +
+            '<p class="ma-post__caption">' + E(T('feed.caption')) + '</p>' +
+            '<div class="ma-post__actions">' +
+              '<button type="button" class="ma-btn ma-btn--quiet ma-share" data-share="post">' + I('share') + E(T('feed.share')) + '</button>' +
+              offer +
+            '</div>' +
+          '</div></article></li>';
+      }
+      function panelPosts() {
+        if (!POSTS.length) {
+          return '<div class="ma-empty"><span class="ma-empty__icon">' + I('feed') + '</span>' +
+            '<h2 class="ma-h3">' + E(T('business.postsEmpty')) + '</h2>' +
+            '<p class="ma-empty__text">' + E(T('bz.postsEmptyBody')) + '</p></div>';
+        }
+        return '<h2 class="ma-visually-hidden">' + E(T('bz.tab.posts')) + '</h2>' +
+          '<ul class="bz-posts" role="list">' + POSTS.map(postCard).join('') + '</ul>';
+      }
+      // Desktop About tab: the whole description, then the location.
+      function panelAbout() {
+        return '<div class="bz-aboutpanel"><h2 class="ma-visually-hidden">' + E(T('bz.tab.about')) + '</h2>' +
+          '<p>' + E(T('bz.about')) + '</p>' +
+          '<div class="bz-fact"><span class="bz-fact__label">' + E(T('bz.location')) + '</span><span>' + E(T('common.placeholderArea')) + '</span></div>' +
+        '</div>';
+      }
+      function panelHtml() { return tab === 'posts' ? panelPosts() : tab === 'about' ? panelAbout() : panelProducts(); }
+
+      function shop() {
+        return '<section class="bz-shop" aria-label="' + E(T('business.offers')) + '">' +
+          '<span class="bz-anchor" id="offers" tabindex="-1"></span><span class="bz-anchor" id="posts" tabindex="-1"></span>' +
+          bar() +
+          '<div class="bz-panel" id="bz-panel" role="tabpanel" tabindex="0" aria-labelledby="bz-tab-' + tab + '">' + panelHtml() + '</div>' +
+          (noOffers ? '' : '<div class="bz-orderstrip" id="bz-orderstrip" hidden aria-live="polite">' +
+            '<div class="bz-orderstrip__text"><p class="bz-orderstrip__title">' + E(T('bz.orderTitle')) + '</p><p id="bz-strip-count"></p></div>' +
+            '<div class="bz-orderstrip__btns">' +
+              '<button type="button" class="ma-btn ma-btn--quiet" id="bz-order-clear">' + I('close') + E(T('bz.emptyOrder')) + '</button>' +
+              '<a class="ma-btn ma-btn--primary" id="bz-strip-place" href="#">' + I('orders') + E(T('business.placeOrder')) + '</a>' +
+            '</div></div>') +
+        '</section>';
+      }
+
+      // ---- Compose ---------------------------------------------------------
+      var root = document.getElementById('bz-root');
+      root.innerHTML = '<div class="bz">' +
+        photo('bz-cover ma-enter') +
+        side() +
+        '<div class="bz-main">' + shop() + '</div>' +
+      '</div>';
+
+      var panel = document.getElementById('bz-panel');
+      var chipsEl = document.getElementById('bz-chips');
+      var menusEl = document.getElementById('bz-menus');
+      var shopEl = root.querySelector('.bz-shop');
+      var aboutTab = document.getElementById('bz-tab-about');
+      var tabBtns = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+      function visibleTabs() { return tabBtns.filter(function (b) { return b.offsetParent !== null; }); }
+      function isDesktop() { return !!aboutTab && window.getComputedStyle(aboutTab).display !== 'none'; }
+
+      // ---- Description: three lines, More opens the rest (hidden when it fits)
+      var desc = document.getElementById('bz-desc'), more = document.getElementById('bz-more');
+      function syncMore() {
+        if (more.getAttribute('aria-expanded') === 'true') return;
+        more.hidden = desc.scrollHeight <= desc.clientHeight + 1;
+      }
+      more.addEventListener('click', function () {
+        var open = more.getAttribute('aria-expanded') !== 'true';
+        more.setAttribute('aria-expanded', String(open));
+        desc.classList.toggle('is-clamped', !open);
+        more.textContent = T(open ? 'feed.less' : 'feed.more');
+      });
+      syncMore();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncMore);
+
+      // ---- Sticky offset: the top bar's real height (it grows with the search row)
+      var topbar = document.querySelector('.ma-topbar');
+      function syncTop() {
+        var h = 0;
+        if (topbar) {
+          var cs = window.getComputedStyle(topbar);
+          if (cs.position === 'sticky' || cs.position === 'fixed') h = topbar.getBoundingClientRect().height;
+        }
+        document.documentElement.style.setProperty('--bz-top', h + 'px');
+      }
+      syncTop();
+      if (window.ResizeObserver && topbar) new ResizeObserver(syncTop).observe(topbar);
+
+      function reduceMotion() {
+        try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+      }
+      // The bar's pin point. A section or pill change jumps there only when the
+      // page is already past it (the live app's _keepPlace): never to the top.
+      function pinY() {
+        var top = parseFloat(document.documentElement.style.getPropertyValue('--bz-top')) || 0;
+        return shopEl.getBoundingClientRect().top + window.scrollY - top;
+      }
+      function keepPlace() {
+        var y = pinY();
+        if (window.scrollY > y) window.scrollTo(0, y);
+      }
+      function goToShop() {
+        window.scrollTo({ top: Math.max(0, pinY()), behavior: reduceMotion() ? 'auto' : 'smooth' });
+      }
+
+      function writeUrl() {
+        try {
+          var u = MA.selfHref({
+            tab: tab === 'products' ? null : tab,
+            group: tab === 'products' && group ? String(group) : null,
+            sort: tab === 'products' && sort !== 'newest' ? sort : null
+          }).split('#')[0];
+          window.history.replaceState(null, '', u);
+        } catch (e) { /* file:// in some browsers */ }
+      }
+      // Category pills (phone) and menus (desktop) show only under Products,
+      // with something listed; the order menu needs two or more items.
+      function renderTools() {
+        var show = tab === 'products' && ITEMS.length > 0;
+        chipsEl.hidden = !show;
+        chipsEl.innerHTML = show ? chipsHtml() : '';
+        menusEl.hidden = !show;
+        menusEl.innerHTML = show ? menusHtml() : '';
+      }
+      function renderPanel() {
+        panel.setAttribute('aria-labelledby', 'bz-tab-' + tab);
+        panel.innerHTML = panelHtml();
+        panel.classList.remove('ma-enter');
+        void panel.offsetWidth; // restart the gentle entrance
+        panel.classList.add('ma-enter');
+      }
+      function selectTab(id, opts) {
+        opts = opts || {};
+        tab = id;
+        tabBtns.forEach(function (b) {
+          var on = b.getAttribute('data-tab') === id;
+          b.setAttribute('aria-selected', String(on));
+          b.setAttribute('tabindex', on ? '0' : '-1');
+          if (on && opts.focus) b.focus();
+        });
+        renderTools();
+        renderPanel();
+        writeUrl();
+        if (opts.keep !== false) keepPlace();
+      }
+      function focusTab(id) { var b = document.getElementById('bz-tab-' + id); if (b) b.focus({ preventScroll: true }); }
+      function setGroup(g) {
+        group = g;
+        chipsEl.querySelectorAll('[data-group]').forEach(function (c) {
+          c.setAttribute('aria-pressed', String(parseInt(c.getAttribute('data-group'), 10) === group));
+        });
+        var sel = document.getElementById('bz-group');
+        if (sel) sel.value = String(group);
+      }
+
+      // About is a desktop tab. When the layout narrows (or loads narrow) with
+      // About chosen, fall back to Products.
+      function guardAbout() { if (tab === 'about' && !isDesktop()) selectTab('products', { keep: false }); }
+      if (window.ResizeObserver) new ResizeObserver(guardAbout).observe(root);
+      else window.addEventListener('resize', guardAbout);
+      window.addEventListener('resize', syncMore);
+
+      // ---- Order: from this one business only --------------------------------
+      var orderBtn = document.getElementById('bz-orderbtn');
+      var strip = document.getElementById('bz-orderstrip');
+      function placeHref() {
+        return (window.MA_FLOW && window.MA_FLOW.on) ? window.MA_FLOW.href('orders.html') : MA.href('orders.html');
+      }
+      function refreshOrder() {
+        if (!strip) return;
+        var c = pickedCount();
+        strip.hidden = c === 0;
+        if (c > 0) {
+          document.getElementById('bz-strip-count').textContent = T('bz.orderCount', { n: c });
+          document.getElementById('bz-strip-place').setAttribute('href', placeHref());
+        }
+        // While the strip shows, its Place order is the one primary action.
+        if (orderBtn) {
+          orderBtn.classList.toggle('ma-btn--primary', c === 0);
+          orderBtn.classList.toggle('ma-btn--secondary', c > 0);
+        }
+      }
+      function syncAddButtons() {
+        root.querySelectorAll('[data-add]').forEach(function (btn) {
+          var on = !!picked[btn.getAttribute('data-add')];
+          btn.setAttribute('aria-pressed', String(on));
+          btn.setAttribute('aria-label', T(on ? 'bz.removeItem' : 'bz.addItem', { item: itemName }));
+        });
+      }
+      var clearBtn = document.getElementById('bz-order-clear');
+      if (clearBtn) clearBtn.addEventListener('click', function () {
+        picked = {};
+        syncAddButtons();
+        refreshOrder();
+        orderBtn.focus();
+      });
+
+      // "See what it offers": Products, filtered to the item's group, scrolled
+      // to and focused. A post with no item: just Products.
+      var hitTimer;
+      function showItem(id) {
+        var it = itemById(id);
+        group = it ? it.g : 0;
+        selectTab('products');
+        if (!it) { focusTab('products'); return; }
+        var el = document.getElementById('bz-item-' + id);
+        if (!el) return;
+        el.scrollIntoView({ block: 'center', behavior: 'auto' });
+        el.focus({ preventScroll: true });
+        el.classList.add('is-hit');
+        clearTimeout(hitTimer);
+        hitTimer = setTimeout(function () { el.classList.remove('is-hit'); }, 2500);
+      }
+
+      // ---- Toast + share (the system sheet when there is one, else copy) ------
+      var toast = document.getElementById('bz-toast'), toastTimer;
+      function showToast(msg) {
+        clearTimeout(toastTimer);
+        toast.textContent = '';
+        toast.hidden = false;
+        setTimeout(function () { toast.textContent = msg; }, 50);
+        toastTimer = setTimeout(function () { toast.hidden = true; toast.textContent = ''; }, 3000);
+      }
+      function copyText(text) {
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed'; ta.style.insetBlockStart = '-100vh'; ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          ta.remove();
+          return ok;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(); });
+        }
+        return Promise.resolve(fallback());
+      }
+      function share(kind) {
+        var url = new URL(MA.href('~/screens/business.html', { cat: catId, tab: kind === 'post' ? 'posts' : null, flow: null }), window.location.href).href;
+        var title = kind === 'post' ? T('feed.postBy', { business: biz }) : biz;
+        function copy() { copyText(url).then(function (ok) { showToast(T(ok ? 'bz.linkCopied' : 'bz.shareFail')); }); }
+        if (navigator.share) {
+          navigator.share({ title: title, url: url }).catch(function (err) { if (!err || err.name !== 'AbortError') copy(); });
+          return;
+        }
+        copy();
+      }
+
+      // ---- One delegated click handler (the panel re-renders) ------------------
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t.closest) return;
+        var el;
+        if ((el = t.closest('[data-add]'))) {
+          var id = el.getAttribute('data-add');
+          if (picked[id]) delete picked[id]; else picked[id] = true;
+          syncAddButtons();
+          refreshOrder();
+          return;
+        }
+        if ((el = t.closest('[data-share]'))) { share(el.getAttribute('data-share')); return; }
+        if ((el = t.closest('[data-show-item]'))) { showItem(el.getAttribute('data-show-item')); return; }
+        if ((el = t.closest('[data-group]'))) {
+          setGroup(parseInt(el.getAttribute('data-group'), 10) || 0);
+          renderPanel(); writeUrl(); keepPlace();
+          return;
+        }
+        if ((el = t.closest('.ma-helpful'))) {
+          el.setAttribute('aria-pressed', String(el.getAttribute('aria-pressed') !== 'true'));
+          return;
+        }
+        if ((el = t.closest('a[href="#offers"]'))) { // Order for pickup
+          e.preventDefault();
+          if (tab !== 'products') selectTab('products', { keep: false });
+          goToShop();
+          focusTab('products');
+        }
+      });
+      root.addEventListener('change', function (e) {
+        var tg = e.target;
+        if (!tg) return;
+        if (tg.id === 'bz-sort') {
+          sort = tg.value === 'price' || tg.value === 'price-desc' ? tg.value : 'newest';
+          renderPanel(); writeUrl();
+        } else if (tg.id === 'bz-group') {
+          setGroup(parseInt(tg.value, 10) || 0);
+          renderPanel(); writeUrl();
+        }
+      });
+
+      // ---- Tabs: arrow keys follow the reading direction -------------------------
+      tabBtns.forEach(function (b) {
+        b.addEventListener('click', function () { selectTab(b.getAttribute('data-tab')); });
+        b.addEventListener('keydown', function (e) {
+          var list = visibleTabs(), i = list.indexOf(b);
+          var rtl = MA.dir === 'rtl', nx = null;
+          if (e.key === 'ArrowRight') nx = rtl ? i - 1 : i + 1;
+          else if (e.key === 'ArrowLeft') nx = rtl ? i + 1 : i - 1;
+          else if (e.key === 'Home') nx = 0;
+          else if (e.key === 'End') nx = list.length - 1;
+          if (nx === null) return;
+          e.preventDefault();
+          nx = (nx + list.length) % list.length;
+          selectTab(list[nx].getAttribute('data-tab'), { focus: true });
+        });
+      });
+
+      // ---- Incoming #offers / #posts / #reviews (rendered after load) ------------
+      function onHash() {
+        var h = window.location.hash;
+        var want = h === '#offers' ? 'products' : h === '#posts' ? 'posts' : null;
+        if (want && want !== tab) selectTab(want, { keep: false });
+        var a = (h === '#offers' || h === '#posts' || h === '#reviews') ? document.getElementById(h.slice(1)) : null;
+        if (a) a.scrollIntoView({ block: 'start' });
+      }
+      window.addEventListener('hashchange', onHash);
+      renderTools();
+      refreshOrder();
+      guardAbout();
+      // Old #reviews links: the reviews now live on review.html.
+      if (window.location.hash === '#reviews') { window.location.replace(reviewHref()); return; }
+      if (/^#(offers|posts)$/.test(window.location.hash)) {
+        window.requestAnimationFrame(function () { onHash(); });
+      }
+    })();
+  </script>
+  <!-- ===== Clickable-flow hint. CANONICAL COPY: other screens paste this <script id="ma-flow"> block verbatim,
+       last in <body> (after shell.js, mountShell and page rendering), and put
+       <div data-flow-step="n" data-flow-next="CSS selector"></div> as the first child of <main id="main">.
+       With ?flow=1: every same-site link gets flow=1, the hint renders, and the next tap is outlined.
+       Without it: the hint div is removed and nothing else changes.
+       For JS navigation use window.MA_FLOW.href(path, params) instead of MA.href (adds flow=1 when on). ===== -->
+  <script id="ma-flow">
+  (function () {
+    'use strict';
+    var on = new URLSearchParams(window.location.search).get('flow') === '1';
+    var lang = (window.MA && MA.lang) || document.documentElement.lang || 'ar';
+    function withFlow(url) {
+      var u;
+      try { u = new URL(url, window.location.href); } catch (e) { return url; }
+      if (u.protocol !== window.location.protocol || u.host !== window.location.host) return url;
+      if (u.searchParams.get('flow') === '1') return url;
+      u.searchParams.set('flow', '1');
+      return u.href;
+    }
+    function addFlow(a) {
+      var raw = a.getAttribute('href');
+      if (!raw || raw.charAt(0) === '#' || a.hasAttribute('data-flow-exit')) return;
+      if (/^(mailto|tel|javascript):/i.test(raw)) return;
+      var next = withFlow(raw);
+      if (next !== raw) a.setAttribute('href', next);
+    }
+    window.MA_FLOW = {
+      on: on,
+      href: function (path, params) {
+        var h = window.MA ? MA.href(path, params) : path;
+        return on ? withFlow(h) : h;
+      }
+    };
+    var slots = document.querySelectorAll('[data-flow-step]');
+    if (!on) { slots.forEach(function (s) { s.remove(); }); return; }
+
+    var COPY = {
+      en: {
+        step: 'Step {n} of 5', show: 'Show me', hide: 'Hide this hint', exit: 'Leave the walk-through',
+        s1: 'Start here: every category is on this screen.', n1: 'Next: tap any category.',
+        s2: 'You picked a category.', n2: 'Next: open a business from the list.',
+        s3: 'You opened a business page.', n3: 'Next: tap “How it earned its place”.',
+        s4: 'This is how the business earned its place.', n4: 'Next: tap “Write a review”.',
+        s5: 'Last step: write a review.', n5: 'Pick your stars and post it. That ends the walk-through.'
+      },
+      ar: {
+        step: 'الخطوة {n} من 5', show: 'وريني', hide: 'خبّي التلميح', exit: 'اخرج من الجولة',
+        s1: 'ابدأ من هنا: كل الأقسام على الشاشة دي.', n1: 'بعد كده: دوس على أي قسم.',
+        s2: 'اخترت قسم.', n2: 'بعد كده: افتح مكان من القايمة.',
+        s3: 'فتحت صفحة مكان.', n3: 'بعد كده: دوس على «وصل لمرتبته إزاي».',
+        s4: 'كده شايف المكان وصل لمرتبته إزاي.', n4: 'بعد كده: دوس على «اكتب مراجعة».',
+        s5: 'آخر خطوة: اكتب مراجعة.', n5: 'اختار النجوم وانشرها. كده الجولة خلصت.'
+      }
+    };
+    var C = COPY[lang] || COPY.ar;
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function icon(name) { return window.MA ? MA.icon(name) : ''; }
+
+    if (!document.getElementById('ma-flow-css')) {
+      var st = document.createElement('style');
+      st.id = 'ma-flow-css';
+      st.textContent =
+        '.ma-flowhint{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2);' +
+        'margin-block-end:var(--space-6);padding:var(--space-4);padding-inline-end:calc(var(--tap) + var(--space-3));' +
+        'border:2px solid var(--primary);border-radius:var(--radius-lg);background:var(--primary-tint);color:var(--text)}' +
+        '.ma-flowhint__step{font-family:var(--font-heading);font-weight:var(--fw-semibold);color:var(--primary);font-size:var(--fs-small)}' +
+        '.ma-flowhint__text{max-inline-size:var(--measure)}' +
+        '.ma-flowhint__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4)}' +
+        '.ma-flowhint__close{position:absolute;inset-block-start:var(--space-1);inset-inline-end:var(--space-1)}' +
+        '.ma-flow-target{outline:3px dashed var(--primary)!important;outline-offset:4px;border-radius:var(--radius-lg)}';
+      document.head.appendChild(st);
+    }
+
+    slots.forEach(function (slot) {
+      var n = parseInt(slot.getAttribute('data-flow-step'), 10);
+      if (!(n >= 1 && n <= 5)) { slot.remove(); return; }
+      var key = 'ma.flow.hidden.' + n;
+      var hidden = false;
+      try { hidden = window.sessionStorage.getItem(key) === '1'; } catch (e) { hidden = false; }
+      var sel = slot.getAttribute('data-flow-next');
+      var target = null;
+      try { target = sel ? document.querySelector(sel) : null; } catch (e) { target = null; }
+      if (target) target.classList.add('ma-flow-target');
+      if (hidden) { slot.remove(); return; }
+
+      var stepLabel = C.step.replace('{n}', String(n));
+      var exitHref = (window.MA && MA.selfHref) ? MA.selfHref({ flow: null }) : window.location.pathname;
+      slot.className = 'ma-flowhint ma-enter';
+      slot.setAttribute('role', 'region');
+      slot.setAttribute('aria-label', stepLabel);
+      slot.innerHTML =
+        '<p class="ma-flowhint__step"><bdi>' + esc(stepLabel) + '</bdi></p>' +
+        '<p class="ma-flowhint__text"><strong>' + esc(C['s' + n]) + '</strong> ' + esc(C['n' + n]) + '</p>' +
+        '<div class="ma-flowhint__actions">' +
+          (target ? '<button type="button" class="ma-btn ma-btn--quiet" data-flow-show>' + esc(C.show) + '</button>' : '') +
+          '<a class="ma-textlink" data-flow-exit href="' + esc(exitHref) + '">' + esc(C.exit) + '</a>' +
+        '</div>' +
+        '<button type="button" class="ma-iconbtn ma-flowhint__close" data-flow-hide aria-label="' + esc(C.hide) + '">' + icon('close') + '</button>';
+
+      var show = slot.querySelector('[data-flow-show]');
+      if (show) show.addEventListener('click', function () {
+        var reduce = false;
+        try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+        target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        var focusable = target.matches('a[href], button, input, select, textarea, [tabindex]') ? target : target.querySelector('a[href], button');
+        if (focusable) focusable.focus({ preventScroll: true });
+      });
+      slot.querySelector('[data-flow-hide]').addEventListener('click', function () {
+        try { window.sessionStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
+        slot.remove();
+      });
+    });
+
+    // Carry flow=1 on every same-site link: now, and at click time for links rendered later.
+    document.querySelectorAll('a[href]').forEach(addFlow);
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) addFlow(a);
+    }, true);
+  })();
+  </script>
+</body>
+</html>

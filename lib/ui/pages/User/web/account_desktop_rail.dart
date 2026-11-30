@@ -3,8 +3,9 @@
 //
 // OWN-WORLD: themed, not navy. 3c's rail is navy because the business side is
 //   signage; 2g's contract says the shopper's account is the account's page
-//   inside the app's chrome, so every colour here is a `colorScheme` role,
-//   `hairlineOn(context)` or `accentOn(context)`.
+//   inside the app's chrome, so every colour here is a `colorScheme` role
+//   (plum `primary` for the edit glyph and the selected row's ink, 2026-11-30;
+//   the old `accentOn(context)` helper is gone from this file).
 // HONESTY: every row opens a page that exists today, and every number is the
 //   provider 2g already counts with — or no number:
 //   · Orders — every order on the account (the spec's 11 = 2 active + 9
@@ -302,7 +303,7 @@ class _ProfileCard extends ConsumerWidget {
                 Icon(
                   Icons.edit_outlined,
                   size: AgoraTokens.icon15,
-                  color: AgoraTokens.accentOn(context),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ],
             ),
@@ -362,9 +363,8 @@ class _Avatar extends StatelessWidget {
 
 /// One rail row: a 19px glyph, the label, and an optional count.
 ///
-/// The selected row is a 14% accent wash with the theme-safe accent on top —
-/// the same treatment 3c's rail uses, here measured on the themed surface via
-/// `accentOn(context)` rather than on navy.
+/// The selected row is a plum wash with the theme's `primary` on top — the
+/// same treatment 3c's rail uses, here on the themed surface.
 class _RailRow extends ConsumerWidget {
   final IconData icon;
   final String label;
@@ -587,7 +587,7 @@ class _ProfileEditLink extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ink = AgoraTokens.accentOn(context);
+    final ink = Theme.of(context).colorScheme.primary;
 
     return Semantics(
       button: true,

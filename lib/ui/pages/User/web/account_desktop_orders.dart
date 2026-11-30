@@ -53,6 +53,8 @@ import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/media_url_resolver.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../providers/review_providers.dart'
+    show StoreOwnership, storeOwnershipProvider;
 import '../../../reviews/write_review_sheet.dart';
 import '../../chat_screen.dart';
 import '../orders_data.dart';
@@ -65,7 +67,6 @@ import '../orders_sections.dart'
         eyebrowStyle,
         eyebrowText,
         orderClosedNote,
-        orderOwnStoreIdProvider,
         orderProductNameLabel,
         orderStoreNameLabel,
         openShopperOrderPage,
@@ -886,14 +887,19 @@ class AccountOrderActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final ownStoreId = ref.watch(orderOwnStoreIdProvider);
-    // Fails open, the direction 2c documents: only a known, equal pair of ids
-    // hides the store's actions.
-    final isOwnStore =
-        order.hasStore && ownStoreId.isNotEmpty && ownStoreId == order.storeId;
+    // Who owns this order's store, from the store row itself
+    // (`storeOwnershipProvider`, ranking's review_providers.dart), so an owner
+    // of several stores is recognised at every one of them, not only the first
+    // (`orderOwnStoreIdProvider` read one). The store's action — a review the
+    // `reviews_reject_self` trigger would refuse, or a chat with yourself —
+    // shows only once the row says `notOwner`; while it is `unknown` it is
+    // hidden, so nothing flashes and then vanishes.
+    final storeActionAllowed = order.hasStore &&
+        ref.watch(storeOwnershipProvider(order.storeId)) ==
+            StoreOwnership.notOwner;
 
     final Widget? leading;
-    if (isOwnStore) {
+    if (!storeActionAllowed) {
       leading = null;
     } else if (order.canReview) {
       // Secondary, as on 2f: one plum fill per delivered order would break
@@ -904,15 +910,13 @@ class AccountOrderActions extends ConsumerWidget {
         expand: expand,
         onTap: () => WriteReviewSheet.show(context, storeId: order.storeId),
       );
-    } else if (order.hasStore) {
+    } else {
       leading = _ActionButton(
         icon: Icons.chat_bubble_outline_rounded,
         label: l10n.storeChatAction,
         expand: expand,
         onTap: () => _openChat(context, ref),
       );
-    } else {
-      leading = null;
     }
 
     final details = _ActionButton(

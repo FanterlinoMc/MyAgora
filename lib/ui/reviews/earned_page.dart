@@ -37,7 +37,6 @@ import '../../helpers/streams_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/feed_providers.dart';
 import '../../providers/review_providers.dart';
-import '../../providers/supabase_auth_providers.dart';
 import '../pages/explore/category_theme.dart';
 import '../pages/explore/components/ranked_formatting.dart';
 import '../pages/explore/components/storefront.dart' show openStorefront;
@@ -673,14 +672,10 @@ class _BusinessView extends ConsumerWidget {
     final reviewsAsync = ref.watch(storeReviewsProvider(storeId));
     final name = (store?.businessName ?? '').trim();
 
-    // False only for this store's owner, as on 2c/4g: the
-    // `reviews_reject_self` trigger refuses them and nobody else.
-    final userId = ref.watch(currentUserIdProvider)?.trim();
-    final ownerId = store?.ownerId.trim() ?? '';
-    final canWrite = userId == null ||
-        userId.isEmpty ||
-        ownerId.isEmpty ||
-        ownerId != userId;
+    // False for this store's owner, as on 2c/4g (they reply instead), and
+    // while the store row is still open, so the button never flashes.
+    final canWrite =
+        ref.watch(storeOwnershipProvider(storeId)) == StoreOwnership.notOwner;
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

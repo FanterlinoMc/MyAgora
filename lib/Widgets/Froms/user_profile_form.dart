@@ -1,16 +1,21 @@
 // DIRECTION CONTRACT — onboarding, the customer profile step (after 2i / 4h)
 //
 // THESIS: 2i's shopper card ends a decision; this screen is the receipt for it.
-//   It asks the three things the spec's role card promises — a name, a city, and
-//   the categories you shop — and nothing else it cannot put to use. It is drawn
+//   SIMPLIFIED 2026-11-30 (CTO): first run asks only a name and an optional
+//   phone (`_buildQuickFields`). The photo, city and categories below live on
+//   the settings form alone (`isOnboarding: false`). It is drawn
 //   inside `OnboardingScaffold`, so the canvas, the headline, the step rail and
 //   the pinned footer are the frame's and not this file's.
-// OWN-WORLD: Onboarding is fixed signage in both themes (see the scaffold), so
-//   every colour on the onboarding path comes from [_FormPalette.signage] —
-//   the `ink` roles on `surfaceDark`, accent fills carrying navy. The *same*
-//   widgets take [_FormPalette.themed] on the non-onboarding path, which is a
-//   page inside the app and must follow the reader's theme. One code path, two
-//   palettes; there is no second field style.
+// OWN-WORLD (REDESIGN 2026-11-30, `docs/design/redesign/BRIEF.md` Part 1 and
+//   1d; `shared/components.css` `.ma-input`, `.ma-chip`, `.ma-btn`): every
+//   colour comes from a [ColorScheme] through [_FormPalette.fromScheme]. On
+//   the onboarding path that is MyAgora's own scheme for the app's brightness
+//   (`onboardingBrandTheme`, the same one the frame draws in), so the page is
+//   paper, fields and chips are white with an `outline` control edge, the
+//   focus ring, the selected chip's edge and the one filled button are plum,
+//   and a selected chip is the plum tint. Off the onboarding path the same
+//   widgets take the reader's own theme. One code path, one field style.
+//   Field text and labels 16, notes and errors 14, controls at least 44.
 // HONESTY: `users.metadata` is where the city and the categories land (jsonb,
 //   already on the table — no migration). Nothing reads them yet: the ranking
 //   is computed from reviews and the discovery city filter is session state
@@ -35,11 +40,12 @@
 //     1440 → form side 920, column 460.  1272 → 752, column 460.
 //     1024 → 504, column 376.  1008 → 488, column 360, the narrowest split.
 //   900–1007: the value panel stacks as a band; the column is still 460.
-//   The longest chip, "Event Planning & Services", measures about 208 at 12.5
-//   × 600 (43 of chrome + ~165 of label) and fits every one of those columns.
+//   The longest chip, "Event Planning & Services", measures about 235 at 14
+//   × 600 (51 of chrome + ~184 of label) and fits every one of those columns.
 //   At a raised text scale a chip is handed the Wrap's full width and its label
 //   wraps to a second line — the chip has a *minimum* height
-//   ([AgoraTokens.minTarget]) and no maximum, so it grows instead of clipping.
+//   ([kOnboardingTapTarget], 44) and no maximum, so it grows instead of
+//   clipping.
 //   Nothing here has a fixed height except the 52 primary action.
 
 import 'dart:io';
@@ -63,13 +69,11 @@ import '../../providers/language_provider.dart';
 import '../../ui/pages/explore/category_theme.dart';
 import '../design_tokens.dart';
 
-/// Field geometry, copied from the shipped treatment in
-/// `lib/ui/checkout/widgets/checkout_shipping.dart` so this screen does not
-/// invent a second one: "field 44 h r11", a floating label, and a 1.5px accent
-/// focus ring. The two paddings are off the spacing rhythm and are private
-/// there for the same reason they are private here.
-const double _fieldRadius = AgoraTokens.r11;
-const double _fieldPadH = 12;
+/// Field geometry on the redesign's input (`.ma-input`): radius 12, padding
+/// 12/16, at least [AgoraTokens.textInputMin] (44) tall, a floating label and a
+/// 1.5px plum focus ring.
+const double _fieldRadius = AgoraTokens.r12;
+const double _fieldPadH = 16;
 const double _fieldPadV = 12;
 
 /// The categories this screen offers, in the order the discover rail shows
@@ -323,22 +327,27 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
 
     if (widget.isOnboarding) {
-      // The frame owns the canvas, the headline, the rail and the pinned
-      // footer. Everything below is what goes inside them.
+      // The frame owns the page, the headline, the rail and the pinned
+      // footer. Everything below is what goes inside them. `context` here is
+      // above the frame's brand theme, so the palette is built from the same
+      // scheme the frame will apply rather than read from this context.
+      final palette = _FormPalette.fromScheme(
+        onboardingBrandTheme(Theme.of(context)).colorScheme,
+      );
       return OnboardingScaffold(
         title: l10n.customerSetupTitle,
         subtitle: l10n.customerSetupSubtitle,
         stepLabel: l10n.step2of2,
         stepProgress: 1,
-        footer: _buildFooter(l10n, _FormPalette.signage),
-        child: _buildFields(l10n, _FormPalette.signage),
+        footer: _buildFooter(l10n, palette),
+        child: _buildFields(l10n, palette),
       );
     }
 
     // Not onboarding: a page inside the app, so it follows the theme and
     // scrolls as one piece with its action at the end of the form rather than
     // pinned over it.
-    final palette = _FormPalette.themed(context);
+    final palette = _FormPalette.fromScheme(Theme.of(context).colorScheme);
     final headlineStyle = ref.isArabic
         ? AgoraTokens.arabic(AgoraTokens.displayMobile27)
         : AgoraTokens.displayMobile27.copyWith(letterSpacing: -1);
@@ -366,7 +375,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
                   Text(
                     l10n.customerSetupSettingsSubtitle,
                     style: ref
-                        .localizedStyle(AgoraTokens.body135)
+                        .localizedStyle(OnboardingType.body)
                         .copyWith(color: palette.inkMuted),
                   ),
                   const SizedBox(height: AgoraTokens.s22),
@@ -386,6 +395,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
   /// as part of whatever holds it — the frame supplies the scroll view, so
   /// there is deliberately none here.
   Widget _buildFields(AppLocalizations l10n, _FormPalette palette) {
+    if (widget.isOnboarding) return _buildQuickFields(l10n, palette);
     return Form(
       key: _formKey,
       child: Column(
@@ -441,7 +451,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
           Text(
             l10n.customerSetupCategoriesTitle,
             style: ref
-                .localizedStyle(AgoraTokens.title15)
+                .localizedStyle(AgoraTokens.title17)
                 .copyWith(color: palette.ink),
           ),
           const SizedBox(height: 6),
@@ -474,6 +484,54 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  /// First run: the two things a store can use, and nothing else (CTO,
+  /// 2026-11-30, "simple and easy to fill").
+  ///
+  /// Your name (required) and a phone number (optional). The photo, the city
+  /// and the categories are not asked here: nothing reads the last two yet,
+  /// and all three are still on the settings form ([isOnboarding] false). The
+  /// name takes focus and the browser's autofill; Enter on the phone saves.
+  Widget _buildQuickFields(AppLocalizations l10n, _FormPalette palette) {
+    return Form(
+      key: _formKey,
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _ProfileField(
+              controller: _nameController,
+              label: l10n.fullName,
+              palette: palette,
+              enabled: !_isLoading,
+              autofocus: true,
+              autofillHints: const <String>[AutofillHints.name],
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              validator: (value) => (value == null || value.trim().isEmpty)
+                  ? l10n.customerSetupNameRequired
+                  : null,
+            ),
+            const SizedBox(height: AgoraTokens.s18),
+            _ProfileField(
+              controller: _phoneController,
+              label: '${l10n.phoneNumber} · ${l10n.storeSetupOptional}',
+              palette: palette,
+              enabled: !_isLoading,
+              keyboardType: TextInputType.phone,
+              autofillHints: const <String>[AutofillHints.telephoneNumber],
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submitForm(),
+              textDirection: TextDirection.ltr,
+            ),
+            const SizedBox(height: 6),
+            _Note(text: l10n.customerSetupPhoneNote, palette: palette),
+          ],
+        ),
       ),
     );
   }
@@ -511,19 +569,20 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
           child: ElevatedButton(
             onPressed: _isLoading ? null : _submitForm,
             style: ElevatedButton.styleFrom(
-              // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
-              backgroundColor: palette.accentFill,
-              foregroundColor: AgoraTokens.onAccent,
+              // The screen's one plum action.
+              backgroundColor: palette.accent,
+              foregroundColor: palette.onAccent,
               // Busy is not the same as unavailable. The only disabled state
               // this button has is "saving", and it keeps its fill so the
-              // spinner on it stays navy-on-accent.
+              // spinner on it stays on plum.
               disabledBackgroundColor:
-                  _isLoading ? palette.accentFill : palette.disabled,
+                  _isLoading ? palette.accent : palette.disabled,
               disabledForegroundColor:
-                  _isLoading ? AgoraTokens.onAccent : palette.inkMuted,
+                  _isLoading ? palette.onAccent : palette.inkMuted,
               elevation: 0,
+              shadowColor: Colors.transparent,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
               ),
             ),
             // The label keeps its width while saving, so the button does not
@@ -540,17 +599,19 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
                     widget.isOnboarding ? l10n.customerSetupCta : l10n.save,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ref.localizedStyle(AgoraTokens.title15),
+                    style: ref.localizedStyle(
+                      AgoraTokens.title15.copyWith(fontSize: 16),
+                    ),
                   ),
                 ),
                 if (_isLoading)
-                  const SizedBox(
+                  SizedBox(
                     width: AgoraTokens.icon19,
                     height: AgoraTokens.icon19,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
                       valueColor:
-                          AlwaysStoppedAnimation<Color>(AgoraTokens.onAccent),
+                          AlwaysStoppedAnimation<Color>(palette.onAccent),
                     ),
                   ),
               ],
@@ -589,38 +650,46 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
   /// The role write and the route it ends on are unchanged; only the dialog's
   /// surface and its wording are. Styles here read `Localizations` through
   /// [AgoraTokens.localized] rather than `ref` — this is a callback, and
-  /// `ref.watch` outside build is not allowed.
+  /// `ref.watch` outside build is not allowed. The dialog is drawn in the
+  /// onboarding brand theme (a white sheet, ink text, one plum action), which
+  /// is applied here because `context` sits above the frame's own.
   void _handleSwitchRole(BuildContext context) {
     final l10n = _l10n;
 
     showDialog<void>(
       context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        backgroundColor: AgoraTokens.surfaceDark,
+      builder: (BuildContext outer) => OnboardingBrandTheme(
+        child: Builder(builder: (BuildContext dialogContext) {
+      final ColorScheme scheme = Theme.of(dialogContext).colorScheme;
+      return AlertDialog(
+        backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AgoraTokens.r20),
+          borderRadius: BorderRadius.circular(AgoraTokens.r16),
         ),
         title: Text(
           l10n.customerSetupSwitchTitle,
-          style: AgoraTokens.localized(dialogContext, AgoraTokens.title17)
-              .copyWith(color: AgoraTokens.ink),
+          style: AgoraTokens.localized(dialogContext, AgoraTokens.title20)
+              .copyWith(color: scheme.onSurface),
         ),
         content: Text(
           l10n.customerSetupSwitchBody,
-          style: AgoraTokens.localized(dialogContext, AgoraTokens.body135)
-              .copyWith(color: AgoraTokens.inkMuted),
+          style: AgoraTokens.localized(dialogContext, OnboardingType.body)
+              .copyWith(color: scheme.onSurfaceVariant),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             style: TextButton.styleFrom(
-              foregroundColor: AgoraTokens.inkMuted,
-              minimumSize: const Size(0, AgoraTokens.minTarget),
+              foregroundColor: scheme.onSurfaceVariant,
+              minimumSize: const Size(0, kOnboardingTapTarget),
             ),
             child: Text(
               l10n.cancel,
-              style: AgoraTokens.localized(dialogContext, AgoraTokens.title15),
+              style: AgoraTokens.localized(
+                dialogContext,
+                AgoraTokens.title15.copyWith(fontSize: 16),
+              ),
             ),
           ),
           ElevatedButton(
@@ -677,23 +746,24 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
                 }
               }
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AgoraTokens.accent,
-              foregroundColor: AgoraTokens.onAccent,
-              elevation: 0,
-              minimumSize: const Size(0, AgoraTokens.secondaryButtonMin),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AgoraTokens.r13),
+            style: onboardingPrimaryButtonStyle(scheme).copyWith(
+              minimumSize: const WidgetStatePropertyAll<Size>(
+                Size(0, kOnboardingTapTarget),
               ),
             ),
             child: Text(
               l10n.customerSetupSwitchConfirm,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AgoraTokens.localized(dialogContext, AgoraTokens.title15),
+              style: AgoraTokens.localized(
+                dialogContext,
+                AgoraTokens.title15.copyWith(fontSize: 16),
+              ),
             ),
           ),
         ],
+      );
+        }),
       ),
     );
   }
@@ -701,74 +771,70 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
 
 // ── Palette ──────────────────────────────────────────────────────────────────
 
-/// The colours this form draws itself in.
-///
-/// Onboarding is fixed signage in both themes and the rest of the app is not,
-/// so the two hosts hand the same widgets different roles rather than each
-/// growing its own copy of them. [accentFill] is separate from [accent] on
-/// purpose: a filled accent surface keeps #4FB8F0 with navy content in both
-/// themes, while accent *text* on a light page has to darken to #0166A0 to
-/// stay legible.
+/// The colours this form draws itself in, all from one [ColorScheme]: the
+/// onboarding brand scheme on the onboarding path, the reader's theme off it.
+/// See the OWN-WORLD note in the header for which role does what.
 @immutable
 class _FormPalette {
   const _FormPalette({
     required this.ink,
     required this.inkMuted,
     required this.hairline,
-    required this.hairlineStrong,
+    required this.control,
     required this.field,
     required this.accent,
-    required this.accentFill,
+    required this.onAccent,
+    required this.selectedFill,
+    required this.onSelected,
     required this.danger,
+    required this.dangerTint,
+    required this.track,
     required this.disabled,
   });
 
-  /// Spec 2i / 4h: the onboarding canvas, in both themes.
-  static const _FormPalette signage = _FormPalette(
-    ink: AgoraTokens.ink,
-    inkMuted: AgoraTokens.inkMuted,
-    hairline: AgoraTokens.hairline,
-    hairlineStrong: AgoraTokens.hairlineStrong,
-    field: AgoraTokens.surfaceDark,
-    accent: AgoraTokens.accent,
-    accentFill: AgoraTokens.accent,
-    // The movement-down role, not `colorScheme.error`: this surface is dark in
-    // both themes, and a light theme's error red is not measured against it.
-    danger: AgoraTokens.movementDown,
-    disabled: AgoraTokens.hairlineStrong,
-  );
-
-  /// The same form on the app's own surface, following the reader's theme.
-  factory _FormPalette.themed(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final hairline = AgoraTokens.hairlineOn(context);
-
+  factory _FormPalette.fromScheme(ColorScheme scheme) {
     return _FormPalette(
-      ink: colorScheme.onSurface,
-      inkMuted: colorScheme.onSurfaceVariant,
-      hairline: hairline,
-      hairlineStrong: hairline,
-      field: colorScheme.surfaceContainerHighest.withOpacity(0.4),
-      accent: AgoraTokens.accentOn(context),
-      accentFill: AgoraTokens.accent,
-      danger: colorScheme.error,
-      disabled: colorScheme.surfaceContainerHighest,
+      ink: scheme.onSurface,
+      inkMuted: scheme.onSurfaceVariant,
+      hairline: scheme.outlineVariant,
+      control: scheme.outline,
+      field: scheme.surfaceContainerLow,
+      accent: scheme.primary,
+      onAccent: scheme.onPrimary,
+      selectedFill: scheme.primaryContainer,
+      onSelected: scheme.onPrimaryContainer,
+      danger: scheme.error,
+      dangerTint: scheme.errorContainer,
+      track: scheme.surfaceContainerHighest,
+      disabled: scheme.surfaceContainer,
     );
   }
 
   final Color ink;
   final Color inkMuted;
+
+  /// Decorative rules and card edges.
   final Color hairline;
-  final Color hairlineStrong;
+
+  /// The edge of a control the reader operates: fields, chips, the avatar.
+  final Color control;
+
+  /// The fill of fields and unselected chips (white in light).
   final Color field;
 
-  /// Accent for text, icons, borders and the focus ring.
+  /// Plum: text links, the focus ring, the one filled button.
   final Color accent;
+  final Color onAccent;
 
-  /// Accent for a filled surface. Its content is always [AgoraTokens.onAccent].
-  final Color accentFill;
+  /// A selected chip: the plum tint and the ink that sits on it.
+  final Color selectedFill;
+  final Color onSelected;
 
   final Color danger;
+  final Color dangerTint;
+
+  /// The unfilled part of a progress bar.
+  final Color track;
   final Color disabled;
 }
 
@@ -789,6 +855,10 @@ class _ProfileField extends ConsumerWidget {
     this.keyboardType,
     this.textInputAction,
     this.textDirection,
+    this.autofocus = false,
+    this.autofillHints,
+    this.textCapitalization = TextCapitalization.none,
+    this.onFieldSubmitted,
   });
 
   final TextEditingController controller;
@@ -799,12 +869,16 @@ class _ProfileField extends ConsumerWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final TextDirection? textDirection;
+  final bool autofocus;
+  final Iterable<String>? autofillHints;
+  final TextCapitalization textCapitalization;
+  final ValueChanged<String>? onFieldSubmitted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(_fieldRadius),
-      borderSide: BorderSide(color: palette.hairline),
+      borderSide: BorderSide(color: palette.control),
     );
     final errorBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(_fieldRadius),
@@ -818,19 +892,23 @@ class _ProfileField extends ConsumerWidget {
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       textDirection: textDirection,
+      autofocus: autofocus,
+      autofillHints: autofillHints,
+      textCapitalization: textCapitalization,
+      onFieldSubmitted: onFieldSubmitted,
       cursorColor: palette.accent,
       style: ref
-          .localizedStyle(AgoraTokens.body135)
+          .localizedStyle(OnboardingType.body)
           .copyWith(color: palette.ink),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: ref
-            .localizedStyle(AgoraTokens.body135)
+            .localizedStyle(OnboardingType.body)
             .copyWith(color: palette.inkMuted),
         // Lifted onto the border once the field holds text or focus, accent
         // only while focused — the same signal the ring gives.
         floatingLabelStyle: WidgetStateTextStyle.resolveWith(
-          (states) => ref.localizedStyle(AgoraTokens.label12).copyWith(
+          (states) => ref.localizedStyle(OnboardingType.label).copyWith(
                 color: states.contains(WidgetState.error)
                     ? palette.danger
                     : states.contains(WidgetState.focused)
@@ -867,7 +945,7 @@ class _ProfileField extends ConsumerWidget {
           ),
         ),
         errorStyle: ref
-            .localizedStyle(AgoraTokens.footnote115)
+            .localizedStyle(OnboardingType.secondary)
             .copyWith(color: palette.danger),
       ),
     );
@@ -913,7 +991,7 @@ class _PhotoRow extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AgoraTokens.r18),
+          borderRadius: BorderRadius.circular(AgoraTokens.r16),
           child: Padding(
             padding: const EdgeInsets.all(6),
             child: Row(
@@ -924,7 +1002,10 @@ class _PhotoRow extends ConsumerWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: palette.field,
-                    border: Border.all(color: palette.hairlineStrong),
+                    border: Border.all(
+                      color: palette.control,
+                      width: AgoraTokens.hairlineWidth,
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: _buildImage(),
@@ -940,14 +1021,16 @@ class _PhotoRow extends ConsumerWidget {
                       Text(
                         label,
                         style: ref
-                            .localizedStyle(AgoraTokens.title15)
+                            .localizedStyle(
+                              AgoraTokens.title15.copyWith(fontSize: 16),
+                            )
                             .copyWith(color: palette.accent),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         note,
                         style: ref
-                            .localizedStyle(AgoraTokens.footnote115)
+                            .localizedStyle(OnboardingType.secondary)
                             .copyWith(color: palette.inkMuted),
                       ),
                     ],
@@ -990,9 +1073,9 @@ class _PhotoRow extends ConsumerWidget {
 ///
 /// The check mark occupies its 13px whether or not it is set — a ring when it
 /// is not — so choosing a category never reflows the [Wrap] around it. Same
-/// reasoning as 2i's role-card badge. The painted height follows the feed's
-/// chip rhythm, but the *minimum* is [AgoraTokens.minTarget]: this is a form
-/// control the reader has to hit, not a decorative filter.
+/// reasoning as 2i's role-card badge. The *minimum* height is the redesign's
+/// 44 tap target: this is a form control the reader has to hit, not a
+/// decorative filter. Selected is the plum tint with a plum edge.
 class _CategoryChip extends ConsumerWidget {
   const _CategoryChip({
     required this.label,
@@ -1020,17 +1103,17 @@ class _CategoryChip extends ConsumerWidget {
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,
             constraints: const BoxConstraints(
-              minHeight: AgoraTokens.minTarget,
+              minHeight: kOnboardingTapTarget,
             ),
             padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: AgoraTokens.selectChipPadH,
+              horizontal: AgoraTokens.s14,
               vertical: AgoraTokens.selectChipPadV,
             ),
             decoration: BoxDecoration(
-              color: isSelected ? palette.accentFill : palette.field,
+              color: isSelected ? palette.selectedFill : palette.field,
               borderRadius: BorderRadius.circular(AgoraTokens.pill),
               border: Border.all(
-                color: isSelected ? palette.accentFill : palette.hairlineStrong,
+                color: isSelected ? palette.accent : palette.control,
                 width: isSelected
                     ? AgoraTokens.focusRingWidth
                     : AgoraTokens.hairlineWidth,
@@ -1041,19 +1124,19 @@ class _CategoryChip extends ConsumerWidget {
               children: <Widget>[
                 ExcludeSemantics(
                   child: SizedBox(
-                    width: AgoraTokens.icon13,
-                    height: AgoraTokens.icon13,
+                    width: AgoraTokens.icon15,
+                    height: AgoraTokens.icon15,
                     child: isSelected
-                        ? const Icon(
+                        ? Icon(
                             Icons.check_rounded,
-                            size: AgoraTokens.icon13,
-                            color: AgoraTokens.onAccent,
+                            size: AgoraTokens.icon15,
+                            color: palette.onSelected,
                           )
                         : DecoratedBox(
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: palette.hairlineStrong,
+                                color: palette.control,
                                 width: AgoraTokens.hairlineWidth,
                               ),
                             ),
@@ -1068,9 +1151,8 @@ class _CategoryChip extends ConsumerWidget {
                     label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: ref.localizedStyle(AgoraTokens.label125).copyWith(
-                          color:
-                              isSelected ? AgoraTokens.onAccent : palette.ink,
+                    style: ref.localizedStyle(OnboardingType.label).copyWith(
+                          color: isSelected ? palette.onSelected : palette.ink,
                         ),
                   ),
                 ),
@@ -1095,7 +1177,7 @@ class _Note extends ConsumerWidget {
     return Text(
       text,
       style: ref
-          .localizedStyle(AgoraTokens.footnote115)
+          .localizedStyle(OnboardingType.secondary)
           .copyWith(color: palette.inkMuted),
     );
   }
@@ -1116,16 +1198,15 @@ class _ErrorNote extends ConsumerWidget {
         vertical: AgoraTokens.s10,
       ),
       decoration: BoxDecoration(
-        color: palette.danger.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(AgoraTokens.r13),
-        border: Border.all(color: palette.danger.withOpacity(0.5)),
+        color: palette.dangerTint,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Icon(
             Icons.error_outline_rounded,
-            size: AgoraTokens.icon17,
+            size: AgoraTokens.icon19,
             color: palette.danger,
           ),
           const SizedBox(width: AgoraTokens.s10),
@@ -1133,7 +1214,7 @@ class _ErrorNote extends ConsumerWidget {
             child: Text(
               message,
               style: ref
-                  .localizedStyle(AgoraTokens.body135)
+                  .localizedStyle(OnboardingType.secondary)
                   .copyWith(color: palette.danger),
             ),
           ),
@@ -1169,8 +1250,8 @@ class _ProgressNote extends ConsumerWidget {
           value: value,
           minHeight: AgoraTokens.bar4,
           borderRadius: BorderRadius.circular(AgoraTokens.r3),
-          backgroundColor: palette.hairlineStrong,
-          valueColor: AlwaysStoppedAnimation<Color>(palette.accentFill),
+          backgroundColor: palette.track,
+          valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
         ),
         const SizedBox(height: 6),
         Row(
@@ -1181,7 +1262,7 @@ class _ProgressNote extends ConsumerWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: ref
-                    .localizedStyle(AgoraTokens.label115)
+                    .localizedStyle(OnboardingType.label)
                     .copyWith(color: palette.inkMuted),
               ),
             ),
@@ -1190,7 +1271,7 @@ class _ProgressNote extends ConsumerWidget {
               // Western digits in both languages, like every other numeral.
               Text(
                 '${(value * 100).round()}%',
-                style: AgoraTokens.numerals(AgoraTokens.label115)
+                style: AgoraTokens.numerals(OnboardingType.label)
                     .copyWith(color: palette.accent),
               ),
             ],
@@ -1222,7 +1303,7 @@ class _SwitchRoleLink extends ConsumerWidget {
         onPressed: onTap,
         style: TextButton.styleFrom(
           foregroundColor: palette.accent,
-          minimumSize: const Size(0, AgoraTokens.minTarget),
+          minimumSize: const Size(0, kOnboardingTapTarget),
           padding: const EdgeInsetsDirectional.symmetric(
             horizontal: AgoraTokens.s10,
             vertical: 6,
@@ -1231,7 +1312,7 @@ class _SwitchRoleLink extends ConsumerWidget {
         child: Text(
           label,
           textAlign: TextAlign.center,
-          style: ref.localizedStyle(AgoraTokens.footnote115),
+          style: ref.localizedStyle(OnboardingType.label),
         ),
       ),
     );

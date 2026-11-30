@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sitemap · MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <style>
+    /* Deliverable 1: sitemap and navigation model. Page-scoped classes sm-*.
+       The diagrams are HTML boxes (not SVG text) so they mirror with logical
+       properties and reflow at 200% text. Nav mockups are drawn from
+       MA.CUSTOMER_NAV / MA.OWNER_NAV, so they cannot drift from the shell.
+       ?first=ranked previews the other tab order. */
+    .rt-wrap { max-inline-size: 90rem; margin-inline: auto; padding-inline: var(--gutter); }
+    .rt-head { background: var(--surface); border-block-end: var(--border); }
+    .rt-head__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: 4rem; }
+    .rt-head__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-inline-start: auto; }
+    .rt-main { padding-block: var(--space-8) var(--space-16); }
+
+    .sm { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+    .sm-intro { display: grid; gap: var(--space-3); }
+    .sm-intro p { max-inline-size: var(--measure); }
+    .sm-jump { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+    .sm-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); scroll-margin-block-start: var(--space-6); min-inline-size: 0; }
+    .sm-section > header { display: grid; gap: var(--space-2); }
+    .sm-section > header p { max-inline-size: var(--measure); color: var(--text-muted); }
+
+    /* ---------------- legend */
+    .sm-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); list-style: none; margin: 0; padding: 0; color: var(--text-muted); font-size: var(--fs-small); }
+    .sm-legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+    .sm-swatch { inline-size: 1.5rem; block-size: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); flex: none; }
+    .sm-swatch--dest { background: var(--primary-tint); border-color: var(--primary); }
+    .sm-swatch--out { border-style: dashed; background: transparent; }
+    .sm-swatch--owner { background: var(--brand-tint); border-color: var(--line-strong); }
+
+    /* ---------------- the tree */
+    .sm-panel { display: grid; gap: var(--space-5); padding: var(--space-5); border: var(--border); border-radius: var(--radius-xl); background: var(--surface); min-inline-size: 0; }
+    .sm-panel--owner { background: var(--brand-tint); color: var(--on-brand-tint); }
+    .sm-panel__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+    .sm-panel__title .ma-icon { color: var(--primary); }
+    .sm-panel--owner .sm-panel__title .ma-icon { color: var(--on-brand-tint); }
+    .sm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-5) var(--space-4); list-style: none; margin: 0; padding: 0; }
+    .sm-col { display: grid; gap: var(--space-2); align-content: start; min-inline-size: 0; }
+    .sm-node {
+      display: flex; align-items: center; gap: var(--space-2);
+      min-block-size: var(--tap); padding: var(--space-2) var(--space-3);
+      border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+      background: var(--surface); color: var(--text); text-decoration: none;
+      font-weight: var(--fw-medium); overflow-wrap: anywhere; min-inline-size: 0; flex-wrap: wrap;
+    }
+    a.sm-node:hover { border-color: var(--primary); color: var(--text); background: var(--primary-tint); }
+    .sm-node .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; color: var(--text-muted); }
+    .sm-node > span { min-inline-size: 0; }
+    .sm-node > span:not(.sm-node__tag) { flex: 1 1 0; }
+    .sm-node--out .sm-node__tag { flex-basis: 100%; margin-inline-start: calc(1.25rem + var(--space-2)); }
+    .sm-node--dest { background: var(--primary-tint); border-color: var(--primary); color: var(--primary); font-family: var(--font-heading); font-weight: var(--fw-semibold); font-size: var(--fs-h3); }
+    .sm-node--dest .ma-icon { color: var(--primary); inline-size: 1.5rem; block-size: 1.5rem; }
+    a.sm-node--dest:hover { color: var(--primary); }
+    .sm-node--out { border-style: dashed; background: transparent; color: var(--text); }
+    .sm-node__tag { margin-inline-start: auto; flex: 0 1 auto; min-inline-size: 0; font-size: var(--fs-small); font-weight: var(--fw-regular); color: var(--text-muted); }
+    /* children hang off a connector on the inline-start side */
+    .sm-kids { list-style: none; margin: 0; padding: 0 0 0 0; padding-inline-start: var(--space-4); margin-inline-start: var(--space-4); border-inline-start: 2px solid var(--line-strong); display: grid; gap: var(--space-2); }
+    .sm-kids > li { position: relative; display: grid; min-inline-size: 0; }
+    .sm-kids > li::before { content: ""; position: absolute; inset-inline-start: calc(-1 * var(--space-4) - 2px); inset-block-start: calc(var(--tap) / 2); inline-size: var(--space-4); block-size: 2px; background: var(--line-strong); }
+    .sm-kids .sm-kids { margin-block-start: var(--space-2); }
+    /* Where a destination lives on a phone when it is not in the bottom bar. */
+    .sm-where { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--fs-small); color: var(--text-muted); max-inline-size: 22rem; }
+    .sm-where .ma-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; margin-block-start: 0.15rem; }
+    .sm-bar-tag { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-small); color: var(--text-muted); }
+
+    /* The social layer: where it lives, and what is deliberately absent. */
+    .sm-social { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .sm-absent { display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-lg); border: 1px dashed var(--line-strong); background: var(--surface); }
+    .sm-absent ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+    .sm-absent li { display: flex; align-items: flex-start; gap: var(--space-3); }
+    .sm-absent li .ma-icon { flex: none; margin-block-start: 0.2rem; color: var(--text-muted); }
+
+    /* One home per feature (Part 1c): the home screen, its one job, and how
+       every other screen reaches it. */
+    .sm-homes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--space-3); }
+    .sm-home { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-4); border: var(--border); border-radius: var(--radius-lg); background: var(--surface); min-inline-size: 0; }
+    .sm-home .sm-node { justify-self: start; max-inline-size: 100%; }
+    .sm-home__job { margin: 0; }
+    .sm-home__else { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .sm-home__else strong { color: var(--text); font-weight: var(--fw-semibold); }
+
+    /* the shared path every list leads into */
+    .sm-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+    .sm-path > li { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; max-inline-size: 100%; }
+    .sm-path > li + li::before { content: ""; display: none; }
+    .sm-arrow { color: var(--text-muted); display: inline-flex; }
+    .sm-path .sm-node { flex: 0 1 auto; }
+    .sm-paths { display: grid; gap: var(--space-3); }
+    .sm-paths__label { color: var(--text-muted); font-size: var(--fs-small); }
+    .sm-bridge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); }
+    .sm-bridge .ma-icon { color: var(--primary); }
+
+    /* ---------------- nav mockups (own classes: the real .ma-bottombar and
+       .ma-sidenav are tied to the viewport and cannot be shown side by side) */
+    .sm-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+    .sm-fig { margin: 0; display: grid; gap: var(--space-3); align-content: start; min-inline-size: 0; }
+    .sm-fig figcaption { color: var(--text-muted); max-inline-size: var(--measure); }
+    .sm-fig__title { font-family: var(--font-heading); font-weight: var(--fw-semibold); }
+    .sm-phone {
+      inline-size: 100%; max-inline-size: 24.375rem; /* 390 */
+      display: grid; grid-template-rows: auto auto minmax(6rem, 1fr) auto;
+      border: 2px solid var(--line-strong); border-radius: var(--radius-xl); overflow: hidden; background: var(--bg);
+    }
+    .sm-mtop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface); border-block-end: var(--border); }
+    .sm-mtop__title { font-family: var(--font-heading); font-weight: var(--fw-semibold); flex: 1 1 5rem; min-inline-size: 0; overflow-wrap: anywhere; }
+    .sm-mtop .sm-ib { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 2rem; min-block-size: 2rem; border-radius: var(--radius-sm); border: 1px solid var(--line); color: var(--text); font-size: var(--fs-small); font-family: var(--font-heading); }
+    .sm-mtop .sm-ib .ma-icon { inline-size: 1.125rem; block-size: 1.125rem; }
+    .sm-wm { font-family: 'Readex Pro', system-ui, sans-serif; font-weight: var(--fw-bold); color: var(--text); }
+    .sm-msearch { display: flex; align-items: center; gap: var(--space-2); margin: 0 var(--space-3) var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); color: var(--text-muted); font-size: var(--fs-small); background: var(--bg); }
+    .sm-msearch .ma-icon { inline-size: 1.125rem; block-size: 1.125rem; }
+    .sm-searchwrap { background: var(--surface); border-block-end: var(--border); padding-block-start: 0; }
+    .sm-mctx { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); background: var(--brand-tint); color: var(--on-brand-tint); font-size: var(--fs-small); font-weight: var(--fw-semibold); }
+    .sm-mctx span:last-child { color: var(--primary); text-decoration: underline; }
+    .sm-mbody { display: grid; place-items: center; padding: var(--space-4); color: var(--text-muted); font-size: var(--fs-small); text-align: center; }
+    .sm-mbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; background: var(--surface); border-block-start: var(--border); }
+    .sm-mbar li { position: relative; display: grid; justify-items: center; gap: 0.125rem; padding: var(--space-2) 0.125rem; color: var(--text-muted); font-size: var(--fs-small); line-height: 1.25; text-align: center; font-weight: var(--fw-medium); overflow-wrap: break-word; hyphens: auto; min-inline-size: 0; }
+    .sm-mbar li.is-active { color: var(--primary); font-weight: var(--fw-semibold); }
+    .sm-mbar li.is-active::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: 22%; block-size: 3px; background: var(--primary); border-radius: 0 0 3px 3px; }
+    .sm-mbar .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+
+    .sm-desk { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); min-block-size: 16rem; border: 2px solid var(--line-strong); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg); }
+    .sm-desk--folded { grid-template-columns: 3.5rem minmax(0, 1fr); }
+    .sm-side { display: grid; align-content: start; gap: var(--space-1); min-inline-size: 0; padding: var(--space-3) var(--space-2); background: var(--surface); border-inline-end: var(--border); }
+    .sm-side--folded { justify-items: center; padding-inline: var(--space-1); }
+    .sm-side__item { display: flex; align-items: center; gap: var(--space-2); min-block-size: 2.25rem; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); color: var(--text); font-size: var(--fs-small); font-weight: var(--fw-medium); overflow-wrap: anywhere; min-inline-size: 0; }
+    .sm-side__item .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+    .sm-side__item.is-active { background: var(--primary-tint); color: var(--primary); font-weight: var(--fw-semibold); }
+    .sm-side__ctx { background: var(--brand-tint); color: var(--on-brand-tint); font-weight: var(--fw-semibold); }
+    .sm-side__exit { color: var(--primary); }
+    .sm-side__foot { margin-block-start: var(--space-2); padding-block-start: var(--space-2); border-block-start: var(--border); display: grid; gap: var(--space-1); }
+    .sm-side--folded .sm-side__foot { justify-items: center; }
+    .sm-side .sm-wm { padding: var(--space-1) var(--space-2) var(--space-2); }
+    .sm-dmain { display: grid; grid-template-rows: auto 1fr; min-inline-size: 0; }
+    .sm-dtop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-4); background: var(--surface); border-block-end: var(--border); }
+    .sm-dtop .sm-msearch { margin: 0; flex: 0 1 14rem; }
+    .sm-dtop .sm-mtop__title { flex: 1 1 6rem; }
+
+    .sm-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); max-inline-size: var(--measure); }
+    .sm-notes li { display: flex; align-items: flex-start; gap: var(--space-3); }
+    .sm-notes .ma-icon { color: var(--primary); flex: none; margin-block-start: 0.2rem; }
+    .sm-code { margin: 0; padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); border: var(--border); font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--fs-small); line-height: 1.6; overflow-x: auto; white-space: pre; text-align: start; }
+    .sm-code mark { background: var(--primary-tint); color: var(--primary); border-radius: 3px; }
+    .sm-order { display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-lg); border: var(--border); background: var(--surface); }
+    .sm-order p { max-inline-size: var(--measure); }
+
+    /* ---------------- today vs the redesign */
+    .sm-compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .sm-cmp { display: grid; gap: var(--space-4); align-content: start; padding: var(--space-5); border-radius: var(--radius-lg); border: var(--border); background: var(--surface); min-inline-size: 0; }
+    .sm-cmp--new { border-color: var(--primary); }
+    .sm-cmp h3 { display: flex; align-items: center; gap: var(--space-2); }
+    .sm-cmp ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
+    .sm-cmp li { display: flex; align-items: flex-start; gap: var(--space-3); }
+    .sm-cmp li .ma-icon { flex: none; margin-block-start: 0.2rem; color: var(--text-muted); }
+    .sm-cmp--new li .ma-icon { color: var(--primary); }
+    .sm-tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
+    .sm-tabs li { padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--surface-2); font-size: var(--fs-small); font-weight: var(--fw-medium); }
+    .sm-why { display: grid; gap: var(--space-3); padding: var(--space-6); border-radius: var(--radius-xl); background: var(--brand); color: var(--on-brand); }
+    .sm-why p { max-inline-size: var(--measure); font-size: var(--fs-body-lg); }
+
+    @container (min-width: 60rem) {
+      .sm-models { grid-template-columns: minmax(0, 24.375rem) minmax(0, 1fr); align-items: start; }
+      .sm-compare { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .sm-social { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+      .sm-panel { padding: var(--space-6); }
+    }
+  </style>
+</head>
+<body>
+  <header class="rt-head">
+    <div class="rt-wrap rt-head__row" id="rt-head"></div>
+  </header>
+  <main id="main" class="rt-wrap rt-main" tabindex="-1">
+    <div class="sm" id="sm-root"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'sm.title': 'Sitemap and navigation',
+        'sm.lead': 'Every screen, how customers and owners move between them, and why this beats the way the app is organised today.',
+        'sm.back': 'Back to the prototype index',
+        'sm.jump': 'On this page',
+        'sm.j.map': 'Sitemap',
+        'sm.j.homes': 'One home per feature',
+        'sm.j.customers': 'Customer navigation',
+        'sm.j.owners': 'Owner navigation',
+        'sm.j.social': 'The social layer',
+        'sm.j.compare': 'Today and the redesign',
+        'sm.map.title': 'Sitemap',
+        'sm.map.sub': 'Each box opens its screen. Dashed boxes are outside this design pass.',
+        'sm.lg.dest': 'Destination in the menu',
+        'sm.lg.screen': 'Screen designed in this pass',
+        'sm.lg.out': 'Outside this pass',
+        'sm.lg.owner': 'Owner space',
+        'sm.out': 'Not in this pass',
+        'sm.customer': 'Customers',
+        'sm.owner': 'My business (owners)',
+        'sm.ownerSub': 'A separate space, entered from Account.',
+        'sm.n.earned': 'How a place is earned',
+        'sm.n.catTiles': 'Category tiles: each opens its category page',
+        'sm.n.catPage': 'Category page',
+        'sm.n.compare': 'Two businesses side by side',
+        'sm.n.seeEvery': 'See every business: the category page',
+        'sm.n.features': 'What you can do here: one list of links into Feed, Near me, Orders and Chat',
+        'sm.n.category': 'One category on the board: its chip selected',
+        'sm.n.catEmpty': 'A category with no businesses yet',
+        'sm.n.unranked': 'A business with no reviews yet: listed, without a number',
+        'sm.n.oneOrder': 'One order and its status',
+        'sm.n.results': 'Results: businesses and what they offer',
+        'sm.n.noResults': 'Nothing matches',
+        'sm.n.list': 'List, with Open now',
+        'sm.n.map': 'Map',
+        'sm.n.status': 'Each order and the status the business sets',
+        'sm.n.switch': 'Switch to My business',
+        'sm.n.chats': 'Your chats',
+        'sm.n.yourOrders': 'Your orders: the first row',
+        'sm.n.orderBanner': 'Your order: a banner while an order is active',
+        'sm.n.forYou': 'For you: recent posts from every category',
+        'sm.n.topRanked': 'Top ranked: posts from businesses high in their own categories',
+        'sm.n.feedEmpty': 'No posts yet',
+        'sm.n.convList': 'Your conversations',
+        'sm.n.conv': 'One conversation',
+        'sm.n.convEmpty': 'No conversations yet',
+        'sm.n.ownerPostsTab': 'Posts: write one, edit a caption, delete',
+        'sm.n.ownerChatTab': 'Chat: answer customers',
+        'sm.n.feed': 'Feed',
+        'sm.n.post': 'A post: See what it offers',
+        'sm.n.bizPosts': 'Its Posts tab',
+        'sm.inBar': 'In the phone bar',
+        'sm.w.search': 'On a phone: in every top bar.',
+        'sm.w.orders': 'On a phone: the first row of Account, and a banner on Discover while an order is active.',
+        'sm.w.chat': 'On a phone: from business pages, posts and Account.',
+        'sm.paths.title': 'Every list leads to the same business path',
+        'sm.paths.from': 'From any list of businesses:',
+        'sm.paths.feed': 'From the Feed:',
+        'sm.n.business': 'Business page',
+        'sm.n.earnedFor': 'How it earned its place',
+        'sm.n.review': 'Write a review',
+        'sm.n.orderPickup': 'Order for pickup',
+        'sm.n.orders': 'Orders',
+        'sm.n.chat': 'Chat with the business',
+        'sm.bridge': 'Account → Switch to My business. Back to browsing returns to Account.',
+        'sm.homes.title': 'One home per feature',
+        'sm.homes.sub': 'Each screen does one job, named in its title. A feature lives on one screen; other screens link to it.',
+        'sm.homes.else': 'Elsewhere',
+        'sm.h.discover': 'The front door: the idea in one line, the categories, and links to the other screens.',
+        'sm.h.discoverElse': 'The first tab, and the MyAgora wordmark on top-level tabs.',
+        'sm.h.ranked': 'The ranking: the live board with category chips. A category’s full list is on its category page.',
+        'sm.h.category': 'One category, to browse and decide: every business, Open now, distance, types, and two side by side.',
+        'sm.h.categoryElse': 'A category tile on Discover; See every business on Ranked.',
+        'sm.h.rankedElse': 'A business’s place, as a pill with How it earned its place.',
+        'sm.h.feed': 'Posts from businesses, with For you and Top ranked.',
+        'sm.h.feedElse': 'The Posts tab of each business page. Discover only links to it.',
+        'sm.h.business': 'One business: Products and Posts, with its score and a Reviews link.',
+        'sm.n.reviews': 'Reviews',
+        'sm.h.reviews': 'One business’s reviews: the score, the stars, every review, and writing one.',
+        'sm.h.reviewsElse': 'The Reviews pill and See all on a business page.',
+        'sm.h.businessElse': 'Every list opens it; no list repeats it.',
+        'sm.h.near': 'What is near you, as a list or on a map, with Open now.',
+        'sm.h.nearElse': 'A link from Discover. The list itself lives only here.',
+        'sm.h.search': 'Finding a business, or what it offers, by name.',
+        'sm.h.searchElse': 'The search entry in every top bar.',
+        'sm.h.orders': 'Your orders and the status each business sets.',
+        'sm.h.ordersElse': 'A row in Account, and a banner on Discover while an order is active.',
+        'sm.h.chat': 'Messages between you and a business.',
+        'sm.h.chatElse': 'A Chat button on business pages and posts, and a row in Account.',
+        'sm.h.earned': 'Why a business has the place it has.',
+        'sm.h.earnedElse': 'One link, wherever a place is shown.',
+        'sm.h.account': 'Your settings, and the way into My business.',
+        'sm.h.accountElse': 'The last tab.',
+        'sm.cust.title': 'How customers get around',
+        'sm.cust.sub': 'The same destinations on a phone and on a desktop. Five sit in the phone bar; Search, Orders and Chat are one tap from the screens that need them.',
+        'sm.phone': 'Phone, 390: five words in the bottom bar',
+        'sm.phoneCap': 'Search, Orders and Chat are not in the bar. Search is a full-width row on top-level tabs and a button in every other top bar. Orders is the first row of Account and a banner on Discover while an order is active. Chat opens from business pages, posts and Account.',
+        'sm.desk': 'Desktop, 1440: a side nav with every destination',
+        'sm.deskOpen': 'Open',
+        'sm.deskFolded': 'Folded to icons (the word shows on hover and focus)',
+        'sm.deskCap': 'The fold is remembered per viewer. Search sits in the side nav and as a wide field in the top bar.',
+        'sm.mockBody': '[Screen content]',
+        'sm.cust.n1': 'Every tab is labelled with a word, never an icon alone.',
+        'sm.cust.n2': 'Search is reachable from every customer screen.',
+        'sm.cust.n3': 'Every screen has a visible title and a way back: a back arrow on inner screens, the MyAgora wordmark on top-level tabs.',
+        'sm.cust.n4': 'Any kind of business is one tap from Discover: its tile opens its category page. On Ranked it is the category chip.',
+        'sm.cust.n5': 'An active order is never out of sight: while one is open, Discover shows its status at the top, with a link to it.',
+        'sm.order.title': 'Discover first, or Ranked first',
+        'sm.order.body': 'Which tab comes first is an open product decision, so it is one line. In shared/shell.js, MA.CUSTOMER_NAV is a single array: move the ranked line above the discover line, and the bottom bar, the side nav and the wordmark’s home link all follow. The phone bar shows the five items marked for it, so it stays at five words in either order.',
+        'sm.order.discover': 'Discover first',
+        'sm.order.ranked': 'Ranked first',
+        'sm.order.preview': 'Preview the order',
+        'sm.own.title': 'How owners get around',
+        'sm.own.sub': 'Owners switch into My business from Account. It has its own five items, and a clear way back to browsing.',
+        'sm.ownPhone': 'Phone: its own bottom bar, and a strip saying where you are',
+        'sm.ownDesk': 'Desktop: its own side nav, with the exit at the foot',
+        'sm.own.n1': 'Entered from Account, so selling tools never crowd a customer’s screens.',
+        'sm.own.n2': 'Page · What you offer · Orders · Posts & chat · Insights. Posts & chat and Insights are designed in this pass; the other three open an honest placeholder.',
+        'sm.own.n3': '“Back to browsing” is always visible: in the strip on a phone, at the foot of the side nav on a desktop, and as the back arrow on each top-level owner screen.',
+        'sm.own.n4': 'Posts & chat holds both ways an owner talks to customers: write a post with a photo or video and a caption, edit a caption or delete a post, and answer conversations.',
+        'sm.soc.title': 'The social layer',
+        'sm.soc.sub': 'Businesses show what they make; customers share it and message them. It sits beside the ranking and never feeds it.',
+        'sm.soc.n1': 'Feed is in the phone bar. Each post has a photo or video, a caption, the business with its rank in its category, Share, Chat and See what it offers. Two tabs: For you and Top ranked.',
+        'sm.soc.n2': 'Every rank on a post is one tap from how it was earned, as it is everywhere else.',
+        'sm.soc.n3': 'Discover links to the Feed. The posts themselves live there.',
+        'sm.soc.n4': 'Every business page has a Posts tab beside Products, and a Chat button.',
+        'sm.soc.n5': 'Chat is a real screen: your conversations, then one conversation. It opens from business pages, posts and Account.',
+        'sm.soc.n6': 'Owners write and manage posts, and answer chats, in My business → Posts & chat.',
+        'sm.ab.title': 'Left out on purpose',
+        'sm.ab.likes': 'No likes and no like counts on posts.',
+        'sm.ab.follow': 'No Follow button and no Following tab. A business does not need an audience to be seen.',
+        'sm.ab.comments': 'No comments on posts. Customers talk to a business in chat, and about it in reviews.',
+        'sm.ab.push': 'No push notifications.',
+        'sm.cmp.title': 'Today and the redesign',
+        'sm.cmp.sub': 'Read from the current app’s two shells, which the app picks by screen width at 900px, not by device.',
+        'sm.cmp.today': 'Today',
+        'sm.cmp.new': 'The redesign',
+        'sm.cmp.phoneTabs': 'Phone tabs today',
+        'sm.cmp.deskTabs': 'Desktop top bar today',
+        'sm.cur.ranked': 'Ranked',
+        'sm.cur.feed': 'Feed',
+        'sm.cur.near': 'Near me',
+        'sm.cur.you': 'You',
+        'sm.cur.search': '[Search field]',
+        'sm.cur.lang': 'EN · ع',
+        'sm.t1': 'On a phone, four tabs: Ranked · Feed · Near me · You.',
+        'sm.t2': 'On a desktop, a top bar with Ranked · Feed · Near me, a search field and the account control at the end: five destinations, a different set from the phone.',
+        'sm.t3': 'Both open on the Ranked board, so a first-time visitor starts on a list of businesses rather than on why MyAgora exists.',
+        'sm.t4': 'Categories and Orders are not destinations. Search is not a tab on a phone.',
+        'sm.t5': 'For an owner, “You” becomes “Business” and opens their own storefront. There is no owner navigation of its own.',
+        'sm.t6': 'The Feed is a tab of its own, with For you, Following and Top ranked.',
+        'sm.r1': 'The same destinations on a phone and on a desktop: Discover · Ranked · Feed · Near me · Account in the phone bar, with Search, Orders and Chat one tap away.',
+        'sm.r2': 'Phone: five words in the bottom bar. Search in every top bar; Orders at the top of Account, and on Discover while an order is active.',
+        'sm.r3': 'Desktop: a side nav with every destination, which folds to icons.',
+        'sm.r4': 'Opens on Discover, which says why MyAgora exists first. Ranked first is a one-line change.',
+        'sm.r5': 'Owners get My business, entered from Account, with its own five items, Posts & chat among them, and an exit back.',
+        'sm.r6': 'The Feed keeps its tab, with For you and Top ranked. Share and Chat are in; likes, following and comments are left out.',
+        'sm.r7': 'Every screen does one job, named in its title. Each feature has one home, and other screens link to it.',
+        'sm.why.title': 'Why this beats the current structure',
+        'sm.why.body': 'Today the app gives a phone four tabs and a desktop five, picked by screen width, and both open on the ranking board, so a first-time visitor starts on a list of businesses rather than on why MyAgora exists. Categories and Orders are not places you can go, Search is missing from the phone bar, and an owner’s tools hide behind a tab that turns into their own storefront. The redesign gives customers one set of destinations everywhere: Discover, Ranked, Feed, Near me and Account in the phone bar, Search in every top bar, Orders at the top of Account and on Discover while an order is active, and all of them in a side nav on a desktop. It opens on Discover, which carries the idea in one line before anything is ranked. The live board stays as Ranked, so there is one ranking and one place to watch it move, and each category has its own page, opened from its tile, for going through every business in it with Open now, distance and two side by side. Every screen does one job, named in its title: each feature has one home, and other screens link to it rather than rebuild it. The Feed keeps its tab, so businesses still show what they make and customers can share them and message them, but it stops being the place a business has to perform to be seen: there are no likes to collect and no audience to build, and a business that never posts keeps the place its customers’ ratings and reviews gave it. Any kind of local business is two taps away, every screen has a title and a way back, and every rank is one tap from how it was earned. Owners get a space of their own, entered from Account, with five plain items, Posts & chat among them, and a visible exit, so running a business never crowds the screens people use to find one.'
+      },
+      ar: {
+        'sm.title': 'خريطة الموقع والتنقل',
+        'sm.lead': 'كل الشاشات، والزباين وأصحاب الأماكن بيتنقلوا بينها إزاي، وليه ده أحسن من الترتيب اللي في الأبلكيشن دلوقتي.',
+        'sm.back': 'ارجع لفهرس النموذج',
+        'sm.jump': 'في الصفحة دي',
+        'sm.j.map': 'خريطة الموقع',
+        'sm.j.homes': 'كل ميزة ليها بيت واحد',
+        'sm.j.customers': 'تنقل الزباين',
+        'sm.j.owners': 'تنقل أصحاب الأماكن',
+        'sm.j.social': 'الجزء الاجتماعي',
+        'sm.j.compare': 'دلوقتي والتصميم الجديد',
+        'sm.map.title': 'خريطة الموقع',
+        'sm.map.sub': 'كل مربع بيفتح شاشته. المربعات المتقطعة مش ضمن مرحلة التصميم دي.',
+        'sm.lg.dest': 'وجهة في القايمة',
+        'sm.lg.screen': 'شاشة متصممة في المرحلة دي',
+        'sm.lg.out': 'مش ضمن المرحلة دي',
+        'sm.lg.owner': 'مساحة صاحب المكان',
+        'sm.out': 'مش في المرحلة دي',
+        'sm.customer': 'الزباين',
+        'sm.owner': 'شغلي (لأصحاب الأماكن)',
+        'sm.ownerSub': 'مساحة لوحدها، بتدخلها من حسابي.',
+        'sm.n.earned': 'المرتبة بتتكسب إزاي',
+        'sm.n.catTiles': 'مربعات الأقسام: كل مربع بيفتح صفحة قسمه',
+        'sm.n.catPage': 'صفحة القسم',
+        'sm.n.compare': 'مكانين جنب بعض',
+        'sm.n.seeEvery': 'شوف كل الأماكن: صفحة القسم',
+        'sm.n.features': 'تقدر تعمل إيه هنا: قايمة لينكات للمنشورات وجنبي والطلبات والشات',
+        'sm.n.category': 'قسم واحد على الترتيب: زرار القسم متعلّم عليه',
+        'sm.n.catEmpty': 'قسم لسه مفيهوش أماكن',
+        'sm.n.unranked': 'مكان لسه ملوش مراجعات: موجود في القايمة من غير رقم',
+        'sm.n.oneOrder': 'طلب واحد وحالته',
+        'sm.n.results': 'النتايج: أماكن واللي بيقدموه',
+        'sm.n.noResults': 'مفيش نتايج',
+        'sm.n.list': 'قايمة، وفيها فاتح دلوقتي',
+        'sm.n.map': 'خريطة',
+        'sm.n.status': 'كل طلب والحالة اللي المكان بيحددها',
+        'sm.n.switch': 'حوّل لشغلي',
+        'sm.n.chats': 'الشاتات بتاعتك',
+        'sm.n.yourOrders': 'طلباتي: أول سطر',
+        'sm.n.orderBanner': 'طلبك: شريط بيظهر طول ما فيه طلب شغال',
+        'sm.n.forYou': 'ليك: آخر المنشورات من كل الأقسام',
+        'sm.n.topRanked': 'الأعلى مرتبة: منشورات أماكن مرتبتها عالية في أقسامها',
+        'sm.n.feedEmpty': 'لسه مفيش منشورات',
+        'sm.n.convList': 'المحادثات بتاعتك',
+        'sm.n.conv': 'محادثة واحدة',
+        'sm.n.convEmpty': 'لسه مفيش محادثات',
+        'sm.n.ownerPostsTab': 'المنشورات: انشر، عدّل الكلام، امسح',
+        'sm.n.ownerChatTab': 'الشات: رد على الزباين',
+        'sm.n.feed': 'المنشورات',
+        'sm.n.post': 'منشور: شوف بيقدّم إيه',
+        'sm.n.bizPosts': 'تاب المنشورات بتاعه',
+        'sm.inBar': 'في شريط الموبايل',
+        'sm.w.search': 'على الموبايل: في كل شريط فوق.',
+        'sm.w.orders': 'على الموبايل: أول سطر في حسابي، وشريط على اكتشف طول ما فيه طلب شغال.',
+        'sm.w.chat': 'على الموبايل: من صفحات الأماكن، والمنشورات، وحسابي.',
+        'sm.paths.title': 'كل قايمة بتوديك لنفس طريق المكان',
+        'sm.paths.from': 'من أي قايمة أماكن:',
+        'sm.paths.feed': 'من المنشورات:',
+        'sm.n.business': 'صفحة المكان',
+        'sm.n.earnedFor': 'وصل لمرتبته إزاي',
+        'sm.n.review': 'اكتب مراجعة',
+        'sm.n.orderPickup': 'اطلب واستلم بنفسك',
+        'sm.n.orders': 'طلباتي',
+        'sm.n.chat': 'كلّم المكان شات',
+        'sm.bridge': 'حسابي ← حوّل لشغلي. وارجع للتصفح بترجّعك لحسابي.',
+        'sm.homes.title': 'كل ميزة ليها بيت واحد',
+        'sm.homes.sub': 'كل شاشة بتعمل حاجة واحدة، واسمها في عنوانها. الميزة بتعيش في شاشة واحدة، والشاشات التانية بتحط لينك ليها.',
+        'sm.homes.else': 'في باقي الشاشات',
+        'sm.h.discover': 'باب الدخول: الفكرة في سطر، والأقسام، ولينكات للشاشات التانية.',
+        'sm.h.discoverElse': 'أول تاب، وكلمة MyAgora في التابات الرئيسية.',
+        'sm.h.ranked': 'الترتيب: القايمة اللايف وأزرار الأقسام. القايمة الكاملة لكل قسم في صفحة القسم.',
+        'sm.h.category': 'قسم واحد، عشان تتفرّج وتختار: كل الأماكن، و«فاتح دلوقتي»، والمسافة، والأنواع، ومكانين جنب بعض.',
+        'sm.h.categoryElse': 'مربع القسم في اكتشف؛ و«شوف كل الأماكن» في الترتيب.',
+        'sm.h.rankedElse': 'مرتبة المكان كعلامة، ومعاها «وصل لمرتبته إزاي».',
+        'sm.h.feed': 'منشورات الأماكن، وفيها ليك والأعلى مرتبة.',
+        'sm.h.feedElse': 'تاب المنشورات في صفحة كل مكان. واكتشف بيودّي عليها بلينك بس.',
+        'sm.h.business': 'مكان واحد: المنتجات والمنشورات، ونتيجته ولينك للمراجعات.',
+        'sm.n.reviews': 'المراجعات',
+        'sm.h.reviews': 'مراجعات مكان واحد: النتيجة والنجوم وكل المراجعات، وكتابة مراجعة.',
+        'sm.h.reviewsElse': 'زرار المراجعات و«شوف الكل» في صفحة المكان.',
+        'sm.h.businessElse': 'كل قايمة بتفتحها، ومفيش قايمة بتكررها.',
+        'sm.h.near': 'اللي جنبك، قايمة أو على الخريطة، ومعاه فاتح دلوقتي.',
+        'sm.h.nearElse': 'لينك من اكتشف. القايمة نفسها هنا بس.',
+        'sm.h.search': 'تلاقي مكان، أو حاجة بيقدّمها، بالاسم.',
+        'sm.h.searchElse': 'خانة البحث في كل شريط فوق.',
+        'sm.h.orders': 'طلباتك والحالة اللي كل مكان بيحددها.',
+        'sm.h.ordersElse': 'سطر في حسابي، وشريط على اكتشف طول ما فيه طلب شغال.',
+        'sm.h.chat': 'الرسايل بينك وبين المكان.',
+        'sm.h.chatElse': 'زرار شات في صفحات الأماكن والمنشورات، وسطر في حسابي.',
+        'sm.h.earned': 'المكان واخد المرتبة دي ليه.',
+        'sm.h.earnedElse': 'لينك واحد، في أي حتة فيها مرتبة.',
+        'sm.h.account': 'إعداداتك، والطريق لشغلي.',
+        'sm.h.accountElse': 'آخر تاب.',
+        'sm.cust.title': 'الزباين بيتنقلوا إزاي',
+        'sm.cust.sub': 'نفس الوجهات على الموبايل وعلى الكمبيوتر. خمسة منهم في شريط الموبايل، ودوّر وطلباتي والشات على بعد ضغطة من الشاشات اللي محتاجاهم.',
+        'sm.phone': 'موبايل، 390: خمس كلمات في الشريط اللي تحت',
+        'sm.phoneCap': 'دوّر وطلباتي والشات مش في الشريط. دوّر سطر بعرض الشاشة في التابات الرئيسية، وزرار في الشريط اللي فوق في أي شاشة تانية. طلباتي أول سطر في حسابي، وشريط على اكتشف طول ما فيه طلب شغال. والشات بيتفتح من صفحات الأماكن، والمنشورات، وحسابي.',
+        'sm.desk': 'كمبيوتر، 1440: قايمة جانبية فيها كل الوجهات',
+        'sm.deskOpen': 'مفتوحة',
+        'sm.deskFolded': 'متصغّرة لأيقونات (الكلمة بتظهر لما تقف عليها)',
+        'sm.deskCap': 'التصغير بيتحفظ لكل واحد. دوّر موجودة في القايمة الجانبية وكمان كخانة عريضة في الشريط اللي فوق.',
+        'sm.mockBody': '[محتوى الشاشة]',
+        'sm.cust.n1': 'كل تاب عليه كلمة، مش أيقونة لوحدها.',
+        'sm.cust.n2': 'دوّر موجودة في كل شاشة من شاشات الزباين.',
+        'sm.cust.n3': 'كل شاشة ليها عنوان باين وطريقة ترجع بيها: سهم رجوع في الشاشات الداخلية، وكلمة MyAgora في التابات الرئيسية.',
+        'sm.cust.n4': 'أي نوع مكان على بعد ضغطة من اكتشف: المربع بتاعه بيفتح صفحة القسم. وفي الترتيب هو زرار القسم.',
+        'sm.cust.n5': 'الطلب الشغال عمره ما بيستخبى: طول ما فيه طلب مفتوح، اكتشف بتوري حالته فوق، ومعاها لينك ليه.',
+        'sm.order.title': 'اكتشف الأول، ولا الترتيب الأول',
+        'sm.order.body': 'مين ييجي الأول قرار لسه مفتوح، فخليناه سطر واحد. في shared/shell.js، القايمة MA.CUSTOMER_NAV مصفوفة واحدة: انقل سطر ranked فوق سطر discover، والشريط اللي تحت والقايمة الجانبية ولينك كلمة MyAgora هيمشوا وراه. شريط الموبايل بيعرض الخمس حاجات المتعلّم عليها، فبيفضل خمس كلمات في الترتيبين.',
+        'sm.order.discover': 'اكتشف الأول',
+        'sm.order.ranked': 'الترتيب الأول',
+        'sm.order.preview': 'جرّب الترتيب',
+        'sm.own.title': 'أصحاب الأماكن بيتنقلوا إزاي',
+        'sm.own.sub': 'صاحب المكان بيحوّل لشغلي من حسابي. ليها خمس حاجات خاصة بيها، وطريق واضح يرجع بيه للتصفح.',
+        'sm.ownPhone': 'موبايل: شريط تحت خاص بيها، وسطر بيقولك إنت فين',
+        'sm.ownDesk': 'كمبيوتر: قايمة جانبية خاصة بيها، والخروج في آخرها',
+        'sm.own.n1': 'بتدخلها من حسابي، فأدوات البيع عمرها ما بتزحم شاشات الزبون.',
+        'sm.own.n2': 'الصفحة · اللي بتقدّمه · الطلبات · المنشورات والشات · الأرقام. المنشورات والشات والأرقام متصممين في المرحلة دي، والتلاتة التانيين بيفتحوا صفحة بتقول بصراحة إنهم مش جاهزين.',
+        'sm.own.n3': '«ارجع للتصفح» باينة على طول: في السطر على الموبايل، وفي آخر القايمة الجانبية على الكمبيوتر، وكسهم رجوع في كل شاشة رئيسية لصاحب المكان.',
+        'sm.own.n4': 'المنشورات والشات فيها الطريقتين اللي صاحب المكان بيكلّم بيهم الزباين: ينشر منشور بصورة أو فيديو وكلام، يعدّل الكلام أو يمسح المنشور، ويرد على المحادثات.',
+        'sm.soc.title': 'الجزء الاجتماعي',
+        'sm.soc.sub': 'الأماكن بتوري بتعمل إيه، والزباين بيشاركوا وبيكلّموهم. ده جنب الترتيب، وعمره ما بيأثر فيه.',
+        'sm.soc.n1': 'المنشورات في شريط الموبايل. كل منشور فيه صورة أو فيديو، وكلام، والمكان ومرتبته في قسمه، وشارك، وشات، وشوف بيقدّم إيه. وفيه تابين: ليك والأعلى مرتبة.',
+        'sm.soc.n2': 'أي مرتبة على منشور على بعد ضغطة من إزاي اتكسبت، زي أي حتة تانية.',
+        'sm.soc.n3': 'اكتشف فيها لينك للمنشورات، ومبتكررش المنشورات نفسها.',
+        'sm.soc.n4': 'كل صفحة مكان فيها تاب المنشورات جنب المنتجات، وزرار للشات.',
+        'sm.soc.n5': 'الشات شاشة حقيقية: المحادثات بتاعتك، وبعدين محادثة واحدة. بيتفتح من صفحات الأماكن، والمنشورات، وحسابي.',
+        'sm.soc.n6': 'أصحاب الأماكن بينشروا ويظبطوا منشوراتهم، ويردوا على الشات، من شغلي ← المنشورات والشات.',
+        'sm.ab.title': 'سايبينهم برّه عن قصد',
+        'sm.ab.likes': 'مفيش لايكات ولا عدد لايكات على المنشورات.',
+        'sm.ab.follow': 'مفيش زرار متابعة ولا تاب للي بتتابعهم. المكان مش محتاج جمهور عشان يبان.',
+        'sm.ab.comments': 'مفيش تعليقات على المنشورات. الزباين بيكلّموا المكان في الشات، وبيتكلموا عنه في المراجعات.',
+        'sm.ab.push': 'مفيش إشعارات بتوصل على الموبايل.',
+        'sm.cmp.title': 'دلوقتي والتصميم الجديد',
+        'sm.cmp.sub': 'مأخوذ من الشكلين اللي في الأبلكيشن دلوقتي، واللي بيختار بينهم حسب عرض الشاشة عند 900px، مش حسب الجهاز.',
+        'sm.cmp.today': 'دلوقتي',
+        'sm.cmp.new': 'التصميم الجديد',
+        'sm.cmp.phoneTabs': 'تابات الموبايل دلوقتي',
+        'sm.cmp.deskTabs': 'الشريط اللي فوق على الكمبيوتر دلوقتي',
+        'sm.cur.ranked': 'الترتيب',
+        'sm.cur.feed': 'المنشورات',
+        'sm.cur.near': 'بالقرب مني',
+        'sm.cur.you': 'حسابي',
+        'sm.cur.search': '[خانة البحث]',
+        'sm.cur.lang': 'EN · ع',
+        'sm.t1': 'على الموبايل، أربع تابات: الترتيب · المنشورات · بالقرب مني · حسابي.',
+        'sm.t2': 'على الكمبيوتر، شريط فوق فيه الترتيب · المنشورات · بالقرب مني، وخانة بحث، وزرار الحساب في الآخر: خمس وجهات، ومش نفس اللي على الموبايل.',
+        'sm.t3': 'الاتنين بيفتحوا على الترتيب، فاللي داخل أول مرة بيبدأ بقايمة أماكن بدل ما يعرف MyAgora موجود ليه.',
+        'sm.t4': 'الأقسام والطلبات مش وجهات. ودوّر مش تاب على الموبايل.',
+        'sm.t5': 'لصاحب المكان، «حسابي» بتبقى «أعمالي» وبتفتح المحل بتاعه. مفيش تنقل خاص بصاحب المكان.',
+        'sm.t6': 'المنشورات تاب لوحدها، وفيها ليك، واللي بتتابعهم، والأعلى مرتبة.',
+        'sm.r1': 'نفس الوجهات على الموبايل والكمبيوتر: اكتشف · الترتيب · المنشورات · جنبي · حسابي في شريط الموبايل، ودوّر وطلباتي والشات على بعد ضغطة.',
+        'sm.r2': 'موبايل: خمس كلمات في الشريط اللي تحت. دوّر في كل شريط فوق، وطلباتي أول حاجة في حسابي، وعلى اكتشف طول ما فيه طلب شغال.',
+        'sm.r3': 'كمبيوتر: قايمة جانبية فيها كل الوجهات، وبتتصغّر لأيقونات.',
+        'sm.r4': 'بيفتح على اكتشف، اللي بتقول الأول MyAgora موجود ليه. والترتيب الأول تغيير سطر واحد.',
+        'sm.r5': 'أصحاب الأماكن ليهم شغلي، بيدخلوها من حسابي، وفيها خمس حاجات خاصة بيها، منهم المنشورات والشات، وطريق للخروج.',
+        'sm.r6': 'المنشورات فاضلة تاب، وفيها ليك والأعلى مرتبة. المشاركة والشات موجودين، واللايكات والمتابعة والتعليقات برّه.',
+        'sm.r7': 'كل شاشة بتعمل حاجة واحدة، واسمها في عنوانها. كل ميزة ليها بيت واحد، والشاشات التانية بتحط لينك ليه.',
+        'sm.why.title': 'ليه ده أحسن من الترتيب الحالي',
+        'sm.why.body': 'دلوقتي الأبلكيشن بيدي الموبايل أربع تابات والكمبيوتر خمسة، حسب عرض الشاشة، والاتنين بيفتحوا على الترتيب، فاللي داخل أول مرة بيبدأ بقايمة أماكن بدل ما يعرف MyAgora موجود ليه. الأقسام والطلبات مش أماكن تقدر تروحها، ودوّر مش موجودة في شريط الموبايل، وأدوات صاحب المكان مستخبية ورا تاب بيتحول للمحل بتاعه. التصميم الجديد بيدي الزباين نفس الوجهات في كل حتة: اكتشف والترتيب والمنشورات وجنبي وحسابي في شريط الموبايل، ودوّر في كل شريط فوق، وطلباتي أول حاجة في حسابي وعلى اكتشف طول ما فيه طلب شغال، وكلهم في قايمة جانبية على الكمبيوتر. وبيفتح على اكتشف اللي بتقول الفكرة في سطر قبل أي ترتيب. القايمة اللايف فاضلة باسم الترتيب، فبقى فيه ترتيب واحد ومكان واحد تشوفه بيتحرّك فيه، ولكل قسم صفحته اللي بتفتح من المربع بتاعه، فيها كل أماكنه و«فاتح دلوقتي» والمسافة ومكانين جنب بعض. وكل شاشة بتعمل حاجة واحدة واسمها في عنوانها: كل ميزة ليها بيت واحد، والشاشات التانية بتحط لينك ليه بدل ما تعيد بناه. المنشورات فاضلة تاب، فالأماكن لسه بتوري بتعمل إيه والزباين يقدروا يشاركوا ويكلّموهم، بس خلاص مبقتش المكان اللي لازم المحل يستعرض فيه عشان يبان: مفيش لايكات تتجمّع ولا جمهور تجمّعه، والمكان اللي عمره ما نشر حاجة بيفضل في المرتبة اللي ادهاله تقييم ومراجعات زباينه. أي نوع مكان محلي على بعد ضغطتين، وكل شاشة ليها عنوان وطريق رجوع، وكل مرتبة على بعد ضغطة من إزاي اتكسبت. وأصحاب الأماكن ليهم مساحة لوحدهم، بيدخلوها من حسابي، فيها خمس حاجات واضحة، منهم المنشورات والشات، وخروج باين، فإدارة المكان عمرها ما بتزحم الشاشات اللي الناس بتدوّر فيها على مكان.'
+      }
+    };
+  </script>
+  <script src="shared/categories.js"></script>
+  <script src="shared/icons.js"></script>
+  <script src="shared/copy.js"></script>
+  <script src="shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      function $(id) { return document.getElementById(id); }
+      document.title = T('sm.title') + ' · MyAgora';
+      var qs = new URLSearchParams(window.location.search);
+      var catFirst = qs.get('first') === 'ranked';
+
+      // ---- top chrome (same as the other root pages) ----------------------
+      var other = MA.lang === 'ar' ? 'en' : 'ar';
+      var dark = MA.theme === 'dark';
+      $('rt-head').innerHTML =
+        '<a class="ma-iconbtn" href="' + E(MA.href('index.html')) + '" aria-label="' + E(T('sm.back')) + '">' + I('back') + '</a>' +
+        '<a class="ma-wordmark" href="' + E(MA.href('index.html')) + '" lang="en" dir="ltr">MyAgora</a>' +
+        '<div class="rt-head__actions">' +
+          '<a class="ma-iconbtn ma-langswitch" href="' + E(MA.selfHref({ lang: other })) + '" hreflang="' + other + '" lang="' + other +
+            '" aria-label="' + E(T('nav.languageSwitchLabel')) + '"><span aria-hidden="true">' + E(T('nav.languageSwitch')) + '</span></a>' +
+          '<a class="ma-iconbtn ma-themeswitch" href="' + E(MA.selfHref({ theme: dark ? 'light' : 'dark' })) + '" aria-label="' +
+            E(T(dark ? 'common.themeToLight' : 'common.themeToDark')) + '">' + I(dark ? 'sun' : 'moon') + '</a>' +
+        '</div>';
+
+      // Customer order for the mockups: the shell's array, or the swapped one.
+      var CUST = MA.CUSTOMER_NAV.slice();
+      if (catFirst) {
+        var ci = -1, di = -1;
+        CUST.forEach(function (it, i) { if (it.id === 'ranked') ci = i; if (it.id === 'discover') di = i; });
+        if (ci > di && di >= 0) { var c = CUST.splice(ci, 1)[0]; CUST.splice(di, 0, c); }
+      }
+      function navItem(id) { for (var i = 0; i < CUST.length; i++) if (CUST[i].id === id) return CUST[i]; return null; }
+
+      // ---- node helpers -----------------------------------------------------
+      // n(textKey, path|null, params, icon, opts)
+      function node(label, path, params, icon, cls) {
+        var inner = (icon ? I(icon) : '') + '<span>' + E(label) + '</span>';
+        if (!path) {
+          return '<span class="sm-node sm-node--out ' + (cls || '') + '">' + inner + '<span class="sm-node__tag">' + E(T('sm.out')) + '</span></span>';
+        }
+        var out = path.indexOf('stub.html') >= 0;
+        return '<a class="sm-node' + (out ? ' sm-node--out' : '') + ' ' + (cls || '') + '" href="' + E(MA.href('~/screens/' + path, params)) + '">' + inner +
+          (out ? '<span class="sm-node__tag">' + E(T('sm.out')) + '</span>' : '') + '</a>';
+      }
+      function kids(list) {
+        return '<ul class="sm-kids" role="list">' + list.map(function (k) { return '<li>' + k + '</li>'; }).join('') + '</ul>';
+      }
+
+      // Children of each customer destination.
+      var CHILDREN = {
+        discover: [
+          node(T('sm.n.orderBanner'), 'orders.html', { id: 1 }, 'orders'),
+          node(T('sm.n.earned'), 'earned.html', null, 'info'),
+          node(T('sm.n.catTiles'), 'category.html', { cat: 'pets' }, 'categories') +
+            kids([
+              node(T('sm.n.compare'), 'category.html', { cat: 'pets', compare: 1 }, 'list'),
+              node(T('sm.n.unranked'), 'business.html', { cat: 'pets', 'new': 1 }, 'store'),
+              node(T('sm.n.catEmpty'), 'category.html', { cat: 'cinema', empty: 1 }, 'info')
+            ]),
+          node(T('sm.n.features'), 'discover.html', null, 'list')
+        ],
+        feed: [
+          node(T('sm.n.forYou'), 'feed.html', null, 'feed'),
+          node(T('sm.n.topRanked'), 'feed.html', { tab: 'top' }, 'star'),
+          node(T('sm.n.feedEmpty'), 'feed.html', { empty: 1 }, 'info')
+        ],
+        chat: [
+          node(T('sm.n.convList'), 'chat.html', null, 'chat') +
+            kids([
+              node(T('sm.n.conv'), 'chat.html', { 'with': 1 }, 'send'),
+              node(T('sm.n.convEmpty'), 'chat.html', { empty: 1 }, 'info')
+            ])
+        ],
+        ranked: [
+          node(T('sm.n.category'), 'ranked.html', { cat: 'pets' }, 'ranked') +
+            kids([
+              node(T('sm.n.seeEvery'), 'category.html', { cat: 'pets' }, 'list'),
+              node(T('sm.n.catEmpty'), 'ranked.html', { cat: 'cinema', empty: 1 }, 'info')
+            ])
+        ],
+        search: [
+          node(T('sm.n.results'), 'search.html', null, 'list'),
+          node(T('sm.n.noResults'), 'search.html', { state: 'none' }, 'info')
+        ],
+        'near-me': [
+          node(T('sm.n.list'), 'near-me.html', null, 'list'),
+          node(T('sm.n.map'), 'near-me.html', { view: 'map' }, 'map')
+        ],
+        orders: [
+          node(T('sm.n.status'), 'orders.html', null, 'list') +
+            kids([node(T('sm.n.oneOrder'), 'orders.html', { id: 1 }, 'check')])
+        ],
+        account: [
+          node(T('sm.n.yourOrders'), 'orders.html', null, 'orders'),
+          node(T('sm.n.chats'), 'chat.html', null, 'chat'),
+          node(T('sm.n.switch'), 'owner-insights.html', null, 'store'),
+          node(T('account.startCta'), 'stub.html', { s: 'add-business' }, 'plus')
+        ]
+      };
+
+      // Destinations outside the phone bar say where a phone reaches them.
+      var WHERE = { search: 'sm.w.search', orders: 'sm.w.orders', chat: 'sm.w.chat' };
+      var custCols = CUST.map(function (it) {
+        var where = it.bar
+          ? '<span class="sm-bar-tag">' + I('check') + E(T('sm.inBar')) + '</span>'
+          : (WHERE[it.id] ? '<p class="sm-where">' + I('info') + '<span>' + E(T(WHERE[it.id])) + '</span></p>' : '');
+        return '<li class="sm-col">' +
+          '<a class="sm-node sm-node--dest" href="' + E(MA.href('~/' + it.path)) + '">' + I(it.icon) + '<span>' + E(T(it.key)) + '</span></a>' +
+          where + kids(CHILDREN[it.id] || []) + '</li>';
+      }).join('');
+
+      var arrow = '<span class="sm-arrow" aria-hidden="true">' + I('forward') + '</span>';
+      function path(nodes) {
+        return '<ol class="sm-path" role="list">' + nodes.map(function (n, i) {
+          return '<li>' + (i ? arrow : '') + n + '</li>';
+        }).join('') + '</ol>';
+      }
+      var paths = '<div class="sm-paths">' +
+        '<h3 class="ma-h3">' + E(T('sm.paths.title')) + '</h3>' +
+        '<p class="sm-paths__label">' + E(T('sm.paths.from')) + '</p>' +
+        path([
+          node(T('sm.n.business'), 'business.html', { cat: 'pets' }, 'store'),
+          node(T('sm.n.earnedFor'), 'earned.html', { 'for': 'business', cat: 'pets' }, 'info'),
+          node(T('sm.n.review'), 'review.html', { cat: 'pets' }, 'pen')
+        ]) +
+        path([
+          node(T('sm.n.business'), 'business.html', { cat: 'pets' }, 'store'),
+          node(T('sm.n.orderPickup'), 'business.html', { cat: 'pets' }, 'orders'),
+          node(T('sm.n.orders'), 'orders.html', null, 'orders')
+        ]) +
+        path([
+          node(T('sm.n.business'), 'business.html', { cat: 'pets' }, 'store'),
+          node(T('sm.n.chat'), 'chat.html', { biz: 'pets' }, 'chat')
+        ]) +
+        '<p class="sm-paths__label">' + E(T('sm.paths.feed')) + '</p>' +
+        path([
+          node(T('sm.n.feed'), 'feed.html', null, 'feed'),
+          node(T('sm.n.post'), 'business.html', { cat: 'pets' }, 'store'),
+          node(T('sm.n.bizPosts'), 'business.html', { cat: 'pets', tab: 'posts' }, 'image')
+        ]) +
+        path([
+          node(T('sm.n.feed'), 'feed.html', null, 'feed'),
+          node(T('sm.n.earnedFor'), 'earned.html', { 'for': 'business', cat: 'pets' }, 'info')
+        ]) +
+        path([
+          node(T('sm.n.feed'), 'feed.html', null, 'feed'),
+          node(T('sm.n.chat'), 'chat.html', { biz: 'pets' }, 'chat')
+        ]) +
+      '</div>';
+
+      // Owner screens that have their own states.
+      var OWNER_CHILDREN = {
+        'owner-posts': [
+          node(T('sm.n.ownerPostsTab'), 'owner-posts.html', null, 'posts'),
+          node(T('sm.n.ownerChatTab'), 'owner-posts.html', { tab: 'chat' }, 'chat')
+        ]
+      };
+      var ownerCols = MA.OWNER_NAV.map(function (it) {
+        return '<li class="sm-col">' + node(T(it.key), it.path.replace('screens/', ''), null, it.icon) +
+          (OWNER_CHILDREN[it.id] ? kids(OWNER_CHILDREN[it.id]) : '') + '</li>';
+      }).join('');
+
+      var sitemap = '<section class="sm-section" id="map" aria-labelledby="map-title">' +
+        '<header><h2 class="ma-h1" id="map-title">' + E(T('sm.map.title')) + '</h2><p>' + E(T('sm.map.sub')) + '</p></header>' +
+        '<ul class="sm-legend" role="list">' +
+          '<li><span class="sm-swatch sm-swatch--dest"></span>' + E(T('sm.lg.dest')) + '</li>' +
+          '<li><span class="sm-swatch"></span>' + E(T('sm.lg.screen')) + '</li>' +
+          '<li><span class="sm-swatch sm-swatch--out"></span>' + E(T('sm.lg.out')) + '</li>' +
+          '<li><span class="sm-swatch sm-swatch--owner"></span>' + E(T('sm.lg.owner')) + '</li>' +
+        '</ul>' +
+        '<div class="sm-panel">' +
+          '<h3 class="ma-h2 sm-panel__title">' + I('account') + E(T('sm.customer')) + '</h3>' +
+          '<ul class="sm-cols" role="list">' + custCols + '</ul>' +
+          paths +
+        '</div>' +
+        '<p class="sm-bridge">' + I('store') + '<span>' + E(T('sm.bridge')) + '</span></p>' +
+        '<div class="sm-panel sm-panel--owner">' +
+          '<h3 class="ma-h2 sm-panel__title">' + I('store') + E(T('sm.owner')) + '</h3>' +
+          '<p>' + E(T('sm.ownerSub')) + '</p>' +
+          '<ul class="sm-cols" role="list">' + ownerCols + '</ul>' +
+          '<div>' + node(T('nav.backToShopping'), 'account.html', null, 'back') + '</div>' +
+        '</div>' +
+      '</section>';
+
+      // ---- one home per feature (Part 1c) ------------------------------------
+      // [label, path under screens/, params, icon, job key, elsewhere key]
+      var HOMES = [
+        [T('nav.discover'), 'discover.html', { order: 0 }, 'discover', 'sm.h.discover', 'sm.h.discoverElse'],
+        [T('nav.ranked'), 'ranked.html', null, 'ranked', 'sm.h.ranked', 'sm.h.rankedElse'],
+        [T('sm.n.catPage'), 'category.html', { cat: 'pets' }, 'categories', 'sm.h.category', 'sm.h.categoryElse'],
+        [T('nav.feed'), 'feed.html', null, 'feed', 'sm.h.feed', 'sm.h.feedElse'],
+        [T('sm.n.business'), 'business.html', { cat: 'pets' }, 'store', 'sm.h.business', 'sm.h.businessElse'],
+        [T('sm.n.reviews'), 'review.html', { cat: 'pets' }, 'star', 'sm.h.reviews', 'sm.h.reviewsElse'],
+        [T('nav.nearMe'), 'near-me.html', null, 'near-me', 'sm.h.near', 'sm.h.nearElse'],
+        [T('nav.search'), 'search.html', null, 'search', 'sm.h.search', 'sm.h.searchElse'],
+        [T('nav.orders'), 'orders.html', null, 'orders', 'sm.h.orders', 'sm.h.ordersElse'],
+        [T('nav.chat'), 'chat.html', null, 'chat', 'sm.h.chat', 'sm.h.chatElse'],
+        [T('sm.n.earned'), 'earned.html', null, 'info', 'sm.h.earned', 'sm.h.earnedElse'],
+        [T('nav.account'), 'account.html', null, 'account', 'sm.h.account', 'sm.h.accountElse']
+      ];
+      var homes = '<section class="sm-section" id="homes" aria-labelledby="homes-title">' +
+        '<header><h2 class="ma-h1" id="homes-title">' + E(T('sm.homes.title')) + '</h2><p>' + E(T('sm.homes.sub')) + '</p></header>' +
+        '<ul class="sm-homes" role="list">' + HOMES.map(function (h) {
+          return '<li class="sm-home">' + node(h[0], h[1], h[2], h[3], 'sm-node--dest') +
+            '<p class="sm-home__job">' + E(T(h[4])) + '</p>' +
+            '<p class="sm-home__else"><span><strong>' + E(T('sm.homes.else')) + ':</strong> ' + E(T(h[5])) + '</span></p></li>';
+        }).join('') + '</ul>' +
+      '</section>';
+
+      // ---- nav mockups --------------------------------------------------------
+      function ib(inner, label) { return '<span class="sm-ib" aria-hidden="true">' + inner + '</span>'; }
+      function phoneMock(opts) {
+        var items = opts.items, active = opts.active;
+        var top = '<div class="sm-mtop">' +
+          (opts.owner ? ib(I('back')) : '<span class="sm-wm" lang="en" dir="ltr">MyAgora</span>') +
+          '<span class="sm-mtop__title">' + E(opts.title) + '</span>' +
+          ib(E(T('nav.languageSwitch'))) + ib(I(dark ? 'sun' : 'moon')) + '</div>';
+        var under = opts.owner
+          ? '<div class="sm-mctx"><span>' + E(T('nav.myBusiness')) + '</span><span>' + E(T('nav.backToShopping')) + '</span></div>'
+          : '<div class="sm-searchwrap"><div class="sm-msearch">' + I('search') + '<span>' + E(T('search.placeholder')) + '</span></div></div>';
+        var bar = '<ul class="sm-mbar" role="list">' + items.map(function (it) {
+          return '<li class="' + (it.id === active ? 'is-active' : '') + '">' + I(it.icon) + '<span>' + E(T(it.key)) + '</span></li>';
+        }).join('') + '</ul>';
+        return '<div class="sm-phone" role="img" aria-label="' + E(opts.aria) + '">' + top + under +
+          '<div class="sm-mbody">' + E(T('sm.mockBody')) + '</div>' + bar + '</div>';
+      }
+      function sideMock(opts) {
+        var folded = !!opts.folded;
+        function item(it, cls) {
+          var label = T(it.key);
+          return '<span class="sm-side__item ' + (cls || '') + (it.id === opts.active ? ' is-active' : '') + '">' + I(it.icon) +
+            (folded ? '' : '<span>' + E(label) + '</span>') + '</span>';
+        }
+        var out = '<div class="sm-side' + (folded ? ' sm-side--folded' : '') + '">';
+        if (!folded) out += '<span class="sm-wm" lang="en" dir="ltr">MyAgora</span>';
+        if (opts.owner) out += '<span class="sm-side__item sm-side__ctx">' + I('store') + (folded ? '' : '<span>' + E(T('nav.myBusiness')) + '</span>') + '</span>';
+        out += opts.items.map(function (it) { return item(it); }).join('');
+        out += '<div class="sm-side__foot">';
+        if (opts.owner) out += '<span class="sm-side__item sm-side__exit">' + I('back') + (folded ? '' : '<span>' + E(T('nav.backToShopping')) + '</span>') + '</span>';
+        out += '<span class="sm-side__item">' + I('collapse') + (folded ? '' : '<span>' + E(T('nav.collapse')) + '</span>') + '</span>';
+        out += '</div></div>';
+        return out;
+      }
+      function deskMock(opts) {
+        return '<div class="sm-desk' + (opts.folded ? ' sm-desk--folded' : '') + '" role="img" aria-label="' + E(opts.aria) + '">' + sideMock(opts) +
+          '<div class="sm-dmain"><div class="sm-dtop"><span class="sm-mtop__title">' + E(opts.title) + '</span>' +
+            (opts.owner ? '' : '<span class="sm-msearch">' + I('search') + '<span>' + E(T('search.placeholder')) + '</span></span>') +
+          '</div><div class="sm-mbody">' + E(T('sm.mockBody')) + '</div></div></div>';
+      }
+
+      var first = CUST[0];
+      var barItems = CUST.filter(function (i) { return i.bar; }).slice(0, 5);
+      var custList = CUST.map(function (i) { return T(i.key); }).join(' · ');
+      var custPhone = phoneMock({ items: barItems, active: first.id, title: T(first.key), aria: T('sm.phone') + ': ' + barItems.map(function (i) { return T(i.key); }).join(' · ') });
+      var custDeskOpen = deskMock({ items: CUST, active: first.id, title: T(first.key), aria: T('sm.desk') + ': ' + custList });
+      var custDeskFold = deskMock({ items: CUST, active: first.id, title: T(first.key), folded: true, aria: T('sm.deskFolded') });
+
+      function chip(href, label, on) {
+        return '<a class="ma-chip' + (on ? ' is-selected' : '') + '" href="' + E(href) + '"' + (on ? ' aria-current="true"' : '') + '>' +
+          '<span class="ma-chip__check">' + I('check') + '</span>' + E(label) + '</a>';
+      }
+      var code =
+        'window.MA.CUSTOMER_NAV = [\n' +
+        (catFirst
+          ? "  <mark>{ id: 'ranked',     ..., bar: true },</mark>\n  { id: 'discover',   ..., bar: true },\n"
+          : "  { id: 'discover',   ..., bar: true },\n  <mark>{ id: 'ranked',     ..., bar: true },</mark>   // move above to put Ranked first\n") +
+        "  { id: 'feed',       ..., bar: true },\n  { id: 'search',     ..., bar: false },\n  { id: 'near-me',    ..., bar: true },\n" +
+        "  { id: 'orders',     ..., bar: false },\n  { id: 'chat',       ..., bar: false },\n  { id: 'account',    ..., bar: true }\n];";
+
+      function notes(keys) {
+        return '<ul class="sm-notes" role="list">' + keys.map(function (k) {
+          return '<li>' + I('check') + '<span>' + E(T(k)) + '</span></li>';
+        }).join('') + '</ul>';
+      }
+
+      var customers = '<section class="sm-section" id="customers" aria-labelledby="cust-title">' +
+        '<header><h2 class="ma-h1" id="cust-title">' + E(T('sm.cust.title')) + '</h2><p>' + E(T('sm.cust.sub')) + '</p></header>' +
+        '<div class="sm-models">' +
+          '<figure class="sm-fig"><span class="sm-fig__title">' + E(T('sm.phone')) + '</span>' + custPhone +
+            '<figcaption>' + E(T('sm.phoneCap')) + '</figcaption></figure>' +
+          '<div class="ma-stack">' +
+            '<figure class="sm-fig"><span class="sm-fig__title">' + E(T('sm.desk')) + ': ' + E(T('sm.deskOpen')) + '</span>' + custDeskOpen + '</figure>' +
+            '<figure class="sm-fig"><span class="sm-fig__title">' + E(T('sm.deskFolded')) + '</span>' + custDeskFold +
+              '<figcaption>' + E(T('sm.deskCap')) + '</figcaption></figure>' +
+          '</div>' +
+        '</div>' +
+        notes(['sm.cust.n1', 'sm.cust.n2', 'sm.cust.n3', 'sm.cust.n4', 'sm.cust.n5']) +
+        '<div class="sm-order" id="order">' +
+          '<h3 class="ma-h2">' + E(T('sm.order.title')) + '</h3>' +
+          '<p>' + E(T('sm.order.body')) + '</p>' +
+          '<div class="ma-chips" role="group" aria-label="' + E(T('sm.order.preview')) + '">' +
+            chip(MA.selfHref({ first: null }) + '#order', T('sm.order.discover'), !catFirst) +
+            chip(MA.selfHref({ first: 'ranked' }) + '#order', T('sm.order.ranked'), catFirst) +
+          '</div>' +
+          '<pre class="sm-code" dir="ltr" lang="en">' + code + '</pre>' +
+        '</div>' +
+      '</section>';
+
+      var OWN = MA.OWNER_NAV;
+      var owners = '<section class="sm-section" id="owners" aria-labelledby="own-title">' +
+        '<header><h2 class="ma-h1" id="own-title">' + E(T('sm.own.title')) + '</h2><p>' + E(T('sm.own.sub')) + '</p></header>' +
+        '<div class="sm-models">' +
+          '<figure class="sm-fig"><span class="sm-fig__title">' + E(T('sm.ownPhone')) + '</span>' +
+            phoneMock({ owner: true, items: OWN, active: 'owner-insights', title: T('nav.ownerInsights'), aria: T('sm.ownPhone') + ': ' + OWN.map(function (i) { return T(i.key); }).join(' · ') }) +
+          '</figure>' +
+          '<figure class="sm-fig"><span class="sm-fig__title">' + E(T('sm.ownDesk')) + '</span>' +
+            deskMock({ owner: true, items: OWN, active: 'owner-insights', title: T('nav.ownerInsights'), aria: T('sm.ownDesk') }) +
+          '</figure>' +
+        '</div>' +
+        notes(['sm.own.n1', 'sm.own.n2', 'sm.own.n3', 'sm.own.n4']) +
+      '</section>';
+
+      // ---- the social layer ---------------------------------------------------
+      function absent(keys) {
+        return '<ul role="list">' + keys.map(function (k) { return '<li>' + I('close') + '<span>' + E(T(k)) + '</span></li>'; }).join('') + '</ul>';
+      }
+      var social = '<section class="sm-section" id="social" aria-labelledby="soc-title">' +
+        '<header><h2 class="ma-h1" id="soc-title">' + E(T('sm.soc.title')) + '</h2><p>' + E(T('sm.soc.sub')) + '</p></header>' +
+        '<div class="sm-social">' +
+          '<div class="ma-stack">' +
+            notes(['sm.soc.n1', 'sm.soc.n2', 'sm.soc.n3', 'sm.soc.n4', 'sm.soc.n5', 'sm.soc.n6']) +
+          '</div>' +
+          '<div class="sm-absent"><h3 class="ma-h3">' + E(T('sm.ab.title')) + '</h3>' +
+            absent(['sm.ab.likes', 'sm.ab.follow', 'sm.ab.comments', 'sm.ab.push']) + '</div>' +
+        '</div>' +
+      '</section>';
+
+      // ---- today vs the redesign ---------------------------------------------
+      function tabs(keys) {
+        return '<ul class="sm-tabs" role="list">' + keys.map(function (k) { return '<li>' + E(T(k)) + '</li>'; }).join('') + '</ul>';
+      }
+      function rows(keys, icon) {
+        return '<ul role="list">' + keys.map(function (k) { return '<li>' + I(icon) + '<span>' + E(T(k)) + '</span></li>'; }).join('') + '</ul>';
+      }
+      var compare = '<section class="sm-section" id="compare" aria-labelledby="cmp-title">' +
+        '<header><h2 class="ma-h1" id="cmp-title">' + E(T('sm.cmp.title')) + '</h2><p>' + E(T('sm.cmp.sub')) + '</p></header>' +
+        '<div class="sm-compare">' +
+          '<div class="sm-cmp"><h3 class="ma-h2">' + E(T('sm.cmp.today')) + '</h3>' +
+            '<div class="ma-stack--sm"><h4 class="ma-label ma-muted">' + E(T('sm.cmp.phoneTabs')) + '</h4>' +
+              tabs(['sm.cur.ranked', 'sm.cur.feed', 'sm.cur.near', 'sm.cur.you']) + '</div>' +
+            '<div class="ma-stack--sm"><h4 class="ma-label ma-muted">' + E(T('sm.cmp.deskTabs')) + '</h4>' +
+              tabs(['sm.cur.ranked', 'sm.cur.feed', 'sm.cur.near', 'sm.cur.search', 'sm.cur.lang', 'sm.cur.you']) + '</div>' +
+            rows(['sm.t1', 'sm.t2', 'sm.t3', 'sm.t4', 'sm.t5', 'sm.t6'], 'info') +
+          '</div>' +
+          '<div class="sm-cmp sm-cmp--new"><h3 class="ma-h2">' + E(T('sm.cmp.new')) + '</h3>' +
+            '<div class="ma-stack--sm"><h4 class="ma-label ma-muted">' + E(T('sm.phone')) + '</h4>' +
+              '<ul class="sm-tabs" role="list">' + barItems.map(function (i) { return '<li>' + E(T(i.key)) + '</li>'; }).join('') + '</ul></div>' +
+            '<div class="ma-stack--sm"><h4 class="ma-label ma-muted">' + E(T('sm.desk')) + '</h4>' +
+              '<ul class="sm-tabs" role="list">' + CUST.map(function (i) { return '<li>' + E(T(i.key)) + '</li>'; }).join('') + '</ul></div>' +
+            rows(['sm.r1', 'sm.r7', 'sm.r2', 'sm.r3', 'sm.r4', 'sm.r5', 'sm.r6'], 'check') +
+          '</div>' +
+        '</div>' +
+        '<div class="sm-why"><h3 class="ma-h2">' + E(T('sm.why.title')) + '</h3><p>' + E(T('sm.why.body')) + '</p></div>' +
+      '</section>';
+
+      var jump = '<nav aria-label="' + E(T('sm.jump')) + '"><ul class="sm-jump" role="list">' +
+        [['map', 'sm.j.map'], ['homes', 'sm.j.homes'], ['customers', 'sm.j.customers'], ['owners', 'sm.j.owners'], ['social', 'sm.j.social'], ['compare', 'sm.j.compare']].map(function (j) {
+          return '<li><a class="ma-chip" href="#' + j[0] + '">' + E(T(j[1])) + '</a></li>';
+        }).join('') + '</ul></nav>';
+
+      $('sm-root').innerHTML =
+        '<header class="sm-intro"><h1 class="ma-display">' + E(T('sm.title')) + '</h1><p class="ma-body-lg">' + E(T('sm.lead')) + '</p>' + jump + '</header>' +
+        sitemap + homes + customers + owners + social + compare;
+    })();
+  </script>
+</body>
+</html>

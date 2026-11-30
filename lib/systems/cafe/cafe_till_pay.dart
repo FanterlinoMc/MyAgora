@@ -304,7 +304,7 @@ class _CafePaySheetState extends ConsumerState<_CafePaySheet> {
           const SizedBox(height: 6),
           Text(
             l10n.cafePayAmountChanged,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.alarm),
           ),
         ],
@@ -324,7 +324,7 @@ class _CafePaySheetState extends ConsumerState<_CafePaySheet> {
           const SizedBox(height: AgoraTokens.s10),
           Text(
             l10n.cafePayNotRecordedNote,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkMuted),
           ),
         ] else ...<Widget>[
@@ -344,7 +344,7 @@ class _CafePaySheetState extends ConsumerState<_CafePaySheet> {
             const SizedBox(height: AgoraTokens.s14),
             Text(
               l10n.cafePayHow,
-              style: cafeProse(ref, AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkSecondary),
             ),
             const SizedBox(height: 6),
@@ -414,7 +414,7 @@ class _CafePaySheetState extends ConsumerState<_CafePaySheet> {
                           : latinPrice(cafeFromCents(cents)),
                       compact: true,
                       tone: cafeParseCents(_tendered.text) == cents
-                          ? CafeButtonTone.primary
+                          ? CafeButtonTone.selected
                           : CafeButtonTone.quiet,
                       onPressed: () => setState(() {
                         _tendered.text = latinPrice(cafeFromCents(cents))
@@ -439,7 +439,7 @@ class _CafePaySheetState extends ConsumerState<_CafePaySheet> {
           const SizedBox(height: AgoraTokens.s10),
           Text(
             _error ?? problem!,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.alarm),
           ),
         ],
@@ -606,7 +606,7 @@ class _CafePaySheetState extends ConsumerState<_CafePaySheet> {
           const SizedBox(height: 6),
           Text(
             l10n.cafePayAlreadyClosed,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkMuted),
           ),
         ],
@@ -642,7 +642,7 @@ class _CafePaySheetState extends ConsumerState<_CafePaySheet> {
           const SizedBox(height: AgoraTokens.s10),
           Text(
             l10n.cafePayTableStillOpen,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkMuted),
           ),
         ],
@@ -707,13 +707,13 @@ class _CafeCancelSheetState extends ConsumerState<_CafeCancelSheet> {
         const SizedBox(height: AgoraTokens.s10),
         Text(
           l10n.cafeCancelTabBody,
-          style: cafeProse(ref, AgoraTokens.body135)
+          style: cafeProse(ref, CafeType.body)
               .copyWith(color: palette.inkSecondary),
         ),
         const SizedBox(height: AgoraTokens.s14),
         Text(
           l10n.cafeCancelReasonLabel,
-          style: cafeProse(ref, AgoraTokens.label125)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: palette.inkSecondary),
         ),
         const SizedBox(height: 6),
@@ -726,7 +726,7 @@ class _CafeCancelSheetState extends ConsumerState<_CafeCancelSheet> {
                 label: preset,
                 compact: true,
                 tone: _reason.text.trim() == preset
-                    ? CafeButtonTone.primary
+                    ? CafeButtonTone.selected
                     : CafeButtonTone.quiet,
                 onPressed: () => setState(() {
                   _reason.text = preset;
@@ -748,7 +748,7 @@ class _CafeCancelSheetState extends ConsumerState<_CafeCancelSheet> {
           const SizedBox(height: 6),
           Text(
             _error!,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.alarm),
           ),
         ],
@@ -850,7 +850,7 @@ class _SheetHeading extends ConsumerWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: cafeFigured(ref, AgoraTokens.label125)
+                  style: cafeFigured(ref, CafeType.label)
                       .copyWith(color: palette.inkMuted),
                 ),
             ],
@@ -891,7 +891,7 @@ class _MoneyRow extends ConsumerWidget {
               label,
               style: cafeProse(
                 ref,
-                emphasis ? AgoraTokens.title15 : AgoraTokens.body135,
+                emphasis ? AgoraTokens.title15 : CafeType.small,
               ).copyWith(color: emphasis ? palette.ink : palette.inkSecondary),
             ),
           ),
@@ -900,7 +900,7 @@ class _MoneyRow extends ConsumerWidget {
             amount: cafeFromCents(cents),
             numeralStyle:
                 emphasis ? AgoraTokens.numeral22 : AgoraTokens.numeral17,
-            currencyStyle: AgoraTokens.label125,
+            currencyStyle: CafeType.label,
             color: emphasis ? palette.priceInk : palette.inkSecondary,
           ),
         ],
@@ -964,7 +964,7 @@ class _MethodChoice extends StatelessWidget {
             },
             compact: true,
             tone: method == selected
-                ? CafeButtonTone.primary
+                ? CafeButtonTone.selected
                 : CafeButtonTone.quiet,
             onPressed: () => onPick(method),
           ),

@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Search, after the live app's 9a (phone) and 3b (desktop):
+       lib/ui/pages/product discovery/discovery_page.dart and its components.
+       Page-scoped classes are sr-*. Logical properties only.
+       URL states: q=<text> (default "[search term]"), state=typing|none|recent,
+       tab=offers|biz (default offers = live "Products" half), open=1 (Open now,
+       the Businesses half only), cat=<id>, sort=cheapest|dearest|newest|closest,
+       sheet=1 (phone filter sheet open). No rank anywhere on this screen. */
+    .sr { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; container-name: sr; }
+
+    /* ---- the field (live SearchQueryField: search glyph, hint, clear) */
+    .sr-field .ma-input { min-block-size: 3.25rem; font-size: var(--fs-body-lg); }
+    .sr-field .ma-search__clear[hidden] { display: none; }
+
+    /* ---- the two halves (live SearchSegments: a tray of two equal buttons) */
+    .sr-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem;
+      background: var(--surface); border: var(--border-control); border-radius: var(--radius-md); }
+    .sr-seg [role="tab"] { min-block-size: var(--tap); padding: var(--space-1) var(--space-3); border: 0; border-radius: calc(var(--radius-md) - 0.25rem);
+      background: transparent; color: var(--text); font: inherit; font-weight: var(--fw-medium); cursor: pointer; line-height: 1.25;
+      transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out); }
+    .sr-seg [role="tab"]:hover { background: var(--surface-2); }
+    .sr-seg [role="tab"][aria-selected="true"] { background: var(--primary-tint); color: var(--primary); font-weight: var(--fw-semibold); }
+
+    /* ---- meta row (live _MetaRow): count, spacer, sort chip, filter button */
+    .sr-meta { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+    .sr-count { flex: 1 1 auto; min-inline-size: 0; color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-medium); }
+    .sr-sortwrap { position: relative; flex: 0 1 auto; min-inline-size: 0; }
+    .sr-sortchip { max-inline-size: 100%; }
+    .sr-sortchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 0; }
+    .sr-sortmenu { position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + var(--space-1)); z-index: 20;
+      min-inline-size: 13rem; margin: 0; padding: var(--space-1); list-style: none;
+      background: var(--surface); border: var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-overlay); }
+    .sr-sortmenu[hidden] { display: none; }
+    .sr-sortmenu__title { padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--fs-small); font-weight: var(--fw-semibold); color: var(--text-muted); }
+    .sr-sortmenu button { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); inline-size: 100%;
+      min-block-size: var(--tap); padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm, 0.375rem);
+      background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+    .sr-sortmenu button:hover { background: var(--surface-2); }
+    .sr-sortmenu button[aria-checked="true"] { color: var(--primary); font-weight: var(--fw-semibold); }
+    .sr-sortmenu button .ma-icon { visibility: hidden; }
+    .sr-sortmenu button[aria-checked="true"] .ma-icon { visibility: visible; }
+    .sr-filterbtn { position: relative; flex: none; border: var(--border-control); background: var(--surface); }
+    .sr-filterbtn__dot { position: absolute; inset-block-start: 0.45rem; inset-inline-end: 0.45rem; inline-size: 0.55rem; block-size: 0.55rem;
+      border-radius: 50%; background: var(--primary); border: 2px solid var(--surface); }
+    .sr-filterbtn__dot[hidden] { display: none; }
+
+    /* ---- product cards (live SearchResultCard): media, name, price + unit, store line */
+    .sr-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5) var(--space-3);
+      grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sr-card { display: grid; align-content: start; gap: var(--space-2); min-inline-size: 0; animation: ma-rise var(--dur-slow) var(--ease-out) both; }
+    .sr-card__link { display: grid; gap: var(--space-2); color: var(--text); text-decoration: none; border-radius: var(--radius-lg); }
+    .sr-card__link:hover .sr-card__name { color: var(--primary); }
+    /* A striped placeholder where the product photo would be (live: placeholderFill). */
+    .sr-media { display: grid; place-items: center; gap: var(--space-1); block-size: 11.5rem; border-radius: var(--radius-lg);
+      background-color: var(--surface-2);
+      background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--text) 6%, transparent) 10px 20px);
+      color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-medium); border: var(--border); }
+    .sr-media .ma-icon { inline-size: 1.5rem; block-size: 1.5rem; }
+    .sr-card__name { font-family: var(--font-heading); font-weight: var(--fw-semibold); font-size: var(--fs-body); line-height: var(--lh-body);
+      overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .sr-card__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+    .sr-card__amount { font-family: var(--font-heading); font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
+    .sr-card__unit { color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-medium); }
+    .sr-card__store { color: var(--text-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+
+    /* ---- business rows (live StoreResultRow): logo 42, name, meta, matches, rating */
+    .sr-bizlist { list-style: none; margin: 0; padding: 0; }
+    .sr-bizlist > li + li { border-block-start: var(--border); }
+    .sr-biz { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
+      padding-block: var(--space-3); animation: ma-rise var(--dur-slow) var(--ease-out) both; }
+    .sr-biz .ma-avatar--biz { inline-size: 2.75rem; block-size: 2.75rem; }
+    .sr-biz .ma-avatar--biz .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+    .sr-biz__body { display: grid; gap: 0.125rem; min-inline-size: 0; }
+    .sr-biz__name { display: inline-flex; align-items: center; min-block-size: var(--tap); justify-self: start; max-inline-size: 100%;
+      font-family: var(--font-heading); font-weight: var(--fw-semibold); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+    .sr-biz__name:hover { color: var(--primary); }
+    .sr-biz__meta, .sr-biz__match { color: var(--text-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+    .sr-biz__rating { display: inline-flex; align-items: center; gap: var(--space-1); font-family: var(--font-heading); font-size: var(--fs-numeral); font-weight: var(--fw-semibold); }
+    .sr-biz__rating .ma-icon { color: var(--star); inline-size: 1.125rem; block-size: 1.125rem; }
+
+    /* ---- end of results, state messages (live _PagingFooterRow, _message) */
+    .sr-end { margin: 0; padding-block: var(--space-6) var(--space-2); text-align: center; color: var(--text-muted); font-size: var(--fs-small); }
+    .sr-msg { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-10) var(--space-4); text-align: center; }
+    .sr-msg__title { font-family: var(--font-heading); font-size: var(--fs-h3); font-weight: var(--fw-semibold); line-height: var(--lh-h3); overflow-wrap: anywhere; max-inline-size: var(--measure); }
+    .sr-msg__body { color: var(--text-muted); max-inline-size: var(--measure-narrow); }
+    .sr-msg__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-2); margin-block-start: var(--space-2); }
+
+    /* ---- filter controls shared by the phone sheet and the desktop rail */
+    .sr-fsec { display: grid; gap: var(--space-2); border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+    .sr-eyebrow { padding: 0; font-size: var(--fs-small); font-weight: var(--fw-semibold); color: var(--text-muted); }
+    .sr-fnote { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-body); max-inline-size: 40ch; }
+    .sr-price { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+    .sr-price .ma-field { min-inline-size: 0; }
+    .sr-price .ma-input { min-block-size: var(--tap); }
+    .sr-check { display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--tap); padding-inline: var(--space-2);
+      border-radius: var(--radius-md); cursor: pointer; }
+    .sr-check:hover { background: var(--surface-2); }
+    .sr-check input { inline-size: 1.125rem; block-size: 1.125rem; margin: 0; accent-color: var(--primary); flex: none; }
+    .sr-check__label { flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+    .sr-check__count { color: var(--text-muted); font-size: var(--fs-small); font-family: var(--font-heading); }
+    .sr-check:has(input:checked) { color: var(--primary); font-weight: var(--fw-semibold); }
+    .sr-fchips { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+    .sr-fchips .ma-chip .sr-check__count { margin-inline-start: var(--space-1); }
+
+    /* ---- phone: the filter sheet (live openSearchFilters -> DiscoveryFilters) */
+    .sr-sheet[hidden] { display: none; }
+    .sr-sheet { position: fixed; inset: 0; z-index: 60; display: grid; align-items: end; }
+    .sr-sheet__scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--text) 45%, transparent); border: 0; padding: 0; cursor: pointer; }
+    .sr-sheet__panel { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); max-block-size: 85dvh;
+      background: var(--surface); border-start-start-radius: var(--radius-xl); border-start-end-radius: var(--radius-xl); box-shadow: var(--shadow-overlay); }
+    .sr-sheet__head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--gutter) var(--space-2); border-block-end: var(--border); }
+    .sr-sheet__title { flex: 1 1 auto; min-inline-size: 0; font-family: var(--font-heading); font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
+    .sr-sheet__body { display: grid; align-content: start; gap: var(--space-5); padding: var(--space-4) var(--gutter) var(--space-8); overflow-y: auto; }
+
+    /* ---- phone composition (live build(): query row, segments, meta, results) */
+    .sr-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .sr-rail, .sr-head { display: none; }
+    .sr-phonetop { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+    .sr-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+    .sr-field, .sr-field .ma-search, .sr-field .ma-input { min-inline-size: 0; inline-size: 100%; }
+    .sr-field .ma-input { text-overflow: ellipsis; }
+
+    /* ---- desktop composition (live _desktop(): rail beside the results column) */
+    @container sr (min-width: 52rem) {
+      .sr-page { grid-template-columns: 16.5rem minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+      .sr-phonetop, .sr-sheet { display: none !important; }
+      .sr-rail { display: grid; align-content: start; gap: var(--space-6); position: sticky; inset-block-start: 5rem;
+        max-block-size: calc(100dvh - 6rem); overflow-y: auto; padding-inline-end: var(--space-6); border-inline-end: var(--border); }
+      .sr-rail__top { display: flex; align-items: center; gap: var(--space-2); }
+      .sr-rail__title { flex: 1 1 auto; min-inline-size: 0; font-family: var(--font-heading); font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
+      .sr-head { display: grid; gap: var(--space-2); padding-block-end: var(--space-2); }
+      .sr-head .sr-field { max-inline-size: 36rem; margin-block-end: var(--space-4); }
+      .sr-head__title { font-family: var(--font-heading); font-size: var(--fs-h1); line-height: var(--lh-h1); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+      .sr-head__row { display: flex; align-items: center; gap: var(--space-4); margin-block-start: var(--space-3); }
+      .sr-head__row .sr-seg { inline-size: 20rem; max-inline-size: 100%; }
+      .sr-head__row .sr-sortwrap { margin-inline-start: auto; }
+      .sr-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-6) var(--space-5); }
+      .sr-bizlist { max-inline-size: 44rem; }
+      .sr-results { display: grid; gap: var(--space-4); min-inline-size: 0; }
+    }
+    @container sr (max-width: 22rem) { .sr-grid { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div class="sr" id="sr"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'sr.term': '[search term]',
+        'sr.typed': '[what you’re typing]',
+        'sr.tabsLabel': 'Kind of result',
+        'sr.count.offers.one': '[{n}] item',
+        'sr.count.offers.two': '[{n}] items',
+        'sr.count.offers.few': '[{n}] items',
+        'sr.count.offers.other': '[{n}] items',
+        'sr.count.biz.one': '[{n}] business',
+        'sr.count.biz.two': '[{n}] businesses',
+        'sr.count.biz.few': '[{n}] businesses',
+        'sr.count.biz.other': '[{n}] businesses',
+        'sr.sort.title': 'Sort by',
+        'sr.sort.change': 'Change order',
+        'sr.sort.cheapest': 'Cheapest first',
+        'sr.sort.dearest': 'Most expensive first',
+        'sr.sort.newest': 'Newest',
+        'sr.sort.closest': 'Closest',
+        'sr.filtersOn': 'some filters are on',
+        'sr.refine': 'Refine results',
+        'sr.clearAll': 'Clear all',
+        'sr.price': 'Price, EGP',
+        'sr.priceFrom': 'From',
+        'sr.priceTo': 'To',
+        'sr.hours': 'Opening hours',
+        'sr.openNote': 'Only businesses that list their hours.',
+        'sr.cat': 'Category',
+        'sr.area': 'Area',
+        'sr.areaN': '[Area {n}]',
+        'sr.matches.one': '[{n}] matching item',
+        'sr.matches.two': '[{n}] matching items',
+        'sr.matches.few': '[{n}] matching items',
+        'sr.matches.other': '[{n}] matching items',
+        'sr.matchedName': 'Matched by name',
+        'sr.end': 'That’s everything that matches.',
+        'sr.allResults': 'All results',
+        'sr.heading': '“{q}”',
+        'sr.none.title': 'Nothing matched “{q}”',
+        'sr.none.titleAll': 'Nothing matches',
+        'sr.none.body': 'Try a shorter word, or check the spelling.',
+        'sr.noBiz.title': 'No businesses match',
+        'sr.noBiz.body': 'Items still match this search. Switch to What they offer to see them.',
+        'sr.openEmpty.title': 'No matching business with listed hours is open now',
+        'sr.openEmpty.off': 'Show all businesses',
+        'sr.rating': 'Rating',
+        'sr.resultsLive': 'Results updated'
+      },
+      ar: {
+        'sr.term': '[كلمة البحث]',
+        'sr.typed': '[اللي بتكتبه]',
+        'sr.tabsLabel': 'نوع النتيجة',
+        'sr.count.offers.one': '[{n}] صنف',
+        'sr.count.offers.two': '[{n}] صنفين',
+        'sr.count.offers.few': '[{n}] أصناف',
+        'sr.count.offers.other': '[{n}] صنف',
+        'sr.count.biz.one': '[{n}] مكان',
+        'sr.count.biz.two': '[{n}] مكانين',
+        'sr.count.biz.few': '[{n}] أماكن',
+        'sr.count.biz.other': '[{n}] مكان',
+        'sr.sort.title': 'رتّب حسب',
+        'sr.sort.change': 'غيّر الترتيب',
+        'sr.sort.cheapest': 'الأرخص الأول',
+        'sr.sort.dearest': 'الأغلى الأول',
+        'sr.sort.newest': 'الأحدث',
+        'sr.sort.closest': 'الأقرب',
+        'sr.filtersOn': 'فيه فلاتر شغّالة',
+        'sr.refine': 'ظبّط النتايج',
+        'sr.clearAll': 'امسح الكل',
+        'sr.price': 'السعر بالـ EGP',
+        'sr.priceFrom': 'من',
+        'sr.priceTo': 'لحد',
+        'sr.hours': 'المواعيد',
+        'sr.openNote': 'بيظهر بس الأماكن اللي كاتبة مواعيدها.',
+        'sr.cat': 'القسم',
+        'sr.area': 'المنطقة',
+        'sr.areaN': '[المنطقة {n}]',
+        'sr.matches.one': '[{n}] صنف مطابق',
+        'sr.matches.two': '[{n}] صنفين مطابقين',
+        'sr.matches.few': '[{n}] أصناف مطابقة',
+        'sr.matches.other': '[{n}] صنف مطابق',
+        'sr.matchedName': 'مطابق بالاسم',
+        'sr.end': 'ده كل اللي طابق بحثك.',
+        'sr.allResults': 'كل النتايج',
+        'sr.heading': '«{q}»',
+        'sr.none.title': 'مفيش حاجة طابقت «{q}»',
+        'sr.none.titleAll': 'مفيش نتايج',
+        'sr.none.body': 'جرّب كلمة أقصر، أو اتأكد من الإملا.',
+        'sr.noBiz.title': 'مفيش أماكن مطابقة',
+        'sr.noBiz.body': 'لسه فيه أصناف مطابقة للبحث ده. روح لـ«اللي بيقدّموه» عشان تشوفها.',
+        'sr.openEmpty.title': 'مفيش مكان مطابق من اللي كاتبين مواعيدهم فاتح دلوقتي',
+        'sr.openEmpty.off': 'وريني كل الأماكن',
+        'sr.rating': 'التقييم',
+        'sr.resultsLive': 'النتايج اتحدّثت'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      // Search shows no rank (founder decision 7, spec 9a). A business's place
+      // lives on Ranked and on its own page, one tap away from each result.
+      function P(key, n) {
+        var m = n % 100, f = n === 1 ? 'one' : n === 2 ? 'two' : (m >= 3 && m <= 10) ? 'few' : 'other';
+        return T(key + '.' + f, { n: n });
+      }
+      var qs = new URLSearchParams(window.location.search);
+
+      MA.mountShell({ kind: 'customer', active: 'search', title: T('search.title'), back: 'history' });
+
+      // ---- State from the URL ---------------------------------------------
+      var mode = qs.get('state');
+      if (['typing', 'none', 'recent'].indexOf(mode) < 0) mode = 'results';
+      var q = qs.has('q') ? qs.get('q') : T('sr.term');
+      if (mode === 'typing') q = qs.has('q') ? q : T('sr.typed');
+      if (mode === 'recent' || (qs.has('q') && !q.trim())) { q = ''; if (mode !== 'none') mode = 'results'; }
+      var SORTS = ['cheapest', 'dearest', 'newest', 'closest'];
+      var state = {
+        tab: qs.get('tab') === 'biz' ? 'biz' : 'offers',        // live default: Products
+        open: qs.get('open') === '1',                            // Businesses half only
+        cat: MA.cat(qs.get('cat')) ? qs.get('cat') : '',
+        area: (function () { var a = parseInt(qs.get('area'), 10); return a >= 1 && a <= 4 ? String(a) : ''; })(),
+        sort: SORTS.indexOf(qs.get('sort')) >= 0 ? qs.get('sort') : 'cheapest',
+        sheet: qs.get('sheet') === '1'
+      };
+      var AREAS = 4;
+      // Facets: the categories the results fall in (live searchCategoryFacetsProvider),
+      // counts are placeholders. Five stand in for "the ones that matched".
+      var FACETS = ['coffee-shops', 'fashion', 'local-flavor', 'shopping', 'tech-stores'];
+
+      // ---- Placeholder data (nothing here is data) ------------------------
+      var OFFERS = 8;
+      var BIZ = [{ m: 3 }, { m: 0 }, { m: 5 }, { m: 1 }, { m: 0 }];
+      var BIZ_OPEN = [true, false, true, true, false];
+
+      function filtersSet() {
+        return !!(state.cat || state.area || (state.tab === 'biz' && state.open));
+      }
+      function syncUrl() {
+        try {
+          window.history.replaceState(null, '', MA.selfHref({
+            tab: state.tab === 'biz' ? 'biz' : null, open: state.open ? '1' : null, cat: state.cat || null,
+            area: state.area || null, sort: state.sort === 'cheapest' ? null : state.sort, sheet: null
+          }));
+        } catch (e) { /* some file:// contexts */ }
+      }
+      function TQ(key, text) { return E(T(key, { q: '@@Q@@' })).replace('@@Q@@', '<bdi>' + E(text) + '</bdi>'); }
+      function catOf(i) { return state.cat || FACETS[i % FACETS.length]; }
+      function bizHref(c) { return MA.href('business.html', { cat: c || null }); }
+      function areaOf(i) { return state.area ? T('sr.areaN', { n: state.area }) : T('common.placeholderArea'); }
+
+      // ---- The field --------------------------------------------------------
+      function field(id) {
+        return '<form class="sr-field" role="search" data-form action="search.html">' +
+          '<label class="ma-visually-hidden" for="' + id + '">' + E(T('search.label')) + '</label>' +
+          '<div class="ma-search"><span class="ma-search__icon">' + I('search') + '</span>' +
+            '<input class="ma-input" type="search" id="' + id + '" name="q" autocomplete="off" enterkeyhint="search" value="' + E(q) + '"' +
+              ' placeholder="' + E(T('search.placeholder')) + '" data-q>' +
+            '<button type="button" class="ma-iconbtn ma-search__clear" data-clear aria-label="' + E(T('search.clear')) + '"' + (q ? '' : ' hidden') + '>' + I('close') + '</button>' +
+          '</div></form>';
+      }
+
+      // ---- Segments: What they offer | Businesses ---------------------------
+      function segments(idp) {
+        function tab(t, key) {
+          var on = state.tab === t;
+          return '<button type="button" role="tab" id="' + idp + '-' + t + '" data-tab="' + t + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" aria-controls="sr-results">' + E(T(key)) + '</button>';
+        }
+        return '<div class="sr-seg" role="tablist" aria-label="' + E(T('sr.tabsLabel')) + '">' + tab('offers', 'search.tabOffers') + tab('biz', 'search.tabBusinesses') + '</div>';
+      }
+
+      // ---- Count, sort chip, filter button -----------------------------------
+      function shownOffers() { return mode === 'none' ? 0 : OFFERS; }
+      function shownBiz() {
+        if (mode === 'none') return [];
+        return BIZ.map(function (b, i) { return { m: b.m, i: i, open: BIZ_OPEN[i] }; }).filter(function (b) { return !state.open || b.open; });
+      }
+      function countText() {
+        return state.tab === 'offers' ? P('sr.count.offers', shownOffers()) : P('sr.count.biz', shownBiz().length);
+      }
+      function sortChip(idp) {
+        // The sort orders items; it has nothing to say about businesses (live showSort).
+        if (state.tab !== 'offers' || !shownOffers()) return '';
+        var items = SORTS.map(function (s) {
+          return '<li><button type="button" role="menuitemradio" data-sort="' + s + '" aria-checked="' + (state.sort === s) + '">' +
+            '<span>' + E(T('sr.sort.' + s)) + '</span>' + I('check') + '</button></li>';
+        }).join('');
+        return '<div class="sr-sortwrap">' +
+          '<button type="button" class="ma-chip sr-sortchip" data-sortbtn aria-haspopup="menu" aria-expanded="false" aria-controls="' + idp + '-menu"' +
+            ' aria-label="' + E(T('sr.sort.change') + ': ' + T('sr.sort.' + state.sort)) + '">' + I('list') + '<span>' + E(T('sr.sort.' + state.sort)) + '</span>' + I('chevron-down') + '</button>' +
+          '<ul class="sr-sortmenu" id="' + idp + '-menu" role="menu" aria-label="' + E(T('sr.sort.title')) + '" hidden>' +
+            '<li class="sr-sortmenu__title" role="presentation">' + E(T('sr.sort.title')) + '</li>' + items + '</ul></div>';
+      }
+      function metaRow() {
+        return '<div class="sr-meta">' +
+          '<p class="sr-count ma-num" data-count>' + E(countText()) + '</p>' +
+          sortChip('sr-m') +
+          '<button type="button" class="ma-iconbtn sr-filterbtn" data-openfilters aria-haspopup="dialog" aria-controls="sr-sheet"' +
+            ' aria-label="' + E(T('common.filters') + (filtersSet() ? ' (' + T('sr.filtersOn') + ')' : '')) + '">' + I('filter') +
+            '<span class="sr-filterbtn__dot" aria-hidden="true"' + (filtersSet() ? '' : ' hidden') + '></span></button>' +
+          '</div>';
+      }
+
+      // ---- Results ----------------------------------------------------------
+      function offerCard(i) {
+        var c = catOf(i);
+        return '<li class="sr-card"><a class="sr-card__link" href="' + E(bizHref(c)) + '">' +
+          '<span class="sr-media" aria-hidden="true">' + I('photo') + '<span>' + E(T('common.photo')) + '</span></span>' +
+          '<span class="sr-card__name">' + E(T('common.placeholderItem')) + '</span>' +
+          '<span class="sr-card__price"><bdi dir="ltr" class="sr-card__amount ma-num">[250]</bdi><span class="sr-card__unit">' + E(T('common.egp')) + '</span></span>' +
+          '<span class="sr-card__store">' + E(T('common.placeholderBusiness')) + ' | ' + E(areaOf(i)) + '</span>' +
+          '</a></li>';
+      }
+      function bizRow(b) {
+        var c = catOf(b.i);
+        var match = b.m > 0 ? P('sr.matches', b.m) : T('sr.matchedName');
+        return '<li class="sr-biz">' +
+          '<span class="ma-avatar ma-avatar--biz ma-cat-' + c + '" aria-hidden="true">' + MA.catIcon(c) + '</span>' +
+          '<div class="sr-biz__body">' +
+            '<a class="sr-biz__name" href="' + E(bizHref(c)) + '">' + E(T('common.placeholderBusiness')) + '</a>' +
+            '<p class="sr-biz__meta">' + E(MA.catLabel(c)) + ' · ' + E(areaOf(b.i)) + '</p>' +
+            '<p class="sr-biz__match">' + E(match) + '</p>' +
+          '</div>' +
+          '<span class="sr-biz__rating"><span class="ma-visually-hidden">' + E(T('sr.rating')) + ' </span>' + I('star-filled') + '<bdi dir="ltr" class="ma-num">[4.6]</bdi></span>' +
+          '</li>';
+      }
+      function textAction(label, attr) {
+        return '<button type="button" class="ma-btn ma-btn--quiet" ' + attr + '>' + E(label) + '</button>';
+      }
+      function msg(title, body, actions) {
+        return '<section class="sr-msg" aria-live="polite"><h2 class="sr-msg__title">' + title + '</h2>' +
+          (body ? '<p class="sr-msg__body">' + E(body) + '</p>' : '') +
+          (actions ? '<div class="sr-msg__actions">' + actions + '</div>' : '') + '</section>';
+      }
+      function results() {
+        var clear = filtersSet() ? textAction(T('common.clearFilters'), 'data-clear-filters') : '';
+        var nothing = q ? TQ('sr.none.title', q) : E(T('sr.none.titleAll'));
+        if (state.tab === 'biz') {
+          var list = shownBiz();
+          if (!list.length && state.open && mode !== 'none') {
+            return msg(E(T('sr.openEmpty.title')), T('sr.openNote'), textAction(T('sr.openEmpty.off'), 'data-open-off'));
+          }
+          if (!list.length) {
+            var offersMatch = shownOffers() > 0;
+            return msg(offersMatch ? E(T('sr.noBiz.title')) : nothing,
+              offersMatch ? T('sr.noBiz.body') : T('sr.none.body'),
+              clear + (offersMatch ? textAction(T('search.tabOffers'), 'data-tab-go="offers"') : ''));
+          }
+          return '<ul class="sr-bizlist" role="list">' + list.map(bizRow).join('') + '</ul><p class="sr-end">' + E(T('sr.end')) + '</p>';
+        }
+        if (!shownOffers()) {
+          return msg(nothing, T('sr.none.body'), clear + (shownBiz().length ? textAction(T('search.tabBusinesses'), 'data-tab-go="biz"') : ''));
+        }
+        var cards = '';
+        for (var i = 0; i < OFFERS; i++) cards += offerCard(i);
+        return '<ul class="sr-grid" role="list">' + cards + '</ul><p class="sr-end">' + E(T('sr.end')) + '</p>';
+      }
+
+      // ---- Filters: one set of controls, drawn in the sheet and in the rail ---
+      function openSection(idp) {
+        // Live: on the Businesses half only (a product has no opening hours).
+        if (state.tab !== 'biz') return '';
+        return '<div class="sr-fsec"><p class="sr-eyebrow">' + E(T('sr.hours')) + '</p>' +
+          '<label class="sr-check"><input type="checkbox" data-open' + (state.open ? ' checked' : '') + '>' +
+            '<span class="sr-check__label">' + E(T('common.openNow')) + '</span></label>' +
+          '<p class="sr-fnote">' + E(T('sr.openNote')) + '</p></div>';
+      }
+      function priceSection(idp) {
+        // Live: on the What-they-offer half only (a business has no price).
+        if (state.tab !== 'offers') return '';
+        return '<div class="sr-fsec"><p class="sr-eyebrow" id="' + idp + '-price">' + E(T('sr.price')) + '</p>' +
+          '<div class="sr-price" role="group" aria-labelledby="' + idp + '-price">' +
+            '<div class="ma-field"><label class="ma-field__label" for="' + idp + '-min">' + E(T('sr.priceFrom')) + '</label>' +
+              '<input class="ma-input ma-num" id="' + idp + '-min" inputmode="numeric" dir="ltr" placeholder="[0]"></div>' +
+            '<div class="ma-field"><label class="ma-field__label" for="' + idp + '-max">' + E(T('sr.priceTo')) + '</label>' +
+              '<input class="ma-input ma-num" id="' + idp + '-max" inputmode="numeric" dir="ltr" placeholder="[5000]"></div>' +
+          '</div></div>';
+      }
+      function facetList() {
+        var list = FACETS.slice();
+        if (state.cat && list.indexOf(state.cat) < 0) list.unshift(state.cat);
+        return list;
+      }
+      function catSection(idp, asChips) {
+        var counts = ['[9]', '[6]', '[4]', '[3]', '[1]'];
+        var rows = facetList().map(function (c, i) {
+          var on = state.cat === c;
+          var count = '<span class="sr-check__count ma-num">' + E(counts[i] || '[0]') + '</span>';
+          if (asChips) {
+            return '<li><button type="button" class="ma-chip" data-cat="' + c + '" aria-pressed="' + on + '">' +
+              I('check', { class: 'ma-chip__check' }) + E(MA.catLabel(c)) + count + '</button></li>';
+          }
+          return '<label class="sr-check"><input type="checkbox" data-cat="' + c + '"' + (on ? ' checked' : '') + '>' +
+            '<span class="sr-check__label">' + E(MA.catLabel(c)) + '</span>' + count + '</label>';
+        }).join('');
+        return '<div class="sr-fsec" role="group" aria-labelledby="' + idp + '-cat"><p class="sr-eyebrow" id="' + idp + '-cat">' + E(T('sr.cat')) + '</p>' +
+          (asChips ? '<ul class="sr-fchips" role="list">' + rows + '</ul>' : rows) + '</div>';
+      }
+      function areaSection(idp, asChips) {
+        var opts = [''].concat([1, 2, 3, 4].map(String));
+        var rows = opts.map(function (a) {
+          var label = a ? T('sr.areaN', { n: a }) : T('common.allAreas');
+          var on = state.area === a;
+          if (asChips) {
+            return '<li><button type="button" class="ma-chip" data-area="' + a + '" aria-pressed="' + on + '">' + I('check', { class: 'ma-chip__check' }) + E(label) + '</button></li>';
+          }
+          return '<label class="sr-check"><input type="radio" name="' + idp + '-area" data-area="' + a + '"' + (on ? ' checked' : '') + '>' +
+            '<span class="sr-check__label">' + E(label) + '</span></label>';
+        }).join('');
+        return '<div class="sr-fsec" role="group" aria-labelledby="' + idp + '-area"><p class="sr-eyebrow" id="' + idp + '-area">' + E(T('sr.area')) + '</p>' +
+          (asChips ? '<ul class="sr-fchips" role="list">' + rows + '</ul>' : rows) + '</div>';
+      }
+      function clearAllBtn() {
+        return filtersSet() ? '<button type="button" class="ma-btn ma-btn--quiet" data-clear-filters>' + E(T('sr.clearAll')) + '</button>' : '';
+      }
+      // Live rail order: Price · Opening hours · Category · Location.
+      function rail() {
+        return '<div class="sr-rail__top"><h2 class="sr-rail__title">' + E(T('common.filters')) + '</h2>' + clearAllBtn() + '</div>' +
+          priceSection('sr-r') + openSection('sr-r') + catSection('sr-r', false) + areaSection('sr-r', false);
+      }
+      // Live sheet order: Open now · Category · Price · Location.
+      function sheetBody() {
+        return openSection('sr-s') + catSection('sr-s', true) + priceSection('sr-s') + areaSection('sr-s', true);
+      }
+      function sheet() {
+        return '<div class="sr-sheet" id="sr-sheet"' + (state.sheet ? '' : ' hidden') + '>' +
+          '<button type="button" class="sr-sheet__scrim" data-closefilters tabindex="-1" aria-label="' + E(T('common.close')) + '"></button>' +
+          '<section class="sr-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="sr-sheet-t">' +
+            '<div class="sr-sheet__head"><h2 class="sr-sheet__title" id="sr-sheet-t">' + E(T('sr.refine')) + '</h2>' +
+              '<span data-sheetclear>' + clearAllBtn() + '</span>' +
+              '<button type="button" class="ma-iconbtn" data-closefilters aria-label="' + E(T('common.close')) + '">' + I('close') + '</button></div>' +
+            '<div class="sr-sheet__body" id="sr-sheetbody">' + sheetBody() + '</div>' +
+          '</section></div>';
+      }
+
+      // ---- Compose ---------------------------------------------------------
+      var root = document.getElementById('sr');
+      function headTitle() { return q ? TQ('sr.heading', q) : E(T('sr.allResults')); }
+      root.innerHTML =
+        '<div class="sr-page">' +
+          '<aside class="sr-rail" id="sr-rail" aria-label="' + E(T('common.filters')) + '">' + rail() + '</aside>' +
+          '<div class="sr-results">' +
+            '<div class="sr-phonetop">' + field('sr-q') + segments('sr-pt') + '<div id="sr-meta">' + metaRow() + '</div></div>' +
+            '<header class="sr-head">' + field('sr-qd') +
+              '<h1 class="sr-head__title">' + headTitle() + '</h1>' +
+              '<p class="sr-count ma-num" data-count>' + E(countText()) + '</p>' +
+              '<div class="sr-head__row">' + segments('sr-dt') + '<span id="sr-dsort">' + sortChip('sr-d') + '</span></div>' +
+            '</header>' +
+            '<p class="ma-visually-hidden" aria-live="polite" id="sr-live"></p>' +
+            '<div id="sr-results">' + results() + '</div>' +
+          '</div>' +
+        '</div>' + sheet();
+
+      function rerender(announce) {
+        document.getElementById('sr-results').innerHTML = results();
+        document.getElementById('sr-meta').innerHTML = metaRow();
+        document.getElementById('sr-dsort').innerHTML = sortChip('sr-d');
+        document.querySelectorAll('[data-count]').forEach(function (n) { n.textContent = countText(); });
+        document.getElementById('sr-rail').innerHTML = rail();
+        document.getElementById('sr-sheetbody').innerHTML = sheetBody();
+        document.querySelector('[data-sheetclear]').innerHTML = clearAllBtn();
+        document.querySelectorAll('.sr-seg [role="tab"]').forEach(function (b) {
+          var on = b.getAttribute('data-tab') === state.tab;
+          b.setAttribute('aria-selected', String(on)); b.setAttribute('tabindex', on ? '0' : '-1');
+        });
+        if (announce) document.getElementById('sr-live').textContent = T('sr.resultsLive');
+        syncUrl();
+      }
+
+      // One delegated listener: everything above is re-rendered in place.
+      document.addEventListener('click', function (e) {
+        var el = e.target.closest('button, input');
+        if (!el || !root.contains(el)) { closeMenus(); return; }
+        if (!el.matches('[data-sortbtn]')) closeMenus();
+        if (el.matches('[data-tab]')) { state.tab = el.getAttribute('data-tab'); rerender(true); return; }
+        if (el.matches('[data-tab-go]')) { state.tab = el.getAttribute('data-tab-go'); rerender(true); return; }
+        if (el.matches('[data-clear-filters]')) { state.cat = ''; state.area = ''; state.open = false; rerender(true); return; }
+        if (el.matches('[data-open-off]')) { state.open = false; rerender(true); return; }
+        if (el.matches('[data-open]')) { state.open = el.checked; rerender(true); return; }
+        if (el.matches('[data-cat]')) { var c = el.getAttribute('data-cat'); state.cat = state.cat === c ? '' : c; rerender(true); return; }
+        if (el.matches('[data-area]')) { state.area = el.getAttribute('data-area'); rerender(true); return; }
+        if (el.matches('[data-sort]')) { state.sort = el.getAttribute('data-sort'); rerender(true); return; }
+        if (el.matches('[data-sortbtn]')) {
+          var menu = document.getElementById(el.getAttribute('aria-controls'));
+          var open = menu.hidden;
+          closeMenus();
+          menu.hidden = !open; el.setAttribute('aria-expanded', String(open));
+          if (open) { var first = menu.querySelector('[aria-checked="true"]'); if (first) first.focus(); }
+          return;
+        }
+        if (el.matches('[data-openfilters]')) { setSheet(true); return; }
+        if (el.matches('[data-closefilters]')) { setSheet(false); return; }
+        if (el.matches('[data-clear]')) {
+          var form = el.closest('form'); var inp = form.querySelector('[data-q]');
+          inp.value = ''; el.hidden = true; inp.focus();
+        }
+      });
+      function closeMenus() {
+        document.querySelectorAll('.sr-sortmenu').forEach(function (m) { m.hidden = true; });
+        document.querySelectorAll('[data-sortbtn]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+      }
+      function setSheet(open) {
+        var s = document.getElementById('sr-sheet');
+        s.hidden = !open;
+        if (open) { var c = s.querySelector('.sr-sheet__head [data-closefilters]'); if (c) c.focus(); }
+        else { var b = document.querySelector('[data-openfilters]'); if (b) b.focus(); }
+      }
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { closeMenus(); if (!document.getElementById('sr-sheet').hidden) setSheet(false); }
+        var tab = e.target.closest && e.target.closest('.sr-seg [role="tab"]');
+        if (tab && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault();
+          state.tab = state.tab === 'offers' ? 'biz' : 'offers';
+          var id = tab.id.replace(/-(offers|biz)$/, '-' + state.tab);
+          rerender(true);
+          var next = document.getElementById(id); if (next) next.focus();
+        }
+      });
+      // The field: results follow the words (live debounces; here Enter submits).
+      document.querySelectorAll('[data-form]').forEach(function (form) {
+        var inp = form.querySelector('[data-q]'), clr = form.querySelector('[data-clear]');
+        inp.addEventListener('input', function () { clr.hidden = !inp.value; });
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var v = inp.value.trim();
+          window.location.href = MA.href('search.html', {
+            q: v, state: v ? null : 'recent', tab: state.tab === 'biz' ? 'biz' : null,
+            open: state.open ? '1' : null, cat: state.cat || null, area: state.area || null
+          });
+        });
+      });
+      // The field on screen gets focus on arrival (finding is this screen's job).
+      var wide = getComputedStyle(document.querySelector('.sr-head')).display !== 'none';
+      var focusEl = document.getElementById(wide ? 'sr-qd' : 'sr-q');
+      if (!state.sheet) { try { focusEl.focus({ preventScroll: true }); } catch (e) { focusEl.focus(); } }
+    })();
+  </script>
+</body>
+</html>

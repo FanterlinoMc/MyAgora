@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Orders: the live app's 2f (phone, User/orders.dart + orders_sections.dart)
+       and the orders pane of 4f (desktop, web/account_desktop_page.dart +
+       account_desktop_orders.dart), in the prototype's tokens.
+       Order of the page: Active · Completed tray, then ONE list of order cards.
+       Card (phone): ORDER #ref + status pill / rule / thumb, item, business ·
+       count / total / status ladder / [Chat or Write a review] [Details] /
+       Cancel order (Placed or Confirmed only).
+       Card (>=900, Active tab): header facts ORDER · PLACED · TOTAL + pill /
+       item lines beside a timeline block (ladder + actions).
+       Row (>=900, Completed tab): thumb · ORDER #ref, item, meta, total · pill
+       · actions on one line.
+       ?id=<n> is the live "Order details" receipt as its own view.
+       The account rail of 4f is account.html's (one home per feature).
+       URL: ?tab=completed, ?id=<n>, ?empty=1, ?one=1. Classes are od-*. */
+    .od { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); max-inline-size: 30rem; margin-inline: auto; }
+    .od > * { min-inline-size: 0; }
+    @media (min-width: 900px) { .od { max-inline-size: 70rem; gap: var(--space-5); } }
+
+    /* Active · Completed: the live segmented tray, tap height 44. The selected
+       segment is plum tint, not a plum fill (one plum button per screen). */
+    .od-tray { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--surface-2); }
+    @media (min-width: 900px) { .od-tray { inline-size: 22rem; max-inline-size: 100%; } }
+    .od-tray a {
+      display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+      min-block-size: var(--tap); padding-inline: var(--space-3); border-radius: calc(var(--radius-md) - 0.25rem); text-align: center; flex-wrap: wrap;
+      color: var(--text-muted); font-weight: var(--fw-medium); text-decoration: none;
+      transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+    }
+    .od-tray a:hover { color: var(--text); }
+    .od-tray a[aria-current="page"] { background: var(--surface); color: var(--primary); font-weight: var(--fw-semibold); box-shadow: inset 0 0 0 1px var(--primary); }
+    .od-tray .ma-num { font-family: var(--font-numeral); }
+
+    .od-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+    .od-list > li { min-inline-size: 0; }
+
+    /* ---- The card ------------------------------------------------------ */
+    .od-card { background: var(--surface); border: var(--border); border-radius: var(--radius-lg); container-type: inline-size; }
+    .od-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); border-block-end: var(--border); }
+    .od-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); min-inline-size: 0; }
+    .od-fact { display: grid; gap: 0.125rem; min-inline-size: 0; }
+    .od-fact--wide { display: none; }
+    .od-eyebrow { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-semibold); letter-spacing: 0.04em; text-transform: uppercase; }
+    [dir="rtl"] .od-eyebrow { letter-spacing: 0; }
+    .od-ref { font-family: var(--font-numeral); font-weight: var(--fw-semibold); }
+    .od-factval { font-weight: var(--fw-semibold); }
+
+    /* Status pill: in progress = plum tint; picked up = neutral outline;
+       cancelled = danger outline. The word is always there. */
+    .od-pill { flex: none; max-inline-size: 45%; padding-block: 0.25rem; }
+    .od-pill--active { background: var(--primary-tint); color: var(--primary); font-weight: var(--fw-semibold); }
+    .od-pill--done { background: transparent; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .od-pill--cancelled { background: transparent; color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+
+    .od-body { display: grid; gap: var(--space-4); padding: var(--space-4); }
+    .od-body > * { min-inline-size: 0; }
+
+    /* Phone summary: thumb · item over "business · n items". */
+    .od-sum { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+    .od-thumb { --ratio: 1 / 1; border-radius: var(--radius-md); font-size: 0; }
+    .od-thumb .ma-icon { inline-size: 1.5rem; block-size: 1.5rem; }
+    .od-sum__text, .od-line__text { display: grid; gap: 0.125rem; min-inline-size: 0; }
+    .od-item { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .od-meta { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+    .od-price { display: flex; justify-content: flex-end; }
+    .od-amount { font-family: var(--font-numeral); font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
+
+    /* Desktop item lines (up to three, then "+ n items"). */
+    .od-lines { display: none; list-style: none; margin: 0; padding: 0; gap: var(--space-4); }
+    .od-line { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; }
+    .od-line__price { font-family: var(--font-numeral); font-weight: var(--fw-medium); }
+    .od-more { color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-medium); }
+
+    /* Timeline block: the ladder (or the cancelled sentence) and the actions. */
+    .od-tl { display: grid; gap: var(--space-4); }
+    .od-closed { margin: 0; color: var(--text-muted); }
+    .od-tl .ma-steps__note { margin-block-start: var(--space-3); }
+    .od-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--space-3); }
+    .od-actions .ma-btn { max-inline-size: 100%; }
+    .od-cancel { inline-size: 100%; }
+
+    /* Desktop compact row (Completed tab). */
+    .od-row { display: none; }
+
+    @media (min-width: 900px) {
+      .od-head { padding: var(--space-4) var(--space-5); }
+      .od-fact--wide { display: grid; }
+      .od-body { padding: var(--space-5); }
+      .od-sum, .od-price { display: none; }
+      .od-lines { display: grid; }
+      .od-tl { padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); align-content: start; }
+      .od-tl .ma-step__dot { background: var(--surface-2); }
+      .od-tl .ma-step.is-current .ma-step__dot { box-shadow: inset 0 0 0 4px var(--surface-2), inset 0 0 0 10px var(--primary); }
+      .od-tl .ma-step.is-done .ma-step__dot { background: var(--primary); }
+
+      /* Completed tab: the compact one-line row instead of the card. */
+      .od-card--row .od-head, .od-card--row .od-body { display: none; }
+      .od-card--row .od-row {
+        display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; gap: var(--space-3) var(--space-4); align-items: center;
+        padding: var(--space-4) var(--space-5);
+      }
+      .od-row__id { display: grid; gap: 0.125rem; min-inline-size: 0; }
+      .od-row__ref { color: var(--text-muted); font-size: var(--fs-small); }
+      .od-row__ref .od-ref { color: var(--text); }
+      .od-row__total { font-family: var(--font-numeral); font-weight: var(--fw-semibold); }
+      .od-row__end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
+      .od-row__end .od-pill { max-inline-size: 12rem; }
+      .od-row__end .ma-btn { min-inline-size: 9rem; }
+    }
+    /* The live split: items beside the 380 timeline block once the card body
+       holds both, stacked under it below that. */
+    @container (min-width: 46rem) {
+      .od-body { grid-template-columns: minmax(0, 1fr) 24rem; gap: var(--space-6); align-items: start; }
+    }
+    /* The live desktop track is horizontal inside its block. components.css
+       turns .ma-steps into a row at 34rem; the block is narrower, so the same
+       rules apply here from 20rem (it falls back to vertical at 200% text). */
+    @media (min-width: 900px) {
+      .od-tl .ma-steps-wrap { container-type: inline-size; }
+      @container (min-width: 20rem) {
+        .od-tl .ma-steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+        .od-tl .ma-step { grid-template-columns: none; justify-items: center; text-align: center; padding-block-end: 0; gap: var(--space-2); }
+        .od-tl .ma-step:not(:last-child)::after {
+          inset-block-start: calc(1rem - 1px); inset-block-end: auto;
+          inset-inline-start: calc(50% + 1.25rem); inset-inline-end: calc(-50% + 1.25rem);
+          inline-size: auto; block-size: 2px;
+        }
+        .od-tl .ma-step__label { padding-block-start: 0; font-size: var(--fs-small); line-height: var(--lh-small); }
+      }
+    }
+
+    /* ---- Order details (?id=) ----------------------------------------- */
+    .od-detail { display: grid; gap: var(--space-5); padding: var(--space-5); }
+    .od-detail > * { min-inline-size: 0; }
+    .od-detail__title { margin: 0; }
+    .od-biz { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+    .od-biz a { display: inline-flex; align-items: center; min-block-size: var(--tap); color: var(--text); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .od-dl { display: grid; margin: 0; }
+    .od-dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-1) var(--space-4); padding-block: var(--space-3); border-block-end: var(--border); }
+    .od-dl dt { color: var(--text-muted); }
+    .od-dl .od-pill { max-inline-size: none; }
+    .od-dl dd { margin: 0; font-weight: var(--fw-medium); text-align: end; overflow-wrap: anywhere; }
+    .od-sec { display: grid; gap: var(--space-3); }
+    .od-sec__title { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); }
+    .od-ilist { list-style: none; margin: 0; padding: 0; display: grid; }
+    .od-irow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); padding-block: var(--space-3); border-block-end: var(--border); }
+    .od-irow__name { overflow-wrap: anywhere; }
+    .od-irow__qty { display: block; color: var(--text-muted); font-size: var(--fs-small); }
+    .od-irow__line { font-family: var(--font-numeral); font-weight: var(--fw-medium); }
+    .od-sum-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2); margin: 0; font-weight: var(--fw-semibold); }
+    .od-pickup { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--text-muted); }
+    .od-pickup .ma-icon { flex: none; }
+    .od-detail .ma-steps-wrap { padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); }
+    .od-detail .ma-step__dot { background: var(--surface-2); }
+    .od-detail .ma-step.is-current .ma-step__dot { box-shadow: inset 0 0 0 4px var(--surface-2), inset 0 0 0 10px var(--primary); }
+    .od-detail .ma-step.is-done .ma-step__dot { background: var(--primary); }
+
+    /* ---- Messages: empty states (whole page, or one tab) --------------- */
+    .od-msg { margin-block-start: var(--space-4); }
+
+    /* ---- Cancel confirm (the live _ShopperCancelDialog: no reason asked) */
+    .od-dialog { inline-size: min(28rem, calc(100vw - 2 * var(--gutter))); padding: var(--space-6); border: var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--elev-overlay); }
+    .od-dialog::backdrop { background: rgba(15, 42, 29, 0.45); }
+    .od-dialog h2 { margin: 0 0 var(--space-2); }
+    .od-dialog p { margin: 0 0 var(--space-5); color: var(--text-muted); }
+    .od-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+    .od-dialog__actions .ma-btn { flex: 1 1 10rem; }
+    .od-toast { position: fixed; inset-inline: var(--gutter); inset-block-end: calc(var(--bottombar-h) + var(--space-4)); margin-inline: auto; max-inline-size: 24rem; z-index: 30; }
+
+    @media (prefers-reduced-motion: reduce) { .od-tray a { transition: none; } }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div id="od-root"></div>
+  </main>
+  <dialog class="od-dialog" id="od-cancel-dialog" aria-labelledby="od-cancel-title" aria-describedby="od-cancel-body">
+    <h2 class="ma-h2" id="od-cancel-title" data-t="od.cancelTitle"></h2>
+    <p id="od-cancel-body" data-t="od.cancelBody"></p>
+    <div class="od-dialog__actions">
+      <button type="button" class="ma-btn ma-btn--secondary" id="od-keep" data-t="od.keep"></button>
+      <button type="button" class="ma-btn ma-btn--danger" id="od-confirm" data-t="od.cancel"></button>
+    </div>
+  </dialog>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'od.title': 'My orders',
+        'od.tabs': 'Which orders',
+        'od.tabActive': 'Active',
+        'od.tabCompleted': 'Completed',
+        'od.eyebrow': 'Order',
+        'od.placed': 'Placed',
+        'od.total': 'Total',
+        'od.date': '[date]',
+        'od.items': '{n} items',
+        'od.more': '+ {n} more items',
+        'od.qty': '× {n}',
+        'od.chat': 'Chat',
+        'od.details': 'Details',
+        'od.review': 'Write a review',
+        'od.cancel': 'Cancel order',
+        'od.cancelTitle': 'Cancel this order?',
+        'od.cancelBody': 'This can’t be undone. If you still want these items, you’ll need to place a new order.',
+        'od.keep': 'Keep order',
+        'od.cancelDone': 'Order cancelled',
+        'od.cancelledLine': 'This order was cancelled.',
+        'od.detailsTitle': 'Order details',
+        'od.refLabel': 'Order reference',
+        'od.statusLabel': 'Status',
+        'od.itemsLabel': 'Items',
+        'od.stepDone': 'done',
+        'od.stepNow': 'now',
+        'od.activeEmptyTitle': 'Nothing in progress',
+        'od.activeEmptyBody': 'An order you place shows its status here until you pick it up.',
+        'od.completedEmptyTitle': 'Nothing finished yet',
+        'od.completedEmptyBody': 'Picked-up and cancelled orders stay here, with their totals.'
+      },
+      ar: {
+        'od.title': 'طلباتي',
+        'od.tabs': 'أنهي طلبات',
+        'od.tabActive': 'شغّالة',
+        'od.tabCompleted': 'خلصت',
+        'od.eyebrow': 'الطلب',
+        'od.placed': 'اتطلب',
+        'od.total': 'الإجمالي',
+        'od.date': '[التاريخ]',
+        'od.items': '{n} أصناف',
+        'od.more': 'و{n} أصناف كمان',
+        'od.qty': '× {n}',
+        'od.chat': 'شات',
+        'od.details': 'التفاصيل',
+        'od.review': 'اكتب مراجعة',
+        'od.cancel': 'ألغي الطلب',
+        'od.cancelTitle': 'تلغي الطلب ده؟',
+        'od.cancelBody': 'مش هتقدر ترجع فيها. لو لسه عايز الحاجات دي، هتحتاج تعمل طلب جديد.',
+        'od.keep': 'خلّي الطلب',
+        'od.cancelDone': 'الطلب اتلغى',
+        'od.cancelledLine': 'الطلب ده اتلغى.',
+        'od.detailsTitle': 'تفاصيل الطلب',
+        'od.refLabel': 'رقم الطلب',
+        'od.statusLabel': 'الحالة',
+        'od.itemsLabel': 'الأصناف',
+        'od.stepDone': 'خلصت',
+        'od.stepNow': 'دلوقتي',
+        'od.activeEmptyTitle': 'مفيش طلبات شغّالة',
+        'od.activeEmptyBody': 'أي طلب تعمله هتلاقي حالته هنا لحد ما تستلمه.',
+        'od.completedEmptyTitle': 'لسه مفيش طلب خلص',
+        'od.completedEmptyBody': 'الطلبات اللي استلمتها واللي اتلغت بتفضل هنا، بإجماليها.'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+      var empty = qs.get('empty') === '1';
+      var one = qs.get('one') === '1';
+      var tab = qs.get('tab') === 'completed' ? 'completed' : 'active';
+
+      // Placeholder orders: each from ONE business, pickup only. Discover's
+      // order banner and the sitemap link to ?id=1 (Preparing). Order 2 is
+      // Placed, so it can still be cancelled; 3 is picked up (the one review).
+      var LADDER = ['placed', 'confirmed', 'preparing', 'pickedUp'];
+      var ALL = [
+        { id: '1', ref: 'A1B2C3', cat: 'fashion', status: 'preparing', count: '[5]', total: '[890]',
+          lines: [{ qty: '[2]', line: '[500]' }, { qty: '[1]', line: '[180]' }, { qty: '[1]', line: '[120]' }, { qty: '[1]', line: '[90]' }], moreN: '[1]' },
+        { id: '2', ref: 'D4E5F6', cat: 'pets', status: 'placed', count: '[1]', total: '[250]',
+          lines: [{ qty: '[1]', line: '[250]' }] },
+        { id: '3', ref: 'G7H8J9', cat: 'tech-stores', status: 'pickedUp', count: '[4]', total: '[520]',
+          lines: [{ qty: '[1]', line: '[250]' }, { qty: '[3]', line: '[270]' }] },
+        { id: '4', ref: 'K1L2M3', cat: 'shopping', status: 'cancelled', count: '[2]', total: '[300]',
+          lines: [{ qty: '[2]', line: '[300]' }] }
+      ];
+      var ORDERS = empty ? [] : (one ? ALL.slice(0, 1) : ALL);
+
+      function isActive(o) { return o.status !== 'pickedUp' && o.status !== 'cancelled'; }
+      function canCancel(o) { return o.status === 'placed' || o.status === 'confirmed'; }
+
+      var reqId = qs.get('id');
+      var picked = null;
+      ORDERS.forEach(function (o) { if (o.id === reqId) picked = o; });
+
+      MA.mountShell({
+        kind: 'customer',
+        active: 'orders',
+        title: T('od.title'),
+        // Orders lives in Account (phone) and the desktop side nav. The list
+        // goes back to Account; one order goes back to the list.
+        back: picked ? MA.selfHref({ id: null }) : '~/screens/account.html'
+      });
+
+      var biz = T('common.placeholderBusiness');
+      var item = T('common.placeholderItem');
+      var area = T('common.placeholderArea');
+      var date = T('od.date');
+
+      function money(v) { return '<bdi dir="ltr" class="ma-money">EGP ' + E(v) + '</bdi>'; }
+      function num(v) { return '<bdi dir="ltr" class="ma-num">' + E(v) + '</bdi>'; }
+      function withNum(key, n) { return E(T(key, { n: '@@N@@' })).replace('@@N@@', num(n)); }
+      function ref(o) { return '<bdi dir="ltr" class="od-ref">#[' + E(o.ref) + ']</bdi>'; }
+      function pill(o) {
+        var cls = isActive(o) ? 'od-pill--active' : (o.status === 'cancelled' ? 'od-pill--cancelled' : 'od-pill--done');
+        return '<span class="ma-pill od-pill ' + cls + '">' + E(T('orders.status.' + o.status)) + '</span>';
+      }
+      function thumb(o) {
+        return '<span class="ma-photo od-thumb ma-cat-' + o.cat + '" role="img" aria-label="' + E(T('common.photo')) + '">' + I('photo') + '</span>';
+      }
+
+      // The ladder: pickup only (Placed · Confirmed · Preparing · Picked up),
+      // drawn from the one status the business sets. A cancelled order gets a
+      // sentence instead of a row of unlit dots.
+      function ladder(o, withNote) {
+        if (o.status === 'cancelled') return '<p class="od-closed">' + E(T('od.cancelledLine')) + '</p>';
+        var at = LADDER.indexOf(o.status);
+        var all = o.status === 'pickedUp';
+        return '<div class="ma-steps-wrap"><ol class="ma-steps">' + LADDER.map(function (s, i) {
+          var done = i < at || all;
+          var current = i === at && !all;
+          var cls = done ? 'is-done' : (current ? 'is-current' : '');
+          var hidden = done ? ' (' + E(T('od.stepDone')) + ')' : (current ? ' (' + E(T('od.stepNow')) + ')' : '');
+          return '<li class="ma-step ' + cls + '"' + (current ? ' aria-current="step"' : '') + '>' +
+            '<span class="ma-step__dot">' + (done ? I('check') : '') + '</span>' +
+            '<span class="ma-step__label">' + E(T('orders.status.' + s)) +
+              (hidden ? '<span class="ma-visually-hidden">' + hidden + '</span>' : '') + '</span></li>';
+        }).join('') + '</ol>' +
+        (withNote ? '<p class="ma-steps__note">' + I('info') + '<span>' + E(T('orders.statusNote', { business: biz })) + '</span></p>' : '') +
+        '</div>';
+      }
+
+      // The one plum button on the page is "Write a review" on the picked-up
+      // order; everything else is secondary.
+      function leading(o) {
+        if (o.status === 'pickedUp') {
+          return '<a class="ma-btn ma-btn--primary" href="' + E(MA.href('review.html', { cat: o.cat, write: 1 })) + '">' + I('pen') + E(T('od.review')) + '</a>';
+        }
+        return '<a class="ma-btn ma-btn--secondary" href="' + E(MA.href('~/screens/chat.html', { biz: o.cat })) + '" aria-label="' + E(T('orders.chat', { business: biz })) + '">' + I('chat') + E(T('od.chat')) + '</a>';
+      }
+      function detailsBtn(o) {
+        return '<a class="ma-btn ma-btn--secondary" href="' + E(MA.selfHref({ id: o.id, tab: null })) + '">' + I('orders') + E(T('od.details')) + '</a>';
+      }
+      function cancelBtn(o) {
+        return canCancel(o)
+          ? '<button type="button" class="ma-btn ma-btn--danger od-cancel" data-cancel="' + E(o.id) + '">' + I('close') + E(T('od.cancel')) + '</button>'
+          : '';
+      }
+
+      // ---- One order card --------------------------------------------------
+      function card(o, asRow) {
+        var lines = o.lines.slice(0, 3).map(function (ln) {
+          return '<li class="od-line">' + thumb(o) +
+            '<span class="od-line__text"><span class="od-item">' + E(item) + '</span>' +
+              '<span class="od-meta">' + E(biz) + ' · ' + withNum('od.qty', ln.qty) + '</span></span>' +
+            '<span class="od-line__price">' + money(ln.line) + '</span></li>';
+        }).join('');
+        var more = o.moreN ? '<li class="od-more">' + withNum('od.more', o.moreN) + '</li>' : '';
+        var head = '<header class="od-head"><div class="od-facts">' +
+            '<div class="od-fact"><span class="od-eyebrow">' + E(T('od.eyebrow')) + '</span>' + ref(o) + '</div>' +
+            '<div class="od-fact od-fact--wide"><span class="od-eyebrow">' + E(T('od.placed')) + '</span><span class="od-factval">' + E(date) + '</span></div>' +
+            '<div class="od-fact od-fact--wide"><span class="od-eyebrow">' + E(T('od.total')) + '</span><span class="od-factval">' + money(o.total) + '</span></div>' +
+          '</div>' + pill(o) + '</header>';
+        var body = '<div class="od-body"><div class="od-items">' +
+            '<div class="od-sum">' + thumb(o) + '<span class="od-sum__text"><span class="od-item">' + E(item) + '</span>' +
+              '<span class="od-meta">' + E(biz) + ' · ' + withNum('od.items', o.count) + '</span></span></div>' +
+            '<ul class="od-lines" role="list">' + lines + more + '</ul>' +
+            '<p class="od-price"><span class="od-amount">' + money(o.total) + '</span></p>' +
+          '</div>' +
+          '<div class="od-tl">' + ladder(o, false) +
+            '<div class="od-actions">' + leading(o) + detailsBtn(o) + '</div>' + cancelBtn(o) +
+          '</div></div>';
+        // Desktop Completed tab: the compact one-line row.
+        var row = asRow ? '<div class="od-row">' + thumb(o) +
+            '<span class="od-row__id"><span class="od-row__ref"><span class="od-eyebrow">' + E(T('od.eyebrow')) + '</span> ' + ref(o) + '</span>' +
+              '<span class="od-item">' + E(item) + '</span>' +
+              '<span class="od-meta">' + E(biz) + ' · ' + withNum('od.items', o.count) + ' · ' + E(date) + '</span>' +
+              '<span class="od-row__total">' + money(o.total) + '</span></span>' +
+            '<span class="od-row__end">' + pill(o) + leading(o) + detailsBtn(o) + '</span>' +
+          '</div>' : '';
+        return '<li><article class="od-card' + (asRow ? ' od-card--row' : '') + '" aria-label="' + E(T('od.eyebrow')) + ' #[' + E(o.ref) + ']">' +
+          head + body + row + '</article></li>';
+      }
+
+      function message(icon, titleKey, bodyKey, cta) {
+        return '<section class="ma-empty od-msg" aria-labelledby="od-msg-title">' +
+          '<span class="ma-empty__icon">' + I(icon) + '</span>' +
+          '<h2 class="ma-h2" id="od-msg-title">' + E(T(titleKey)) + '</h2>' +
+          '<p class="ma-empty__text">' + E(T(bodyKey)) + '</p>' + (cta || '') + '</section>';
+      }
+
+      function listView() {
+        var active = ORDERS.filter(isActive);
+        var done = ORDERS.filter(function (o) { return !isActive(o); });
+        var shown = tab === 'active' ? active : done;
+        function seg(id, key, n) {
+          return '<a href="' + E(MA.selfHref({ tab: id === 'active' ? null : id })) + '"' + (tab === id ? ' aria-current="page"' : '') + '>' +
+            E(T(key)) + ' ' + num(String(n)) + '</a>';
+        }
+        var tray = '<nav class="od-tray" aria-label="' + E(T('od.tabs')) + '">' +
+          seg('active', 'od.tabActive', active.length) + seg('completed', 'od.tabCompleted', done.length) + '</nav>';
+        var list = shown.length
+          ? '<ul class="od-list" role="list">' + shown.map(function (o) { return card(o, tab === 'completed'); }).join('') + '</ul>'
+          : (tab === 'active'
+              ? message('orders', 'od.activeEmptyTitle', 'od.activeEmptyBody')
+              : message('orders', 'od.completedEmptyTitle', 'od.completedEmptyBody'));
+        return '<div class="od">' + tray + list + '</div>';
+      }
+
+      // ---- Order details (the live receipt sheet, as its own view) ---------
+      function detailView(o) {
+        var items = o.lines.map(function (ln) {
+          return '<li class="od-irow"><span><span class="od-irow__name">' + E(item) + '</span>' +
+            '<span class="od-irow__qty">' + withNum('od.qty', ln.qty) + '</span></span>' +
+            '<span class="od-irow__line">' + money(ln.line) + '</span></li>';
+        }).join('');
+        return '<div class="od"><article class="ma-card od-detail" aria-labelledby="od-detail-title">' +
+          '<h2 class="ma-h2 od-detail__title" id="od-detail-title">' + E(T('od.detailsTitle')) + '</h2>' +
+          '<div class="od-biz"><a href="' + E(MA.href('business.html', { cat: o.cat })) + '">' + E(biz) + '</a>' +
+            '<span class="ma-pill ma-pill--cat ma-cat-' + o.cat + '">' + MA.catIcon(o.cat, { class: 'ma-icon--sm' }) + E(MA.catLabel(o.cat)) + '</span></div>' +
+          '<dl class="od-dl">' +
+            '<div><dt>' + E(T('od.refLabel')) + '</dt><dd><bdi dir="ltr" class="od-ref">[ORD-' + E(o.ref) + ']</bdi></dd></div>' +
+            '<div><dt>' + E(T('od.placed')) + '</dt><dd>' + E(date) + '</dd></div>' +
+            '<div><dt>' + E(T('od.statusLabel')) + '</dt><dd>' + pill(o) + '</dd></div>' +
+          '</dl>' +
+          '<section class="od-sec" aria-labelledby="od-st-title"><h3 class="od-sec__title" id="od-st-title">' + E(T('orders.status')) + '</h3>' + ladder(o, true) + '</section>' +
+          '<section class="od-sec" aria-labelledby="od-it-title"><h3 class="od-sec__title" id="od-it-title">' + E(T('od.itemsLabel')) + '</h3>' +
+            '<ul class="od-ilist" role="list">' + items + '</ul>' +
+            '<p class="od-sum-total"><span>' + E(T('od.total')) + '</span><span class="od-amount">' + money(o.total) + '</span></p>' +
+            (o.status === 'cancelled' ? '' : '<p class="od-pickup">' + I('pin') + '<span>' + E(T('orders.pickupAt', { business: biz })) + ' · ' + E(area) + '</span></p>') +
+          '</section>' +
+          cancelBtn(o) +
+        '</article></div>';
+      }
+
+      function emptyView() {
+        return '<div class="od">' + message('orders', 'empty.orders.title', 'empty.orders.body',
+          '<div class="ma-empty__actions"><a class="ma-btn ma-btn--primary" href="' + E(MA.href('discover.html')) + '">' + I('discover') + E(T('empty.orders.cta')) + '</a></div>') + '</div>';
+      }
+
+      var root = document.getElementById('od-root');
+      function render() {
+        root.innerHTML = !ORDERS.length ? emptyView() : (picked ? detailView(picked) : listView());
+      }
+      render();
+
+      // ---- Cancel: confirm, then the order reads Cancelled -----------------
+      var dlg = document.getElementById('od-cancel-dialog');
+      var pending = null;
+      root.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-cancel]');
+        if (!b) return;
+        pending = b.getAttribute('data-cancel');
+        if (dlg && dlg.showModal) dlg.showModal();
+      });
+      document.getElementById('od-keep').addEventListener('click', function () { pending = null; dlg.close(); });
+      document.getElementById('od-confirm').addEventListener('click', function () {
+        ORDERS.forEach(function (o) { if (o.id === pending) o.status = 'cancelled'; });
+        pending = null;
+        dlg.close();
+        render();
+        var toast = document.createElement('p');
+        toast.className = 'ma-toast od-toast';
+        toast.setAttribute('role', 'status');
+        toast.textContent = T('od.cancelDone');
+        document.body.appendChild(toast);
+        setTimeout(function () { toast.remove(); }, 3000);
+      });
+    })();
+  </script>
+</body>
+</html>

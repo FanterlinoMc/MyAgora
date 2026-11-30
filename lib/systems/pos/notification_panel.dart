@@ -7,7 +7,7 @@ import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../cafe/cafe_floor_core.dart' show CafeFloorTable;
 import '../cafe/cafe_floor_parts.dart'
-    show CafeHitArea, cafeClockTime, cafeProse;
+    show CafeHitArea, CafeType, cafeClockTime, cafeProse;
 import '../cafe/cafe_table_detail.dart' show showCafeTableDetail;
 import '../cafe/cafe_till_providers.dart'
     show cafeTillModeProvider, cafeTillTargetProvider;
@@ -346,7 +346,7 @@ class _NotifChip extends ConsumerWidget {
                 Text(
                   label,
                   maxLines: 1,
-                  style: cafeProse(ref, AgoraTokens.label13).copyWith(
+                  style: cafeProse(ref, CafeType.label).copyWith(
                     color: palette.ink,
                     fontWeight: FontWeight.w700,
                   ),
@@ -359,7 +359,7 @@ class _NotifChip extends ConsumerWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: cafeProse(ref, AgoraTokens.label125)
+                      style: cafeProse(ref, CafeType.label)
                           .copyWith(color: palette.inkSecondary),
                     ),
                   ),
@@ -368,7 +368,7 @@ class _NotifChip extends ConsumerWidget {
                 Text(
                   cafeClockTime(context, item.time),
                   maxLines: 1,
-                  style: cafeProse(ref, AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.inkMuted),
                 ),
               ],

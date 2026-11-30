@@ -17,8 +17,22 @@
 //   four screens are themed pages inside the app's own chrome, launched from
 //   the business dashboard, so a light-theme reader would get near-black type
 //   on a near-black box. These are the same shapes repainted from
-//   `colorScheme` + [AgoraTokens.hairlineOn] + [AgoraTokens.accentOn], which is
-//   what `CheckoutTextField` (2e/4c) already does for the same control.
+//   `colorScheme` roles only, so the dark theme and the user's colour palettes
+//   carry through.
+//
+// REDESIGN (2026-11-30, `docs/design/redesign/shared/components.css` .ma-field,
+//   .ma-input, .ma-chip, .ma-btn; BRIEF Part 1 readability, Part 1d colours):
+//   the page is `surface` (paper), fields, chips and panels are
+//   `surfaceContainerLow` (white) with a 1px edge (`outline` for a control,
+//   `outlineVariant` for a rule or a card), no shadow and no gradient. Plum
+//   (`primary`) is the focus ring, the selected edge and the one filled
+//   button; a selected chip is the plum tint (`primaryContainer`). A field's
+//   label sits above it (it used to float on the border), with the helper or
+//   the error under it. Type is the prototype's: 16 for field text, labels,
+//   chips and buttons, 14 for helpers, errors and notes ([kMerchantBodyStyle],
+//   [kMerchantSmallStyle], ...), and every control is at least
+//   [kMerchantTapMin] (44) high. `localizedStyle` still takes 2px off in
+//   Arabic, as everywhere in the app.
 //
 // WIDTHS THIS WAS BUILT AGAINST. The frame owns the page inset and the column
 //   cap; nothing below it re-reads MediaQuery. The branch is on the
@@ -26,17 +40,17 @@
 //   measured by the panel and not by the window.
 //   1440: 1440 − 2×32 = 1376 available → column caps at 700
 //         ([AgoraTokens.webFormColumnMax], documented screen-agnostic for
-//         exactly this). Field text measure 700 − 2×12 = 676.
+//         exactly this). Field text measure 700 − 2×16 = 668.
 //   1272: 1208 → 700.  1024: 960 → 700.  900: 836 → 700.
 //   899: the mobile composition, inset 18 → 863 available, capped at the
 //        424 mobile frame. This cap is the only thing between an owner and an
 //        863-wide single-line input, so it matters most here. Content 388.
-//   424: 388 content. Field text measure 388 − 24 = 364.
-//   320: 284 content. Field text measure 260.
+//   424: 388 content. Field text measure 388 − 32 = 356.
+//   320: 284 content. Field text measure 252.
 //   The price-and-stock pair is the one row that cannot simply wrap: two
-//   `Expanded` fields at 284 are 134 each, 110 of text measure, and a floating
-//   "Units in stock" label in Arabic at a raised text scale does not fit 110px
-//   on one line. [MerchantFieldPair] therefore stacks below
+//   `Expanded` fields at 284 are 134 each, about 100 of text measure, which
+//   does not hold a 16px value plus the unit, nor "Units in stock" in Arabic
+//   at a raised text scale. [MerchantFieldPair] therefore stacks below
 //   [AgoraTokens.formFieldPairFloor] (336) and rows above it — 424 gives 194
 //   each, 320 stacks.
 
@@ -62,9 +76,42 @@ const double kMerchantPanelRadius = AgoraTokens.r18;
 const double kMerchantAsideWidth = 200;
 const double kMerchantAsideGap = AgoraTokens.s26;
 
-/// Field content padding, matching `CheckoutTextField`.
-const double kMerchantFieldPadH = 12;
+/// Field content padding: the prototype's `.ma-input` (12 / 16).
+const double kMerchantFieldPadH = 16;
 const double kMerchantFieldPadV = 12;
+
+/// The redesign's tap floor (tokens.css `--tap`, 44px). [AgoraTokens.minTarget]
+/// is 38, so the form controls use this instead.
+const double kMerchantTapMin = AgoraTokens.minTarget;
+
+/// A field's floor: `.ma-input` `min-block-size: 3rem`.
+const double kMerchantFieldMinHeight = 48;
+
+/// Buttons, inputs and chips' boxes: `--radius-md` (12).
+const double kMerchantControlRadius = AgoraTokens.r12;
+
+/// Field text and sentences: `--fs-body` 16, line height 1.6. The body
+/// family, as the [AgoraTokens] body styles have.
+const TextStyle kMerchantBodyStyle =
+    TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.6);
+
+/// Helpers, errors, notes and markers: `--fs-small` 14, the floor for
+/// secondary text.
+const TextStyle kMerchantSmallStyle =
+    TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.5);
+
+/// [kMerchantSmallStyle] at semibold: a marker, a status line, a group's
+/// eyebrow, an inline error count.
+const TextStyle kMerchantSmallStrongStyle =
+    TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.5);
+
+/// A field's or a chooser's label, above it: `.ma-field__label`, 16 medium.
+const TextStyle kMerchantLabelStyle =
+    TextStyle(fontSize: 16, fontWeight: FontWeight.w500, height: 1.5);
+
+/// Chips and buttons: `.ma-btn` / `.ma-chip`, 16 semibold.
+const TextStyle kMerchantControlStyle =
+    TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3);
 
 /// The measurements a merchant form is drawn at.
 ///
@@ -109,16 +156,16 @@ class MerchantFormMetrics {
     isWide: false,
     pageInset: AgoraTokens.mobilePageInset,
     columnMax: 424,
-    fieldMinHeight: AgoraTokens.textInputMin,
+    fieldMinHeight: kMerchantFieldMinHeight,
     titleStyle: AgoraTokens.displayMobile22,
-    sectionTitleStyle: AgoraTokens.title15,
+    sectionTitleStyle: AgoraTokens.title17,
   );
 
   static const MerchantFormMetrics desktop = MerchantFormMetrics(
     isWide: true,
     pageInset: AgoraTokens.webContentInset,
     columnMax: AgoraTokens.webFormColumnMax,
-    fieldMinHeight: AgoraTokens.textInputMax,
+    fieldMinHeight: kMerchantFieldMinHeight,
     titleStyle: AgoraTokens.displayWeb28,
     sectionTitleStyle: AgoraTokens.title17,
   );
@@ -352,7 +399,7 @@ class _MerchantFormPinned extends StatelessWidget {
         color: colorScheme.surface,
         border: Border(
           bottom: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
+            color: colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -400,7 +447,7 @@ class _MerchantFormHeader extends ConsumerWidget {
         color: colorScheme.surface,
         border: Border(
           bottom: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
+            color: colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -439,7 +486,7 @@ class _MerchantFormHeader extends ConsumerWidget {
                       Text(
                         note,
                         style: ref
-                            .localizedStyle(AgoraTokens.footnote115)
+                            .localizedStyle(kMerchantSmallStyle)
                             .copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
@@ -482,7 +529,7 @@ class _MerchantFormFooter extends StatelessWidget {
         color: colorScheme.surface,
         border: Border(
           top: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
+            color: colorScheme.outlineVariant,
             width: AgoraTokens.hairlineWidth,
           ),
         ),
@@ -533,7 +580,7 @@ class MerchantSection extends ConsumerWidget {
           Divider(
             height: AgoraTokens.hairlineWidth,
             thickness: AgoraTokens.hairlineWidth,
-            color: AgoraTokens.hairlineOn(context),
+            color: colorScheme.outlineVariant,
           ),
           const SizedBox(height: AgoraTokens.s22),
         ],
@@ -548,7 +595,7 @@ class MerchantSection extends ConsumerWidget {
           Text(
             subtitle,
             style: ref
-                .localizedStyle(AgoraTokens.body135)
+                .localizedStyle(kMerchantSmallStyle)
                 .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ],
@@ -562,14 +609,15 @@ class MerchantSection extends ConsumerWidget {
   }
 }
 
-/// A field in a merchant form, at the treatment 2e's `CheckoutTextField` set:
-/// 44 high (46 on the desktop composition) at [AgoraTokens.r11], a floating
-/// label rather than a placeholder, and an accent focus ring.
+/// A field in a merchant form, as the redesign's `.ma-field`: the label above,
+/// a white field at least [kMerchantFieldMinHeight] high with a control edge
+/// and a plum focus ring, and the helper or the error under it at 14.
 ///
-/// The label floats instead of hovering as a placeholder for the reason 2e
-/// gives: these fields arrive pre-filled whenever a product is being edited,
-/// and a placeholder vanishes the moment a field holds text, leaving a column
-/// of bare values with nothing saying which is which.
+/// The label is a standing line above the box, never a placeholder, for the
+/// reason 2e gives: these fields arrive pre-filled whenever a product is being
+/// edited, and a placeholder vanishes the moment a field holds text, leaving a
+/// column of bare values with nothing saying which is which. The label and the
+/// field are one node for a screen reader ([MergeSemantics]).
 class MerchantTextField extends ConsumerWidget {
   const MerchantTextField({
     super.key,
@@ -624,7 +672,7 @@ class MerchantTextField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final metrics = MerchantFormMetrics.of(context);
-    final radius = BorderRadius.circular(AgoraTokens.r11);
+    final radius = BorderRadius.circular(kMerchantControlRadius);
 
     OutlineInputBorder borderOf(Color color, double width) {
       return OutlineInputBorder(
@@ -635,7 +683,7 @@ class MerchantTextField extends ConsumerWidget {
 
     final unit = suffix;
 
-    return TextField(
+    final Widget field = TextField(
       controller: controller,
       focusNode: focusNode,
       enabled: enabled,
@@ -646,50 +694,33 @@ class MerchantTextField extends ConsumerWidget {
       textDirection: textDirection,
       maxLines: maxLines,
       inputFormatters: inputFormatters,
-      cursorColor: AgoraTokens.accentOn(context),
+      cursorColor: colorScheme.primary,
       style: ref
-          .localizedStyle(AgoraTokens.body135)
+          .localizedStyle(kMerchantBodyStyle)
           .copyWith(color: colorScheme.onSurface),
       decoration: InputDecoration(
-        labelText: label,
-        labelStyle: ref
-            .localizedStyle(AgoraTokens.body135)
-            .copyWith(color: colorScheme.onSurfaceVariant),
-        // Lifted onto the border once the field holds text or focus. The
-        // accent only while focused — the same signal the focus ring gives.
-        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
-          (Set<WidgetState> states) =>
-              ref.localizedStyle(AgoraTokens.label12).copyWith(
-                    color: states.contains(WidgetState.error)
-                        ? colorScheme.error
-                        : states.contains(WidgetState.focused)
-                            ? AgoraTokens.accentOn(context)
-                            : colorScheme.onSurfaceVariant,
-                  ),
-        ),
         hintText: hint,
         hintStyle: ref
-            .localizedStyle(AgoraTokens.body135)
-            .copyWith(color: colorScheme.onSurfaceVariant.withOpacity(0.6)),
+            .localizedStyle(kMerchantBodyStyle)
+            .copyWith(color: colorScheme.onSurfaceVariant),
         helperText: helper,
         helperMaxLines: 3,
         helperStyle: ref
-            .localizedStyle(AgoraTokens.footnote115)
+            .localizedStyle(kMerchantSmallStyle)
             .copyWith(color: colorScheme.onSurfaceVariant),
         errorText: errorText,
         errorMaxLines: 3,
         errorStyle: ref
-            .localizedStyle(AgoraTokens.footnote115)
-            .copyWith(color: colorScheme.error),
+            .localizedStyle(kMerchantSmallStyle)
+            .copyWith(color: colorScheme.error, fontWeight: FontWeight.w500),
         // The unit rides inside the field rather than beside it: a currency in
         // its own box would be a second column competing with the stock field
-        // for the 110px each half has at 320.
+        // for the room each half has at 320.
         //
         // The constraints are not decoration. Material gives a suffix box a
-        // 48×48 minimum when none is supplied, which would push a 44 field to
-        // 48 — and since only the price field carries a unit, the price and
-        // the stock beside it would be visibly different heights in the row
-        // they share.
+        // 48×48 minimum when none is supplied, and since only the price field
+        // carries a unit, the price and the stock beside it would otherwise be
+        // visibly different heights in the row they share.
         suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         suffixIcon: unit == null
             ? null
@@ -702,30 +733,49 @@ class MerchantTextField extends ConsumerWidget {
                   widthFactor: 1,
                   child: Text(
                     unit,
-                    style: AgoraTokens.numerals(AgoraTokens.label115)
-                        .copyWith(color: colorScheme.onSurfaceVariant),
+                    style: AgoraTokens.numerals(kMerchantSmallStyle).copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
         isDense: true,
         filled: true,
-        // Redesign: inputs are white cards on the paper page, edged with the
-        // control line (outline, 3:1), plum when focused.
+        // Redesign: inputs are white (surfaceContainerLow) on the paper page,
+        // edged with the control line (outline, 3:1), plum when focused.
         fillColor: colorScheme.surfaceContainerLow,
         constraints: BoxConstraints(minHeight: metrics.fieldMinHeight),
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: kMerchantFieldPadH,
           vertical: kMerchantFieldPadV,
         ),
-        border: borderOf(
-            AgoraTokens.hairlineOn(context), AgoraTokens.hairlineWidth),
+        border: borderOf(colorScheme.outlineVariant, AgoraTokens.hairlineWidth),
         enabledBorder:
             borderOf(colorScheme.outline, AgoraTokens.hairlineWidth),
-        focusedBorder:
-            borderOf(AgoraTokens.accentOn(context), AgoraTokens.focusRingWidth),
+        focusedBorder: borderOf(colorScheme.primary, AgoraTokens.focusRingWidth),
         errorBorder: borderOf(colorScheme.error, AgoraTokens.hairlineWidth),
         focusedErrorBorder:
             borderOf(colorScheme.error, AgoraTokens.focusRingWidth),
+      ),
+    );
+
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            label,
+            style: ref.localizedStyle(kMerchantLabelStyle).copyWith(
+                  color: enabled
+                      ? colorScheme.onSurface
+                      : colorScheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 8),
+          field,
+        ],
       ),
     );
   }
@@ -735,7 +785,7 @@ class MerchantTextField extends ConsumerWidget {
 /// where there is room for both and stacked where there is not.
 ///
 /// The floor is [AgoraTokens.formFieldPairFloor]. Below it each half would be
-/// about 110px of text measure, which does not hold a floating Arabic label on
+/// about 100px of text measure, which does not hold a long Arabic label on
 /// one line; above it each half is at least 160.
 class MerchantFieldPair extends StatelessWidget {
   const MerchantFieldPair({
@@ -801,19 +851,22 @@ class MerchantFieldHeading extends ConsumerWidget {
           child: Text(
             label,
             style: ref
-                .localizedStyle(AgoraTokens.title15)
+                .localizedStyle(kMerchantLabelStyle)
                 .copyWith(color: colorScheme.onSurface),
           ),
         ),
-        if (note != null)
+        if (note != null) ...<Widget>[
+          const SizedBox(width: kMerchantControlGap),
           Text(
             note,
-            style: ref.localizedStyle(AgoraTokens.label115).copyWith(
+            style: ref.localizedStyle(kMerchantSmallStyle).copyWith(
                   color: isMissing
                       ? colorScheme.error
                       : colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
                 ),
           ),
+        ],
       ],
     );
   }
@@ -831,7 +884,7 @@ class MerchantNote extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Text(
       text,
-      style: ref.localizedStyle(AgoraTokens.footnote115).copyWith(
+      style: ref.localizedStyle(kMerchantSmallStyle).copyWith(
             color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
           ),
     );
@@ -903,19 +956,22 @@ class MerchantPanelHeader extends ConsumerWidget {
           child: Text(
             title,
             style: ref
-                .localizedStyle(AgoraTokens.title15)
+                .localizedStyle(AgoraTokens.title17)
                 .copyWith(color: colorScheme.onSurface),
           ),
         ),
-        if (note != null)
+        if (note != null) ...<Widget>[
+          const SizedBox(width: kMerchantControlGap),
           Text(
             note,
-            style: ref.localizedStyle(AgoraTokens.label115).copyWith(
+            style: ref.localizedStyle(kMerchantSmallStyle).copyWith(
                   color: markerIsMissing
                       ? colorScheme.error
                       : colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
                 ),
           ),
+        ],
       ],
     );
   }
@@ -924,8 +980,9 @@ class MerchantPanelHeader extends ConsumerWidget {
 /// One option in a single-select group.
 ///
 /// Selected it is the plum tint (`primaryContainer`) with a plum edge and
-/// `onPrimaryContainer` label, as the redesign's selected chip. The painted height is whatever the label needs and the minimum is
-/// [AgoraTokens.minTarget]; the label is allowed to wrap, because `Wrap` hands
+/// `onPrimaryContainer` label, as the redesign's selected chip; unselected
+/// it is white with a control edge. The painted height is whatever the label
+/// needs and the minimum is [kMerchantTapMin]; the label is allowed to wrap, because `Wrap` hands
 /// a child the full column width and a long category at a raised text scale
 /// should take a second line inside the chip rather than overflow the row.
 class MerchantChoiceChip extends ConsumerWidget {
@@ -963,10 +1020,10 @@ class MerchantChoiceChip extends ConsumerWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,
-            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AgoraTokens.selectChipPadH,
-              vertical: AgoraTokens.selectChipPadV,
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AgoraTokens.s16,
+              vertical: 6,
             ),
             alignment: AlignmentDirectional.center,
             decoration: BoxDecoration(
@@ -985,15 +1042,16 @@ class MerchantChoiceChip extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (glyph != null) ...<Widget>[
-                  Icon(glyph, size: AgoraTokens.icon15, color: foreground),
-                  const SizedBox(width: 6),
+                  Icon(glyph, size: AgoraTokens.icon17, color: foreground),
+                  const SizedBox(width: 8),
                 ],
                 Flexible(
                   child: Text(
                     label,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label125)
-                        .copyWith(color: foreground),
+                    style: ref.localizedStyle(kMerchantLabelStyle).copyWith(
+                          color: foreground,
+                          fontWeight: isSelected ? FontWeight.w600 : null,
+                        ),
                   ),
                 ),
               ],
@@ -1023,7 +1081,9 @@ class MerchantPanelAction extends ConsumerWidget {
   final IconData? icon;
 
   /// The emphasised variant: the plum tint with plum content. Not a filled
-  /// plum, because it shares its page with [MerchantPrimaryButton].
+  /// plum, because it shares its page with [MerchantPrimaryButton]. The plain
+  /// variant is the redesign's secondary button (.ma-btn--secondary): white,
+  /// a control edge, plum content.
   final bool isPrimary;
 
   final bool isDanger;
@@ -1041,7 +1101,7 @@ class MerchantPanelAction extends ConsumerWidget {
         : isDanger
             ? colorScheme.error
             : isEnabled
-                ? colorScheme.onSurface
+                ? colorScheme.primary
                 : colorScheme.onSurfaceVariant;
 
     return Semantics(
@@ -1051,33 +1111,38 @@ class MerchantPanelAction extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(AgoraTokens.r11),
+          borderRadius: BorderRadius.circular(kMerchantControlRadius),
           child: Container(
-            constraints: const BoxConstraints(
-              minHeight: AgoraTokens.secondaryButtonMin,
+            constraints: const BoxConstraints(minHeight: kMerchantTapMin),
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AgoraTokens.s16,
+              vertical: 6,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s14),
             decoration: BoxDecoration(
               color: isPrimary
                   ? (isEnabled
                       ? colorScheme.primaryContainer
                       : colorScheme.surfaceContainer)
                   : colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(AgoraTokens.r11),
+              borderRadius: BorderRadius.circular(kMerchantControlRadius),
               border: Border.all(
                 color: isPrimary
-                    ? (isEnabled ? colorScheme.primary : Colors.transparent)
+                    ? (isEnabled
+                        ? colorScheme.primary
+                        : colorScheme.outlineVariant)
                     : isDanger
-                        ? colorScheme.error.withOpacity(0.5)
-                        : colorScheme.outline,
+                        ? colorScheme.error
+                        : isEnabled
+                            ? colorScheme.outline
+                            : colorScheme.outlineVariant,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (glyph != null) ...<Widget>[
-                  Icon(glyph, size: AgoraTokens.icon17, color: foreground),
-                  const SizedBox(width: 6),
+                  Icon(glyph, size: AgoraTokens.icon19, color: foreground),
+                  const SizedBox(width: 8),
                 ],
                 // Flexible against the button's own minimum: a long Arabic
                 // label at a raised text scale wraps inside the button instead
@@ -1087,7 +1152,7 @@ class MerchantPanelAction extends ConsumerWidget {
                     label,
                     maxLines: 2,
                     style: ref
-                        .localizedStyle(AgoraTokens.label125)
+                        .localizedStyle(kMerchantControlStyle)
                         .copyWith(color: foreground),
                   ),
                 ),
@@ -1128,8 +1193,9 @@ class MerchantPrimaryButton extends ConsumerWidget {
           disabledBackgroundColor: colorScheme.surfaceContainer,
           disabledForegroundColor: colorScheme.onSurfaceVariant,
           elevation: 0,
+          shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AgoraTokens.r14),
+            borderRadius: BorderRadius.circular(kMerchantControlRadius),
           ),
         ),
         child: isBusy
@@ -1147,7 +1213,7 @@ class MerchantPrimaryButton extends ConsumerWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ref.localizedStyle(AgoraTokens.title15),
+                style: ref.localizedStyle(kMerchantControlStyle),
               ),
       ),
     );
@@ -1184,8 +1250,7 @@ class MerchantProgressLine extends ConsumerWidget {
             value: hasValue ? value : null,
             minHeight: AgoraTokens.bar6,
             backgroundColor: colorScheme.surfaceContainer,
-            valueColor:
-                AlwaysStoppedAnimation<Color>(AgoraTokens.accentOn(context)),
+            valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
           ),
         ),
         if (status.isNotEmpty || hasValue) ...<Widget>[
@@ -1198,7 +1263,7 @@ class MerchantProgressLine extends ConsumerWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: ref
-                      .localizedStyle(AgoraTokens.label12)
+                      .localizedStyle(kMerchantSmallStyle)
                       .copyWith(color: colorScheme.onSurface),
                 ),
               ),
@@ -1206,8 +1271,10 @@ class MerchantProgressLine extends ConsumerWidget {
                 const SizedBox(width: kMerchantControlGap),
                 Text(
                   '${(value * 100).toInt()}%',
-                  style: AgoraTokens.numerals(AgoraTokens.label12)
-                      .copyWith(color: AgoraTokens.accentOn(context)),
+                  style: AgoraTokens.numerals(kMerchantSmallStyle).copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                   textDirection: TextDirection.ltr,
                 ),
               ],
@@ -1219,8 +1286,8 @@ class MerchantProgressLine extends ConsumerWidget {
   }
 }
 
-/// A square glyph control in a header. Painted at [AgoraTokens.minTarget],
-/// which is also its hit area.
+/// A square glyph control in a header. Painted at [kMerchantTapMin], which is
+/// also its hit area: white, with a control edge.
 class MerchantIconButton extends StatelessWidget {
   const MerchantIconButton({
     super.key,
@@ -1243,21 +1310,25 @@ class MerchantIconButton extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(AgoraTokens.r10),
-          child: Container(
-            width: AgoraTokens.minTarget,
-            height: AgoraTokens.minTarget,
-            alignment: Alignment.center,
+          borderRadius: BorderRadius.circular(kMerchantControlRadius),
+          child: Ink(
+            width: kMerchantTapMin,
+            height: kMerchantTapMin,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AgoraTokens.r10),
-              border: Border.all(color: AgoraTokens.hairlineOn(context)),
+              color: colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(kMerchantControlRadius),
+              border: Border.all(color: colorScheme.outline),
             ),
-            child: Icon(
-              icon,
-              size: AgoraTokens.icon19,
-              color: onPressed == null
-                  ? colorScheme.onSurfaceVariant
-                  : colorScheme.onSurface,
+            // `Ink`, not a filled `Container`, so the press ripple draws over
+            // the white fill rather than under it.
+            child: Center(
+              child: Icon(
+                icon,
+                size: AgoraTokens.icon20,
+                color: onPressed == null
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.onSurface,
+              ),
             ),
           ),
         ),

@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Category page (BRIEF Part 1e): one category, every business in it, to
+       browse and decide. Opened from a category tile on Discover. The Ranked
+       tab stays the live board; this page does not repeat it (no #1
+       storefront, no score bars, no movement).
+         header in the category tint: icon, name, [24] businesses, one line on
+           where places come from + the page's ONE "How a place is earned"
+           link, and a link to the live board
+         controls: Open now · sub-type chips · Sort (Place / Nearest / Rating)
+         ONE list, in place order, unranked businesses at the end. Each row:
+           place, monogram, name, area · type, score, reviews, open/closed,
+           distance, a Compare toggle. The whole row opens the business.
+         compare: pick two (a third is blocked with a note) -> "Compare 2"
+           (the page's one plum button) -> side by side: a bottom sheet on
+           phone, an inline panel above the list on desktop.
+       Phone (<56rem container): stacked; the compare tray sticks above the
+       bottom bar. Desktop: list + a sticky side column (filters, tray).
+       URL: ?cat=<id> (default pets) &compare=1 &open=1 &loc=off &empty=1
+       &sub=1 &sort=near|rating. Page classes are ct-*. Logical properties
+       only; container queries in rem, so 200% text falls back to phone. */
+    .ct-wrap { container: ct / inline-size; }
+    .ct {
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-inline-size: 0;
+      grid-template-areas: "head" "controls" "main" "tray";
+    }
+    .ct-side { display: contents; }
+    .ct-head { grid-area: head; }
+    .ct-controls { grid-area: controls; }
+    .ct-main { grid-area: main; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-inline-size: 0; }
+    .ct-tray { grid-area: tray; }
+    .ct-dt { display: none; }
+
+    /* ---- Header ---- */
+    .ct-head { gap: var(--space-2); padding: var(--space-5); }
+    .ct-head__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; }
+    .ct-head__top .ma-cathead__icon { display: inline-flex; flex: none; }
+    .ct-head h1 { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h1); line-height: var(--lh-h1); font-weight: var(--fw-bold); overflow-wrap: anywhere; min-inline-size: 0; }
+    .ct-count { display: inline-flex; padding: 0.125rem 0.75rem; border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-semibold); white-space: nowrap; }
+    .ct-head .ma-cathead__line { margin: 0; font-size: var(--fs-body); }
+    .ct-head__links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-5); }
+
+    /* ---- Controls ---- */
+    .ct-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+    .ct-fgroup { min-inline-size: 0; }
+    .ct-fgroup--open, .ct-fgroup--type, .ct-fgroup--type .ma-chips { display: contents; }
+    .ct-fgroup--open .ct-eyebrow, .ct-fgroup--type .ct-eyebrow { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .ct-fgroup--type .ma-chips { list-style: none; margin: 0; padding: 0; }
+    .ct-fgroup--type .ma-chips > li { display: flex; }
+    .ct-fgroup--sort { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin-block-start: var(--space-1); }
+    .ct-eyebrow { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-semibold); }
+    .ct-controls .ma-chip { white-space: nowrap; }
+    .ct-sep { inline-size: 1px; align-self: stretch; margin-block: var(--space-2); background: var(--line-strong); }
+    .ct-segmented button[aria-disabled="true"] { color: var(--text-muted); text-decoration: line-through; cursor: not-allowed; }
+    .ct-sorthint { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); flex-basis: 100%; }
+    .ct-sidehead { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); }
+
+    /* ---- List ---- */
+    .ct-listsec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-inline-size: 0; }
+    .ct-listhead { display: grid; gap: 0; }
+    .ct-listhead h2 { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .ct-listhead p { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .ct-locoff { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); }
+    .ct-locoff .ma-icon { color: var(--text-muted); inline-size: 1.125rem; block-size: 1.125rem; }
+    .ct-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .ct-row {
+      position: relative;
+      display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto;
+      grid-template-areas: "place main cmp" "place stat stat";
+      gap: var(--space-1) var(--space-3); align-items: center;
+      padding: var(--space-3) var(--space-4); border-block-end: var(--border);
+      transition: background-color var(--dur-fast) var(--ease-out);
+    }
+    .ct-row:last-child { border-block-end: 0; }
+    .ct-row:hover { background: var(--surface-2); }
+    .ct-row.is-picked { background: var(--primary-tint); }
+    .ct-row.is-picked::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 0.25rem; background: var(--primary); }
+    .ct-row:has(.ct-row__name:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .ct-row__place { grid-area: place; align-self: start; padding-block-start: 0.5rem; text-align: center; font-family: var(--font-numeral); font-size: var(--fs-numeral); line-height: 1.2; font-weight: var(--fw-semibold); color: var(--text); unicode-bidi: isolate; }
+    .ct-row__place.is-none { color: var(--text-muted); }
+    .ct-mono { grid-area: mono; display: none; }
+    .ct-row__main { grid-area: main; display: grid; gap: 0; min-inline-size: 0; justify-items: start; }
+    .ct-row__name { font-size: var(--fs-body); line-height: var(--lh-body); }
+    .ct-row__name::after { content: ""; position: absolute; inset: 0; }
+    .ct-row__name:focus-visible { outline: none; }
+    .ct-row__meta, .ct-row__facts { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+    .ct-nw { white-space: nowrap; }
+    .ct-score { color: var(--text); font-weight: var(--fw-semibold); }
+    .ct-score .ma-num { font-family: var(--font-numeral); color: var(--primary); }
+    .ct-row__stat { grid-area: stat; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-inline-size: 0; }
+    .ct-dist { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); white-space: nowrap; }
+    .ct-dist .ma-icon { inline-size: 1rem; block-size: 1rem; }
+    .ct-row .ma-pill--closed { background: var(--neutral-tint); }
+
+    /* Compare toggle: a checkbox-style button above the row's stretched link. */
+    .ct-cmp {
+      grid-area: cmp; position: relative; z-index: 1; justify-self: end; align-self: start;
+      display: inline-flex; align-items: center; gap: var(--space-2);
+      min-block-size: var(--tap); padding: 0 var(--space-3) 0 var(--space-2);
+      padding-inline: var(--space-2) var(--space-3);
+      border: var(--border-control); border-radius: var(--radius-pill); background: var(--surface); color: var(--text);
+      font: inherit; font-size: var(--fs-small); font-weight: var(--fw-medium); line-height: 1.2; cursor: pointer;
+    }
+    .ct-cmp:hover { border-color: var(--primary); }
+    .ct-cmp__box { display: inline-grid; place-items: center; inline-size: 1.25rem; block-size: 1.25rem; border: 2px solid var(--text-muted); border-radius: 0.3rem; background: var(--surface); flex: none; }
+    .ct-cmp__box .ma-icon { inline-size: 0.875rem; block-size: 0.875rem; opacity: 0; }
+    .ct-cmp[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); font-weight: var(--fw-semibold); }
+    .ct-cmp[aria-pressed="true"] .ct-cmp__box { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+    .ct-cmp[aria-pressed="true"] .ct-cmp__box .ma-icon { opacity: 1; }
+
+    .ct-nomatch { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4); text-align: center; background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+    .ct-nomatch p { margin: 0; }
+
+    /* ---- Compare tray ---- */
+    .ct-tray {
+      position: sticky; inset-block-end: calc(var(--ct-trayoff, 0px) + var(--space-2)); z-index: 5;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3);
+      padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+      padding-inline: var(--space-4) var(--space-2);
+      background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay);
+    }
+    .ct-tray.is-empty { display: none; }
+    .ct-tray__head { display: none; }
+    .ct-tray__status { margin: 0; font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .ct-tray__note { grid-column: 1 / -1; margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .ct-tray__note:empty { display: none; }
+    .ct-picks { display: none; list-style: none; margin: 0; padding: 0; gap: var(--space-2); }
+    .ct-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); padding-inline-start: var(--space-2); border: var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+    .ct-pick__name { display: grid; min-inline-size: 0; font-size: var(--fs-small); line-height: var(--lh-small); }
+    .ct-pick__name b { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .ct-pick__name span { color: var(--text-muted); }
+    .ct-pick .ma-avatar { inline-size: 2rem; block-size: 2rem; }
+    .ct-tray__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-1) var(--space-2); }
+    .ct-tray__hint { display: none; margin: 0; color: var(--text-muted); }
+
+    /* ---- Side by side (shared table) ---- */
+    .ct-table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+    .ct-table th, .ct-table td { padding: var(--space-3) var(--space-2); border-block-end: var(--border); text-align: start; vertical-align: top; overflow-wrap: break-word; }
+    .ct-table tr:last-child th, .ct-table tr:last-child td { border-block-end: 0; }
+    .ct-table thead th { vertical-align: bottom; }
+    .ct-table tbody th { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-semibold); }
+    .ct-table col.ct-col-l { inline-size: 30%; }
+    .ct-colhead { display: grid; gap: var(--space-1); justify-items: start; }
+    .ct-colhead .ma-rankrow__name { font-size: var(--fs-body); line-height: var(--lh-body); }
+    .ct-colhead small { color: var(--text-muted); font-size: var(--fs-small); font-weight: var(--fw-regular, 400); }
+    .ct-table bdi, .ct-table .ma-num { white-space: nowrap; }
+    .ct-v { font-family: var(--font-numeral); font-weight: var(--fw-semibold); unicode-bidi: isolate; }
+    .ct-v .ma-icon { inline-size: 1rem; block-size: 1rem; color: var(--star); vertical-align: -0.125rem; }
+    .ct-table .ma-textlink { font-size: var(--fs-small); }
+    .ct-panelnote { margin: 0; color: var(--text-muted); max-inline-size: var(--measure); }
+
+    /* Desktop inline panel (hidden on phone). */
+    .ct-panel { display: none; }
+    .ct-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+    .ct-panel__head h2, .ct-sheet__title { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); }
+
+    /* Phone bottom sheet (live-app sheet pattern, as in search.html). */
+    .ct-sheet[hidden] { display: none; }
+    .ct-sheet { position: fixed; inset: 0; z-index: 60; display: grid; align-items: end; }
+    .ct-sheet__scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--text) 45%, transparent); border: 0; padding: 0; cursor: pointer; }
+    .ct-sheet__panel { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); max-block-size: 88dvh;
+      background: var(--surface); border-start-start-radius: var(--radius-xl); border-start-end-radius: var(--radius-xl); box-shadow: var(--shadow-overlay); }
+    .ct-sheet__head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--gutter); padding-inline: var(--gutter) var(--space-2); border-block-end: var(--border); }
+    .ct-sheet__title { flex: 1 1 auto; min-inline-size: 0; }
+    .ct-sheet__body { display: grid; align-content: start; gap: var(--space-4); padding: var(--space-2) var(--gutter) var(--space-8); overflow-y: auto; }
+
+    /* ---- Empty ---- */
+    .ct-empty .ma-empty__owner { font-size: var(--fs-body); line-height: var(--lh-body); }
+    .ct-owner { display: grid; justify-items: center; gap: var(--space-1); }
+    .ct-owner p { margin: 0; }
+
+    /* Large text (200%, ~11rem wide): one column per row. */
+    @container ct (max-width: 17rem) {
+      .ct-row { grid-template-columns: 2rem minmax(0, 1fr); grid-template-areas: "place main" "place stat" "place cmp"; }
+      .ct-cmp { justify-self: start; }
+      .ct-tray { grid-template-columns: minmax(0, 1fr); }
+      .ct-tray__acts { justify-content: flex-start; }
+    }
+
+    /* ================================================== desktop */
+    @container ct (min-width: 56rem) {
+      .ct { grid-template-columns: minmax(0, 1fr) 21rem; grid-template-areas: "head head" "main side"; column-gap: var(--space-8); row-gap: var(--space-6); align-items: start; }
+      .ct-dt { display: block; }
+      .ct-head { padding: var(--space-6); }
+      .ct-head .ma-cathead__line { font-size: var(--fs-body-lg); }
+
+      .ct-side { grid-area: side; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start;
+        position: sticky; inset-block-start: calc(var(--topbar-h) + var(--space-4)); min-inline-size: 0; }
+      .ct-controls, .ct-tray { grid-area: auto; }
+      .ct-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+      .ct-fgroup--open, .ct-fgroup--type { display: grid; gap: var(--space-2); }
+      .ct-fgroup--type .ma-chips { display: flex; }
+      .ct-fgroup--open .ct-eyebrow, .ct-fgroup--type .ct-eyebrow { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; white-space: normal; }
+      .ct-fgroup--open { justify-items: start; }
+      .ct-fgroup--sort { display: grid; gap: var(--space-2); margin: 0; justify-items: start; }
+      .ct-sep { display: none; }
+      .ct-controls .ma-chip { white-space: normal; }
+
+      .ct-tray { position: static; box-shadow: none; border: var(--border); grid-template-columns: minmax(0, 1fr); padding: var(--space-4); gap: var(--space-3); }
+      .ct-tray.is-empty { display: grid; }
+      .ct-tray__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+      .ct-tray__head h2 { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); }
+      .ct-tray__status { font-weight: var(--fw-medium); color: var(--text-muted); font-size: var(--fs-small); }
+      .ct-tray.is-empty .ct-tray__status { display: none; }
+      .ct-tray.is-empty .ct-tray__hint { display: block; }
+      .ct-picks { display: grid; }
+      .ct-picks:empty { display: none; }
+      .ct-tray__acts { justify-content: flex-start; }
+      .ct-tray__acts .ma-btn--primary { flex: 1 1 auto; }
+
+      .ct-panel:not([hidden]) { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5); background: var(--surface); border: 2px solid var(--primary); border-radius: var(--radius-lg); }
+      .ct-table th, .ct-table td { padding: var(--space-3); }
+      .ct-table col.ct-col-l { inline-size: 26%; }
+      .ct-sheet { display: none !important; }
+
+      .ct-row {
+        grid-template-columns: 2.5rem auto minmax(0, 1fr) auto auto;
+        grid-template-areas: "place mono main stat cmp";
+        gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-5);
+      }
+      .ct-row__place { padding-block-start: 0; align-self: center; }
+      .ct-mono { display: inline-flex; align-self: center; margin: 0; }
+      .ct-cmp { align-self: center; }
+      .ct-row__stat { flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+    }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div data-flow-step="2" data-flow-next=".ct-list .ma-rankrow__name"></div>
+    <div class="ct-wrap" id="ct-root"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'ct.count': '[{n}] businesses',
+        'ct.line': 'Places here come from customers’ ratings and reviews.',
+        'ct.live': 'Live board',
+        'ct.filters': 'Narrow the list',
+        'ct.show': 'Show',
+        'ct.type': 'Type',
+        'ct.typeAll': 'All',
+        'ct.sort': 'Sort by',
+        'ct.sortPlace': 'Place',
+        'ct.sortNear': 'Nearest',
+        'ct.sortRating': 'Rating',
+        'ct.needsLoc': 'Nearest needs your location.',
+        'ct.listTitle': 'Every business in {cat}',
+        'ct.byPlace': 'In order of place',
+        'ct.byNear': 'Nearest first. The numbers are still each business’s place.',
+        'ct.byRating': 'Highest rating first. The numbers are still each business’s place.',
+        'ct.listLabel': 'Businesses in {cat}',
+        'ct.score': 'Score {n}',
+        'ct.notRanked': 'Not ranked yet',
+        'ct.openUntil': 'Open · closes {t}',
+        'ct.closedUntil': 'Closed · opens {t}',
+        'ct.km': '{n} km',
+        'ct.locOff': 'Turn on location to see distance',
+        'ct.compare': 'Compare',
+        'ct.compareLabel': 'Compare {name}, {place}',
+        'ct.placeN': 'place {n}',
+        'ct.trayTitle': 'Compare',
+        'ct.trayHint': 'Tick Compare on two businesses to see them side by side.',
+        'ct.trayOne': 'Pick one more to compare',
+        'ct.trayTwo': 'Two picked',
+        'ct.compare2': 'Compare 2',
+        'ct.max': 'You can compare two at a time. Remove one to pick another.',
+        'ct.remove': 'Remove {name} from the comparison',
+        'ct.clear': 'Clear',
+        'ct.hide': 'Hide comparison',
+        'ct.panelTitle': 'Side by side',
+        'ct.business': 'Business',
+        'ct.rowPlace': 'Place',
+        'ct.rowScore': 'Score',
+        'ct.rowRating': 'Rating',
+        'ct.rowReviews': 'Reviews',
+        'ct.rowOpen': 'Open now',
+        'ct.rowDist': 'Distance',
+        'ct.rowHow': 'How it earned its place',
+        'ct.locIsOff': 'Location is off',
+        'ct.panelNote': 'A place comes only from ratings and reviews. Open now and distance help you choose; they never change a place.',
+        'ct.noMatch': 'No businesses match these filters.',
+        'ct.explore': 'Explore other categories',
+        'ct.mono': 'B',
+        'ct.sub.pets.0': '[Food]', 'ct.sub.pets.1': '[Grooming]', 'ct.sub.pets.2': '[Vets]', 'ct.sub.pets.3': '[Accessories]',
+        'ct.sub.coffee-shops.0': '[Specialty]', 'ct.sub.coffee-shops.1': '[Bakery café]', 'ct.sub.coffee-shops.2': '[Roastery]', 'ct.sub.coffee-shops.3': '[Study spots]',
+        'ct.sub.any.0': '[Type 1]', 'ct.sub.any.1': '[Type 2]', 'ct.sub.any.2': '[Type 3]', 'ct.sub.any.3': '[Type 4]'
+      },
+      ar: {
+        'ct.count': '[{n}] مكان',
+        'ct.line': 'المراتب هنا جاية من تقييمات ومراجعات الزباين.',
+        'ct.live': 'الترتيب دلوقتي',
+        'ct.filters': 'ضيّق القايمة',
+        'ct.show': 'اعرض',
+        'ct.type': 'النوع',
+        'ct.typeAll': 'الكل',
+        'ct.sort': 'اعرض حسب',
+        'ct.sortPlace': 'المرتبة',
+        'ct.sortNear': 'الأقرب',
+        'ct.sortRating': 'التقييم',
+        'ct.needsLoc': '«الأقرب» محتاج مكانك.',
+        'ct.listTitle': 'كل الأماكن في {cat}',
+        'ct.byPlace': 'بالمرتبة',
+        'ct.byNear': 'الأقرب الأول. الأرقام لسه هي مرتبة كل مكان.',
+        'ct.byRating': 'التقييم الأعلى الأول. الأرقام لسه هي مرتبة كل مكان.',
+        'ct.listLabel': 'الأماكن في {cat}',
+        'ct.score': 'النتيجة {n}',
+        'ct.notRanked': 'لسه ملوش مرتبة',
+        'ct.openUntil': 'فاتح · بيقفل {t}',
+        'ct.closedUntil': 'مقفول · بيفتح {t}',
+        'ct.km': '{n} كم',
+        'ct.locOff': 'شغّل اللوكيشن عشان تشوف المسافة',
+        'ct.compare': 'قارن',
+        'ct.compareLabel': 'قارن {name}، {place}',
+        'ct.placeN': 'المرتبة {n}',
+        'ct.trayTitle': 'المقارنة',
+        'ct.trayHint': 'علّم «قارن» على مكانين عشان تشوفهم جنب بعض.',
+        'ct.trayOne': 'اختار مكان كمان عشان تقارن',
+        'ct.trayTwo': 'اخترت مكانين',
+        'ct.compare2': 'قارن الاتنين',
+        'ct.max': 'تقدر تقارن مكانين بس في المرة. شيل واحد عشان تختار غيره.',
+        'ct.remove': 'شيل {name} من المقارنة',
+        'ct.clear': 'امسح',
+        'ct.hide': 'خبّي المقارنة',
+        'ct.panelTitle': 'جنب بعض',
+        'ct.business': 'المكان',
+        'ct.rowPlace': 'المرتبة',
+        'ct.rowScore': 'النتيجة',
+        'ct.rowRating': 'التقييم',
+        'ct.rowReviews': 'المراجعات',
+        'ct.rowOpen': 'فاتح دلوقتي',
+        'ct.rowDist': 'المسافة',
+        'ct.rowHow': 'وصل لمرتبته إزاي',
+        'ct.locIsOff': 'اللوكيشن مقفول',
+        'ct.panelNote': 'المرتبة جاية من التقييم والمراجعات بس. «فاتح دلوقتي» والمسافة بيساعدوك تختار، ومبيغيّروش المرتبة.',
+        'ct.noMatch': 'مفيش أماكن على الفلاتر دي.',
+        'ct.explore': 'اكتشف أقسام تانية',
+        'ct.mono': 'م',
+        'ct.sub.pets.0': '[أكل]', 'ct.sub.pets.1': '[جرومينج]', 'ct.sub.pets.2': '[بيطري]', 'ct.sub.pets.3': '[إكسسوارات]',
+        'ct.sub.coffee-shops.0': '[سبيشالتي]', 'ct.sub.coffee-shops.1': '[كافيه ومخبز]', 'ct.sub.coffee-shops.2': '[محمصة]', 'ct.sub.coffee-shops.3': '[أماكن مذاكرة]',
+        'ct.sub.any.0': '[نوع 1]', 'ct.sub.any.1': '[نوع 2]', 'ct.sub.any.2': '[نوع 3]', 'ct.sub.any.3': '[نوع 4]'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+
+      var catId = qs.get('cat');
+      if (!MA.cat(catId)) catId = 'pets';
+      var catName = MA.catLabel(catId);
+      var isEmpty = qs.get('empty') === '1';
+      var locOff = qs.get('loc') === 'off';
+
+      MA.mountShell({ kind: 'customer', active: null, title: catName, back: 'history', heading: false });
+
+      // SUB-TYPES ARE NOT IN THE LIVE SCHEMA. stores has one category and no
+      // sub-type column, so these chips (and each row's type) are placeholders
+      // for a field that would have to be added (backend) before this ships.
+      // Pets and Coffee Shops show example names; every other category shows
+      // [Type 1]..[Type 4].
+      var subKey = (catId === 'pets' || catId === 'coffee-shops') ? catId : 'any';
+      var SUBS = [0, 1, 2, 3].map(function (i) { return T('ct.sub.' + subKey + '.' + i); });
+
+      // Placeholder rows. Every value shown is in brackets; the numbers only
+      // vary so the sorts visibly reorder. place = the business's earned
+      // place in this category (null = not ranked yet). Distances and opening
+      // hours never feed a place.
+      var ROWS = [
+        { id: 'p1', place: 1, score: '4.6', rating: '4.7', reviews: 128, open: true,  t: '22:00', dist: 3.4, sub: 0 },
+        { id: 'p2', place: 2, score: '4.4', rating: '4.5', reviews: 86,  open: false, t: '10:00', dist: 1.2, sub: 1 },
+        { id: 'p3', place: 3, score: '4.1', rating: '4.3', reviews: 52,  open: true,  t: '23:00', dist: 0.8, sub: 2 },
+        { id: 'p4', place: 4, score: '3.9', rating: '4.8', reviews: 9,   open: true,  t: '21:00', dist: 5.6, sub: 0 },
+        { id: 'p5', place: 5, score: '3.7', rating: '4.0', reviews: 41,  open: false, t: '09:00', dist: 2.1, sub: 3 },
+        { id: 'p6', place: 6, score: '3.4', rating: '3.9', reviews: 23,  open: true,  t: '20:00', dist: 7.9, sub: 1 },
+        { id: 'p7', place: 7, score: '3.1', rating: '4.2', reviews: 12,  open: true,  t: '22:00', dist: 1.9, sub: 2 },
+        { id: 'p8', place: 8, score: '2.8', rating: '3.6', reviews: 18,  open: false, t: '11:00', dist: 4.4, sub: 3 },
+        { id: 'p9', place: 9, score: '2.5', rating: '4.9', reviews: 4,   open: true,  t: '19:00', dist: 2.7, sub: 0 },
+        { id: 'u1', place: null, rating: '4.3', reviews: 3, open: true,  t: '22:00', dist: 0.5, sub: 1 },
+        { id: 'u2', place: null, rating: '5.0', reviews: 2, open: false, t: '10:00', dist: 6.2, sub: 2 },
+        { id: 'u3', place: null, rating: '4.0', reviews: 1, open: true,  t: '18:00', dist: 3.0, sub: 3 }
+      ];
+      function byId(id) { for (var i = 0; i < ROWS.length; i++) if (ROWS[i].id === id) return ROWS[i]; return null; }
+
+      var state = {
+        sub: qs.get('sub') === '1' ? 0 : -1,
+        open: qs.get('open') === '1',
+        sort: qs.get('sort') === 'near' && !locOff ? 'near' : (qs.get('sort') === 'rating' ? 'rating' : 'place'),
+        sel: qs.get('compare') === '1' ? ['p2', 'p3'] : [],
+        panel: qs.get('compare') === '1',
+        note: ''
+      };
+
+      // ---- small builders ------------------------------------------------
+      function bizHref(r) { return MA.href('business.html', r && r.place === null ? { cat: catId, 'new': 1 } : { cat: catId }); }
+      function earnedHref() { return MA.href('earned.html', { 'for': 'business', cat: catId }); }
+      function num(s) { return '<bdi dir="ltr" class="ma-num">' + E(s) + '</bdi>'; }
+      // A sentence with one bracketed value isolated LTR ("Score [4.6]").
+      function withNum(key, varName, value) {
+        var o = {}; o[varName] = '@@V';
+        return E(T(key, o)).replace('@@V', num(value));
+      }
+      function mono(cls) { return '<span class="ma-avatar ma-avatar--biz ma-cat-' + E(catId) + (cls ? ' ' + cls : '') + '" aria-hidden="true">' + E(T('ct.mono')) + '</span>'; }
+      function placeText(r) { return r.place === null ? T('ct.notRanked') : T('ct.placeN', { n: '[' + r.place + ']' }); }
+      function rankPill(r) {
+        if (r.place === null) return '<span class="ma-pill ma-pill--closed">' + E(T('ct.notRanked')) + '</span>';
+        var t = E(T('common.rankIn', { n: '@@N', cat: catName })).replace('#@@N', '<bdi dir="ltr" class="ma-num">#[' + r.place + ']</bdi>');
+        return '<span class="ma-pill ma-pill--rank">' + t + '</span>';
+      }
+      function openPill(r) {
+        return r.open ? '<span class="ma-pill ma-pill--open">' + withNum('ct.openUntil', 't', '[' + r.t + ']') + '</span>'
+                      : '<span class="ma-pill ma-pill--closed">' + withNum('ct.closedUntil', 't', '[' + r.t + ']') + '</span>';
+      }
+      function dist(r) { return '<span class="ct-dist">' + I('pin') + withNum('ct.km', 'n', '[' + r.dist.toFixed(1) + ']') + '</span>'; }
+      function reviews(r) { return '<span class="ma-num">' + E(T('common.reviews', { n: '[' + r.reviews + ']' })) + '</span>'; }
+
+      // ---- header --------------------------------------------------------
+      function header() {
+        return '<header class="ma-cathead ct-head ma-cat-' + E(catId) + '">' +
+          '<div class="ct-head__top"><span class="ma-cathead__icon">' + MA.catIcon(catId) + '</span>' +
+            '<h1 id="ct-title">' + E(catName) + '</h1>' +
+            (isEmpty ? '' : '<span class="ct-count">' + E(T('ct.count', { n: '24' })) + '</span>') +
+          '</div>' +
+          '<p class="ma-cathead__line">' + E(T('ct.line')) + '</p>' +
+          '<div class="ct-head__links">' +
+            '<a class="ma-textlink" href="' + E(MA.href('earned.html')) + '">' + E(T('category.howRankedLink')) + I('chevron') + '</a>' +
+            '<a class="ma-textlink" href="' + E(MA.href('ranked.html', { cat: catId })) + '">' + I('ranked') + E(T('ct.live')) + '</a>' +
+          '</div>' +
+        '</header>';
+      }
+
+      // ---- controls (rendered once; phone and desktop are CSS) -----------
+      function controls() {
+        var chips = '<li><button type="button" class="ma-chip" data-sub="-1" aria-pressed="' + (state.sub < 0) + '">' + I('check', { class: 'ma-chip__check' }) + '<span>' + E(T('ct.typeAll')) + '</span></button></li>' +
+          SUBS.map(function (s, i) {
+            return '<li><button type="button" class="ma-chip" data-sub="' + i + '" aria-pressed="' + (state.sub === i) + '">' + I('check', { class: 'ma-chip__check' }) + '<span>' + E(s) + '</span></button></li>';
+          }).join('');
+        var sorts = [['place', 'ct.sortPlace'], ['near', 'ct.sortNear'], ['rating', 'ct.sortRating']].map(function (s) {
+          var off = s[0] === 'near' && locOff;
+          return '<button type="button" data-sort="' + s[0] + '" aria-pressed="' + (state.sort === s[0]) + '"' + (off ? ' aria-disabled="true" aria-describedby="ct-sorthint"' : '') + '>' + E(T(s[1])) + '</button>';
+        }).join('');
+        return '<section class="ct-controls" aria-labelledby="ct-filters-t">' +
+          '<h2 class="ct-sidehead ct-dt" id="ct-filters-t">' + E(T('ct.filters')) + '</h2>' +
+          '<div class="ct-fgroup ct-fgroup--open"><p class="ct-eyebrow">' + E(T('ct.show')) + '</p>' +
+            '<button type="button" class="ma-chip" data-open aria-pressed="' + state.open + '">' + I('check', { class: 'ma-chip__check' }) + I('clock') + '<span>' + E(T('common.openNow')) + '</span></button></div>' +
+          '<span class="ct-sep" aria-hidden="true"></span>' +
+          '<div class="ct-fgroup ct-fgroup--type" role="group" aria-labelledby="ct-type-l"><p class="ct-eyebrow" id="ct-type-l">' + E(T('ct.type')) + '</p>' +
+            '<ul class="ma-chips" role="list">' + chips + '</ul></div>' +
+          '<div class="ct-fgroup ct-fgroup--sort" role="group" aria-labelledby="ct-sort-l"><p class="ct-eyebrow" id="ct-sort-l">' + E(T('ct.sort')) + '</p>' +
+            '<div class="ma-segmented ct-segmented">' + sorts + '</div>' +
+            (locOff ? '<p class="ct-sorthint" id="ct-sorthint">' + E(T('ct.needsLoc')) + '</p>' : '') +
+          '</div>' +
+        '</section>';
+      }
+
+      // ---- the list --------------------------------------------------------
+      function visibleRows() {
+        var rows = ROWS.filter(function (r) { return (state.sub < 0 || r.sub === state.sub) && (!state.open || r.open); });
+        var ranked = rows.filter(function (r) { return r.place !== null; });
+        var unranked = rows.filter(function (r) { return r.place === null; });
+        if (state.sort === 'near') {
+          var d = function (a, b) { return a.dist - b.dist; };
+          ranked.sort(d); unranked.sort(d);
+        } else if (state.sort === 'rating') {
+          ranked.sort(function (a, b) { return parseFloat(b.rating) - parseFloat(a.rating) || a.place - b.place; });
+        }
+        return ranked.concat(unranked); // unranked always last, in every sort
+      }
+      function rowHtml(r) {
+        var picked = state.sel.indexOf(r.id) >= 0;
+        var name = T('common.placeholderBusiness');
+        var facts = r.place === null
+          ? '<span>' + E(T('ct.notRanked')) + '</span> <span class="ct-nw"><span aria-hidden="true">· </span>' + reviews(r) + '</span>'
+          : '<span class="ct-score">' + withNum('ct.score', 'n', '[' + r.score + ']') + '</span> <span class="ct-nw"><span aria-hidden="true">· </span>' + reviews(r) + '</span>';
+        return '<li class="ct-row ma-cat-' + E(catId) + (picked ? ' is-picked' : '') + '" data-id="' + r.id + '">' +
+          (r.place === null
+            ? '<span class="ct-row__place is-none" aria-hidden="true">–</span>'
+            : '<span class="ct-row__place"><span class="ma-visually-hidden">' + E(T('common.place')) + ' </span>' + r.place + '</span>') +
+          mono('ct-mono') +
+          '<div class="ct-row__main">' +
+            '<a class="ma-rankrow__name ct-row__name" href="' + E(bizHref(r)) + '">' + E(name) + '</a>' +
+            '<p class="ct-row__meta">' + E(T('common.placeholderArea')) + ' · ' + E(SUBS[r.sub]) + '</p>' +
+            '<p class="ct-row__facts">' + facts + '</p>' +
+          '</div>' +
+          '<div class="ct-row__stat">' + openPill(r) + (locOff ? '' : dist(r)) + '</div>' +
+          '<button type="button" class="ct-cmp" data-cmp="' + r.id + '" aria-pressed="' + picked + '" aria-label="' +
+            E(T('ct.compareLabel', { name: name, place: placeText(r) })) + '">' +
+            '<span class="ct-cmp__box" aria-hidden="true">' + I('check') + '</span><span aria-hidden="true">' + E(T('ct.compare')) + '</span></button>' +
+        '</li>';
+      }
+      function listInner() {
+        var rows = visibleRows();
+        var sub = state.sort === 'near' ? 'ct.byNear' : state.sort === 'rating' ? 'ct.byRating' : 'ct.byPlace';
+        var out = '<div class="ct-listhead"><h2 id="ct-list-t">' + E(T('ct.listTitle', { cat: catName })) + '</h2><p id="ct-list-sub">' + E(T(sub)) + '</p></div>';
+        if (locOff) out += '<p class="ct-locoff">' + I('pin') + '<a class="ma-textlink" href="' + E(MA.href('near-me.html', { loc: 'off' })) + '">' + E(T('ct.locOff')) + I('chevron') + '</a></p>';
+        if (!rows.length) {
+          return out + '<div class="ct-nomatch"><p>' + E(T('ct.noMatch')) + '</p>' +
+            '<button type="button" class="ma-btn ma-btn--secondary" data-clearfilters>' + E(T('common.clearFilters')) + '</button></div>';
+        }
+        return out + '<ul class="ct-list" role="list" aria-labelledby="ct-list-t" aria-describedby="ct-list-sub">' + rows.map(rowHtml).join('') + '</ul>';
+      }
+
+      // ---- compare tray --------------------------------------------------
+      function pickHtml(id) {
+        var r = byId(id), name = T('common.placeholderBusiness');
+        return '<li class="ct-pick">' + mono() +
+          '<span class="ct-pick__name"><b>' + E(name) + '</b><span>' + (r.place === null ? E(T('ct.notRanked')) : '<bdi dir="ltr" class="ma-num">#[' + r.place + ']</bdi>') + '</span></span>' +
+          '<button type="button" class="ma-iconbtn" data-unpick="' + id + '" aria-label="' + E(T('ct.remove', { name: name + ' (' + placeText(r) + ')' })) + '">' + I('close') + '</button></li>';
+      }
+      function trayInner() {
+        var n = state.sel.length;
+        var status = n === 2 ? T('ct.trayTwo') : n === 1 ? T('ct.trayOne') : '';
+        var acts = '';
+        if (n === 2 && !state.panel) acts += '<button type="button" class="ma-btn ma-btn--primary" data-opencompare aria-haspopup="dialog">' + E(T('ct.compare2')) + '</button>';
+        if (n === 2 && state.panel) acts += '<button type="button" class="ma-btn ma-btn--secondary" data-closecompare>' + E(T('ct.hide')) + '</button>';
+        if (n) acts += '<button type="button" class="ma-btn ma-btn--quiet" data-clearpicks>' + E(T('ct.clear')) + '</button>';
+        return '<div class="ct-tray__head"><h2 id="ct-tray-t">' + E(T('ct.trayTitle')) + '</h2>' +
+            '<span class="ct-tray__status ma-num">' + E(n + ' / 2') + '</span></div>' +
+          '<p class="ct-tray__hint">' + E(T('ct.trayHint')) + '</p>' +
+          '<p class="ct-tray__status" aria-live="polite">' + E(status) + '</p>' +
+          '<ul class="ct-picks" role="list">' + state.sel.map(pickHtml).join('') + '</ul>' +
+          '<div class="ct-tray__acts">' + acts + '</div>' +
+          '<p class="ct-tray__note" aria-live="polite">' + E(state.note) + '</p>';
+      }
+
+      // ---- side by side --------------------------------------------------
+      function tableHtml(idp) {
+        var a = byId(state.sel[0]), b = byId(state.sel[1]);
+        if (!a || !b) return '';
+        var name = T('common.placeholderBusiness');
+        function head(r) {
+          return '<th scope="col"><div class="ct-colhead">' + mono() +
+            '<a class="ma-rankrow__name" href="' + E(bizHref(r)) + '">' + E(name) + '</a>' +
+            '<small>' + E(T('common.placeholderArea')) + ' · ' + E(SUBS[r.sub]) + '</small></div></th>';
+        }
+        function row(label, f) { return '<tr><th scope="row">' + E(T(label)) + '</th><td>' + f(a) + '</td><td>' + f(b) + '</td></tr>'; }
+        var dash = '<span class="ma-muted">–</span>';
+        return '<table class="ct-table" aria-labelledby="' + idp + '-t">' +
+          '<colgroup><col class="ct-col-l"><col><col></colgroup>' +
+          '<thead><tr><th scope="col"><span class="ma-visually-hidden">' + E(T('ct.business')) + '</span></th>' + head(a) + head(b) + '</tr></thead>' +
+          '<tbody>' +
+            row('ct.rowPlace', rankPill) +
+            row('ct.rowScore', function (r) { return r.place === null ? dash : '<span class="ct-v" dir="ltr">[' + E(r.score) + ']</span>'; }) +
+            row('ct.rowRating', function (r) { return '<span class="ct-v" dir="ltr">' + I('star-filled') + ' [' + E(r.rating) + ']</span>'; }) +
+            row('ct.rowReviews', function (r) { return '<span class="ct-v" dir="ltr">[' + r.reviews + ']</span>'; }) +
+            row('ct.rowOpen', openPill) +
+            row('ct.rowDist', function (r) { return locOff ? '<span class="ma-muted">' + E(T('ct.locIsOff')) + '</span>' : '<span class="ct-v">' + withNum('ct.km', 'n', '[' + r.dist.toFixed(1) + ']') + '</span>'; }) +
+            row('ct.rowHow', function (r) { return r.place === null ? dash : '<a class="ma-textlink" href="' + E(earnedHref()) + '">' + E(T('common.howEarned')) + I('chevron') + '</a>'; }) +
+          '</tbody></table>' +
+          '<p class="ct-panelnote">' + E(T('ct.panelNote')) + '</p>';
+      }
+      function panelInner() {
+        return '<div class="ct-panel__head"><h2 id="ct-panel-t">' + E(T('ct.panelTitle')) + '</h2>' +
+          '<button type="button" class="ma-iconbtn" data-closecompare aria-label="' + E(T('ct.hide')) + '">' + I('close') + '</button></div>' +
+          tableHtml('ct-panel');
+      }
+      function sheetInner() {
+        return '<button type="button" class="ct-sheet__scrim" data-closecompare tabindex="-1" aria-label="' + E(T('common.close')) + '"></button>' +
+          '<section class="ct-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="ct-sheet-t">' +
+            '<div class="ct-sheet__head"><h2 class="ct-sheet__title" id="ct-sheet-t">' + E(T('ct.panelTitle')) + '</h2>' +
+              '<button type="button" class="ma-iconbtn" data-closecompare aria-label="' + E(T('common.close')) + '">' + I('close') + '</button></div>' +
+            '<div class="ct-sheet__body">' + tableHtml('ct-sheet') + '</div>' +
+          '</section>';
+      }
+
+      // ---- empty -----------------------------------------------------------
+      function emptyState() {
+        return '<section class="ma-empty ct-empty ma-cat-' + E(catId) + '" aria-labelledby="ct-empty-t">' +
+          '<span class="ma-empty__icon">' + MA.catIcon(catId) + '</span>' +
+          '<h2 class="ma-h2" id="ct-empty-t">' + E(T('empty.category.title')) + '</h2>' +
+          '<p class="ma-empty__text">' + E(T('empty.category.body', { cat: catName })) + '</p>' +
+          '<div class="ma-empty__actions"><a class="ma-textlink" href="' + E(MA.href('discover.html')) + '">' + E(T('ct.explore')) + I('chevron') + '</a></div>' +
+          '<div class="ma-empty__owner ct-owner"><p>' + E(T('empty.category.owner', { cat: catName })) + '</p>' +
+            '<a class="ma-textlink" href="' + E(MA.href('account.html#my-business')) + '">' + E(T('empty.category.ownerCta')) + I('chevron') + '</a></div>' +
+        '</section>';
+      }
+
+      // ---- mount -----------------------------------------------------------
+      var root = document.getElementById('ct-root');
+      if (isEmpty) {
+        root.innerHTML = '<div class="ct">' + header() + '<div class="ct-main">' + emptyState() + '</div></div>';
+      } else {
+        root.innerHTML = '<div class="ct">' + header() +
+          '<aside class="ct-side" aria-label="' + E(T('ct.filters')) + '">' + controls() +
+            '<section class="ct-tray" id="ct-tray" aria-labelledby="ct-tray-t"></section></aside>' +
+          '<div class="ct-main"><section class="ct-panel" id="ct-panel" aria-labelledby="ct-panel-t" tabindex="-1" hidden></section>' +
+            '<section class="ct-listsec" id="ct-listsec" aria-labelledby="ct-list-t"></section></div>' +
+          '<div class="ct-sheet" id="ct-sheet" hidden></div>' +
+        '</div>';
+      }
+
+      function $(id) { return document.getElementById(id); }
+      function isDesktop() {
+        var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        return root.clientWidth >= 56 * rem;
+      }
+      function drawList() { $('ct-listsec').innerHTML = listInner(); }
+      function drawTray() {
+        var tray = $('ct-tray');
+        tray.innerHTML = trayInner();
+        tray.classList.toggle('is-empty', state.sel.length === 0);
+      }
+      function drawPanel() {
+        var on = state.panel && state.sel.length === 2;
+        $('ct-panel').innerHTML = on ? panelInner() : '';
+        $('ct-panel').hidden = !on;
+        $('ct-sheet').innerHTML = on ? sheetInner() : '';
+        $('ct-sheet').hidden = !on;
+      }
+      function syncPicks() {
+        root.querySelectorAll('.ct-row').forEach(function (li) {
+          var on = state.sel.indexOf(li.getAttribute('data-id')) >= 0;
+          li.classList.toggle('is-picked', on);
+          var b = li.querySelector('.ct-cmp'); if (b) b.setAttribute('aria-pressed', String(on));
+        });
+      }
+      // Keep the URL in step so a state can be shared and re-checked.
+      function syncUrl() {
+        try {
+          history.replaceState(null, '', MA.selfHref({
+            sub: state.sub === 0 ? '1' : null, open: state.open ? '1' : null,
+            sort: state.sort === 'place' ? null : state.sort,
+            compare: state.panel && state.sel.length === 2 ? '1' : null
+          }));
+        } catch (e) { /* file:// in some browsers */ }
+      }
+      function openCompare() {
+        state.panel = true; drawPanel(); drawTray(); syncUrl();
+        var target = isDesktop() ? $('ct-panel') : $('ct-sheet').querySelector('.ct-sheet__head .ma-iconbtn');
+        if (target) {
+          if (isDesktop()) target.scrollIntoView({ block: 'nearest' });
+          target.focus({ preventScroll: isDesktop() });
+        }
+      }
+      function closeCompare() {
+        state.panel = false; drawPanel(); drawTray(); syncUrl();
+        var b = $('ct-tray').querySelector('[data-opencompare]'); if (b) b.focus();
+      }
+      function pick(id, btn) {
+        var i = state.sel.indexOf(id);
+        state.note = '';
+        if (i >= 0) {
+          state.sel.splice(i, 1);
+          if (state.sel.length < 2) state.panel = false;
+        } else if (state.sel.length >= 2) {
+          // Third pick: blocked, with a note (nothing is swapped silently).
+          state.note = T('ct.max');
+        } else {
+          state.sel.push(id);
+        }
+        syncPicks(); drawTray(); drawPanel(); syncUrl();
+        if (btn) btn.focus();
+      }
+
+      if (!isEmpty) {
+        drawList(); drawTray(); drawPanel();
+
+        root.addEventListener('click', function (e) {
+          var el = e.target.closest('button');
+          if (!el || !root.contains(el)) return;
+          if (el.hasAttribute('data-cmp')) { pick(el.getAttribute('data-cmp'), el); return; }
+          if (el.hasAttribute('data-unpick')) {
+            var id = el.getAttribute('data-unpick');
+            pick(id, null);
+            var rb = root.querySelector('.ct-cmp[data-cmp="' + id + '"]');
+            var f = $('ct-tray').querySelector('button') || rb; if (f) f.focus();
+            return;
+          }
+          if (el.hasAttribute('data-clearpicks')) { state.sel = []; state.panel = false; state.note = ''; syncPicks(); drawTray(); drawPanel(); syncUrl(); return; }
+          if (el.hasAttribute('data-opencompare')) { openCompare(); return; }
+          if (el.hasAttribute('data-closecompare')) { closeCompare(); return; }
+          if (el.hasAttribute('data-open')) { state.open = !state.open; el.setAttribute('aria-pressed', String(state.open)); drawList(); syncUrl(); return; }
+          if (el.hasAttribute('data-sub')) {
+            state.sub = parseInt(el.getAttribute('data-sub'), 10);
+            root.querySelectorAll('[data-sub]').forEach(function (c) { c.setAttribute('aria-pressed', String(parseInt(c.getAttribute('data-sub'), 10) === state.sub)); });
+            drawList(); syncUrl(); return;
+          }
+          if (el.hasAttribute('data-sort')) {
+            if (el.getAttribute('aria-disabled') === 'true') return;
+            state.sort = el.getAttribute('data-sort');
+            root.querySelectorAll('[data-sort]').forEach(function (s) { s.setAttribute('aria-pressed', String(s.getAttribute('data-sort') === state.sort)); });
+            drawList(); syncUrl(); return;
+          }
+          if (el.hasAttribute('data-clearfilters')) {
+            state.sub = -1; state.open = false;
+            root.querySelectorAll('[data-sub]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-sub') === '-1')); });
+            root.querySelector('[data-open]').setAttribute('aria-pressed', 'false');
+            drawList(); syncUrl();
+            var first = root.querySelector('[data-open]'); if (first) first.focus();
+          }
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && state.panel && !$('ct-sheet').hidden && !isDesktop()) closeCompare();
+        });
+
+        // The phone tray sits just above the shell's bottom bar.
+        var stickTray = function () {
+          var bar = document.querySelector('.ma-bottombar');
+          var h = 0;
+          if (bar && getComputedStyle(bar).display !== 'none' && getComputedStyle(bar).position === 'sticky') h = bar.getBoundingClientRect().height;
+          root.style.setProperty('--ct-trayoff', h + 'px');
+        };
+        stickTray();
+        window.addEventListener('resize', stickTray);
+      }
+    })();
+  </script>
+  <!-- ===== Clickable-flow hint. CANONICAL COPY: other screens paste this <script id="ma-flow"> block verbatim,
+       last in <body> (after shell.js, mountShell and page rendering), and put
+       <div data-flow-step="n" data-flow-next="CSS selector"></div> as the first child of <main id="main">.
+       With ?flow=1: every same-site link gets flow=1, the hint renders, and the next tap is outlined.
+       Without it: the hint div is removed and nothing else changes.
+       For JS navigation use window.MA_FLOW.href(path, params) instead of MA.href (adds flow=1 when on). ===== -->
+  <script id="ma-flow">
+  (function () {
+    'use strict';
+    var on = new URLSearchParams(window.location.search).get('flow') === '1';
+    var lang = (window.MA && MA.lang) || document.documentElement.lang || 'ar';
+    function withFlow(url) {
+      var u;
+      try { u = new URL(url, window.location.href); } catch (e) { return url; }
+      if (u.protocol !== window.location.protocol || u.host !== window.location.host) return url;
+      if (u.searchParams.get('flow') === '1') return url;
+      u.searchParams.set('flow', '1');
+      return u.href;
+    }
+    function addFlow(a) {
+      var raw = a.getAttribute('href');
+      if (!raw || raw.charAt(0) === '#' || a.hasAttribute('data-flow-exit')) return;
+      if (/^(mailto|tel|javascript):/i.test(raw)) return;
+      var next = withFlow(raw);
+      if (next !== raw) a.setAttribute('href', next);
+    }
+    window.MA_FLOW = {
+      on: on,
+      href: function (path, params) {
+        var h = window.MA ? MA.href(path, params) : path;
+        return on ? withFlow(h) : h;
+      }
+    };
+    var slots = document.querySelectorAll('[data-flow-step]');
+    if (!on) { slots.forEach(function (s) { s.remove(); }); return; }
+
+    var COPY = {
+      en: {
+        step: 'Step {n} of 5', show: 'Show me', hide: 'Hide this hint', exit: 'Leave the walk-through',
+        s1: 'Start here: every category is on this screen.', n1: 'Next: tap any category.',
+        s2: 'You picked a category.', n2: 'Next: open a business from the list.',
+        s3: 'You opened a business page.', n3: 'Next: tap “How it earned its place”.',
+        s4: 'This is how the business earned its place.', n4: 'Next: tap “Write a review”.',
+        s5: 'Last step: write a review.', n5: 'Pick your stars and post it. That ends the walk-through.'
+      },
+      ar: {
+        step: 'الخطوة {n} من 5', show: 'وريني', hide: 'خبّي التلميح', exit: 'اخرج من الجولة',
+        s1: 'ابدأ من هنا: كل الأقسام على الشاشة دي.', n1: 'بعد كده: دوس على أي قسم.',
+        s2: 'اخترت قسم.', n2: 'بعد كده: افتح مكان من القايمة.',
+        s3: 'فتحت صفحة مكان.', n3: 'بعد كده: دوس على «وصل لمرتبته إزاي».',
+        s4: 'كده شايف المكان وصل لمرتبته إزاي.', n4: 'بعد كده: دوس على «اكتب مراجعة».',
+        s5: 'آخر خطوة: اكتب مراجعة.', n5: 'اختار النجوم وانشرها. كده الجولة خلصت.'
+      }
+    };
+    var C = COPY[lang] || COPY.ar;
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function icon(name) { return window.MA ? MA.icon(name) : ''; }
+
+    if (!document.getElementById('ma-flow-css')) {
+      var st = document.createElement('style');
+      st.id = 'ma-flow-css';
+      st.textContent =
+        '.ma-flowhint{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2);' +
+        'margin-block-end:var(--space-6);padding:var(--space-4);padding-inline-end:calc(var(--tap) + var(--space-3));' +
+        'border:2px solid var(--primary);border-radius:var(--radius-lg);background:var(--primary-tint);color:var(--text)}' +
+        '.ma-flowhint__step{font-family:var(--font-heading);font-weight:var(--fw-semibold);color:var(--primary);font-size:var(--fs-small)}' +
+        '.ma-flowhint__text{max-inline-size:var(--measure)}' +
+        '.ma-flowhint__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4)}' +
+        '.ma-flowhint__close{position:absolute;inset-block-start:var(--space-1);inset-inline-end:var(--space-1)}' +
+        '.ma-flow-target{outline:3px dashed var(--primary)!important;outline-offset:4px;border-radius:var(--radius-lg)}';
+      document.head.appendChild(st);
+    }
+
+    slots.forEach(function (slot) {
+      var n = parseInt(slot.getAttribute('data-flow-step'), 10);
+      if (!(n >= 1 && n <= 5)) { slot.remove(); return; }
+      var key = 'ma.flow.hidden.' + n;
+      var hidden = false;
+      try { hidden = window.sessionStorage.getItem(key) === '1'; } catch (e) { hidden = false; }
+      var sel = slot.getAttribute('data-flow-next');
+      var target = null;
+      try { target = sel ? document.querySelector(sel) : null; } catch (e) { target = null; }
+      if (target) target.classList.add('ma-flow-target');
+      if (hidden) { slot.remove(); return; }
+
+      var stepLabel = C.step.replace('{n}', String(n));
+      var exitHref = (window.MA && MA.selfHref) ? MA.selfHref({ flow: null }) : window.location.pathname;
+      slot.className = 'ma-flowhint ma-enter';
+      slot.setAttribute('role', 'region');
+      slot.setAttribute('aria-label', stepLabel);
+      slot.innerHTML =
+        '<p class="ma-flowhint__step"><bdi>' + esc(stepLabel) + '</bdi></p>' +
+        '<p class="ma-flowhint__text"><strong>' + esc(C['s' + n]) + '</strong> ' + esc(C['n' + n]) + '</p>' +
+        '<div class="ma-flowhint__actions">' +
+          (target ? '<button type="button" class="ma-btn ma-btn--quiet" data-flow-show>' + esc(C.show) + '</button>' : '') +
+          '<a class="ma-textlink" data-flow-exit href="' + esc(exitHref) + '">' + esc(C.exit) + '</a>' +
+        '</div>' +
+        '<button type="button" class="ma-iconbtn ma-flowhint__close" data-flow-hide aria-label="' + esc(C.hide) + '">' + icon('close') + '</button>';
+
+      var show = slot.querySelector('[data-flow-show]');
+      if (show) show.addEventListener('click', function () {
+        var reduce = false;
+        try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+        target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        var focusable = target.matches('a[href], button, input, select, textarea, [tabindex]') ? target : target.querySelector('a[href], button');
+        if (focusable) focusable.focus({ preventScroll: true });
+      });
+      slot.querySelector('[data-flow-hide]').addEventListener('click', function () {
+        try { window.sessionStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
+        slot.remove();
+      });
+    });
+
+    // Carry flow=1 on every same-site link: now, and at click time for links rendered later.
+    document.querySelectorAll('a[href]').forEach(addFlow);
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) addFlow(a);
+    }, true);
+  })();
+  </script>
+</body>
+</html>

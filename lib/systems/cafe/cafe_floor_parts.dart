@@ -87,13 +87,49 @@ String cafeTableName(AppLocalizations l10n, CafeFloorTable table) =>
 // already did this privately (`_wallProse` clamps back up to 15 px); these are
 // the same move, named once, for the surfaces a barista reads at arm's length.
 
-/// Café prose in the reader's language: Alexandria at the LATIN step, not 2 px
-/// under it, with the line box opened into §I's 1.4–1.7.
+/// The café's text roles, on the MyAgora redesign's readability floor
+/// (`docs/design/redesign/BRIEF.md`, Part 1: body at least 16 px, secondary
+/// text at least 14 px; `shared/tokens.css` `--fs-body` / `--fs-small` /
+/// `--fs-label`). They replace `AgoraTokens.body135` / `label115`–`label13` /
+/// `eyebrow11` on every café staff and guest surface, which put a barista's
+/// labels at 11.5 px (9.5 in Arabic).
 ///
-/// Where this matters: `AgoraTokens.label115` is 11.5 px, and
-/// `ref.localizedStyle` renders it at **9.5** in Arabic — a tile foot, a slip
-/// label, the till's round strip and Trade's legend all sit on it. 9.5 px on a
-/// counter tablet is not a label, it is a squint.
+/// Always render them through [cafeProse] (or [cafeFigured] for a figure in a
+/// phrase), never `ref.localizedStyle`: that takes 2 px off in Arabic and would
+/// put every role back under the floor. `const` on purpose — many call sites
+/// sit inside `const` widgets.
+///
+/// Not used on the wall display (its own 15 px floor, `_wallProse`), the
+/// slip's monospace columns (`cafeSlipMono`) or the big numerals.
+abstract final class CafeType {
+  /// Prose: item names, descriptions, dialog bodies, empty states, inputs.
+  static const TextStyle body =
+      TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.5);
+
+  /// Secondary text: metadata lines under a heading or row.
+  static const TextStyle small =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.5);
+
+  /// Labels: chips, badges, captions, the currency word beside a figure.
+  static const TextStyle label =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+
+  /// Section eyebrows. The redesign has no 11 px caps tier; an eyebrow is a
+  /// 14 px label with a little tracking (cleared in Arabic by [cafeProse]).
+  static const TextStyle eyebrow =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 0.5);
+
+  /// A full-size button's label (`.ma-btn`: 16 px, semibold).
+  static const TextStyle button =
+      TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3);
+}
+
+/// Café prose in the reader's language: the Arabic face at the LATIN step, not
+/// 2 px under it, with the line box opened into §I's 1.4–1.7.
+///
+/// Where this matters: `ref.localizedStyle` takes 2 px off in Arabic, so a
+/// [CafeType] role rendered through it would fall under the 14 px floor. Every
+/// café text role goes through here (or [cafeFigured]) for that reason.
 TextStyle cafeProse(WidgetRef ref, TextStyle base) {
   final styled = ref.localizedStyle(base);
   if (!ref.isArabic) return styled;
@@ -107,12 +143,13 @@ TextStyle cafeProse(WidgetRef ref, TextStyle base) {
 /// A figure that sits inside a LOCALISED PHRASE — "Table 12", "5 min", "2 PM"
 /// — rather than on its own.
 ///
-/// [cafeNumerals] pins the style to Roboto. That is right for a bare figure
-/// (`latinInt(count)`) and wrong for a phrase: `main.dart` hands the Arabic
-/// tree Alexandria, and a family override takes Alexandria off the Arabic WORD
-/// beside the digits. **Western digits are a property of the string here, not
-/// of the family** — every figure on a café surface already goes through
-/// `latinInt` / `latinPrice` / `latinDigits` — so Alexandria keeps them
+/// [cafeNumerals] pins the style to the heading face (`AgoraTokens.numerals`,
+/// Readex Pro since the redesign). That is right for a bare figure
+/// (`latinInt(count)`) and wrong for a phrase in Arabic: the body face
+/// (IBM Plex Sans Arabic, `main.dart`) carries the Arabic WORD beside the
+/// digits. **Western digits are a property of the string here, not of the
+/// family** — every figure on a café surface already goes through
+/// `latinInt` / `latinPrice` / `latinDigits` — so the body face keeps them
 /// Western on its own and §I's "Western digits" rule survives intact.
 ///
 /// It also clears the tracking. Several of these phrases carry
@@ -243,7 +280,7 @@ void cafeSay(
         ),
         content: Text(
           message,
-          style: ref.localizedStyle(AgoraTokens.label13).copyWith(
+          style: cafeProse(ref, CafeType.label).copyWith(
                 color: bad ? palette.onAlarm : palette.card,
               ),
         ),
@@ -323,13 +360,20 @@ class CafeButton extends ConsumerWidget {
     late final Color ink;
     late final Color? border;
     switch (tone) {
+      // The redesign's one primary action per view, in the café's accent
+      // (`c-accent`: "primary action, Send to the bar"). Card on accent
+      // measures 4.6:1.
       case CafeButtonTone.primary:
-        ground = palette.dark;
+      case CafeButtonTone.accent:
+        ground = palette.accent;
         ink = palette.card;
         border = null;
         break;
-      case CafeButtonTone.accent:
-        ground = palette.accent;
+      // `c-dark`: the spec's money-ending fill (what was "Close · cash", now
+      // Take payment) and the chosen chip in a set (category, option, method).
+      case CafeButtonTone.dark:
+      case CafeButtonTone.selected:
+        ground = palette.dark;
         ink = palette.card;
         border = null;
         break;
@@ -358,8 +402,7 @@ class CafeButton extends ConsumerWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(compact ? AgoraTokens.label125 : AgoraTokens.label13)
+            style: cafeProse(ref, compact ? CafeType.label : CafeType.button)
                 .copyWith(color: ink.withValues(alpha: enabled ? 1 : 0.45)),
           ),
         ),
@@ -401,7 +444,12 @@ class CafeButton extends ConsumerWidget {
   }
 }
 
-enum CafeButtonTone { primary, accent, alarm, quiet }
+/// [primary] and [accent] draw the same accent fill: the one primary action in
+/// a view. [dark] is the spec's `c-dark` action fill (Take payment, beside the
+/// accent Another round). [selected] is the chosen member of a chip set, kept
+/// apart from [primary] so a selected chip never reads as the view's action.
+/// Every other action in a view is [quiet].
+enum CafeButtonTone { primary, accent, dark, selected, alarm, quiet }
 
 // ── The state badge ─────────────────────────────────────────────────────────
 
@@ -444,7 +492,7 @@ class CafeStateBadge extends ConsumerWidget {
             style: cafeFigured(
               ref,
               TextStyle(
-                fontSize: compact ? 11 : 12,
+                fontSize: 14,
                 fontWeight: FontWeight.w900,
                 height: 1.2,
                 color: palette.onAlarm,
@@ -455,9 +503,7 @@ class CafeStateBadge extends ConsumerWidget {
             cafeStateWord(l10n, state),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(
-                    compact ? AgoraTokens.label115 : AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(
                   color: style.filled ? palette.card : style.badgeInk,
                 ),
@@ -689,8 +735,7 @@ class _TileMeta extends ConsumerWidget {
       parts.join(' · '),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: ref
-          .localizedStyle(AgoraTokens.label115)
+      style: cafeProse(ref, CafeType.label)
           .copyWith(color: palette.inkMuted),
     );
   }
@@ -734,7 +779,7 @@ class _TileFoot extends ConsumerWidget {
           reason.isEmpty ? l10n.cafeOutOfOrderNoReason : reason,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: cafeProse(ref, AgoraTokens.label115)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: palette.inkDim),
         );
 
@@ -750,7 +795,7 @@ class _TileFoot extends ConsumerWidget {
           l10n.cafeWaitingMinutes(minutes, latinInt(minutes)),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: cafeProse(ref, AgoraTokens.label125)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: palette.alarm, fontWeight: FontWeight.w700),
         );
 
@@ -769,7 +814,7 @@ class _TileFoot extends ConsumerWidget {
               child: MoneyText(
                 amount: tab.totalDue,
                 numeralStyle: AgoraTokens.numeral19,
-                currencyStyle: AgoraTokens.label115,
+                currencyStyle: CafeType.label,
                 color: palette.priceInk,
               ),
             ),
@@ -789,7 +834,7 @@ class _TileFoot extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,
-                style: cafeProse(ref, AgoraTokens.label115).copyWith(
+                style: cafeProse(ref, CafeType.label).copyWith(
                   color: making != null ? palette.accentDeep : palette.inkMuted,
                   fontWeight: making != null ? FontWeight.w700 : null,
                 ),
@@ -882,7 +927,7 @@ class CafeZoneHeading extends ConsumerWidget {
             MoneyText(
               amount: band.openMoney,
               numeralStyle: AgoraTokens.numeral19,
-              currencyStyle: AgoraTokens.label115,
+              currencyStyle: CafeType.label,
               color: palette.priceInk,
             ),
             const SizedBox(width: AgoraTokens.s10),
@@ -894,8 +939,7 @@ class CafeZoneHeading extends ConsumerWidget {
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkMuted),
           ),
         ],
@@ -953,7 +997,7 @@ class CafeZoneChip extends ConsumerWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref.localizedStyle(AgoraTokens.label125).copyWith(
+                  style: cafeProse(ref, CafeType.label).copyWith(
                         color: selected ? palette.card : palette.inkSecondary,
                       ),
                 ),
@@ -1012,8 +1056,7 @@ class CafeMetric extends ConsumerWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: ref
-              .localizedStyle(AgoraTokens.label115)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: palette.inkDim),
         ),
         const SizedBox(height: 2),
@@ -1021,7 +1064,7 @@ class CafeMetric extends ConsumerWidget {
           MoneyText(
             amount: money,
             numeralStyle: AgoraTokens.numeral19,
-            currencyStyle: AgoraTokens.label115,
+            currencyStyle: CafeType.label,
             color: palette.priceInk,
           )
         else
@@ -1081,8 +1124,7 @@ class CafeStateCount extends ConsumerWidget {
           cafeStateWord(l10n, state),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: ref
-              .localizedStyle(AgoraTokens.label115)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: palette.inkMuted),
         ),
       ],
@@ -1172,8 +1214,7 @@ class CafeLateBanner extends ConsumerWidget {
                   line,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label125)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.alarmInkSecondary),
                 ),
               ],
@@ -1259,7 +1300,7 @@ class _BannerAction extends ConsumerWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: ref.localizedStyle(AgoraTokens.label125).copyWith(
+        style: cafeProse(ref, CafeType.label).copyWith(
               color: ink.withValues(alpha: enabled ? 1 : 0.45),
             ),
       ),

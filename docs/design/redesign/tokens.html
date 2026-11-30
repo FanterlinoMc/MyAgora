@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora tokens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <style>
+    .tk-section { margin-block-end: var(--space-12); }
+    .tk-section > h2 { margin-block-end: var(--space-2); }
+    .tk-section > .tk-intro { color: var(--text-muted); max-inline-size: var(--measure); margin-block-end: var(--space-5); }
+    .tk-themes { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
+    .tk-panel { border: var(--border); border-radius: var(--radius-lg); padding: var(--space-4); }
+    .tk-panel > h3 { margin-block-end: var(--space-3); }
+    .tk-roles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+    .tk-role { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+    .tk-swatch { inline-size: 3rem; block-size: 3rem; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--line); }
+    .tk-role code, .tk-mono { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-small); }
+    .tk-role__use { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .tk-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+    .tk-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: var(--space-3); border-radius: var(--radius-md); }
+    .tk-pair__sample { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+    .tk-pair__ratio { font-family: var(--font-numeral); font-size: var(--fs-small); padding: 0.125rem 0.5rem; border-radius: var(--radius-pill); background: var(--surface); color: var(--text); border: var(--border); white-space: nowrap; }
+    .tk-pair__ratio.is-fail { background: var(--danger-tint); color: var(--danger); border-color: var(--danger); }
+    .tk-cats { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); list-style: none; margin: 0; padding: 0; }
+    .tk-cat { padding: var(--space-3); border-radius: var(--radius-md); background: var(--tint); color: var(--on-cat); display: grid; gap: var(--space-1); }
+    .tk-cat__name { font-weight: var(--fw-semibold); display: flex; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+    .tk-cat__name .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+    .tk-type { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+    .tk-type__row { display: grid; gap: var(--space-3); padding-block-end: var(--space-4); border-block-end: var(--border); }
+    .tk-type__meta { color: var(--text-muted); font-size: var(--fs-small); }
+    .tk-type__pair { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+    .tk-type__pair > div { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface); border: var(--border); }
+    .tk-type__spec { display: block; margin-block-start: var(--space-2); color: var(--text-muted); font-size: var(--fs-small); font-family: ui-monospace, Consolas, monospace; }
+    .tk-scale { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+    .tk-scale li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+    .tk-space-bar { max-inline-size: 100%; block-size: 1rem; background: var(--primary); border-radius: 2px; }
+    .tk-radii { display: flex; flex-wrap: wrap; gap: var(--space-4); list-style: none; margin: 0; padding: 0; }
+    .tk-radii li { display: grid; gap: var(--space-2); justify-items: center; }
+    .tk-radius-box { inline-size: 5rem; block-size: 5rem; background: var(--brand-tint); border: 2px solid var(--line-strong); }
+    .tk-motion-demo { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+    .tk-dot { inline-size: 2.75rem; block-size: 2.75rem; border-radius: 50%; background: var(--primary); transition: transform var(--dur-slow) var(--ease-out); }
+    .tk-dot.is-moved { transform: translateX(4rem); }
+    [dir="rtl"] .tk-dot.is-moved { transform: translateX(-4rem); }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <section class="tk-section" aria-labelledby="tk-colour">
+      <h2 id="tk-colour" data-t="tk.colour"></h2>
+      <p class="tk-intro" data-t="tk.colourIntro"></p>
+      <div class="tk-themes" id="tk-roles"></div>
+    </section>
+
+    <section class="tk-section" aria-labelledby="tk-contrast">
+      <h2 id="tk-contrast" data-t="tk.contrast"></h2>
+      <p class="tk-intro" data-t="tk.contrastIntro"></p>
+      <div class="tk-themes" id="tk-pairs"></div>
+    </section>
+
+    <section class="tk-section" aria-labelledby="tk-cats">
+      <h2 id="tk-cats" data-t="tk.cats"></h2>
+      <p class="tk-intro" data-t="tk.catsIntro"></p>
+      <div class="tk-themes" id="tk-catpanels"></div>
+    </section>
+
+    <section class="tk-section" aria-labelledby="tk-type">
+      <h2 id="tk-type" data-t="tk.type"></h2>
+      <p class="tk-intro" data-t="tk.typeIntro"></p>
+      <ul class="tk-type" id="tk-typelist"></ul>
+    </section>
+
+    <section class="tk-section" aria-labelledby="tk-space">
+      <h2 id="tk-space" data-t="tk.space"></h2>
+      <p class="tk-intro" data-t="tk.spaceIntro"></p>
+      <ul class="tk-scale" id="tk-spacelist" dir="ltr"></ul>
+    </section>
+
+    <section class="tk-section" aria-labelledby="tk-radii">
+      <h2 id="tk-radii" data-t="tk.radii"></h2>
+      <p class="tk-intro" data-t="tk.radiiIntro"></p>
+      <ul class="tk-radii" id="tk-radiilist"></ul>
+    </section>
+
+    <section class="tk-section" aria-labelledby="tk-motion">
+      <h2 id="tk-motion" data-t="tk.motion"></h2>
+      <p class="tk-intro" data-t="tk.motionIntro"></p>
+      <ul class="tk-scale" id="tk-motionlist" dir="ltr"></ul>
+      <div class="tk-motion-demo" style="margin-block-start: var(--space-4)">
+        <button type="button" class="ma-btn ma-btn--secondary" id="tk-motion-btn" data-t="tk.motionTry"></button>
+        <span class="tk-dot" id="tk-dot" aria-hidden="true"></span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'tk.title': 'Tokens',
+        'tk.colour': 'Colour roles',
+        'tk.colourIntro': 'Components use these roles, never raw colours. Dark maps the same roles. Hex values below are read live from tokens.css.',
+        'tk.light': 'Light',
+        'tk.dark': 'Dark',
+        'tk.contrast': 'Contrast, measured',
+        'tk.contrastIntro': 'Each pair the components use, with its WCAG ratio computed on this page. Text needs 4.5:1; large text and controls need 3:1. Fresh green is a surface only: on white it is 1.70:1, so it never carries text.',
+        'tk.cats': 'Category tints',
+        'tk.catsIntro': 'Every category gets its own flat tint and line icon; they are equals. In dark, each tint is the same hue at 20% lightness, with light text.',
+        'tk.type': 'Type scale',
+        'tk.typeIntro': 'Readex Pro for headings and numbers, IBM Plex Sans Arabic for everything else. Sizes in rem, so browser text size scales them. Arabic gets taller line heights and no letter-spacing.',
+        'tk.space': 'Spacing (4-based)',
+        'tk.spaceIntro': 'Every gap, padding and margin comes from this scale.',
+        'tk.radii': 'Radii and elevation',
+        'tk.radiiIntro': 'Flat: cards are separated by a 1px line, not a shadow. A soft shadow is kept for menus and sheets only.',
+        'tk.motion': 'Motion',
+        'tk.motionIntro': 'Small and purposeful: tab and chip changes, a list re-ranking, a gentle load. With reduced motion on, all of it is instant.',
+        'tk.motionTry': 'Try the re-rank motion',
+        'tk.use.bg': 'Page background (paper)',
+        'tk.use.surface': 'Cards, bars, sheets',
+        'tk.use.surface-2': 'Insets, quiet fills, bar rails',
+        'tk.use.line': 'Dividers and card borders',
+        'tk.use.line-strong': 'Edges of inputs and chips (3:1)',
+        'tk.use.text': 'Body text and headings (ink)',
+        'tk.use.text-muted': 'Secondary text',
+        'tk.use.primary': 'Plum: primary actions, links, selected',
+        'tk.use.on-primary': 'Text on primary',
+        'tk.use.primary-tint': 'Selected chip, active nav fill',
+        'tk.use.brand': 'Fresh green: brand surfaces only',
+        'tk.use.on-brand': 'Text on brand',
+        'tk.use.brand-tint': 'Soft green fill',
+        'tk.use.success': 'Open now',
+        'tk.use.danger': 'Errors',
+        'tk.use.neutral-tint': 'Closed pill fill',
+        'tk.use.star': 'Star glyphs',
+        'tk.use.focus': 'Keyboard focus ring',
+        'tk.sampleText': 'Sample text',
+        'tk.type.display.en': 'Stay alive, stay local.',
+        'tk.type.display.ar': 'Stay alive, stay local.',
+        'tk.type.h1.en': 'Discover local. Compare smart.',
+        'tk.type.h2.en': 'How a place is earned',
+        'tk.type.h3.en': '[Business name]',
+        'tk.type.body-lg.en': 'A business is seen because of what its customers say.',
+        'tk.type.body.en': 'Its place in its category comes from its customers’ ratings and reviews. Not from ads, and not from anything else.',
+        'tk.type.small.en': '[Area] · [128] reviews',
+        'tk.type.label.en': 'Open now',
+        'tk.type.numeral.en': '#[3] · [4.6]'
+      },
+      ar: {
+        'tk.title': 'الأساسيات',
+        'tk.colour': 'أدوار الألوان',
+        'tk.colourIntro': 'المكوّنات بتستخدم الأدوار دي بس، عمرها ما بتستخدم لون خام. الوضع الغامق بيستخدم نفس الأدوار. الأكواد اللي تحت متقريّة من tokens.css على طول.',
+        'tk.light': 'فاتح',
+        'tk.dark': 'غامق',
+        'tk.contrast': 'التباين، متقاس',
+        'tk.contrastIntro': 'كل اتنين ألوان المكوّنات بتستخدمهم مع بعض، ونسبة التباين متحسوبة في الصفحة دي. الكلام محتاج 4.5:1، والعناوين الكبيرة والأزرار محتاجين 3:1. الأخضر الفاتح سطح بس: على الأبيض نسبته 1.70:1، فعمره ما بيتكتب بيه كلام.',
+        'tk.cats': 'ألوان الأقسام',
+        'tk.catsIntro': 'كل قسم ليه لونه الهادي وأيقونته، وكلهم زي بعض. في الوضع الغامق كل لون هو نفس الدرجة بس أغمق، والكلام فاتح.',
+        'tk.type': 'مقاسات الخط',
+        'tk.typeIntro': 'Readex Pro للعناوين والأرقام، وIBM Plex Sans Arabic لكل حاجة تانية. المقاسات بالـ rem، فلو كبّرت الخط في المتصفح كله بيكبر. العربي واخد مسافة أكبر بين السطور ومن غير تباعد بين الحروف.',
+        'tk.space': 'المسافات (من مضاعفات 4)',
+        'tk.spaceIntro': 'كل مسافة وهامش جايين من المقياس ده.',
+        'tk.radii': 'الحواف والطبقات',
+        'tk.radiiIntro': 'تصميم مسطح: الكروت بيفصلها خط رفيع مش ظل. الظل الخفيف للقوايم اللي بتطلع فوق الشاشة بس.',
+        'tk.motion': 'الحركة',
+        'tk.motionIntro': 'صغيرة وليها لازمة: تغيير التاب والفلتر، ترتيب القايمة من جديد، وظهور هادي للصفحة. لو مفعّل تقليل الحركة، كله بيحصل على طول.',
+        'tk.motionTry': 'جرّب حركة إعادة الترتيب',
+        'tk.use.bg': 'خلفية الصفحة',
+        'tk.use.surface': 'الكروت والشرايط',
+        'tk.use.surface-2': 'الخلفيات الهادية ومسار الشرايط',
+        'tk.use.line': 'الفواصل وحواف الكروت',
+        'tk.use.line-strong': 'حواف الخانات والفلاتر (3:1)',
+        'tk.use.text': 'الكلام والعناوين',
+        'tk.use.text-muted': 'الكلام الثانوي',
+        'tk.use.primary': 'البرقوقي: الزرار الأساسي واللينكات واللي متختار',
+        'tk.use.on-primary': 'الكلام على البرقوقي',
+        'tk.use.primary-tint': 'الفلتر المتختار وخلفية التاب الحالي',
+        'tk.use.brand': 'الأخضر الفاتح: أسطح بس',
+        'tk.use.on-brand': 'الكلام على الأخضر',
+        'tk.use.brand-tint': 'خلفية خضرا هادية',
+        'tk.use.success': 'فاتح دلوقتي',
+        'tk.use.danger': 'الأخطاء',
+        'tk.use.neutral-tint': 'خلفية "مقفول"',
+        'tk.use.star': 'النجوم',
+        'tk.use.focus': 'إطار التركيز بالكيبورد',
+        'tk.sampleText': 'كلام للتجربة',
+        'tk.type.display.ar': 'Stay alive, stay local.',
+        'tk.type.h1.ar': 'اكتشف المحلي. قارن صح.',
+        'tk.type.h2.ar': 'المرتبة بتتكسب إزاي',
+        'tk.type.h3.ar': '[اسم المكان]',
+        'tk.type.body-lg.ar': 'المكان بيبان عشان اللي زباينه بيقولوه عنه.',
+        'tk.type.body.ar': 'مرتبته في قسمه جاية من تقييمات ومراجعات زباينه. مش من إعلانات، ومش من أي حاجة تانية.',
+        'tk.type.small.ar': '[المنطقة] · [128] مراجعة',
+        'tk.type.label.ar': 'فاتح دلوقتي',
+        'tk.type.numeral.ar': '#[3] · [4.6]'
+      }
+    };
+  </script>
+  <script src="shared/categories.js"></script>
+  <script src="shared/icons.js"></script>
+  <script src="shared/copy.js"></script>
+  <script src="shared/shell.js"></script>
+  <script>
+    (function () {
+      MA.mountShell({ kind: 'customer', active: null, title: MA.t('tk.title'), back: '~/index.html' });
+
+      // ---- WCAG contrast, computed in the page ----
+      function rgb(hex) {
+        hex = hex.trim().replace('#', '');
+        if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+        return [0, 2, 4].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+      }
+      function lum(hex) {
+        var c = rgb(hex).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      }
+      function ratio(a, b) {
+        var x = lum(a), y = lum(b);
+        if (x < y) { var t = x; x = y; y = t; }
+        return (x + 0.05) / (y + 0.05);
+      }
+
+      var ROLES = ['bg', 'surface', 'surface-2', 'line', 'line-strong', 'text', 'text-muted', 'primary', 'on-primary',
+        'primary-tint', 'brand', 'on-brand', 'brand-tint', 'success', 'danger', 'neutral-tint', 'star', 'focus'];
+
+      // [foreground role, background role, minimum, what it is]
+      var PAIRS = [
+        ['text', 'bg', 4.5], ['text', 'surface', 4.5], ['text', 'surface-2', 4.5],
+        ['text-muted', 'surface', 4.5], ['text-muted', 'bg', 4.5], ['text-muted', 'surface-2', 4.5],
+        ['text-muted', 'primary-tint', 4.5], ['text-muted', 'brand-tint', 4.5],
+        ['primary', 'surface', 4.5], ['primary', 'bg', 4.5], ['primary', 'primary-tint', 4.5],
+        ['on-primary', 'primary', 4.5], ['on-primary', 'primary-hover', 4.5],
+        ['on-brand', 'brand', 4.5], ['on-brand-tint', 'brand-tint', 4.5],
+        ['success', 'success-tint', 4.5], ['danger', 'danger-tint', 4.5], ['danger', 'surface', 4.5],
+        ['text-muted', 'neutral-tint', 4.5],
+        ['line-strong', 'surface', 3], ['line-strong', 'bg', 3], ['star', 'surface', 3], ['focus', 'bg', 3]
+      ];
+
+      function makePanel(theme) {
+        var d = document.createElement('div');
+        d.className = 'tk-panel';
+        d.setAttribute('data-theme', theme);
+        var h = document.createElement('h3');
+        h.textContent = MA.t(theme === 'dark' ? 'tk.dark' : 'tk.light');
+        d.appendChild(h);
+        return d;
+      }
+      function v(el, name) { return getComputedStyle(el).getPropertyValue('--' + name).trim(); }
+
+      // Colour roles
+      var rolesHost = document.getElementById('tk-roles');
+      ['light', 'dark'].forEach(function (theme) {
+        var p = makePanel(theme);
+        rolesHost.appendChild(p);
+        var ul = document.createElement('ul');
+        ul.className = 'tk-roles';
+        ROLES.forEach(function (r) {
+          var li = document.createElement('li');
+          li.className = 'tk-role';
+          li.innerHTML = '<span class="tk-swatch" style="background: var(--' + r + ')"></span>' +
+            '<span><code dir="ltr">--' + r + '</code> <code dir="ltr" class="ma-muted" data-hex></code><br>' +
+            '<span class="tk-role__use"></span></span>';
+          li.querySelector('.tk-role__use').textContent = MA.t('tk.use.' + r);
+          ul.appendChild(li);
+        });
+        p.appendChild(ul);
+        // read the live values once the panel is in the DOM
+        ul.querySelectorAll('.tk-role').forEach(function (li, i) {
+          li.querySelector('[data-hex]').textContent = v(p, ROLES[i]);
+        });
+      });
+
+      // Contrast pairs
+      var pairsHost = document.getElementById('tk-pairs');
+      ['light', 'dark'].forEach(function (theme) {
+        var p = makePanel(theme);
+        pairsHost.appendChild(p);
+        var ul = document.createElement('ul');
+        ul.className = 'tk-pairs';
+        p.appendChild(ul);
+        PAIRS.forEach(function (pair) {
+          var fg = v(p, pair[0]), bg = v(p, pair[1]);
+          var r = ratio(fg, bg);
+          var li = document.createElement('li');
+          li.className = 'tk-pair';
+          li.style.background = 'var(--' + pair[1] + ')';
+          li.style.color = 'var(--' + pair[0] + ')';
+          var isGraphic = pair[2] === 3;
+          li.innerHTML = '<span class="tk-pair__sample"><code dir="ltr"></code></span><span class="tk-pair__ratio" dir="ltr"></span>';
+          li.querySelector('code').textContent = '--' + pair[0] + ' / --' + pair[1] + (isGraphic ? '  (3:1)' : '');
+          var badge = li.querySelector('.tk-pair__ratio');
+          badge.textContent = r.toFixed(2) + ':1';
+          if (r < pair[2]) badge.classList.add('is-fail');
+          if (isGraphic) {
+            li.style.color = 'var(--text)';
+            li.querySelector('.tk-pair__sample').insertAdjacentHTML('afterbegin',
+              '<span style="display:inline-block;inline-size:1rem;block-size:1rem;border-radius:3px;vertical-align:middle;margin-inline-end:0.5rem;background:var(--' + pair[0] + ')"></span>');
+          }
+          ul.appendChild(li);
+        });
+        // The one forbidden pair, shown so nobody tries it.
+        var no = document.createElement('li');
+        no.className = 'tk-pair';
+        no.style.background = '#FFFFFF';
+        no.style.color = '#0F2A1D';
+        no.innerHTML = '<span class="tk-pair__sample"><code dir="ltr">#8FD6A8 / #FFFFFF  (never text)</code></span>' +
+          '<span class="tk-pair__ratio is-fail" dir="ltr">' + ratio('#8FD6A8', '#FFFFFF').toFixed(2) + ':1</span>';
+        if (theme === 'light') ul.appendChild(no);
+      });
+
+      // Category tints
+      var catHost = document.getElementById('tk-catpanels');
+      ['light', 'dark'].forEach(function (theme) {
+        var p = makePanel(theme);
+        catHost.appendChild(p);
+        var ul = document.createElement('ul');
+        ul.className = 'tk-cats';
+        p.appendChild(ul);
+        MA.categories().forEach(function (c) {
+          var li = document.createElement('li');
+          li.className = 'tk-cat ma-cat-' + c.id;
+          li.innerHTML = '<span class="tk-cat__name">' + MA.catIcon(c.id) + '<span></span></span>' +
+            '<code class="tk-mono" dir="ltr"></code>';
+          li.querySelector('.tk-cat__name span').textContent = MA.catLabel(c.id);
+          ul.appendChild(li);
+          var tint = v(p, 'cat-' + c.id), on = v(p, 'on-cat');
+          li.querySelector('code').textContent = tint + '  ' + ratio(on, tint).toFixed(2) + ':1';
+        });
+      });
+
+      // Type scale: Latin and Arabic side by side
+      var TYPE = [
+        ['display', 'ma-display'], ['h1', 'ma-h1'], ['h2', 'ma-h2'], ['h3', 'ma-h3'],
+        ['body-lg', 'ma-body-lg'], ['body', ''], ['small', 'ma-small'], ['label', 'ma-label'], ['numeral', 'ma-num']
+      ];
+      var typeHost = document.getElementById('tk-typelist');
+      var EN = (window.MA_PAGE_COPY.en), AR = (window.MA_PAGE_COPY.ar);
+      TYPE.forEach(function (row) {
+        var li = document.createElement('li');
+        li.className = 'tk-type__row';
+        li.innerHTML = '<span class="tk-type__meta"><code dir="ltr">--fs-' + row[0] + '</code></span><div class="tk-type__pair">' +
+          '<div lang="en" dir="ltr"><div class="tk-type__sample"></div><span class="tk-type__spec"></span></div>' +
+          '<div lang="ar" dir="rtl"><div class="tk-type__sample"></div><span class="tk-type__spec" dir="ltr"></span></div></div>';
+        var ps = li.querySelectorAll('.tk-type__sample');
+        [ps[0], ps[1]].forEach(function (pEl, i) {
+          pEl.className = row[1];
+          if (row[0] === 'numeral') pEl.style.fontSize = 'var(--fs-numeral)';
+          pEl.textContent = i === 0 ? (EN['tk.type.' + row[0] + '.en'] || '') : (AR['tk.type.' + row[0] + '.ar'] || '');
+          if (i === 1 && row[0] === 'display') pEl.setAttribute('lang', 'en');
+        });
+        typeHost.appendChild(li);
+        var specs = li.querySelectorAll('.tk-type__spec');
+        [ps[0], ps[1]].forEach(function (pEl, i) {
+          var cs = getComputedStyle(pEl);
+          var fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
+          specs[i].textContent = (i === 0 ? 'Latin ' : 'Arabic ') + Math.round(fs) + 'px / line-height ' +
+            (isNaN(lh) ? cs.lineHeight : (lh / fs).toFixed(2)) + ' / ' + cs.fontWeight + ' / ' + cs.fontFamily.split(',')[0];
+        });
+      });
+
+      // Spacing
+      var spaceHost = document.getElementById('tk-spacelist');
+      [1, 2, 3, 4, 5, 6, 8, 10, 12, 16].forEach(function (n) {
+        var li = document.createElement('li');
+        li.innerHTML = '<code class="tk-mono">--space-' + n + ' ' + (n * 4) + 'px</code><span class="tk-space-bar" style="inline-size: var(--space-' + n + ')"></span>';
+        spaceHost.appendChild(li);
+      });
+
+      // Radii
+      var radiiHost = document.getElementById('tk-radiilist');
+      [['sm', '6px'], ['md', '12px'], ['lg', '16px'], ['xl', '24px'], ['pill', '999px']].forEach(function (r) {
+        var li = document.createElement('li');
+        li.innerHTML = '<span class="tk-radius-box" style="border-radius: var(--radius-' + r[0] + ')"></span><code class="tk-mono" dir="ltr">--radius-' + r[0] + ' ' + r[1] + '</code>';
+        radiiHost.appendChild(li);
+      });
+      var el = document.createElement('li');
+      el.innerHTML = '<span class="tk-radius-box" style="border-radius: var(--radius-lg); border: var(--border); background: var(--surface)"></span><code class="tk-mono" dir="ltr">--border (cards)</code>';
+      radiiHost.appendChild(el);
+      var ov = document.createElement('li');
+      ov.innerHTML = '<span class="tk-radius-box" style="border-radius: var(--radius-lg); border: var(--border); background: var(--surface); box-shadow: var(--elev-overlay)"></span><code class="tk-mono" dir="ltr">--elev-overlay (menus)</code>';
+      radiiHost.appendChild(ov);
+
+      // Motion
+      var motionHost = document.getElementById('tk-motionlist');
+      [['dur-fast', 'hover, press'], ['dur', 'tab and chip change'], ['dur-slow', 'list re-rank, gentle load'],
+       ['ease-out', 'entering, settling'], ['ease-in-out', 'moving between places']].forEach(function (m) {
+        var li = document.createElement('li');
+        li.innerHTML = '<code class="tk-mono">--' + m[0] + '</code><span class="tk-mono"></span>';
+        li.lastChild.textContent = getComputedStyle(document.documentElement).getPropertyValue('--' + m[0]).trim() + ' — ' + m[1];
+        motionHost.appendChild(li);
+      });
+      document.getElementById('tk-motion-btn').addEventListener('click', function () {
+        document.getElementById('tk-dot').classList.toggle('is-moved');
+      });
+    })();
+  </script>
+</body>
+</html>

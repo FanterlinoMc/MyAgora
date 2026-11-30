@@ -532,3 +532,59 @@ Append-only. One entry per task, newest entry at the bottom.
   - `docs/engineering/reports/ranking.md`
 - **Verified:** `bash tool/team_verify.sh --team ranking lib/ui/reviews/earned_page.dart`: `ok every file is ranking's`, `ok 1 Dart file(s) parse`, `ok invisible characters: 1/1 files add none`, `ok l10n: app_localizations.dart unchanged from HEAD`, `ok 429 total`. The only FAILs are the 49 missing getters requested above (`strings: 64 uses checked ..., 49 missing`; every row of the table), so the result is `FAIL` until you add them. No raw hex. CRLF.
   **Not verified:** analyze (types, records `(String, String?)` on SDK >=3.0, imports), build and rendering.
+
+## 2026-11-30 — Owners reply to reviews of their store instead of writing one
+- **Built:**
+  - **Ownership, answered once.** `StoreOwnership` (unknown / owner / notOwner), `storeOwnedByUser(store, userId)` and `storeOwnershipProvider(storeId)` in `lib/providers/review_providers.dart`. The provider compares the trimmed `stores.owner_id` with `currentUserIdProvider`, using the `selectedStoreStream(storeId)` row the screens already watch. Signed out is notOwner, so the sheet's sign-in prompt still works. An open store row is unknown. A failed read or missing row is notOwner (fail open; the `reviews_reject_self` trigger is the real rule). I did not use `orderOwnStoreIdProvider`: it reads only an owner's first store. `ReviewActionNotifier._ownsStore` now uses the same helper.
+  - **Write CTA hidden for the owner, and while ownership is unknown, so it never flashes.** Covers the 2c dock and the 4g column button (`store_reviews_page.dart`, which hands `canWrite` to `StoreReviewsDesktop`), and the Earned page score card (`earned_page.dart`). Where it is hidden there is no gap: the 2c list padding shrinks to the inset.
+  - **`WriteReviewSheet.show` refuses the owner** with a `reviewOwnerCannotReview` snackbar instead of opening. It uses the screen's cached store row when one is alive (`container.exists`). Otherwise it does one `getStoreById` with an 8 s timeout, and opens the sheet if that fails. Signed-out users open the sheet at once. Its signature is unchanged (`Future<void>`).
+  - **Owner replies** (data in `lib/ui/reviews/review_repository.dart`; providers and UI listed in their own bullets below):
+    - `ReviewReply` and `ReviewRepliesSnapshot` (`available`, `byReviewId`).
+    - `getStoreReplies`: one plain select, `review_replies?store_id=eq.X`. It is not embedded in the reviews select, and not a realtime channel.
+    - `upsertReply`: `onConflict: 'review_id'`, then `.select()`. An empty result counts as refused, because a non-owner UPDATE changes 0 rows with no error.
+    - `deleteReply`: `.select()`, and empty counts as refused.
+    - `kMaxReplyLength` 1000, counted in runes because the server checks `char_length`. Dart `trim()` is the real empty guard, since the server's btrim strips only spaces.
+  - **Provider** `storeReviewRepliesProvider(storeId)` (autoDispose family), invalidated after a save or delete. It replaces the dead "Watch replies" comment.
+  - **UI**, in `review_item.dart`, so 2c and 4g both get it with no constructor change:
+    - `_ReviewReplySection` sits under the reactions.
+    - A reply shows as a quiet inset: `surfaceContainer`, a 2px primary rule on the start edge via `BorderDirectional` (so it is on the right in Arabic), the label `reviewReplyFromBusiness`, then the body.
+    - The store's owner, and only when replies are available, gets text buttons: `reviewReply`, or `reviewReplyEdit` + `reviewReplyDelete`. Delete is confirmed in a dialog (`cancel` / `delete`); success shows `reviewReplyDeleted`, failure `reviewReplySaveFailed`.
+    - The composer is a bottom sheet:
+      - hint `reviewReplyHint` and note `reviewReplyPublicNote`
+      - a 1000 limit, trimmed
+      - `reviewReplySend` disabled while the text is empty or saving, with a spinner while saving
+      - a failed save shows `reviewReplySaveFailed` **inline in the sheet**, not as a snackbar, because a snackbar lands on the page under the modal and is hidden by it.
+    - All text goes through `ref.localizedStyle`, with no letterSpacing.
+  - **Replies never touch the score.** The formula, the SQL and `realtime_ranking_service.dart` are unchanged, and no copy claims replies count (the note says the reverse).
+  - **What each viewer sees:**
+    - **Shopper:** the write CTA as before, plus any business reply under a review.
+    - **Owner, on their own store:** no write CTA anywhere in this lane, and Reply / Edit / Delete on each review once `review_replies` exists. Before the migration they see neither, which is the honest state.
+- **Fixed:**
+  - The 2c/4g and Earned ownership checks returned "can write" while the store row was still loading, so the owner saw the CTA appear and then vanish. They now wait.
+  - `WriteReviewSheet.show` had no owner guard, so any entry point opened the sheet and the owner learned of the rule only on submit.
+- **Planned:**
+  - Live replies: the table is in the realtime publication, and a DELETE event carries only `review_id`. Today replies load once per screen visit and refresh after the owner's own write.
+  - **Proposed, needs CTO approval:** an owner can still vote Helpful on reviews of their own store, which feeds `helpfulnessBoost`. That is a ranking-integrity item for Data & Ranking Integrity, not fixed here.
+- **Needs from the lead:**
+  - OWNERS: none (no new files; `lib/ui/reviews/` is a directory entry). Two files were deleted: `lib/ui/reviews/reviews_widget.dart` (no importer) and `lib/ui/reviews/review_form.dart` (imported only by `reviews_widget.dart`). Both were proven dead by path under rule 11. Please stage the deletions.
+  - Strings: none. All ten are yours from today, plus the existing `cancel` and `delete`.
+- **Needs from other teams:**
+  - backend: apply `20261130_review_replies.sql` when the CTO approves. The client already matches the schema and error contract you sent.
+  - merchant / storefront: replies show only where rows are drawn by `ReviewItem`. Any review row that merchant (dashboard) or storefront (4b card) draws itself will not show replies; use `ReviewItem` or ask me for a public reply widget.
+  - accounts: `orders_sections.dart` (~:1127-1147, ~:1664-1674) and `account_desktop_orders.dart` (~:889-905) hide "Write a review" with `orderOwnStoreIdProvider`, which knows only an owner's first store. For an owner of two stores, the second store's order cards still show the button. The new `WriteReviewSheet.show` guard catches the tap with the snackbar. Switching to `storeOwnershipProvider(order.storeId)` or `storeOwnedByUser` would hide it outright.
+- **Needs from the CTO:** approve `20261130_review_replies.sql` (backend). Decide on owners voting Helpful on their own store's reviews (above).
+- **Files touched:**
+  - `lib/providers/review_providers.dart`
+  - `lib/ui/reviews/review_repository.dart`
+  - `lib/ui/reviews/review_item.dart`
+  - `lib/ui/reviews/store_reviews_page.dart`
+  - `lib/ui/reviews/earned_page.dart`
+  - `lib/ui/reviews/write_review_sheet.dart`
+  - deleted: `lib/ui/reviews/reviews_widget.dart`, `lib/ui/reviews/review_form.dart`
+  - `docs/engineering/teams/ranking.md`, `docs/engineering/reports/ranking.md`
+- **Verified:** see the lead's hand-back (gate and analyze lines).
+  **Not verified:**
+  - Rendering, RTL and the sheet with a keyboard up.
+  - A live write against `review_replies` (not applied).
+  - The 404 code path (inferred from how postgrest-dart builds a non-JSON error).
+  - `maxLength` counts graphemes, so an emoji-heavy reply under 1000 graphemes but over 1000 code points leaves Send disabled with no message.

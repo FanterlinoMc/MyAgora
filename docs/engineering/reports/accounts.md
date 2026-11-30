@@ -501,3 +501,87 @@ Append-only. The newest entry is at the bottom.
 
   By reading: `theme`/`Theme.of(context)` is in scope at every swapped site. `Ink(padding:, decoration:, child:)` and `InkWell(hoverColor:, highlightColor:)` exist as named parameters. The one `const` subtree that now reads a runtime colour (edit profile's Save spinner) had its `const` removed.
 - **Not verified:** analyze, build and rendering were not run (per the brief). Not checked: visual contrast on device, the tile reorder at 320 px in Arabic (the row structure is unchanged), and the hover colours (web only).
+
+## 2026-11-30 — Onboarding and sign-in brought into the MyAgora redesign
+- **Built:** a visual and layout pass on first run. Auth logic, routing, providers and data writes are unchanged.
+  - `lib/features/onboarding/onboarding_scaffold.dart`: the dark `onboardingCanvas`/`onboardingPanel` signage is gone.
+    - The page is paper (`surface`), and on desktop (>=900) the value panel is the mint brand surface (`secondaryContainer`). The split still starts at 1008, and the phone layout is unchanged.
+    - New shared public pieces: `OnboardingBrandTheme` / `onboardingBrandTheme()`, `onboardingPrimaryButtonStyle`, `OnboardingType`, `kOnboardingTapTarget`, `OnboardingStepRail`, `OnboardingFormColumn`, `OnboardingValuePanel` and `OnboardingLanguageToggle`.
+    - `OnboardingBrandTheme` swaps the shopper's palette for `AgoraTokens.lightScheme`/`darkScheme`, chosen by the app's brightness. This keeps dcd7d875's rule that welcome and sign-in use the MyAgora colours, and dark mode still works.
+    - Sizes: the EN/ع options are now 44px targets (they were 34), the back button is 44 (was 40), and the mobile footer is pinned on a white bar with a hairline.
+    - Text: body 16 and secondary/label 14 in English. Through `localizedStyle`, Arabic renders them 2px smaller, at 14 and 12, so the brief's floor is not met in Arabic (see Needs from the lead).
+    - The plum primary button (`onboardingPrimaryButtonStyle`) keeps a hairline edge while disabled (`.ma-btn:disabled`).
+  - `lib/features/roles/role_selection_screen.dart`: there were 61 fixed colours and 0 theme roles; now every colour is a scheme role.
+    - Cards are white with a hairline and a mint icon tile. A chosen card gets a plum edge, the plum-tint tile and a filled check. Continue is the one plum action, and the blocking states use the same page.
+    - Its duplicated value panel, language switch and `_reviewsToFullStrength` are deleted in favour of the scaffold's widgets. The state logic (`_handleContinue`, `_retryRoleCheck`, `build`'s branches, the return path) is byte-identical.
+  - `lib/Widgets/Froms/sign_in_page.dart`:
+    - The reasons card is white with hairline rules, and each reason has a mint 44px icon tile.
+    - "Continue with Google" is the plum primary action; Google's white tile and four-colour G are kept.
+    - The privacy link is plum with a 44px target.
+    - The embedded (You tab) column sits on the brand paper page.
+  - `lib/ui/auth/auth_callback_page.dart`: the bar is plum on a quiet track, the error notice is a white card with an icon in the error colour, and Try again is the plum button.
+  - `lib/Widgets/Froms/user_profile_form.dart` (shopper setup):
+    - `_FormPalette` is now built from one `ColorScheme` (`fromScheme`).
+    - Fields are white with an `outline` edge, a plum focus ring, radius 12 and 16px text.
+    - Chips are 44 tall, and a selected chip is the plum tint with a plum edge.
+    - Errors sit on `errorContainer`.
+    - The "switch to store" dialog is a white sheet in the brand theme.
+  - Five account pages: `accentOn(context)` became `colorScheme.primary` and `hairlineOn(context)` became `outlineVariant`, and the header comments now say so. The files are `web/account_desktop_rail.dart` (edit glyph, selected rail row), `edit_profile_screen.dart` (photo link), `delete_account.dart` (block edge), and the comments only in `you_sections.dart` and `you_page.dart`.
+- **Fixed:**
+  - A shopper's custom colour palette could no longer reach first run once these screens read theme roles. Each screen wraps itself in `OnboardingBrandTheme`, and the colours are read below the wrapper.
+  - `UserProfileForm` builds its palette from `onboardingBrandTheme(Theme.of(context))`, because its State context sits above the frame. Its dialog wraps itself for the same reason.
+- **Planned:** move role selection fully onto `OnboardingScaffold` (Known issue 16). Today its desktop Continue row (a button with a footnote beside it) and its blocking states do not fit the scaffold, so this needs a footer variant first.
+- **Needs from the lead:**
+  - Strings: none.
+  - A decision on `AgoraTokens.arabic()`: should it still take 2px off now that the body face is IBM Plex Sans Arabic in both locales? The rule dates from Alexandria.
+    - As it stands, Arabic body text is 14 and secondary text 12, below the redesign's 16/14 floor.
+    - Merchant's `merchant_form_parts.dart` header makes the same call, so one decision covers both teams.
+  - `AgoraTokens.minTarget` is 38, below the redesign's 44. Consider a 44 token; accounts uses a local `kOnboardingTapTarget` and merchant a local `kMerchantTapMin`.
+- **Needs from other teams:**
+  - merchant → `lib/Widgets/Froms/add_business_from.dart`: its `isOnboarding: true` composition still paints fixed dark-signage colours (`AgoraTokens.ink`, `surfaceDark`, `inkDanger`, `_OnDarkMaterial`, about 83 sites), which would be near-white on the new paper page.
+    - Until it reads `colorScheme` roles, `store_setup_screen.dart` pins it to `OnboardingBrandTheme(brightness: Brightness.dark)`. Store setup therefore stays dark: on the dark brand scheme (#0D1F17), with a dark-mint panel.
+    - When merchant converts it, delete that wrapper and keep the child.
+    - Checked at handback: merchant's in-progress diff to `add_business_from.dart` keeps the onboarding composition as dark signage on purpose (its new REDESIGN header says so), so the pin is still needed. Store setup will read light, light, then dark until merchant decides otherwise.
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - `lib/features/onboarding/onboarding_scaffold.dart`
+  - `lib/features/roles/role_selection_screen.dart`
+  - `lib/Widgets/Froms/sign_in_page.dart`
+  - `lib/ui/auth/auth_callback_page.dart`
+  - `lib/Widgets/Froms/user_profile_form.dart`
+  - `lib/features/stores/store_setup/store_setup_screen.dart`
+  - `lib/ui/pages/User/web/account_desktop_rail.dart`
+  - `lib/ui/pages/User/edit_profile_screen.dart`
+  - `lib/ui/pages/User/delete_account.dart`
+  - `lib/ui/pages/User/you_sections.dart`
+  - `lib/ui/pages/User/you_page.dart`
+  - `docs/engineering/teams/accounts.md`
+  - `docs/engineering/reports/accounts.md`
+  - No files were deleted. The dead files the map lists are still pending with the lead.
+- **Verified:** `bash tool/team_verify.sh --team accounts <11 files>`:
+  - `ok every file is accounts's`
+  - `ok 11 Dart file(s) parse`
+  - `ok invisible characters: 11/11 files add none`
+  - `ok strings: 203 uses checked against 2132 AppLocalizations members, 0 missing`
+  - `ok l10n: app_localizations.dart unchanged from HEAD`
+  - `ok 443 total`
+  - `PASS`
+
+  Role selection's state block was compared verbatim against HEAD (identical). By reading:
+  - `ThemeData.brightness` follows `colorScheme.brightness` (Flutter 3.44).
+  - `WidgetStatePropertyAll` padding and minimum-size overrides are typed correctly.
+  - Readex Pro is registered in pubspec, so it carries "ع".
+- **Not verified:**
+  - No analyze, build or render was run (per the brief), so type errors are possible.
+  - Visual checks still needed: the light page at 320/424/1008/1440 in EN and AR, the dark brand scheme, store setup under the dark pin, and the 44px switch beside the rail at 320 with a raised text scale.
+  - Left alone deliberately:
+    - Google's white tile and four-colour G (a brand mark).
+    - `Colors.transparent` on `Material`/`InkWell` wrappers (not a legacy colour).
+    - `color_theme_sheet.dart`'s `Colors.black12` overlay (not in the brief's list).
+    - Snackbars, which use the app theme.
+    - The role-save failure dialog (`ErrorHandler.showErrorDialog(context, …)` in `_handleContinue`). It is opened from the State's context, above the brand wrapper, so it renders in the shopper's palette. Fixing it means touching the role-write callback.
+    - `customer_setup_screen.dart`: it draws nothing of its own, so it is unchanged.
+
+### 2026-11-30 (lead) — first-run shopper step cut to two fields
+
+- CTO: "make the onboarding fields page simple and easy to fill". `UserProfileForm` with `isOnboarding` now shows only Full name (required, autofocus, name autofill, word caps) and Phone number · Optional (phone autofill, LTR, Enter saves) via `_buildQuickFields`. Photo, city and categories stay on the settings form (`isOnboarding: false`) only. Nothing read city or categories, so no behaviour is lost.

@@ -680,232 +680,286 @@ class StoreCard extends StatelessWidget {
   }
 }
 
+/// One order on the store's list, `/OrderPage` (`lib/ui/store/orders.dart`,
+/// its only caller).
+///
+/// The shopper's redesigned order card (`OrderCard2f` in
+/// `orders_sections.dart`) in a store's hands: a flat box (the
+/// `surfaceContainerLow` role, a 1px hairline, r16, no shadow); a header with
+/// the order reference and the status; a hairline rule; then the photo beside
+/// what was bought, the address, and the actions. Redesigned 2026-11-30.
 class OrderCard extends StatelessWidget {
   const OrderCard({
     super.key,
     required this.orderNumber,
     required this.status,
+    this.statusPill,
     required this.productName,
     required this.storeName,
     required this.priceLabel,
     required this.address,
     required this.imageUrl,
-    required this.primaryActionLabel,
-    required this.onPrimaryAction,
+    this.primaryActionLabel,
+    this.onPrimaryAction,
     required this.secondaryActionLabel,
     required this.onSecondaryAction,
   });
 
   final String orderNumber;
+
+  /// The raw status token, or a label already in the reader's words. Drawn
+  /// by the built-in pill only when [statusPill] is null.
   final String status;
+
+  /// Replaces the built-in pill when given (commerce's `OrderStatusPill`).
+  final Widget? statusPill;
   final String productName;
   final String storeName;
   final String priceLabel;
   final String address;
   final String imageUrl;
-  final String primaryActionLabel;
-  final VoidCallback onPrimaryAction;
+
+  /// The order's next step. No button is drawn unless both this and
+  /// [onPrimaryAction] are given: a card with nothing to advance shows only
+  /// its details button, never two buttons that do the same thing.
+  final String? primaryActionLabel;
+  final VoidCallback? onPrimaryAction;
   final String secondaryActionLabel;
   final VoidCallback onSecondaryAction;
+
+  /// Below this inner width the two buttons stack. At a 360 phone each half
+  /// would be ~140 wide, and "Mark as preparing" (or its Arabic) would lose
+  /// its verb to an ellipsis beside the icon.
+  static const double _sideBySideButtonsMinWidth = 420;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final l = AppLocalizations.of(context)!;
-    final statusInfo = _statusPresentation(theme, l, status);
+    final hairline = AgoraTokens.hairlineOn(context);
+    final reference = orderNumber.trim();
 
-    return CloudCard(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.base),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.small,
-              runSpacing: AppSpacing.small,
-              children: [
+    final header = Padding(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.s16,
+        vertical: AgoraTokens.s14,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          // 3:2, as 2f's header: the pill is capped at two fifths and
+          // ellipsises, so an unrecognised status printed verbatim cannot push
+          // the row past a 360 frame.
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
                 Text(
-                  l.orderLabelWithNumber(
-                    CommerceFallbacks.orderNumber(orderNumber),
-                  ),
-                  style: headingSmall.copyWith(
-                    color: theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  l.order,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AgoraTokens.localized(context, AgoraTokens.label11)
+                      .copyWith(color: scheme.onSurfaceVariant),
                 ),
-                // The looks of commerce's `OrderStatusPill`
-                // (`orders_sections.dart`), mirrored rather than reused: that
-                // widget takes a `ShopperOrder`, and this card has only the
-                // raw status token.
-                Container(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: AgoraTokens.statusPillPadH,
-                    vertical: AgoraTokens.statusPillPadV,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusInfo.fill,
-                    borderRadius: BorderRadius.circular(AgoraTokens.pill),
-                    border: statusInfo.edge == null
-                        ? null
-                        : Border.all(
-                            color: statusInfo.edge!,
-                            width: AgoraTokens.hairlineWidth,
-                          ),
-                  ),
-                  child: Text(
-                    statusInfo.label,
+                // No `#` line when the row carries no reference: a lone hash
+                // is not an identifier. Western digits, laid out LTR in
+                // Arabic too, so the hash stays in front of the number.
+                if (reference.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    '#$reference',
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.start,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AgoraTokens.localized(
-                      context,
-                      AgoraTokens.title115,
-                    ).copyWith(color: statusInfo.color),
+                    style: AgoraTokens.numerals(AgoraTokens.title15)
+                        .copyWith(color: scheme.onSurface),
                   ),
-                ),
+                ],
               ],
             ),
-            const SizedBox(height: AppSpacing.base),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final vertical = constraints.maxWidth < 420;
-                final image = SizedBox(
-                  width: vertical ? double.infinity : 96,
-                  height: 96,
-                  child: AdaptiveRemoteImage(
-                    imageUrl: imageUrl,
-                    borderRadius: BorderRadius.circular(AppRadius.large),
-                    placeholderIcon: Icons.shopping_bag_outlined,
-                    errorIcon: Icons.shopping_bag_outlined,
-                  ),
-                );
-
-                final content = Padding(
-                  // Directional: in Arabic the image sits at the right, so
-                  // the gap belongs on the content's start side.
-                  padding: EdgeInsetsDirectional.only(
-                    start: vertical ? 0 : AppSpacing.base,
-                    top: vertical ? AppSpacing.base : 0,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        CommerceFallbacks.productName(
-                          productName,
-                          localizations: l,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: bodyLarge.copyWith(
-                          color: theme.colorScheme.onSurface,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.tiny),
-                      Text(
-                        CommerceFallbacks.storeName(
-                          storeName,
-                          localizations: l,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: bodyMedium.copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.68),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.small),
-                      Text(
-                        priceLabel,
-                        style: headingSmall.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.small),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(AppSpacing.small),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(AppRadius.medium),
-                        ),
-                        child: Text(
-                          CommerceFallbacks.address(
-                            address,
-                            localizations: l,
-                          ),
-                          style: bodySmall.copyWith(
-                            color:
-                                theme.colorScheme.onSurface.withOpacity(0.72),
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-
-                return vertical
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [image, content],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          image,
-                          Expanded(child: content),
-                        ],
-                      );
-              },
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Flexible(
+            flex: 2,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: statusPill ?? _BuiltInStatusPill(
+                info: _statusPresentation(theme, l, status),
+              ),
             ),
-            const SizedBox(height: AppSpacing.base),
-            Row(
-              children: [
-                Expanded(
-                  // Tonal, not filled: /OrderPage is a list, and the redesign
-                  // allows one filled plum button per screen. Tonal is still
-                  // the primary role (`primaryContainer` / `onPrimaryContainer`).
-                  child: FilledButton.tonalIcon(
-                    onPressed: onPrimaryAction,
-                    // Not a location crosshair: this button advances an order's
-                    // recorded status ("Mark as preparing"). A tracking glyph
-                    // beside it would imply tracking, which M-15/M-16 ban.
-                    icon: const Icon(Icons.arrow_forward_rounded),
-                    // Explicit roles: M3's tonal default is
-                    // `secondaryContainer` (mint here), and the theme's filled
-                    // button style would otherwise apply to this variant too.
-                    style: FilledButton.styleFrom(
-                      backgroundColor: theme.colorScheme.primaryContainer,
-                      foregroundColor: theme.colorScheme.onPrimaryContainer,
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.button),
-                      ),
-                    ),
-                    label: Text(primaryActionLabel),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.small),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onSecondaryAction,
-                    icon: const Icon(Icons.receipt_long_outlined),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.button),
-                      ),
-                    ),
-                    label: Text(secondaryActionLabel),
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
+        ],
+      ),
+    );
+
+    final details = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        _OrderThumb(imageUrl: imageUrl),
+        const SizedBox(width: AgoraTokens.s14),
+        // The only flexible child against one fixed 56 box: the text absorbs
+        // every width from 320 up, so the row cannot overflow.
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                CommerceFallbacks.productName(productName, localizations: l),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AgoraTokens.localized(context, AgoraTokens.title15)
+                    .copyWith(color: scheme.onSurface),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                CommerceFallbacks.storeName(storeName, localizations: l),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AgoraTokens.localized(context, AgoraTokens.body125)
+                    .copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: AgoraTokens.s10),
+              Text(
+                priceLabel,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AgoraTokens.localized(context, AgoraTokens.title15)
+                    .copyWith(color: scheme.onSurface),
+              ),
+            ],
+          ),
         ),
+      ],
+    );
+
+    final addressBox = Container(
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.s10,
+        vertical: AgoraTokens.s10,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
+      ),
+      child: Text(
+        CommerceFallbacks.address(address, localizations: l),
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: AgoraTokens.localized(context, AgoraTokens.body125)
+            .copyWith(color: scheme.onSurfaceVariant),
+      ),
+    );
+
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AgoraTokens.r12),
+    );
+    const buttonSize = Size(AgoraTokens.minTarget, 48);
+    final primaryLabel = primaryActionLabel?.trim() ?? '';
+    final Widget? primary = (primaryLabel.isEmpty || onPrimaryAction == null)
+        ? null
+        // Tonal, not filled: /OrderPage is a list, and the redesign allows one
+        // filled plum button per screen. Explicit roles, because M3's tonal
+        // default is `secondaryContainer` (mint here).
+        : FilledButton.tonalIcon(
+            onPressed: onPrimaryAction,
+            // Not a location crosshair: this button advances an order's
+            // recorded status ("Mark as preparing"). A tracking glyph beside
+            // it would imply tracking, which M-15/M-16 ban.
+            icon: const Icon(Icons.arrow_forward_rounded),
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: scheme.onPrimaryContainer,
+              minimumSize: buttonSize,
+              shape: buttonShape,
+            ),
+            label: Text(
+              primaryLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          );
+    final Widget secondary = OutlinedButton.icon(
+      onPressed: onSecondaryAction,
+      icon: const Icon(Icons.receipt_long_outlined),
+      style: OutlinedButton.styleFrom(
+        minimumSize: buttonSize,
+        shape: buttonShape,
+      ),
+      label: Text(
+        secondaryActionLabel,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+
+    final actions = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (primary == null) {
+          return SizedBox(width: double.infinity, child: secondary);
+        }
+        if (constraints.maxWidth >= _sideBySideButtonsMinWidth) {
+          return Row(
+            children: <Widget>[
+              Expanded(child: primary),
+              const SizedBox(width: AgoraTokens.s10),
+              Expanded(child: secondary),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            primary,
+            const SizedBox(height: AgoraTokens.s10),
+            secondary,
+          ],
+        );
+      },
+    );
+
+    return Container(
+      // 2f's flat card (redesign `.od-card`): `surfaceContainerLow`, a 1px
+      // hairline, r16, no shadow.
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(
+          color: hairline,
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          header,
+          Divider(
+            height: AgoraTokens.hairlineWidth,
+            thickness: AgoraTokens.hairlineWidth,
+            color: hairline,
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AgoraTokens.s16,
+              vertical: AgoraTokens.s14,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                details,
+                const SizedBox(height: AgoraTokens.s10),
+                addressBox,
+                const SizedBox(height: AgoraTokens.s14),
+                actions,
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -936,8 +990,22 @@ class OrderCard extends StatelessWidget {
       color: scheme.error,
       edge: scheme.error,
     );
+    // `/OrderPage` hands refunded and returned over already worded (its
+    // `_resolveStatus` runs them through `orderStatusLabel`), so the worded
+    // label is matched as well as the raw token. A getter missing its
+    // translation returns '', which must not match a blank status.
+    final trimmed = rawStatus.trim();
+    bool isWord(String word) => word.isNotEmpty && trimmed == word;
+    if (isWord(localizations.ordersStatusRefunded)) {
+      return closed.withLabel(localizations.ordersStatusRefunded);
+    }
+    if (isWord(localizations.ordersStatusReturned)) {
+      return closed.withLabel(localizations.ordersStatusReturned);
+    }
     switch (normalized) {
       case 'pending':
+      case '':
+        return inFlight.withLabel(localizations.pending);
       case 'processing':
         return inFlight.withLabel(localizations.processing);
       case 'confirmed':
@@ -960,16 +1028,103 @@ class OrderCard extends StatelessWidget {
       case 'cancelled':
       case 'canceled':
         return closed.withLabel(localizations.cancelled);
-      // Closed without delivery too, but with no word of their own here: the
-      // label stays the raw token, as before; only the look is settled.
+      // Closed without delivery, as `isCancelled` in `orders_data.dart` and
+      // so `OrderStatusPill` draw them: the error edge.
       case 'refunded':
+        return closed.withLabel(localizations.ordersStatusRefunded);
       case 'returned':
-        return closed.withLabel(rawStatus.trim());
+        return closed.withLabel(localizations.ordersStatusReturned);
       default:
-        return inFlight.withLabel(
-          rawStatus.trim().isEmpty ? localizations.processing : rawStatus,
-        );
+        return inFlight.withLabel(trimmed);
     }
+  }
+}
+
+/// The card's own status pill, in the looks of commerce's `OrderStatusPill`
+/// (`orders_sections.dart`), mirrored rather than reused: that widget takes a
+/// `ShopperOrder`, and this card has only the status string. Drawn only when
+/// the caller passes no `statusPill`.
+class _BuiltInStatusPill extends StatelessWidget {
+  const _BuiltInStatusPill({required this.info});
+
+  final _StatusPresentation info;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.statusPillPadH,
+        vertical: AgoraTokens.statusPillPadV,
+      ),
+      decoration: BoxDecoration(
+        color: info.fill,
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+        border: info.edge == null
+            ? null
+            : Border.all(color: info.edge!, width: AgoraTokens.hairlineWidth),
+      ),
+      child: Text(
+        info.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AgoraTokens.localized(context, AgoraTokens.title115)
+            .copyWith(color: info.color),
+      ),
+    );
+  }
+}
+
+/// 56 square, r13: the order's product photo, as 2f's `_Thumb`, decoded at
+/// its box (`remote_image_decode.dart`), since store photos can be camera
+/// size. No photo is a glyph on the theme's own container.
+class _OrderThumb extends StatelessWidget {
+  const _OrderThumb({required this.imageUrl});
+
+  final String imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final resolved = resolveMediaUrl(
+      imageUrl,
+      bucketCandidates: productImageBuckets,
+    ).trim();
+
+    Widget fallback() => Container(
+          width: AgoraTokens.logoTile56,
+          height: AgoraTokens.logoTile56,
+          alignment: Alignment.center,
+          color: scheme.surfaceContainerHighest,
+          child: Icon(
+            Icons.shopping_bag_outlined,
+            size: AgoraTokens.icon21,
+            color: scheme.onSurfaceVariant,
+          ),
+        );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AgoraTokens.r13),
+      child: SizedBox(
+        width: AgoraTokens.logoTile56,
+        height: AgoraTokens.logoTile56,
+        child: resolved.isEmpty
+            ? fallback()
+            : CachedNetworkImage(
+                imageUrl: resolved,
+                width: AgoraTokens.logoTile56,
+                height: AgoraTokens.logoTile56,
+                fit: BoxFit.cover,
+                memCacheWidth: coverDecodeWidth(
+                  context,
+                  AgoraTokens.logoTile56,
+                  AgoraTokens.logoTile56,
+                ),
+                imageRenderMethodForWeb: remoteImageWebRender,
+                placeholder: (_, __) => fallback(),
+                errorWidget: (_, __, ___) => fallback(),
+              ),
+      ),
+    );
   }
 }
 

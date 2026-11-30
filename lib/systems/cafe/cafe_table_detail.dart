@@ -74,7 +74,7 @@ void showCafeTableDetail(BuildContext context, CafeFloorTable table) {
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: const Color(0x66000000),
+    barrierColor: CafePalette.warm.dark.withValues(alpha: 0.4),
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (dialogContext, animation, secondary) {
       final width = MediaQuery.sizeOf(dialogContext).width;
@@ -192,8 +192,7 @@ class CafeTableDetailPanel extends ConsumerWidget {
                 ),
                 error: (error, stack) => Text(
                   l10n.posFloorOrdersFailed,
-                  style: ref
-                      .localizedStyle(AgoraTokens.body135)
+                  style: cafeProse(ref, CafeType.body)
                       .copyWith(color: palette.alarm),
                 ),
               ),
@@ -203,8 +202,7 @@ class CafeTableDetailPanel extends ConsumerWidget {
                   l10n.cafeExtraTabsNote(
                     latinInt(tabAsync.value!.extraTabs),
                   ),
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.inkDim),
                 ),
               ],
@@ -282,8 +280,7 @@ class _Header extends ConsumerWidget {
                       : table.zone.trim(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.card.withValues(alpha: 0.65)),
                 ),
               ),
@@ -337,8 +334,7 @@ class _Header extends ConsumerWidget {
             Text(
               facts,
               maxLines: 2,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.card.withValues(alpha: 0.75)),
             ),
           ],
@@ -402,6 +398,9 @@ void _confirmDelete(
       child: Builder(
         builder: (context) => AlertDialog(
           backgroundColor: CafePalette.of(context).card,
+          // Flat, per the redesign: no M3 surface tint and no lift.
+          surfaceTintColor: CafePalette.of(context).card,
+          elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
           ),
@@ -411,7 +410,7 @@ void _confirmDelete(
           ),
           content: Text(
             l10n.posFloorDeleteBody(table.tableNumber),
-            style: ref.localizedStyle(AgoraTokens.body135),
+            style: cafeProse(ref, CafeType.body),
           ),
           actions: <Widget>[
             TextButton(
@@ -549,8 +548,7 @@ class _Pill extends ConsumerWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: ink),
           ),
         ],
@@ -577,6 +575,9 @@ Future<void> _assignServer(
       child: Builder(
         builder: (context) => AlertDialog(
           backgroundColor: CafePalette.of(context).card,
+          // Flat, per the redesign: no M3 surface tint and no lift.
+          surfaceTintColor: CafePalette.of(context).card,
+          elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
           ),
@@ -651,8 +652,7 @@ class _EarlierToday extends ConsumerWidget {
               Expanded(
                 child: Text(
                   l10n.cafeEarlierToday,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label125)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.inkSecondary),
                 ),
               ),
@@ -660,7 +660,7 @@ class _EarlierToday extends ConsumerWidget {
                 MoneyText(
                   amount: closed.fold<double>(0, (sum, o) => sum + o.total),
                   numeralStyle: AgoraTokens.numeral19,
-                  currencyStyle: AgoraTokens.label115,
+                  currencyStyle: CafeType.label,
                   color: palette.priceInk,
                 ),
             ],
@@ -669,8 +669,7 @@ class _EarlierToday extends ConsumerWidget {
           if (closed.isEmpty)
             Text(
               l10n.cafeNoTabsClosedToday,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkMuted),
             )
           else
@@ -682,8 +681,7 @@ class _EarlierToday extends ConsumerWidget {
                   Text(
                     '${cafeClockTime(context, order.createdAt)} · '
                     '${latinInt(order.items.length)}',
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: palette.inkMuted),
                   ),
               ],
@@ -737,8 +735,7 @@ class _OpenTab extends ConsumerWidget {
             Text(
               l10n.cafeNoTabOpenBody,
               textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkMuted),
             ),
             const SizedBox(height: AgoraTokens.s14),
@@ -768,8 +765,7 @@ class _OpenTab extends ConsumerWidget {
           // there. No invented round number, no invented send time.
           Text(
             l10n.cafeRoundsNotOnBody,
-            style: ref
-                .localizedStyle(AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkDim),
           ),
           const SizedBox(height: AgoraTokens.s10),
@@ -809,7 +805,7 @@ class _OpenTab extends ConsumerWidget {
               MoneyText(
                 amount: tab.totalDue,
                 numeralStyle: AgoraTokens.numeral22,
-                currencyStyle: AgoraTokens.label125,
+                currencyStyle: CafeType.label,
                 color: palette.priceInk,
               ),
             ],
@@ -897,8 +893,7 @@ class _RoundBlock extends ConsumerWidget {
                               ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(
                           color: round.isCancelled
                               ? palette.alarm
@@ -910,7 +905,7 @@ class _RoundBlock extends ConsumerWidget {
                   MoneyText(
                     amount: round.total,
                     numeralStyle: AgoraTokens.numeral19,
-                    currencyStyle: AgoraTokens.label115,
+                    currencyStyle: CafeType.label,
                     color: palette.priceInk,
                   ),
               ],
@@ -931,8 +926,7 @@ class _RoundBlock extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(
                     round.note!.trim(),
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: palette.inkMuted),
                   ),
                 ],
@@ -1025,8 +1019,7 @@ class _Lines extends ConsumerWidget {
     if (round.lines.isEmpty) {
       return Text(
         l10n.posOrderNoLines,
-        style: ref
-            .localizedStyle(AgoraTokens.label115)
+        style: cafeProse(ref, CafeType.label)
             .copyWith(color: palette.inkMuted),
       );
     }
@@ -1063,8 +1056,7 @@ class _Lines extends ConsumerWidget {
                         line.name.trim().isEmpty
                             ? l10n.posOrderItemsColumn
                             : line.name,
-                        style: ref
-                            .localizedStyle(AgoraTokens.body135)
+                        style: cafeProse(ref, CafeType.body)
                             .copyWith(color: palette.ink),
                       ),
                       if (line.options.isNotEmpty)
@@ -1073,8 +1065,7 @@ class _Lines extends ConsumerWidget {
                               .map((option) => option.name.trim())
                               .where((name) => name.isNotEmpty)
                               .join(' · '),
-                          style: ref
-                              .localizedStyle(AgoraTokens.label115)
+                          style: cafeProse(ref, CafeType.label)
                               .copyWith(color: palette.inkMuted),
                         ),
                     ],
@@ -1084,7 +1075,7 @@ class _Lines extends ConsumerWidget {
                 MoneyText(
                   amount: line.subtotal,
                   numeralStyle: AgoraTokens.numeral17,
-                  currencyStyle: AgoraTokens.label115,
+                  currencyStyle: CafeType.label,
                   color: palette.inkSecondary,
                 ),
               ],
@@ -1152,10 +1143,12 @@ class _Actions extends ConsumerWidget {
               // `pos_close_tab`, or today's status path while it is not
               // applied. It replaced "Close · cash", which completed every
               // tab on the table and recorded nothing about the money.
+              // Quiet beside "Another round", the one filled action here
+              // (CTO, 2026-11-30).
               child: CafeButton(
                 label: l10n.cafeTakePayment,
                 icon: Icons.payments_outlined,
-                tone: CafeButtonTone.primary,
+                tone: CafeButtonTone.quiet,
                 expand: true,
                 onPressed: tab == null
                     ? null
@@ -1342,7 +1335,7 @@ class _CafeTabStatusStepState extends ConsumerState<CafeTabStatusStep> {
       icon: next == 'preparing'
           ? Icons.coffee_maker_outlined
           : Icons.room_service_outlined,
-      tone: CafeButtonTone.primary,
+      tone: CafeButtonTone.dark,
       compact: !widget.expand,
       expand: widget.expand,
       onPressed: _busy ? null : () => _step(next),
@@ -1426,7 +1419,7 @@ class _QrCard extends ConsumerWidget {
                     : off
                         ? l10n.cafeQrOff
                         : l10n.cafeQrLive,
-                style: ref.localizedStyle(AgoraTokens.label115).copyWith(
+                style: cafeProse(ref, CafeType.label).copyWith(
                       color: !hasCode || off
                           ? palette.inkDim
                           : palette.available,
@@ -1511,6 +1504,9 @@ Future<void> _replaceQr(
       child: Builder(
         builder: (context) => AlertDialog(
           backgroundColor: CafePalette.of(context).card,
+          // Flat, per the redesign: no M3 surface tint and no lift.
+          surfaceTintColor: CafePalette.of(context).card,
+          elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
           ),
@@ -1520,7 +1516,7 @@ Future<void> _replaceQr(
           ),
           content: Text(
             l10n.cafeQrReplaceBody,
-            style: ref.localizedStyle(AgoraTokens.body135),
+            style: cafeProse(ref, CafeType.body),
           ),
           actions: <Widget>[
             TextButton(

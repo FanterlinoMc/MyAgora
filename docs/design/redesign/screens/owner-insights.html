@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* My business -> Insights = the live business dashboard, in the new
+       colours (BRIEF Part 1d). Source of truth: lib/ui/store/.
+       Phone (2h, dash_bord.dart), in the live order:
+         identity band (46 monogram, name, category · area) ·
+         KPI tiles Your rank | Score | Orders today ·
+         "How to climb from #n" (rating weight only while it can still move,
+           recent-activity and helpful-review bars, the biggest-gain note) ·
+         "Run the store" grid (Add product, Orders + open badge, New post,
+           Analytics, Edit profile).
+       Desktop (3c, web/dashboard_desktop_*.dart): masthead (Overview, date ·
+         rank updates as reviews land; New post, Add product) · the rail's
+         destinations the owner nav lacks (Reviews, Analytics, Edit profile)
+         as one quiet link row · four KPI cards (rank + board size, tier word dropped,
+         score, orders today + open count, reviews + last 30 days) · the
+         live breakdown beside Open orders (Accept on Placed) and the Newest
+         review.
+       Then, on both: What is selling (the brief's Insights; the live
+         Analytics screen's "most ordered items"), the target of Analytics.
+       The shell draws "My business" and the way back to browsing, so the
+       live mode row is not repeated. Pickup only (no delivery lines), no
+       monthly movement, no Tables (cafe suite, outside this brief).
+       URL: ?cat=<id> (default pets) · ?few=1 a few reviews (rating still
+         building) · ?new=1 (or ?empty=1) no reviews yet (not ranked).
+       Branch-only parts are .oi-m (phone) / .oi-d (desktop), switched by a
+       container query in rem, so 200% text falls back to the phone layout. */
+    .oi { container: oi / inline-size; }
+    .oi-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-inline-size: 0; max-inline-size: 80rem; }
+    .oi-d { display: none !important; }
+
+    /* ---- Identity band (live navy band -> surface) ---- */
+    .oi-band {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: center;
+      padding: var(--space-4); background: var(--surface); border: var(--border); border-radius: var(--radius-xl);
+    }
+    .oi-mark {
+      inline-size: 2.875rem; block-size: 2.875rem; border-radius: 0.8125rem;
+      display: grid; place-items: center; font-family: var(--font-heading); font-size: var(--fs-h3); font-weight: var(--fw-semibold);
+    }
+    .oi-name { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .oi-meta { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+
+    /* ---- Desktop masthead ---- */
+    .oi-mast { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-6); }
+    .oi-mast__t { display: grid; gap: var(--space-1); min-inline-size: 0; max-inline-size: 35rem; }
+    .oi-mast h2 { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h1); line-height: var(--lh-h1); font-weight: var(--fw-bold); }
+    .oi-mast__sub { margin: 0; color: var(--text-muted); }
+    .oi-mast__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .oi-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); margin-block-start: calc(-1 * var(--space-2)); }
+    .oi-links .ma-textlink, .oi-whylink { min-block-size: var(--tap); display: inline-flex; align-items: center; gap: var(--space-1); }
+
+    /* ---- KPI tiles: 3 across on phones (live row), 4 cards on desktop ---- */
+    .oi-kpis { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
+    @container oi (min-width: 20rem) { .oi-kpis { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+    .oi-kpi {
+      display: grid; align-content: start; justify-items: start; gap: 0.125rem; min-inline-size: 0;
+      padding: 0.75rem var(--space-3); border-radius: 0.9375rem; background: var(--surface-2); border: var(--border);
+    }
+    .oi-kpi__label { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+    .oi-kpi__value { margin: 0; font-family: var(--font-numeral); font-size: 1.5rem; line-height: 1.3; font-weight: var(--fw-semibold); unicode-bidi: isolate; }
+    .oi-kpi__value.is-score { color: var(--primary); }
+    .oi-kpi__value.is-dash { color: var(--text-muted); }
+    .oi-kpi__cap { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+
+    /* ---- Split: breakdown | open orders + newest review ---- */
+    .oi-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; min-inline-size: 0; }
+    .oi-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+    .oi-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: var(--border); border-radius: var(--radius-lg); min-inline-size: 0; }
+    .oi-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+    .oi-panel__title { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .oi-eyebrow { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-semibold); }
+    .oi-panel__head .ma-textlink { min-block-size: var(--tap); display: inline-flex; align-items: center; }
+
+    /* The breakdown (live climb panel). */
+    .oi-climb { background: var(--surface-2); }
+    .oi-terms { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+    .oi-term { display: grid; gap: var(--space-2); min-inline-size: 0; }
+    .oi-term__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--space-3); }
+    .oi-term__label { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .oi-term__value { font-family: var(--font-numeral); font-weight: var(--fw-semibold); color: var(--success); unicode-bidi: isolate; }
+    .oi-term__value.is-plain { color: var(--text-muted); font-family: var(--font-body); font-size: var(--fs-small); }
+    .oi-term .ma-bar { block-size: 0.375rem; background: var(--surface); }
+    .oi-term__note { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); max-inline-size: var(--measure); }
+    .oi-close { margin: 0; max-inline-size: var(--measure); font-weight: var(--fw-medium); }
+    .oi-none { margin: 0; color: var(--text-muted); max-inline-size: var(--measure); }
+    .oi-whylink { justify-self: start; }
+
+    /* Open orders. */
+    .oi-queue { list-style: none; margin: 0; padding: 0; display: grid; }
+    .oi-order { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: center; padding-block: var(--space-3); border-block-start: var(--border); }
+    .oi-order:first-child { border-block-start: 0; padding-block-start: 0; }
+    .oi-order__main { display: grid; gap: 0.125rem; min-inline-size: 0; }
+    .oi-order__ref { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .oi-order__ref bdi { font-family: var(--font-numeral); }
+    .oi-order__where { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .oi-order__end { display: grid; justify-items: end; gap: var(--space-1); }
+    .oi-order__money { font-family: var(--font-numeral); font-weight: var(--fw-semibold); white-space: nowrap; }
+    .oi-order .ma-btn { min-block-size: var(--tap); padding-inline: var(--space-4); }
+    .oi-status { display: inline-flex; align-items: center; min-block-size: 1.75rem; padding: 0.125rem 0.625rem; border-radius: var(--radius-pill); font-size: var(--fs-small); font-weight: var(--fw-semibold); background: var(--primary-tint); color: var(--primary); }
+    .oi-status.is-prep { background: var(--neutral-tint); color: var(--text); }
+    .oi-empty-line { margin: 0; color: var(--text-muted); }
+
+    /* Newest review. */
+    .oi-review { display: grid; gap: var(--space-2); color: var(--text); text-decoration: none; border-radius: var(--radius-md); }
+    .oi-review:hover .oi-review__text { color: var(--primary); }
+    .oi-review__text { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+    .oi-time { color: var(--text-muted); font-size: var(--fs-small); }
+
+    /* ---- Run the store (phone) ---- */
+    .oi-run { display: grid; gap: var(--space-3); }
+    .oi-run__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
+    @container oi (min-width: 20rem) { .oi-run__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .oi-act {
+      position: relative; display: grid; justify-items: start; align-content: start; gap: var(--space-2);
+      block-size: 100%; min-block-size: 5.25rem; padding: var(--space-3);
+      background: var(--surface); border: var(--border); border-radius: var(--radius-lg);
+      color: var(--text); text-decoration: none; font-weight: var(--fw-semibold); line-height: var(--lh-small);
+      transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+    }
+    .oi-act:hover { border-color: var(--primary); background: var(--primary-tint); color: var(--text); }
+    .oi-act .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; color: var(--primary); }
+    .oi-act__label { overflow-wrap: anywhere; }
+    .oi-act__badge { font-size: var(--fs-small); font-weight: var(--fw-medium); color: var(--primary); }
+    @media (prefers-reduced-motion: reduce) { .oi-act { transition: none; } }
+
+    /* ---- What is selling ---- */
+    .oi-sellsec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-inline-size: 0; scroll-margin-block-start: calc(var(--topbar-h) + var(--space-4)); }
+    .oi-sellsec > .ma-sechead { margin-block-end: 0; }
+    .oi-sell { list-style: none; margin: 0; padding: 0; display: grid; background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+    .oi-sell li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border-block-end: var(--border); }
+    .oi-sell li:last-child { border-block-end: 0; }
+    .oi-sell__n { grid-row: span 2; display: inline-flex; align-items: center; justify-content: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: 50%; background: var(--surface-2); font-family: var(--font-numeral); font-weight: var(--fw-semibold); }
+    .oi-sell__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--space-3); min-inline-size: 0; }
+    .oi-sell__name { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .oi-sell__count { color: var(--text-muted); font-size: var(--fs-small); unicode-bidi: isolate; }
+    .oi-sell .ma-bar { block-size: 0.5rem; }
+    .oi-mini { display: grid; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-2); }
+    .oi-mini h3 { margin: 0; font-size: var(--fs-h3); }
+    .oi-mini p { margin: 0; color: var(--text-muted); }
+
+    /* ============================================ desktop (live 3c) */
+    @container oi (min-width: 56rem) {
+      .oi-in { gap: var(--space-6); }
+      .oi-m { display: none !important; }
+      .oi-d { display: revert !important; }
+      .oi-mast.oi-d, .oi-links.oi-d { display: flex !important; }
+      .oi-side.oi-d, .oi-term.oi-d, .oi-kpi.oi-d { display: grid !important; }
+      .oi-band { background: transparent; border: 0; padding: 0; }
+      .oi-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+      .oi-kpi { padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface); }
+      .oi-kpi__value { font-size: 2rem; }
+      .oi-climb { background: var(--surface); padding: var(--space-5); }
+    }
+    @container oi (min-width: 64rem) {
+      .oi-split { grid-template-columns: minmax(0, 1fr) 23.5rem; gap: var(--space-6); }
+    }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div class="oi ma-enter" id="oi-root"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'oi.monogram': '[B]',
+        'oi.overview': 'Overview',
+        'oi.date': '[Today’s date]',
+        'oi.rankLive': 'rank updates as reviews land',
+        'oi.newPost': 'New post',
+        'oi.addProduct': 'Add product',
+        'oi.figures': 'Your numbers',
+        'oi.rank': 'Your rank',
+        'oi.rankSpoken': 'Your rank: {n} in {cat}',
+        'oi.rankIn': 'in {cat}',
+        'oi.ofBoard': 'of {n} businesses in {cat}',
+        'oi.score': 'Score',
+        'oi.outOfFive': 'of 5.0',
+        'oi.noReviews': 'No reviews yet',
+        'oi.orders': 'Orders',
+        'oi.today': 'today',
+        'oi.ordersToday': 'Orders today',
+        'oi.openInQueue': '{n} open in the queue',
+        'oi.queueClear': 'Nothing open',
+        'oi.reviews': 'Reviews',
+        'oi.last30': '{n} in the last 30 days',
+        'oi.climb': 'How to climb from #{n}',
+        'oi.climbUnranked': 'How ranking works',
+        'oi.liveBreakdown': 'live score breakdown',
+        'oi.weight': 'Rating weight',
+        'oi.weightNote': 'Your {score} carries only part of its weight until nine reviews: {n} to go.',
+        'oi.weightMaxed': 'Rating weight, maxed at {n} reviews',
+        'oi.fullStrength': 'full strength',
+        'oi.building': 'still building',
+        'oi.fresh': 'Recent-activity bonus',
+        'oi.helpful': 'Helpful-review bonus',
+        'oi.gainWeight': 'Your biggest remaining gain is reviews. Nine is where a rating carries its full weight in the ranking, and you need {n} more.',
+        'oi.gainFresh': 'Your biggest remaining gain is a review written recently. Volume alone will not help: rating weight is already maxed at {n} reviews.',
+        'oi.noReviewsBody': 'Nothing has been measured yet. Ranking starts with reviews, and nine is where a rating carries its full weight. That is the whole distance to competing.',
+        'oi.run': 'Run the store',
+        'oi.stillOpen': '{n} still open',
+        'oi.analytics': 'Analytics',
+        'oi.editProfile': 'Edit profile',
+        'oi.openOrders': 'Open orders',
+        'oi.items': '{n} items',
+        'oi.pickup': 'Pickup',
+        'oi.accept': 'Accept',
+        'oi.noOpen': 'Nothing is waiting for you. New orders show here the moment they are placed.',
+        'oi.newest': 'Newest review',
+        'oi.daysAgo': '{n}d ago',
+        'oi.reviewText': '[Review text, as the customer wrote it.]',
+        'oi.sellingAria': 'Items, most ordered first',
+        'oi.sellingEmptyTitle': 'No pickup orders yet',
+        'oi.sellingEmptyBody': 'The items ordered most will show here.'
+      },
+      ar: {
+        'oi.monogram': '[م]',
+        'oi.overview': 'نظرة عامة',
+        'oi.date': '[تاريخ النهارده]',
+        'oi.rankLive': 'المرتبة بتتحدّث مع كل مراجعة',
+        'oi.newPost': 'منشور جديد',
+        'oi.addProduct': 'ضيف منتج',
+        'oi.figures': 'أرقامك',
+        'oi.rank': 'مرتبتك',
+        'oi.rankSpoken': 'مرتبتك: {n} في {cat}',
+        'oi.rankIn': 'في {cat}',
+        'oi.ofBoard': 'من {n} مكان في {cat}',
+        'oi.score': 'النتيجة',
+        'oi.outOfFive': 'من 5.0',
+        'oi.noReviews': 'لسه مفيش مراجعات',
+        'oi.orders': 'الطلبات',
+        'oi.today': 'النهارده',
+        'oi.ordersToday': 'طلبات النهارده',
+        'oi.openInQueue': '{n} مفتوحين في القايمة',
+        'oi.queueClear': 'مفيش حاجة مفتوحة',
+        'oi.reviews': 'المراجعات',
+        'oi.last30': '{n} في آخر 30 يوم',
+        'oi.climb': 'تطلع إزاي من #{n}',
+        'oi.climbUnranked': 'الترتيب بيشتغل إزاي',
+        'oi.liveBreakdown': 'تفاصيل النتيجة أول بأول',
+        'oi.weight': 'وزن التقييم',
+        'oi.weightNote': 'تقييمك {score} بيتحسب بجزء من وزنه لحد تسع مراجعات: فاضل {n}.',
+        'oi.weightMaxed': 'وزن التقييم، وصل لأقصاه عند {n} مراجعة',
+        'oi.fullStrength': 'بوزنه كامل',
+        'oi.building': 'لسه بيتبني',
+        'oi.fresh': 'زيادة النشاط الجديد',
+        'oi.helpful': 'زيادة المراجعات المفيدة',
+        'oi.gainWeight': 'أكبر مكسب فاضلّك هو المراجعات. عند تسع مراجعات التقييم بيتحسب بوزنه كامل في الترتيب، ومحتاج {n} كمان.',
+        'oi.gainFresh': 'أكبر مكسب فاضلّك مراجعة اتكتبت قريب. العدد لوحده مش هيفرق: وزن التقييم وصل لأقصاه عند {n} مراجعة.',
+        'oi.noReviewsBody': 'لسه مفيش حاجة اتقاست. الترتيب بيبدأ بالمراجعات، وعند تسع مراجعات التقييم بيتحسب بوزنه كامل. ودي كل المسافة عشان تنافس.',
+        'oi.run': 'إدارة المكان',
+        'oi.stillOpen': '{n} لسه مفتوحين',
+        'oi.analytics': 'التحليلات',
+        'oi.editProfile': 'عدّل الصفحة',
+        'oi.openOrders': 'الطلبات المفتوحة',
+        'oi.items': '{n} أصناف',
+        'oi.pickup': 'استلام',
+        'oi.accept': 'اقبل',
+        'oi.noOpen': 'مفيش حاجة مستنياك. الطلبات الجديدة بتظهر هنا أول ما تتعمل.',
+        'oi.newest': 'أحدث مراجعة',
+        'oi.daysAgo': 'من {n} يوم',
+        'oi.reviewText': '[نص المراجعة زي ما الزبون كتبها.]',
+        'oi.sellingAria': 'الأصناف، الأكتر طلبًا الأول',
+        'oi.sellingEmptyTitle': 'لسه مفيش طلبات استلام',
+        'oi.sellingEmptyBody': 'الأصناف اللي بتتطلب أكتر هتظهر هنا.'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+
+      var catId = qs.get('cat');
+      if (!MA.cat(catId)) catId = 'pets';
+      var catName = MA.catLabel(catId);
+      var isNew = qs.get('new') === '1' || qs.get('empty') === '1';
+      var few = !isNew && qs.get('few') === '1';
+      var biz = T('common.placeholderBusiness');
+      var root = document.getElementById('oi-root');
+
+      MA.mountShell({ kind: 'owner', active: 'owner-insights', title: T('owner.insights.title'), back: null });
+
+      // Sample figures, bracketed. few/normal match earned.html?for=business.
+      var F = few
+        ? { rank: '[7]', board: '[24]', score: '[3.1]', avg: '[4.7]', reviews: '[3]', last30: '[1]', toGo: '[6]',
+            fresh: '[+0.20]', freshFill: 100, helpful: '[+0.00]', helpfulFill: 0, weightFill: 48 }
+        : { rank: '[3]', board: '[24]', score: '[4.6]', avg: '[4.6]', reviews: '[128]', last30: '[14]', toGo: '[0]',
+            fresh: '[+0.11]', freshFill: 55, helpful: '[+0.27]', helpfulFill: 90, weightFill: 100 };
+      var openCount = isNew ? 0 : 2;
+
+      function num(s) { return '<bdi dir="ltr" class="ma-num">' + E(s) + '</bdi>'; }
+      // Text with one {n} slot kept LTR.
+      function withNum(key, n, extra) {
+        var params = extra || {};
+        params.n = '@@N';
+        return E(T(key, params)).replace('@@N', num(n));
+      }
+      function link(path, params, text, cls) {
+        return '<a class="' + (cls || 'ma-textlink') + '" href="' + E(MA.href(path, params)) + '">' + E(text) + I('chevron') + '</a>';
+      }
+      var stub = function (s) { return MA.href('stub.html', { s: s }); };
+      var earnedFor = { 'for': 'business', cat: catId, few: few ? 1 : null, 'new': isNew ? 1 : null };
+
+      // ------------------------------------------------------ identity band
+      var band = '<section class="oi-band" aria-labelledby="oi-name">' +
+        '<span class="ma-avatar ma-avatar--biz oi-mark ma-cat-' + catId + '" aria-hidden="true">' + E(T('oi.monogram')) + '</span>' +
+        '<div><h2 class="oi-name" id="oi-name">' + E(biz) + '</h2>' +
+        '<p class="oi-meta">' + E(catName) + ' · ' + E(T('common.placeholderArea')) + '</p></div>' +
+      '</section>';
+
+      // ------------------------------------------------ desktop masthead
+      var mast = '<header class="oi-mast oi-d">' +
+        '<div class="oi-mast__t"><h2 id="oi-title">' + E(T('oi.overview')) + '</h2>' +
+          '<p class="oi-mast__sub">' + E(T('oi.date')) + (isNew ? '' : ' · ' + E(T('oi.rankLive'))) + '</p></div>' +
+        '<div class="oi-mast__acts">' +
+          '<a class="ma-btn ma-btn--secondary" href="' + E(MA.href('owner-posts.html')) + '">' + I('posts') + E(T('oi.newPost')) + '</a>' +
+          '<a class="ma-btn ma-btn--primary" href="' + E(stub('owner-offer')) + '">' + I('plus') + E(T('oi.addProduct')) + '</a>' +
+        '</div></header>' +
+        // The live rail's destinations the owner nav does not carry.
+        '<nav class="oi-links oi-d" aria-label="' + E(T('oi.run')) + '">' +
+          link('business.html#reviews', { cat: catId }, T('oi.reviews')) +
+          '<a class="ma-textlink" href="#oi-selling">' + E(T('oi.analytics')) + I('chevron') + '</a>' +
+          '<a class="ma-textlink" href="' + E(stub('owner-page')) + '">' + E(T('oi.editProfile')) + I('chevron') + '</a>' +
+        '</nav>';
+
+      // -------------------------------------------------------- KPI tiles
+      function kpi(cls, label, valueHtml, valueCls, capHtml) {
+        return '<li class="oi-kpi' + (cls ? ' ' + cls : '') + '"><p class="oi-kpi__label">' + label + '</p>' +
+          '<p class="oi-kpi__value' + (valueCls ? ' ' + valueCls : '') + '">' + valueHtml + '</p>' +
+          (capHtml ? '<p class="oi-kpi__cap">' + capHtml + '</p>' : '') + '</li>';
+      }
+      var kpis = '<ul class="oi-kpis" role="list" aria-label="' + E(T('oi.figures')) + '">';
+      // Rank: absent when unranked (live: no tile and no "#-").
+      if (!isNew) {
+        var spoken = '<span class="ma-visually-hidden">' + E(T('oi.rankSpoken', { n: F.rank, cat: catName })) + '</span>';
+        kpis += kpi('', E(T('oi.rank')),
+          spoken + '<bdi dir="ltr" aria-hidden="true">#' + E(F.rank) + '</bdi>', '',
+          '<span class="oi-m">' + E(T('oi.rankIn', { cat: catName })) + '</span>' +
+          '<span class="oi-d">' + withNum('oi.ofBoard', F.board, { cat: catName }) + '</span>');
+      }
+      kpis += kpi('', E(T('oi.score')),
+        isNew ? '<span aria-hidden="true">—</span>' : '<bdi dir="ltr">' + E(F.score) + '</bdi>',
+        isNew ? 'is-dash' : 'is-score',
+        E(T(isNew ? 'oi.noReviews' : 'oi.outOfFive')));
+      kpis += kpi('', '<span class="oi-m">' + E(T('oi.orders')) + '</span><span class="oi-d">' + E(T('oi.ordersToday')) + '</span>',
+        '<bdi dir="ltr">' + (isNew ? '0' : '[4]') + '</bdi>', '',
+        '<span class="oi-m">' + E(T('oi.today')) + '</span><span class="oi-d">' +
+          (openCount ? withNum('oi.openInQueue', '[' + openCount + ']') : E(T('oi.queueClear'))) + '</span>');
+      kpis += kpi('oi-d', E(T('oi.reviews')),
+        isNew ? '<span aria-hidden="true">—</span>' : '<bdi dir="ltr">' + E(F.reviews) + '</bdi>',
+        isNew ? 'is-dash' : '',
+        isNew ? E(T('oi.noReviews')) : withNum('oi.last30', F.last30));
+      kpis += '</ul>';
+
+      // --------------------------------------------- the live breakdown
+      function term(label, valueHtml, fill, note, plain, cls) {
+        return '<li class="oi-term' + (cls ? ' ' + cls : '') + '"><div class="oi-term__top"><span class="oi-term__label">' + E(label) + '</span>' +
+          '<span class="oi-term__value' + (plain ? ' is-plain' : '') + '">' + valueHtml + '</span></div>' +
+          '<span class="ma-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + fill + '" aria-label="' + E(label) + '">' +
+            '<span class="ma-bar__fill" style="--value: ' + fill + '%"></span></span>' +
+          (note ? '<p class="oi-term__note">' + note + '</p>' : '') + '</li>';
+      }
+      var climbTitle = isNew ? E(T('oi.climbUnranked')) : withNum('oi.climb', F.rank);
+      var climbBody;
+      if (isNew) {
+        climbBody = '<p class="oi-none">' + E(T('oi.noReviewsBody')) + '</p>';
+      } else {
+        var weightRow = few
+          ? term(T('oi.weight'), E(T('oi.building')), F.weightFill,
+              E(T('oi.weightNote', { score: '@@S', n: '@@N' })).replace('@@S', num(F.avg)).replace('@@N', num(F.toGo)), true)
+          // At full strength the phone drops the row (live); desktop keeps it, maxed.
+          : term(T('oi.weightMaxed', { n: F.reviews }), E(T('oi.fullStrength')), 100, '', true, 'oi-d');
+        climbBody = '<ul class="oi-terms" role="list">' + weightRow +
+          term(T('oi.fresh'), '<bdi dir="ltr">' + E(F.fresh) + '</bdi>', F.freshFill) +
+          term(T('oi.helpful'), '<bdi dir="ltr">' + E(F.helpful) + '</bdi>', F.helpfulFill) +
+        '</ul>' +
+        '<p class="oi-close">' + (few ? withNum('oi.gainWeight', F.toGo) : withNum('oi.gainFresh', F.reviews)) + '</p>';
+      }
+      var climb = '<section class="oi-panel oi-climb" aria-labelledby="oi-climb-title">' +
+        '<div class="oi-panel__head"><h2 class="oi-panel__title" id="oi-climb-title">' + climbTitle + '</h2>' +
+          '<p class="oi-eyebrow oi-d">' + E(T('oi.liveBreakdown')) + '</p></div>' +
+        climbBody +
+        '<a class="ma-textlink ma-whylink oi-whylink" href="' + E(MA.href('earned.html', isNew ? null : earnedFor)) + '">' +
+          E(T(isNew ? 'owner.insights.howEarned' : 'common.howEarned')) + I('chevron') + '</a>' +
+      '</section>';
+
+      // ------------------------- desktop: open orders + newest review
+      var ORDERS = [
+        ['[3F9A21]', '[2]', '[250]', 'placed'],
+        ['[7C04B8]', '[1]', '[120]', 'confirmed'],
+        ['[A19E3D]', '[3]', '[410]', 'preparing']
+      ];
+      var queue = '<section class="oi-panel" aria-labelledby="oi-q-title">' +
+        '<div class="oi-panel__head"><h2 class="oi-panel__title" id="oi-q-title">' + E(T('oi.openOrders')) + '</h2>' +
+          '<a class="ma-textlink" href="' + E(stub('owner-orders')) + '">' + E(T('common.seeAll')) + I('chevron') + '</a></div>' +
+        (isNew
+          ? '<p class="oi-empty-line">' + E(T('oi.noOpen')) + '</p>'
+          : '<ul class="oi-queue" role="list">' + ORDERS.map(function (o) {
+              var end = o[3] === 'placed'
+                ? '<a class="ma-btn ma-btn--secondary" href="' + E(stub('owner-orders')) + '">' + E(T('oi.accept')) + '</a>'
+                : '<span class="oi-status' + (o[3] === 'preparing' ? ' is-prep' : '') + '">' + E(T('orders.status.' + o[3])) + '</span>';
+              return '<li class="oi-order"><div class="oi-order__main">' +
+                  '<span class="oi-order__ref"><bdi dir="ltr">#' + E(o[0]) + '</bdi> · ' + withNum('oi.items', o[1]) + '</span>' +
+                  '<span class="oi-order__where">' + E(T('oi.pickup')) + '</span></div>' +
+                '<div class="oi-order__end"><bdi dir="ltr" class="oi-order__money">EGP ' + E(o[2]) + '</bdi>' + end + '</div></li>';
+            }).join('') + '</ul>') +
+      '</section>';
+      var stars = I('star-filled') + I('star-filled') + I('star-filled') + I('star-filled') + I('star-filled');
+      var newest = isNew ? '' :
+        '<section class="oi-panel" aria-labelledby="oi-nr-title">' +
+          '<div class="oi-panel__head"><h2 class="oi-eyebrow" id="oi-nr-title">' + E(T('oi.newest')) + '</h2>' +
+            '<span class="oi-time">' + withNum('oi.daysAgo', '[2]') + '</span></div>' +
+          '<a class="oi-review" href="' + E(MA.href('business.html#reviews', { cat: catId })) + '">' +
+            '<span class="ma-stars" role="img" aria-label="' + E(T('common.ratingOutOf', { n: '[5]' })) + '">' + stars + '</span>' +
+            '<p class="oi-review__text">“' + E(T('oi.reviewText')) + '”</p></a>' +
+        '</section>';
+      var side = '<div class="oi-side oi-d">' + queue + newest + '</div>';
+
+      // ------------------------------------------ phone: Run the store
+      function act(href, icon, label, badge) {
+        return '<li><a class="oi-act" href="' + E(href) + '">' + I(icon) +
+          '<span class="oi-act__label">' + E(label) + '</span>' +
+          (badge ? '<span class="oi-act__badge">' + badge + '</span>' : '') + '</a></li>';
+      }
+      var run = '<section class="oi-run oi-m" aria-labelledby="oi-run-title">' +
+        '<h2 class="oi-eyebrow" id="oi-run-title">' + E(T('oi.run')) + '</h2>' +
+        '<ul class="oi-run__grid" role="list">' +
+          act(stub('owner-offer'), 'plus', T('oi.addProduct')) +
+          act(stub('owner-orders'), 'orders', T('nav.ownerOrders'), openCount ? withNum('oi.stillOpen', '[' + openCount + ']') : '') +
+          act(MA.href('owner-posts.html'), 'posts', T('oi.newPost')) +
+          act('#oi-selling', 'insights', T('oi.analytics')) +
+          act(stub('owner-page'), 'edit', T('oi.editProfile')) +
+        '</ul></section>';
+
+      // ------------------------------------------------- What is selling
+      var SELL = [[24, 100], [18, 75], [11, 46], [7, 29], [4, 17]];
+      var selling = '<section class="oi-sellsec" id="oi-selling" aria-labelledby="oi-sell-title">' +
+        '<div class="ma-sechead"><h2 class="ma-sechead__title" id="oi-sell-title">' + E(T('owner.insights.selling')) + '</h2>' +
+          '<p class="ma-sechead__sub">' + E(T('owner.insights.sellingNote')) + '</p></div>' +
+        (isNew
+          ? '<div class="oi-mini"><h3>' + E(T('oi.sellingEmptyTitle')) + '</h3><p>' + E(T('oi.sellingEmptyBody')) + '</p></div>'
+          : '<ol class="oi-sell" role="list" aria-label="' + E(T('oi.sellingAria')) + '">' + SELL.map(function (r, i) {
+              return '<li><span class="oi-sell__n" aria-hidden="true">' + (i + 1) + '</span>' +
+                '<div class="oi-sell__top"><span class="oi-sell__name">' + E(T('common.placeholderItem')) + '</span>' +
+                  '<span class="oi-sell__count">' + withNum('owner.insights.sellingRow', '[' + r[0] + ']') + '</span></div>' +
+                '<span class="ma-bar" aria-hidden="true"><span class="ma-bar__fill" style="--value: ' + r[1] + '%"></span></span></li>';
+            }).join('') + '</ol>') +
+      '</section>';
+
+      root.innerHTML = '<div class="oi-in">' + band + mast + kpis +
+        '<div class="oi-split">' + climb + side + '</div>' + run + selling + '</div>';
+    })();
+  </script>
+</body>
+</html>

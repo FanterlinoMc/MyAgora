@@ -1,6 +1,7 @@
 // DIRECTION CONTRACT — naming the store's own catalogue groups. Routed at
 // `/ProductType`, and reached automatically by `_AddProductRouteGate` when an
-// owner opens `/AddProduct` with no groups named yet.
+// owner opens `/AddProduct` with no groups named yet. Pushed from the product
+// manager's group row and the add form's empty group chooser.
 //
 // THERE IS NO SPEC SCREEN FOR THIS either; it extends the system through the
 //   shared parts in `merchant_form_parts.dart`.
@@ -27,10 +28,21 @@
 //   this screen is not one of them — it is not in the onboarding branch of the
 //   router at all. Claiming to be step 3 of a 3-step flow was simply untrue.
 //
+// AFTER A SAVE (2026-11-30). This used to `go('/Dashboard')`, which wiped the
+//   stack: an owner sent here by the `/AddProduct` gate landed on Insights
+//   instead of the add form, and one who came from the manager lost it. Now
+//   `_leaveAfterSave`: at the gate it refreshes `getStore` so the gate rebuilds
+//   into the add form; pushed, it pops back; on a cold link it opens the
+//   manager.
+//
+// THE MODEL PANEL reads the owner's store (`dashboardStoreProvider`), not the
+//   store form's `selectedCategoryProvider`, which is null unless that form
+//   ran this session, so every store was told "delivery".
+//
 // WHAT WAS NOT TOUCHED: `createProductType`, the invalidation of
-//   `getStoreProductCategories`, the `/Dashboard` navigation, the per-field
-//   normalisation through `TextNormalizer`, and `validateProductType`'s own
-//   index rules (0 required, 1–3 optional).
+//   `getStoreProductCategories`, the per-field normalisation through
+//   `TextNormalizer`, and `validateProductType`'s own index rules (0 required,
+//   1–3 optional).
 //
 // WIDTHS: the frame owns them. The four fields used to be a hard
 //   `MyTextfiled(width: 400)`, which overflows a 320 viewport by 116 before
@@ -42,6 +54,7 @@ import 'package:go_router/go_router.dart';
 import 'package:myagoraz/helpers/streams_providers.dart'
     hide selectedCategoryProvider;
 
+import '../../Models/store.dart';
 import '../../core/utils/store_type_resolver.dart' as resolver;
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
@@ -51,8 +64,8 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/validator_provider.dart';
-import '../../systems/providers.dart';
 import '../../ui/pages/explore/category_theme.dart';
+import '../../ui/store/components/dashboard_data.dart';
 import '../design_tokens.dart';
 import 'merchant_form_parts.dart';
 
@@ -192,9 +205,10 @@ class _ProductTypeState extends ConsumerState<ProductType> {
     return MerchantFormFrame(
       title: l10n.productTypesTitle,
       subtitle: l10n.productTypesSubtitle,
-      // No back: this screen is a gate on the way to listing a product, not a
-      // push, and the router sends an owner here rather than the owner asking
-      // for it.
+      // Pushed from the manager and the add form, so a back arrow whenever
+      // there is somewhere to go back to (at the `/AddProduct` gate it leaves
+      // the add form, which is what back means there too).
+      onBack: Navigator.of(context).canPop() ? () => context.pop() : null,
       footer: _buildFooter(l10n, validators),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,14 +308,25 @@ class _ProductTypeState extends ConsumerState<ProductType> {
   /// What the store's *category* decides, stated where an owner naming groups
   /// might otherwise assume these four words decide it.
   ///
-  /// The readout is `resolveProductType` of the selected store category — the
-  /// same pure function that writes `stores.product_type` — so this is the
-  /// mapping and not an illustration of it.
+  /// The readout is the rule `AddProduct._handleSubmit` writes with: the
+  /// owner's store's own `product_type` when it holds one of the two words,
+  /// otherwise `resolveProductType` of the store's category. The store is the
+  /// owner's own (`dashboardStoreProvider`). Until it is known, only the note
+  /// is drawn: no fulfilment is claimed that was not read.
   Widget _buildModelPanel(AppLocalizations l10n) {
     final colorScheme = Theme.of(context).colorScheme;
-    final category = ref.watch(selectedCategoryProvider) ?? '';
-    final isDelivery =
-        resolver.resolveProductType(category) == resolver.ProductType.delivery;
+    final StoreModel? store = ref.watch(dashboardStoreProvider).valueOrNull;
+    if (store == null) {
+      return MerchantPanel(
+        child: MerchantNote(text: l10n.productTypesModelNote),
+      );
+    }
+    final category = store.categories;
+    final storedType = store.productType.toUpperCase();
+    final isDelivery = storedType == 'DELIVERY' ||
+        (storedType != 'IN_STORE' &&
+            resolver.resolveProductType(category) ==
+                resolver.ProductType.delivery);
 
     return MerchantPanel(
       child: Column(
@@ -318,14 +343,14 @@ class _ProductTypeState extends ConsumerState<ProductType> {
             // The two states used to be raw `Colors.blue` and `Colors.orange`,
             // neither of which is in the system and neither of which is legible
             // in both themes.
-            tint: AgoraTokens.accentOn(context),
+            tint: colorScheme.primary,
           ),
           if (category.trim().isNotEmpty) ...<Widget>[
             const SizedBox(height: kMerchantControlGap),
             Text(
               localizedCategoryTitle(l10n, category),
               style: ref
-                  .localizedStyle(AgoraTokens.label125)
+                  .localizedStyle(kMerchantLabelStyle)
                   .copyWith(color: colorScheme.onSurface),
             ),
           ],
@@ -346,7 +371,9 @@ class _ProductTypeState extends ConsumerState<ProductType> {
           isBusy: _isLoading,
           onPressed: () => _onSave(l10n, validators),
         ),
-        if (!_isLoading) ...<Widget>[
+        // "Next: list your first product" is true only at the `/AddProduct`
+        // gate, where a save rebuilds the route into the add form.
+        if (!_isLoading && _atAddProductGate()) ...<Widget>[
           const SizedBox(height: kMerchantControlGap),
           Align(
             alignment: Alignment.center,
@@ -388,9 +415,7 @@ class _ProductTypeState extends ConsumerState<ProductType> {
       _clearForm();
       if (context.mounted) {
         ref.invalidate(getStoreProductCategories);
-        if (context.mounted) {
-          context.go('/Dashboard');
-        }
+        _leaveAfterSave();
       }
     } catch (e) {
       if (context.mounted) {
@@ -400,6 +425,34 @@ class _ProductTypeState extends ConsumerState<ProductType> {
       if (context.mounted) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  /// True when this screen is drawn by `_AddProductRouteGate` (router.dart)
+  /// in place of the add form, rather than pushed at `/ProductType`.
+  bool _atAddProductGate() {
+    try {
+      return GoRouterState.of(context).uri.path == '/AddProduct';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Where a saved owner goes. At the gate: nowhere; `getStore` is refreshed
+  /// (it never refreshes itself), and the gate watching it rebuilds into the
+  /// add form the owner asked for. Pushed (from the manager or the add form):
+  /// back there; both read `getStoreProductCategories`, invalidated by the
+  /// caller. A cold link with nothing beneath: the product manager.
+  void _leaveAfterSave() {
+    if (!mounted) return;
+    if (_atAddProductGate()) {
+      ref.invalidate(getStore);
+      return;
+    }
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.go('/EditProduct');
     }
   }
 

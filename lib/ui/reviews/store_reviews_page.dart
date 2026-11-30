@@ -12,7 +12,8 @@
 //   `StoreReviewsDesktop` (web/store_reviews_desktop.dart), and everything
 //   below 900 is the 2c composition, unchanged.
 // HONESTY: the CTA is hidden for the one person who genuinely cannot use it —
-//   the owner of *this* store. It used to be hidden from every `store_owner`,
+//   the owner of *this* store, who gets Reply on each review instead
+//   (`ReviewItem`), and it stays hidden until ownership is known. It used to be hidden from every `store_owner`,
 //   which is broader than the rule: an owner is still a shopper everywhere
 //   else, and the `reviews_reject_self` trigger enforces only the narrow one.
 //   Signed-out shoppers keep the button; the sheet asks them to sign in, which
@@ -27,7 +28,7 @@ import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../../l10n/app_localizations.dart';
-import '../../providers/supabase_auth_providers.dart';
+import '../../providers/review_providers.dart';
 import '../../providers/unified_favorites_provider.dart';
 import '../Notification/favorite_heart_button.dart';
 import 'reviews_list.dart';
@@ -51,7 +52,10 @@ class StoreReviewsPage extends ConsumerWidget {
     // `viewPadding`, not `padding`: the dock clears the home indicator whether
     // or not a keyboard is up.
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    final canWrite = _canWriteReview(ref, store);
+    // Hidden for this store's owner (they reply instead), and while the store
+    // row is still open, so the dock never appears and then vanishes.
+    final canWrite =
+        ref.watch(storeOwnershipProvider(storeId)) == StoreOwnership.notOwner;
     final dockHeight = canWrite
         ? AgoraTokens.dockedActionHeight + AgoraTokens.s14 * 2 + bottomInset
         : bottomInset;
@@ -167,21 +171,6 @@ class StoreReviewsPage extends ConsumerWidget {
           ),
         ),
     );
-  }
-
-  /// False only for the owner of this store — the one person the
-  /// `reviews_reject_self` trigger will refuse.
-  ///
-  /// `stores.owner_id` is TEXT and may hold a legacy Firebase UID while the
-  /// signed-in id is a Supabase UUID, so this comparison can legitimately miss
-  /// on older stores. That is the safe direction to fail: the shopper sees the
-  /// button, the sheet surfaces the trigger's refusal, and nobody is silently
-  /// locked out of reviewing a store they do not own.
-  bool _canWriteReview(WidgetRef ref, StoreModel? store) {
-    final userId = ref.watch(currentUserIdProvider)?.trim();
-    if (userId == null || userId.isEmpty || store == null) return true;
-    final ownerId = store.ownerId.trim();
-    return ownerId.isEmpty || ownerId != userId;
   }
 
   void _openWriteSheet(BuildContext context, WidgetRef ref) {

@@ -1249,3 +1249,49 @@ This entry is the lead's, not the agent's.
   - Constructor and named parameters were checked by reading: `SharedPreferences` (a dependency), `AppLogger.warning(String, [error])`, `BorderDirectional` as a `BoxBorder`, and `EdgeInsetsDirectional.symmetric`.
 - **Not verified:** analyze, and nothing was rendered. Risks are side-nav overflow at a raised text scale (labels wrap to 2 lines, the list scrolls), and desktop pages that read the window width some way other than `MediaQuery`.
 - **Not built:** the prototype's theme switch (no live feature to keep); the side-nav width animation (instant, because the content `MediaQuery` would rebuild every kept page on every frame); a mobile owner strip at the top (it sits above the bottom bar instead, see Built).
+
+## 2026-11-30 — `OrderCard` (store's /OrderPage) redesigned to the shopper's 2f card
+- **Built:** `OrderCard` in `lib/ui/Notification/commerce_ui.dart` now matches `OrderCard2f`. It is a flat box (`surfaceContainerLow`, a 1px `AgoraTokens.hairlineOn` border, r16, no shadow) with a header, a hairline `Divider`, then the body.
+  - **Header:** an `l.order` eyebrow (`label11`, `onSurfaceVariant`) over `#ref` in `AgoraTokens.numerals(title15)` with `textDirection: ltr`. The line is omitted when the reference is blank. The status takes a 3:2 slot (`Expanded`/`Flexible` + `Align(centerEnd)`), so a long pill ellipsises.
+  - **Body:** a new private `_OrderThumb` (56×56 r13, `CachedNetworkImage` with `memCacheWidth: coverDecodeWidth` and `remoteImageWebRender`, glyph fallback on `surfaceContainerHighest`) shows at every width. Beside it sit product (`title15`, 2 lines), store (`body125`, `onSurfaceVariant`, 1 line) and price (`title15`, `onSurface`). The address box below keeps `surfaceContainer` (r12, directional padding).
+  - **Buttons:** tonal primary (`primaryContainer`/`onPrimaryContainer`, `arrow_forward_rounded`) and outlined secondary, 48 high, `AgoraTokens.r12`, min width `AgoraTokens.minTarget`, labels 1 line with ellipsis. The two sit side by side when the inner width is >= 420. Below that they stack, so a 360 phone does not cut "Mark as preparing" (~143 px per half). A secondary on its own spans the row.
+  - **Text:** all through `AgoraTokens.localized`, so Arabic gets no letterSpacing. There are no `withOpacity` colours and no hard-coded colours.
+  - The built-in pill moved into a private `_BuiltInStatusPill`.
+  - New constructor:
+    ```dart
+    const OrderCard({Key? key, required String orderNumber, required String status, Widget? statusPill, required String productName, required String storeName, required String priceLabel, required String address, required String imageUrl, String? primaryActionLabel, VoidCallback? onPrimaryAction, required String secondaryActionLabel, required VoidCallback onSecondaryAction})
+    ```
+  - **Deviation from the brief:** the slot is named `statusPill`, not `status`. `status` is already the required `String` that orders.dart passes, and that call had to compile unchanged.
+  - The primary button is drawn only when the label (trimmed) is non-empty **and** the callback is non-null.
+- **Fixed:** `_statusPresentation`.
+  - `pending` (and a blank status) now reads `l.pending`. `processing` keeps `l.processing`.
+  - `refunded`/`returned` now read `l.ordersStatusRefunded`/`l.ordersStatusReturned`. They are matched both as raw tokens and as the already-worded labels orders.dart's `_resolveStatus` hands over (exact match, ignoring an empty getter).
+  - They take the closed look (error edge). That is what `OrderStatusPill` draws for them, since `isCancelled` covers `_closedWithoutDelivery` = cancelled/canceled/refunded/returned, so nothing changes visually when commerce switches to its pill.
+  - Before, the worded labels fell to `default` with the plum in-flight tint.
+- **Planned:** none
+- **Needs from the lead:** none (no new strings; reuses `order`, `pending`, `processing`, `ordersStatusRefunded`, `ordersStatusReturned`, `productNotAvailable`, `storeUnavailable`, `noDeliveryAddressAdded` and existing status getters).
+- **Needs from other teams:** commerce, `lib/ui/store/orders.dart`. It is the only constructor call (`OrderCard(` at :205; grep confirmed no other caller):
+  - (a) pass `statusPill: OrderStatusPill(order: ShopperOrder.fromRow(orderData))`;
+  - (b) pass `primaryActionLabel`/`onPrimaryAction` as null when there is no next rung, and drop the `openDetails` fallback;
+  - (c) the busy guard can now pass `onPrimaryAction: null` while a write is in flight, which disables the button;
+  - (d) the comments at ~:21-26 (`_orderCardStatuses`), ~:70-72 and ~:213-216 describing `OrderCard`'s required primary and default branch are now stale.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `lib/ui/Notification/commerce_ui.dart`
+  - `docs/engineering/teams/platform.md` (new Known issue 19; the lead's "known issue 8" has no row in this map, whose #8 is the MediaUploader prefs leak, so it is recorded as #19; plus the decode fan-in row and the stamp)
+  - `docs/engineering/reports/platform.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team platform lib/ui/Notification/commerce_ui.dart` gave:
+    ```
+    ok lane every file is platform's
+    ok 1 Dart file(s) parse
+    ok invisible characters: 1/1 files add none
+    ok strings: 20 uses checked against 2142 AppLocalizations members, 0 missing
+    ok l10n: keys en 2168 -> 2178, ar 2212 -> 2222; Arabic characters 43529 -> 43695 (+166); parity en-only 11 -> 11, ar-only 55 -> 55
+    ok owners 444 total
+    PASS
+    ```
+    The l10n delta is another batch's uncommitted work in `app_localizations.dart`. This task did not touch that file.
+  - `dart analyze lib/ui/Notification/commerce_ui.dart lib/ui/store/orders.dart` gave `No issues found!`.
+  - **Width arithmetic:** at 360 the card's inner width is ~296. The header splits ~172/114 after the 10 gap. The body text column is 296-56-14 = 226.
+  - **Not verified:** visual rendering, Arabic overflow on a device, and how the thumb looks next to a photo-less order.

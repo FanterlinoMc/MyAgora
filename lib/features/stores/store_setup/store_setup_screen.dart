@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../Widgets/Froms/sign_in_page.dart';
 import '../../../Widgets/Froms/add_business_from.dart';
+import '../../onboarding/onboarding_scaffold.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/onboarding_providers.dart';
 
@@ -42,11 +43,18 @@ class StoreSetupScreen extends ConsumerWidget {
       return const SignInPage();
     }
 
-    return AddBusiness(
-      isOnboarding: true,
-      onComplete: () {
-        context.go('/');
-      },
+    // MyAgora's own colours, following the app's brightness like the other
+    // onboarding screens. `AddBusiness` reads `colorScheme` roles on its
+    // onboarding path since 2026-11-30 (merchant), so the dark pin that kept
+    // its old signage inks legible is gone. The wrapper stays so the form's
+    // own context (its dialogs, its palette) is below the brand theme too.
+    return OnboardingBrandTheme(
+      child: AddBusiness(
+        isOnboarding: true,
+        onComplete: () {
+          context.go('/');
+        },
+      ),
     );
   }
 }

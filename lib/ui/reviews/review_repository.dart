@@ -11,8 +11,160 @@ import '../../services/supabase/database/repositories/review_repository.dart'
 import '../../services/supabase/database/repositories/user_repository.dart';
 import '../../helpers/app_logger.dart';
 
+/// The business's public reply to one review (`public.review_replies`, one
+/// row per review, written only by the store's owner). Display only: nothing
+/// in the ranking reads it.
+class ReviewReply {
+  final String reviewId;
+  final String storeId;
+  final String authorId;
+  final String body;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  const ReviewReply({
+    required this.reviewId,
+    required this.storeId,
+    required this.authorId,
+    required this.body,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory ReviewReply.fromMap(Map<String, dynamic> m) {
+    return ReviewReply(
+      reviewId: m['review_id']?.toString() ?? '',
+      storeId: m['store_id']?.toString() ?? '',
+      authorId: m['author_id']?.toString() ?? '',
+      body: m['body']?.toString() ?? '',
+      createdAt: DateTime.tryParse(m['created_at']?.toString() ?? ''),
+      updatedAt: DateTime.tryParse(m['updated_at']?.toString() ?? ''),
+    );
+  }
+}
+
+/// Every reply to a store's reviews, keyed by review id.
+///
+/// [available] is false when the replies table is missing (an unmigrated
+/// database) or could not be read. Screens then draw no reply and offer no
+/// Reply button: never an error state.
+class ReviewRepliesSnapshot {
+  final bool available;
+  final Map<String, ReviewReply> byReviewId;
+
+  const ReviewRepliesSnapshot({
+    required this.available,
+    required this.byReviewId,
+  });
+
+  static const ReviewRepliesSnapshot unavailable = ReviewRepliesSnapshot(
+    available: false,
+    byReviewId: <String, ReviewReply>{},
+  );
+}
+
+/// Most a reply may hold, matching the table's `char_length(body)` check.
+/// `char_length` counts code points, so callers measure with `runes`.
+const int kMaxReplyLength = 1000;
+
+/// The answers that mean "this database has no `review_replies` yet".
+///   PGRST205  the table is not in PostgREST's schema cache
+///   42P01     undefined_table
+///   404       a non-JSON 404 body, where the client puts the status in `code`
+bool isMissingRepliesTable(Object error) {
+  if (error is! PostgrestException) return false;
+  final code = (error.code ?? '').trim();
+  if (code == 'PGRST205' || code == '42P01' || code == '404') return true;
+  final message = error.message.toLowerCase();
+  return message.contains('could not find the table') ||
+      (message.contains('review_replies') &&
+          message.contains('does not exist'));
+}
+
 class ReviewRepository {
   final supabase.ReviewRepository _supabaseRepo = supabase.ReviewRepository();
+
+  static const String _repliesTable = 'review_replies';
+
+  /// Replies to every review of [storeId], in one query.
+  ///
+  /// A plain select, not a realtime stream: a channel on a missing table does
+  /// not fail as a `PostgrestException`, so it could not be told apart from a
+  /// quiet store. Any failure answers [ReviewRepliesSnapshot.unavailable].
+  Future<ReviewRepliesSnapshot> getStoreReplies(String storeId) async {
+    if (storeId.trim().isEmpty) return ReviewRepliesSnapshot.unavailable;
+    try {
+      final rows = await Supabase.instance.client
+          .from(_repliesTable)
+          .select('review_id,store_id,author_id,body,created_at,updated_at')
+          .eq('store_id', storeId);
+      final byReviewId = <String, ReviewReply>{};
+      for (final row in rows) {
+        final reply = ReviewReply.fromMap(Map<String, dynamic>.from(row));
+        if (reply.reviewId.isNotEmpty && reply.body.trim().isNotEmpty) {
+          byReviewId[reply.reviewId] = reply;
+        }
+      }
+      return ReviewRepliesSnapshot(available: true, byReviewId: byReviewId);
+    } catch (e) {
+      if (isMissingRepliesTable(e)) {
+        AppLogger.debug('review_replies not deployed; replies hidden.');
+      } else {
+        AppLogger.debug('Could not read review replies for $storeId: $e');
+      }
+      return ReviewRepliesSnapshot.unavailable;
+    }
+  }
+
+  /// Creates or replaces the reply to [reviewId] (one per review). Throws on
+  /// any failure, so the composer can say the reply was not saved: 42501 (a
+  /// non-owner insert, or a changed review/author id), 23514 (blank or too
+  /// long body, or a product-only review), 23503 (no such review), or an
+  /// empty result (a non-owner update). The server's btrim strips only
+  /// spaces, so the Dart `trim()` here is the real empty guard.
+  Future<void> upsertReply({
+    required String reviewId,
+    required String storeId,
+    required String authorId,
+    required String body,
+  }) async {
+    final text = body.trim();
+    if (text.isEmpty || text.runes.length > kMaxReplyLength) {
+      throw ArgumentError('A reply must be 1 to $kMaxReplyLength characters.');
+    }
+    // `.select()` so a refusal is visible: a non-owner INSERT fails with
+    // 42501, but a non-owner UPDATE (the conflict branch) changes 0 rows
+    // without an error, which comes back as an empty list.
+    final rows = await Supabase.instance.client
+        .from(_repliesTable)
+        .upsert(
+          <String, dynamic>{
+            'review_id': reviewId,
+            'store_id': storeId,
+            'author_id': authorId,
+            'body': text,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          },
+          onConflict: 'review_id',
+        )
+        .select('review_id');
+    if (rows.isEmpty) {
+      throw StateError('The reply was refused (no row written).');
+    }
+  }
+
+  /// Removes the reply to [reviewId]. Throws on failure, including a refusal:
+  /// RLS turns a non-owner DELETE into 0 rows rather than an error.
+  Future<void> deleteReply(String reviewId) async {
+    final rows = await Supabase.instance.client
+        .from(_repliesTable)
+        .delete()
+        .eq('review_id', reviewId)
+        .select('review_id');
+    if (rows.isEmpty) {
+      throw StateError('The reply was not deleted (no row removed).');
+    }
+  }
   final UserRepository _userRepository = UserRepository();
 
   Stream<List<Review>> watchStoreReviews(String storeId) {

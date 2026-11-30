@@ -43,6 +43,7 @@ import '../../../providers/auth_provider.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../components/dashboard_data.dart';
 import '../components/dashboard_selling.dart';
+import '../components/owner_chrome.dart';
 import 'dashboard_desktop_climb.dart';
 import 'dashboard_desktop_kpis.dart';
 import 'dashboard_desktop_nav.dart';
@@ -75,13 +76,21 @@ class DashboardDesktopPage extends ConsumerWidget {
         ? null
         : dashboardOpenOrders(orders.valueOrNull!);
 
+    // In owner mode the shell's side nav is drawn around this page
+    // (`OwnerChrome`), so the dashboard's own rail would be a second nav
+    // beside it. The rows only the rail had (Reviews, Analytics, Tables) move
+    // to the masthead then. Outside owner mode the rail stays: it is this
+    // screen's only navigation there.
+    final bool inOwnerChrome = OwnerChromeScope.isActive(context);
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       body: SafeArea(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            DashboardDesktopNav(store: store, openOrders: openOrders),
+            if (!inOwnerChrome)
+              DashboardDesktopNav(store: store, openOrders: openOrders),
             Expanded(
               child: storeAsync.hasError && store == null
                   ? const _StoreUnavailable()
@@ -160,7 +169,11 @@ class _Content extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  _Masthead(ranked: standing != null),
+                  _Masthead(
+                    ranked: standing != null,
+                    // The rail's rows the owner nav does not carry.
+                    store: OwnerChromeScope.isActive(context) ? store : null,
+                  ),
                   const SizedBox(height: AgoraTokens.s22),
                   DashboardDesktopKpis(
                     standing: standing,
@@ -200,13 +213,20 @@ class _Content extends ConsumerWidget {
   }
 }
 
-/// "Overview", today's date, and the two things an owner makes.
+/// "Overview", today's date, and the two things an owner makes; inside the
+/// owner navigation also the places only the rail used to reach.
 class _Masthead extends ConsumerWidget {
   /// Only a ranked store gets "rank updates as reviews land" — there is no
   /// rank on the page for an unranked one to update.
   final bool ranked;
 
-  const _Masthead({required this.ranked});
+  /// The owner's store when this page is inside `OwnerChrome`, which hides
+  /// the rail: Reviews, Analytics and (counter service only) Tables are then
+  /// drawn here. Null otherwise, and while the store is resolving, because
+  /// all three need its id or category.
+  final StoreModel? store;
+
+  const _Masthead({required this.ranked, this.store});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -261,6 +281,31 @@ class _Masthead extends ConsumerWidget {
           spacing: AgoraTokens.s10,
           runSpacing: AgoraTokens.s10,
           children: <Widget>[
+            if (store != null) ...<Widget>[
+              _MastheadButton(
+                icon: Icons.reviews_outlined,
+                label: l10n.reviews,
+                filled: false,
+                onTap: () => context.pushNamed(
+                  'storeReviews',
+                  pathParameters: <String, String>{'storeId': store!.id},
+                ),
+              ),
+              _MastheadButton(
+                icon: Icons.bar_chart_rounded,
+                label: l10n.dashboardAnalytics,
+                filled: false,
+                onTap: () =>
+                    context.push('/AnalyticsDashboard', extra: store!.id),
+              ),
+              if (dashboardHasInStoreService(store!))
+                _MastheadButton(
+                  icon: Icons.table_restaurant_outlined,
+                  label: l10n.dashboardTables,
+                  filled: false,
+                  onTap: () => context.push('/ManageTables'),
+                ),
+            ],
             _MastheadButton(
               icon: Icons.post_add_outlined,
               label: l10n.dashboardNewPost,

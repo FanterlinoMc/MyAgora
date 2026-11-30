@@ -15,6 +15,7 @@ import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../Notification/commerce_ui.dart';
 import '../checkout_data.dart';
+import 'checkout_metrics.dart';
 import 'money_text.dart';
 
 /// Gap between the thumbnail and the text column, and between the price and
@@ -77,8 +78,9 @@ class CheckoutProductRow extends ConsumerWidget {
                 CommerceFallbacks.productName(line.name, localizations: l10n),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                // The shopper order card's item name (title15).
                 style: ref
-                    .localizedStyle(AgoraTokens.title14)
+                    .localizedStyle(AgoraTokens.title15)
                     .copyWith(color: colorScheme.onSurface),
               ),
               const SizedBox(height: _nameToMeta),
@@ -90,7 +92,7 @@ class CheckoutProductRow extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: ref
-                    .localizedStyle(AgoraTokens.label115)
+                    .localizedStyle(checkoutSmallStyle)
                     .copyWith(color: colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: _metaToPrice),
@@ -119,7 +121,10 @@ class CheckoutProductRow extends ConsumerWidget {
                     amount: line.lineTotal,
                     numeralStyle: AgoraTokens.numeral17,
                     currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
-                    color: AgoraTokens.accentOn(context),
+                    // Ink, not plum: in the redesign plum marks actions and
+                    // links, and money is printed in `onSurface`, as on the
+                    // shopper's order card and this page's totals.
+                    color: colorScheme.onSurface,
                   ),
                   Text(
                     _multiplier(l10n),
@@ -157,7 +162,7 @@ class CheckoutProductRow extends ConsumerWidget {
                         // would reject the order on.
                         cartBlockedLabel(l10n, line),
                         style: ref
-                            .localizedStyle(AgoraTokens.label115)
+                            .localizedStyle(checkoutSmallStyle)
                             .copyWith(color: colorScheme.error),
                       ),
                     ),

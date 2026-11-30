@@ -61,6 +61,7 @@ import '../Widgets/cafe_palette.dart';
 import '../Widgets/design_tokens.dart';
 import '../helpers/localization_helper.dart';
 import '../l10n/app_localizations.dart';
+import 'cafe/cafe_floor_parts.dart' show CafeType, cafeProse;
 import 'cafe/cafe_guest.dart';
 import 'providers.dart';
 import 'providerstable_providers.dart';
@@ -396,8 +397,7 @@ class _TableMessage extends ConsumerWidget {
         Text(
           body,
           textAlign: TextAlign.center,
-          style: ref
-              .localizedStyle(AgoraTokens.body135)
+          style: cafeProse(ref, CafeType.body)
               .copyWith(color: cafeGuestPalette.inkMuted),
         ),
         if (back != null) ...<Widget>[
@@ -504,8 +504,7 @@ class _TableWelcome extends ConsumerWidget {
         // Spec §8, verbatim.
         Text(
           l.cafeGuestWrongTable,
-          style: ref
-              .localizedStyle(AgoraTokens.label125)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: cafeGuestPalette.accentDeep),
         ),
         const SizedBox(height: AgoraTokens.s18),
@@ -609,8 +608,7 @@ class _TableFact extends ConsumerWidget {
               children: <Widget>[
                 Text(
                   label,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
                 const SizedBox(height: 2),
@@ -619,8 +617,7 @@ class _TableFact extends ConsumerWidget {
                   style: isNumeral
                       ? AgoraTokens.numerals(AgoraTokens.title15)
                           .copyWith(color: cafeGuestPalette.ink)
-                      : ref
-                          .localizedStyle(AgoraTokens.body135)
+                      : cafeProse(ref, CafeType.body)
                           .copyWith(color: cafeGuestPalette.ink),
                 ),
               ],
@@ -690,8 +687,7 @@ class _TableStatusFact extends ConsumerWidget {
               children: <Widget>[
                 Text(
                   l.tableStatusLabel,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
                 const SizedBox(height: 4),

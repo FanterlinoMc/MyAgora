@@ -258,7 +258,7 @@ class _Heading extends ConsumerWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            _BackButton(onPressed: onBack),
+            CheckoutBackButton(onPressed: onBack),
             const SizedBox(width: AgoraTokens.s10),
             Expanded(
               child: Text(
@@ -294,10 +294,17 @@ class _Heading extends ConsumerWidget {
   }
 }
 
-/// The 34 back box 2e's header draws, at the head of the form column.
-class _BackButton extends StatelessWidget {
-  const _BackButton({required this.onPressed});
+/// The back control of both checkout compositions — 2e's header and the head
+/// of 4c's form column.
+///
+/// Redesign (2026-11-30): the shopper order page's back box (`_Header` in
+/// `order_page.dart`): a transparent 34 box with a hairline edge and a
+/// chevron, inside a 44 tap area (`AgoraTokens.minTarget`). One widget for
+/// both compositions, where each used to draw its own tinted copy.
+class CheckoutBackButton extends StatelessWidget {
+  const CheckoutBackButton({super.key, required this.onPressed});
 
+  /// The page's `_onBack`, which holds while an order is being placed.
   final VoidCallback onPressed;
 
   @override
@@ -307,23 +314,36 @@ class _BackButton extends StatelessWidget {
 
     return Tooltip(
       message: l10n.back,
-      child: Material(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AgoraTokens.r12),
-          side: BorderSide(color: AgoraTokens.hairlineOn(context)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            width: AgoraTokens.iconButton34,
-            height: AgoraTokens.iconButton34,
-            child: Icon(
-              // Declares `matchTextDirection`, so it mirrors in Arabic.
-              Icons.arrow_back,
-              size: AgoraTokens.icon19,
-              color: colorScheme.onSurface,
+      child: Semantics(
+        button: true,
+        label: l10n.back,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(AgoraTokens.r10),
+            child: SizedBox(
+              width: AgoraTokens.minTarget,
+              height: AgoraTokens.minTarget,
+              child: Center(
+                child: Container(
+                  width: AgoraTokens.iconButton34,
+                  height: AgoraTokens.iconButton34,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r10),
+                    border: Border.all(
+                      color: AgoraTokens.hairlineOn(context),
+                      width: AgoraTokens.hairlineWidth,
+                    ),
+                  ),
+                  child: Icon(
+                    // Declares `matchTextDirection`, so it mirrors in Arabic.
+                    Icons.chevron_left_rounded,
+                    size: AgoraTokens.icon19,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -393,7 +413,7 @@ class _Summary extends ConsumerWidget {
           l10n.checkoutPlacedNote,
           textAlign: TextAlign.center,
           style: ref
-              .localizedStyle(AgoraTokens.footnote115)
+              .localizedStyle(checkoutSmallStyle)
               .copyWith(color: colorScheme.onSurfaceVariant),
         ),
       ),
@@ -464,7 +484,7 @@ class _SummaryLine extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: ref
-                    .localizedStyle(AgoraTokens.label115)
+                    .localizedStyle(checkoutSmallStyle)
                     .copyWith(color: colorScheme.onSurfaceVariant),
               ),
               Text(
@@ -498,7 +518,7 @@ class _SummaryLine extends ConsumerWidget {
                   // condition `marketplace_checkout` would reject the order on.
                   cartBlockedLabel(l10n, line),
                   style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                      .localizedStyle(checkoutSmallStyle)
                       .copyWith(color: colorScheme.error),
                 ),
               ),

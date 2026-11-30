@@ -296,7 +296,7 @@ class _ScoreCard extends ConsumerWidget {
             textDirection: TextDirection.ltr,
             maxLines: 1,
             style: AgoraTokens.numerals(AgoraTokens.numeral30)
-                .copyWith(color: AgoraTokens.accentOn(context)),
+                .copyWith(color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),

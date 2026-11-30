@@ -543,7 +543,7 @@ class _Block extends ConsumerWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AgoraTokens.r15),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: Theme.of(context).colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),

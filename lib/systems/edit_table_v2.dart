@@ -500,7 +500,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                 message,
                 maxLines: title == null ? null : 4,
                 overflow: title == null ? null : TextOverflow.ellipsis,
-                style: cafeProse(ref, AgoraTokens.label13).copyWith(
+                style: cafeProse(ref, CafeType.label).copyWith(
                   color: title == null ? ink : ink.withValues(alpha: 0.85),
                 ),
               ),
@@ -579,7 +579,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       ),
       content: Text(
         body,
-        style: cafeProse(ref, AgoraTokens.body135)
+        style: cafeProse(ref, CafeType.body)
             .copyWith(color: palette.inkMuted),
       ),
       actionsPadding: const EdgeInsetsDirectional.fromSTEB(
@@ -1459,7 +1459,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                 CafeButton(
                   label: l.tableGoToMenuAction,
                   icon: Icons.restaurant_menu_rounded,
-                  tone: CafeButtonTone.accent,
+                  tone: CafeButtonTone.quiet,
                   compact: true,
                   onPressed: () => context.pushNamed(
                     'cloudehub_menu',
@@ -1479,7 +1479,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
           child: CafeButton(
             label: l.tableQrMakeAction,
             icon: Icons.qr_code_2_rounded,
-            tone: CafeButtonTone.primary,
+            tone: CafeButtonTone.quiet,
             onPressed: _qrBusy ? null : _makeQr,
           ),
         ),
@@ -1734,7 +1734,7 @@ class _EditorHeader extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: cafeProse(ref, AgoraTokens.label125)
+                      style: cafeProse(ref, CafeType.label)
                           .copyWith(color: palette.card.withValues(alpha: 0.75)),
                     ),
                   ],
@@ -1810,7 +1810,7 @@ class _EditorSection extends ConsumerWidget {
             const SizedBox(height: 4),
             Text(
               note,
-              style: cafeProse(ref, AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkMuted),
             ),
           ],
@@ -1867,7 +1867,7 @@ class _EditorField extends ConsumerWidget {
     final hasError = error != null && error.isNotEmpty;
     final style = numeric
         ? cafeNumerals(AgoraTokens.numeral17).copyWith(color: palette.ink)
-        : cafeProse(ref, AgoraTokens.body135).copyWith(color: palette.ink);
+        : cafeProse(ref, CafeType.body).copyWith(color: palette.ink);
 
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
@@ -1886,7 +1886,7 @@ class _EditorField extends ConsumerWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: cafeProse(ref, AgoraTokens.label125).copyWith(
+                style: cafeProse(ref, CafeType.label).copyWith(
                   color: palette.inkSecondary,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1896,7 +1896,7 @@ class _EditorField extends ConsumerWidget {
               const SizedBox(width: 6),
               Text(
                 tag!,
-                style: cafeProse(ref, AgoraTokens.label115)
+                style: cafeProse(ref, CafeType.label)
                     .copyWith(color: palette.inkDim),
               ),
             ],
@@ -1922,7 +1922,7 @@ class _EditorField extends ConsumerWidget {
             filled: true,
             fillColor: palette.page.withValues(alpha: 0.45),
             hintText: hint,
-            hintStyle: cafeProse(ref, AgoraTokens.body135)
+            hintStyle: cafeProse(ref, CafeType.body)
                 .copyWith(color: palette.inkDim.withValues(alpha: 0.8)),
             contentPadding: const EdgeInsetsDirectional.symmetric(
               horizontal: AgoraTokens.s14,
@@ -1945,7 +1945,7 @@ class _EditorField extends ConsumerWidget {
               Expanded(
                 child: Text(
                   error,
-                  style: cafeProse(ref, AgoraTokens.label125).copyWith(
+                  style: cafeProse(ref, CafeType.label).copyWith(
                     color: palette.alarm,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1957,7 +1957,7 @@ class _EditorField extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(
             helper!,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkMuted),
           ),
         ],
@@ -2028,7 +2028,7 @@ class _StatusChoice extends ConsumerWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: cafeProse(ref, AgoraTokens.label13).copyWith(
+                      style: cafeProse(ref, CafeType.label).copyWith(
                         color: ink,
                         fontWeight: FontWeight.w700,
                       ),
@@ -2078,7 +2078,7 @@ class _TilePreview extends ConsumerWidget {
       children: <Widget>[
         Text(
           l10n.preview,
-          style: cafeProse(ref, AgoraTokens.eyebrow11)
+          style: cafeProse(ref, CafeType.eyebrow)
               .copyWith(color: palette.inkDim),
         ),
         const SizedBox(height: 6),
@@ -2119,7 +2119,7 @@ class _CodeStateWord extends ConsumerWidget {
         maxLines: 2,
         textAlign: TextAlign.end,
         overflow: TextOverflow.ellipsis,
-        style: cafeProse(ref, AgoraTokens.label125).copyWith(
+        style: cafeProse(ref, CafeType.label).copyWith(
           color: live ? palette.availableInk : palette.inkDim,
           fontWeight: FontWeight.w700,
         ),
@@ -2156,7 +2156,7 @@ class _OffNote extends ConsumerWidget {
           Expanded(
             child: Text(
               text,
-              style: cafeProse(ref, AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.ink),
             ),
           ),
@@ -2183,14 +2183,14 @@ class _LinkLine extends ConsumerWidget {
       children: <Widget>[
         Text(
           label,
-          style: cafeProse(ref, AgoraTokens.eyebrow11)
+          style: cafeProse(ref, CafeType.eyebrow)
               .copyWith(color: palette.inkDim),
         ),
         const SizedBox(height: 4),
         SelectableText(
           link,
           textDirection: TextDirection.ltr,
-          style: cafeNumerals(AgoraTokens.body125)
+          style: cafeNumerals(CafeType.small)
               .copyWith(color: palette.accentDeep),
         ),
       ],
@@ -2294,7 +2294,7 @@ class _SaveBar extends ConsumerWidget {
                             children: <Widget>[
                               Text(
                                 error,
-                                style: cafeProse(ref, AgoraTokens.label13)
+                                style: cafeProse(ref, CafeType.label)
                                     .copyWith(
                                   color: palette.alarm,
                                   fontWeight: FontWeight.w700,
@@ -2306,7 +2306,7 @@ class _SaveBar extends ConsumerWidget {
                                   detail,
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
-                                  style: cafeProse(ref, AgoraTokens.label115)
+                                  style: cafeProse(ref, CafeType.label)
                                       .copyWith(color: palette.inkMuted),
                                 ),
                             ],
@@ -2358,7 +2358,9 @@ class _SaveButton extends ConsumerWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Material(
-        color: busy ? palette.dark.withValues(alpha: 0.6) : palette.dark,
+        // The editor's one primary action, in the café accent (redesign:
+        // one primary per view). Card on accent measures 4.6:1.
+        color: busy ? palette.accent.withValues(alpha: 0.6) : palette.accent,
         borderRadius: BorderRadius.circular(CafeMetrics.radiusCta),
         child: InkWell(
           onTap: busy ? null : onPressed,
@@ -2443,7 +2445,7 @@ class _DeleteAction extends ConsumerWidget {
                 const SizedBox(width: 6),
                 Text(
                   l10n.delete,
-                  style: cafeProse(ref, AgoraTokens.label13).copyWith(
+                  style: cafeProse(ref, CafeType.label).copyWith(
                     color: ink,
                     fontWeight: FontWeight.w700,
                   ),

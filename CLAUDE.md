@@ -234,8 +234,9 @@ with no `'ar'`, and 56 in `'ar'` with no `'en'`** (2026-09-14). Each renders
 blank to readers of the other language.
 
 Arabic type goes through `AgoraTokens.arabic()` / `WidgetRef.localizedStyle`,
-which drop 2px and clear `letterSpacing` (positive tracking breaks cursive
-joins). Prices and rank numerals stay Western digits via `AgoraTokens.numerals`.
+which keep the Latin size (the old −2px was dropped 2026-11-30) and clear
+`letterSpacing` (positive tracking breaks cursive joins). The minimum tap
+target `AgoraTokens.minTarget` is 44 (was 38). Prices and rank numerals stay Western digits via `AgoraTokens.numerals`.
 
 ### Resolving a conflict in `app_localizations.dart`
 
@@ -469,8 +470,10 @@ Recorded in the vault decision log as M-15 and M-16. Code follows them:
    regardless of width.
 2. **Order status may be shown; live tracking may not** (no tracking copy) until
    a connected courier app exists (M-16, `deliveries.driver_id` is the hook).
-   Until then the **store** marks out-for-delivery and delivered, via
-   `marketplace_set_order_status`.
+   Until then the **store**'s last step on a delivery is "Hand to courier",
+   which writes `delivered` (CTO, 2026-12-01: "mark delivered at handoff"),
+   and "Mark collected" on a pickup, via `marketplace_set_order_status`. The
+   courier app handles everything after the hand-off.
 3. **The score breakdown stays.** Following stays, and goes Live only after its
    signed-in test.
 4. **"Monthly movers" is hidden until Phase 3** behind

@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Account: the live app's You page 2g (phone, User/you_page.dart +
+       you_sections.dart) and the account rail of 4f (desktop,
+       web/account_desktop_rail.dart), in the prototype's tokens.
+       Phone order (2g): profile card -> tile grid (Orders, Chats; Favourites dropped)
+       -> reviews callout -> settings rows (Language, Theme, My business or
+       Add your business, Sign out).
+       Desktop (4f): the rail - profile card, rows Orders / Chats /
+       Settings (selected), reviews callout, the business switch at its foot -
+       beside the Settings pane (Language, Theme, Sign out), which the live 4f
+       keeps behind its Settings row. 4f's orders pane is orders.html's.
+       One DOM: on the phone .ac-rail and .ac-pane are display:contents and
+       the parts are ordered; at >=900 they are the two columns.
+       URL: ?signedin=0, ?owner=0. #my-business is linked from Ranked and
+       Near me. Classes are ac-*. */
+    .ac { display: flex; flex-direction: column; gap: var(--space-4); max-inline-size: 30rem; margin-inline: auto; }
+    .ac-rail, .ac-pane { display: contents; }
+    .ac-prof { order: 1; } .ac-doors { order: 2; } .ac-callout { order: 3; }
+    .ac-pane__title { display: none; }
+    .ac-set { order: 4; } .ac-biz { order: 5; } .ac-out-row { order: 6; }
+    .ac-set, .ac-biz, .ac-out-row { margin-block-start: calc(-1 * var(--space-4)); }
+    .ac-set { margin-block-start: var(--space-2); }
+
+    /* Profile card: avatar 62 (a glyph: the name is a placeholder), name,
+       email and phone LTR, the Edit chip (shopper) or two named edits (owner). */
+    .ac-prof { display: grid; gap: var(--space-4); padding: var(--space-4); background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+    .ac-who { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }
+    .ac-who > .ac-id { flex: 1 1 8rem; }
+    .ac-avatar { inline-size: 3.875rem; block-size: 3.875rem; }
+    .ac-avatar .ma-icon { inline-size: 1.5rem; block-size: 1.5rem; }
+    .ac-id { display: grid; gap: 0.125rem; min-inline-size: 0; }
+    .ac-name { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .ac-sub { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+    .ac-edits { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+    /* The live Edit chip: an outline, never a fill. */
+    .ac-chip {
+      display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap); padding-inline: var(--space-4);
+      border: 1px solid var(--primary); border-radius: var(--radius-md); color: var(--primary); font-weight: var(--fw-medium); text-decoration: none;
+    }
+    .ac-chip:hover { background: var(--primary-tint); color: var(--primary); }
+    .ac-chip .ma-icon { inline-size: 1.125rem; block-size: 1.125rem; }
+    .ac-pencil { display: none; }
+
+    /* Doors: a 2-column tile grid on the phone (the live Cart tile is not
+       drawn, so the last tile spans), a list of rail rows on desktop. */
+    .ac-doors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+    .ac-doors > li { min-inline-size: 0; display: grid; }
+    .ac-doors > li:nth-last-child(2):nth-child(odd) { grid-column: 1 / -1; }
+    .ac-door {
+      display: grid; align-content: start; gap: var(--space-1); padding: var(--space-4);
+      background: var(--surface); border: var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none;
+      transition: border-color var(--dur-fast) var(--ease-out);
+    }
+    .ac-door:hover { border-color: var(--primary); color: var(--text); }
+    .ac-door > .ma-icon { color: var(--primary); margin-block-end: var(--space-2); }
+    .ac-door__label { font-family: var(--font-heading); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .ac-door__sub { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .ac-door__count { display: none; }
+    .ac-door--settings { display: none; }
+
+    /* Reviews callout: what your reviews did to the board. */
+    .ac-callout { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
+    .ac-callout__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+    .ac-callout__title { margin: 0; font-family: var(--font-heading); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+    .ac-callout__num { font-family: var(--font-numeral); font-size: var(--fs-h3); font-weight: var(--fw-bold); color: var(--primary); }
+    .ac-callout p { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+
+    /* Settings rows: icon · label · value · chevron, 1px rules. Sign out is
+       danger, with no chevron. Rows are buttons (they open a sheet or a
+       confirm) or links. */
+    .ac-set { list-style: none; padding: 0; display: grid; margin-block-end: 0; }
+    .ac-rowwrap { border-block-end: var(--border); }
+    .ac-set > .ac-rowwrap:first-child { border-block-start: var(--border); }
+    .ac-row {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: center;
+      inline-size: 100%; min-block-size: 3.25rem; padding: var(--space-3) var(--space-1);
+      border: 0; background: transparent; color: var(--text); font: inherit; font-weight: var(--fw-medium); text-align: start; text-decoration: none; cursor: pointer;
+      transition: background-color var(--dur-fast) var(--ease-out);
+    }
+    .ac-row:hover { background: var(--primary-tint); color: var(--text); }
+    .ac-row > .ma-icon { color: var(--text-muted); }
+    .ac-row__label { overflow-wrap: anywhere; }
+    .ac-row__value { color: var(--text-muted); font-weight: var(--fw-regular); text-align: end; overflow-wrap: anywhere; max-inline-size: 12rem; }
+    .ac-row--danger { color: var(--danger); grid-template-columns: auto minmax(0, 1fr); }
+    .ac-row--danger > .ma-icon { color: var(--danger); }
+    .ac-row--danger:hover { background: var(--danger-tint); color: var(--danger); }
+    .ac-biz__caption { display: none; }
+    #my-business { scroll-margin-block-start: 6rem; }
+    #my-business:target .ac-row { outline: 3px solid var(--focus); outline-offset: -3px; }
+
+    .ac-signedout { order: 0; display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-5); background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+    .ac-signedout p { margin: 0; max-inline-size: var(--measure); }
+
+    @media (min-width: 900px) {
+      .ac { display: grid; grid-template-columns: 20rem minmax(0, 1fr); gap: var(--space-8); max-inline-size: 64rem; align-items: start; }
+      .ac--out { grid-template-columns: minmax(0, 1fr); max-inline-size: 40rem; }
+      .ac-rail { display: flex; flex-direction: column; gap: var(--space-4); padding-inline-end: var(--space-8); border-inline-end: var(--border); min-block-size: 32rem; }
+      .ac-pane { display: grid; gap: var(--space-2); align-content: start; }
+      .ac-pane__title { display: block; margin: 0 0 var(--space-3); }
+      .ac-set, .ac-biz, .ac-out-row { margin-block-start: 0; }
+
+      /* Rail profile card: avatar 48; a shopper's whole card edits (pencil). */
+      .ac-avatar { inline-size: 3rem; block-size: 3rem; }
+      .ac-who--link { color: var(--text); text-decoration: none; border-radius: var(--radius-md); }
+      .ac-who--link:hover .ac-name { text-decoration: underline; }
+      .ac-pencil { display: inline-flex; color: var(--primary); }
+      .ac-prof--shopper .ac-edits { display: none; }
+      .ac-name { font-size: var(--fs-body); }
+      .ac-sub--phone { display: none; }
+      .ac-edits { display: grid; gap: 0; }
+      .ac-edits .ac-chip { border: 0; padding-inline: var(--space-1); }
+
+      /* Rail rows */
+      .ac-doors { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+      .ac-doors > li:nth-last-child(2):nth-child(odd) { grid-column: auto; }
+      .ac-door { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-block-size: var(--tap); padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; }
+      .ac-door:hover { background: var(--surface-2); }
+      .ac-door > .ma-icon { color: var(--text); margin: 0; }
+      .ac-door__label { font-family: var(--font-body); font-weight: var(--fw-semibold); }
+      .ac-door__sub { display: none; }
+      .ac-door__count { display: inline; font-family: var(--font-numeral); color: var(--text-muted); font-size: var(--fs-small); }
+      .ac-door--settings { display: grid; }
+      .ac-door-li--orders { order: -1; }
+      .ac-door[aria-current="page"] { background: var(--primary-tint); color: var(--primary); }
+      .ac-door[aria-current="page"] > .ma-icon { color: var(--primary); }
+
+      /* Business switch: rail foot, with its caption. */
+      .ac-biz { margin-block-start: auto; padding-block-start: var(--space-3); border-block-start: var(--border); border-block-end: 0; }
+      .ac-biz .ac-row { min-block-size: var(--tap); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); grid-template-columns: auto minmax(0, 1fr) auto; }
+      .ac-biz .ac-row__value { display: none; }
+      .ac-biz__caption { display: block; margin: var(--space-1) 0 0; padding-inline: var(--space-3); color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+
+      .ac-set, .ac-out-row { background: var(--surface); border: var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+      .ac-set > .ac-rowwrap:first-child { border-block-start: 0; }
+      .ac-set > .ac-rowwrap:last-child, .ac-out-row { border-block-end: 0; }
+      .ac-out-row { border: var(--border); }
+      .ac-row { padding-inline: var(--space-4); }
+    }
+
+    /* Sheets and confirms */
+    .ac-dialog { inline-size: min(28rem, calc(100vw - 2 * var(--gutter))); padding: var(--space-6); border: var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--elev-overlay); }
+    .ac-dialog::backdrop { background: rgba(15, 42, 29, 0.45); }
+    .ac-dialog h2 { margin: 0 0 var(--space-3); }
+    .ac-dialog p { margin: 0 0 var(--space-5); color: var(--text-muted); }
+    .ac-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+    .ac-dialog__actions .ma-btn { flex: 1 1 10rem; }
+    .ac-opts { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; }
+    .ac-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: var(--tap); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--text); text-decoration: none; }
+    .ac-opt:hover { background: var(--surface-2); color: var(--text); }
+    .ac-opt[aria-current="true"] { color: var(--primary); font-weight: var(--fw-semibold); }
+
+    @media (prefers-reduced-motion: reduce) { .ac-row, .ac-door { transition: none; } }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div id="ac-root"></div>
+  </main>
+  <div id="ac-dialogs"></div>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'ac.email': '[Email]',
+        'ac.phone': '[Phone number]',
+        'ac.edit': 'Edit',
+        'ac.editStore': 'Edit your business page',
+        'ac.editPersonal': 'Edit personal details',
+        'ac.favourites': 'Favourites',
+        'ac.favCount': '{n} saved',
+        'ac.orders': 'Orders',
+        'ac.ordersCount': '{n} active',
+        'ac.chats': 'Chats',
+        'ac.chatsCount': '{n} unread',
+        'ac.settings': 'Settings',
+        'ac.doors': 'Your account',
+        'ac.reviewsTitle': 'Your reviews move the board',
+        'ac.reviewsBody': '{reviews} reviews written · {helpful} people found them helpful, which counted toward those businesses’ rank.',
+        'ac.theme': 'Theme',
+        'ac.themeSystem': 'Same as device',
+        'ac.langAr': 'العربية',
+        'ac.langEn': 'English',
+        'ac.businessCaption': 'Your business’s rank, orders and reviews are on the other side.',
+        'ac.openCaption': 'Sell from this account. Your orders stay.',
+        'ac.openTitle': 'Add your business?',
+        'ac.openBody': 'Next you set up your business page: its name, category, photo, address, map pin and opening hours. Your orders and details stay on this account. Until the page is created, you can go back to browsing from the setup page.',
+        'ac.signOutTitle': 'Sign out?',
+        'ac.signOutBody': 'Your orders stay on your account.',
+        'ac.cancel': 'Cancel',
+        'ac.close': 'Close',
+        'ac.signedOutTitle': 'You’re not signed in'
+      },
+      ar: {
+        'ac.email': '[الإيميل]',
+        'ac.phone': '[رقم الموبايل]',
+        'ac.edit': 'تعديل',
+        'ac.editStore': 'عدّل صفحة مكانك',
+        'ac.editPersonal': 'عدّل بياناتك',
+        'ac.favourites': 'المفضلة',
+        'ac.favCount': '{n} محفوظين',
+        'ac.orders': 'الطلبات',
+        'ac.ordersCount': '{n} شغّال',
+        'ac.chats': 'المحادثات',
+        'ac.chatsCount': '{n} رسايل جديدة',
+        'ac.settings': 'الإعدادات',
+        'ac.doors': 'حسابك',
+        'ac.reviewsTitle': 'مراجعاتك بتحرّك الترتيب',
+        'ac.reviewsBody': 'كتبت {reviews} مراجعات · {helpful} شخص لقوها مفيدة، وده اتحسب في مرتبة الأماكن دي.',
+        'ac.theme': 'الشكل',
+        'ac.themeSystem': 'زي الجهاز',
+        'ac.langAr': 'العربية',
+        'ac.langEn': 'English',
+        'ac.businessCaption': 'مرتبة مكانك وطلباته ومراجعاته على الناحية التانية.',
+        'ac.openCaption': 'بيع من الحساب ده. طلباتك هتفضل زي ما هي.',
+        'ac.openTitle': 'تضيف مكانك؟',
+        'ac.openBody': 'الخطوة الجاية هتجهّز صفحة مكانك: اسمه وقسمه وصورته وعنوانه ومكانه على الخريطة ومواعيده. طلباتك وبياناتك هيفضلوا على الحساب ده. ولحد ما الصفحة تتعمل، تقدر ترجع للتصفح من صفحة التجهيز.',
+        'ac.signOutTitle': 'تسجّل خروج؟',
+        'ac.signOutBody': 'طلباتك هتفضل على حسابك.',
+        'ac.cancel': 'رجوع',
+        'ac.close': 'اقفل',
+        'ac.signedOutTitle': 'إنت مش مسجّل دخول'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+      var signedIn = qs.get('signedin') !== '0';
+      var owner = signedIn && qs.get('owner') !== '0';
+
+      MA.mountShell({ kind: 'customer', active: 'account', title: T('account.title'), back: null });
+
+      function num(v) { return '<bdi dir="ltr" class="ma-num">' + E(v) + '</bdi>'; }
+      function withNum(key, n) { return E(T(key, { n: '@@N@@' })).replace('@@N@@', num(n)); }
+      var tp = MA.themeParam; // null = match the device
+      var langValue = MA.lang === 'ar' ? T('ac.langAr') : T('ac.langEn');
+      var themeValue = tp === 'dark' ? T('nav.themeDark') : (tp === 'light' ? T('nav.themeLight') : T('ac.themeSystem'));
+
+      // ---- Profile card ----------------------------------------------------
+      function profile() {
+        var id = '<span class="ma-avatar ac-avatar" aria-hidden="true">' + I('account') + '</span>' +
+          '<span class="ac-id"><span class="ac-name">' + E(T('account.name')) + '</span>' +
+            '<span class="ac-sub"><bdi dir="auto">' + E(T('ac.email')) + '</bdi></span>' +
+            '<span class="ac-sub ac-sub--phone"><bdi dir="auto">' + E(T('ac.phone')) + '</bdi></span></span>';
+        var personal = MA.href('stub.html', { s: 'details' });
+        if (owner) {
+          return '<section class="ac-prof ac-prof--owner" aria-label="' + E(T('account.details')) + '">' +
+            '<div class="ac-who">' + id + '</div>' +
+            '<div class="ac-edits">' +
+              '<a class="ac-chip" href="' + E(MA.href('stub.html', { s: 'owner-page' })) + '">' + I('store') + E(T('ac.editStore')) + '</a>' +
+              '<a class="ac-chip" href="' + E(personal) + '">' + I('account') + E(T('ac.editPersonal')) + '</a>' +
+            '</div></section>';
+        }
+        // Shopper: the Edit chip beside the identity (phone); on desktop the
+        // whole identity is the link, with a pencil.
+        return '<section class="ac-prof ac-prof--shopper" aria-label="' + E(T('account.details')) + '">' +
+          '<div class="ac-who">' + id +
+            '<a class="ac-chip ac-chip--phone" href="' + E(personal) + '">' + E(T('ac.edit')) + '</a>' +
+          '</div></section>';
+      }
+
+      // ---- Doors: Favourites · Orders · Chats (+ Settings on desktop) -----
+      function door(icon, label, sub, count, href, extra) {
+        return '<li' + (icon === 'orders' ? ' class="ac-door-li--orders"' : '') + '><a class="ac-door' + (extra || '') + '" href="' + E(href) + '"' + (extra === ' ac-door--settings' ? ' aria-current="page"' : '') + '>' + I(icon) +
+          '<span class="ac-door__label">' + E(label) + '</span>' +
+          (sub ? '<span class="ac-door__sub">' + sub + '</span>' : '') +
+          (count ? '<span class="ac-door__count">' + num(count) + '</span>' : '') + '</a></li>';
+      }
+      function doors() {
+        // Live 2g order: Favourites, Orders / Cart, Chats. Favourites is not
+        // drawn (a saved-heart reads as Follow, and it is not a listed feature);
+        // Cart is not drawn (one business per order, pickup only). The desktop rail lists
+        // Orders first and ends with Settings, which is the pane beside it.
+        return '<ul class="ac-doors" role="list" aria-label="' + E(T('ac.doors')) + '">' +
+          door('orders', T('ac.orders'), withNum('ac.ordersCount', '[2]'), '[4]', MA.href('~/screens/orders.html')) +
+          door('chat', T('ac.chats'), withNum('ac.chatsCount', '[3]'), '[3]', MA.href('~/screens/chat.html')) +
+          door('filter', T('ac.settings'), '', '', '#ac-settings', ' ac-door--settings') +
+        '</ul>';
+      }
+
+      function callout() {
+        var body = E(T('ac.reviewsBody', { reviews: '@@R@@', helpful: '@@H@@' })).replace('@@R@@', num('[6]')).replace('@@H@@', num('[14]'));
+        return '<section class="ac-callout" aria-labelledby="ac-callout-title"><div class="ac-callout__head">' +
+          '<h2 class="ac-callout__title" id="ac-callout-title">' + E(T('ac.reviewsTitle')) + '</h2>' +
+          '<span class="ac-callout__num" aria-hidden="true">' + num('[6]') + '</span></div>' +
+          '<p>' + body + '</p></section>';
+      }
+
+      // ---- Settings rows ---------------------------------------------------
+      function row(tag, icon, label, value, attrs, cls) {
+        var danger = cls === 'ac-row--danger';
+        return '<' + tag + ' class="ac-row' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' + I(icon) +
+          '<span class="ac-row__label">' + E(label) + '</span>' +
+          (danger ? '' : '<span class="ac-row__value">' + (value || '') + '</span>' + I('chevron')) +
+          '</' + tag + '>';
+      }
+      function settings() {
+        return '<ul class="ac-set" role="list" id="ac-settings">' +
+          '<li class="ac-rowwrap">' + row('button', 'language', T('account.language'), '<span lang="' + MA.lang + '">' + E(langValue) + '</span>', 'type="button" data-open="ac-lang-sheet" aria-haspopup="dialog"') + '</li>' +
+          '<li class="ac-rowwrap">' + row('button', MA.theme === 'dark' ? 'moon' : 'sun', T('ac.theme'), E(themeValue), 'type="button" data-open="ac-theme-sheet" aria-haspopup="dialog"') + '</li>' +
+        '</ul>';
+      }
+      function business() {
+        if (owner) {
+          return '<div class="ac-rowwrap ac-biz" id="my-business">' +
+            row('a', 'store', T('account.switchCta'), '<bdi dir="auto">' + E(T('common.placeholderBusiness')) + '</bdi>', 'href="' + E(MA.href('owner-insights.html')) + '"') +
+            '<span class="ac-biz__caption"><bdi dir="auto">' + E(T('common.placeholderBusiness')) + '</bdi> · ' + E(T('ac.businessCaption')) + '</span></div>';
+        }
+        return '<div class="ac-rowwrap ac-biz" id="my-business">' +
+          row('button', 'plus', T('account.startCta'), '', 'type="button" data-open="ac-open-dialog" aria-haspopup="dialog"') +
+          '<span class="ac-biz__caption">' + E(T('ac.openCaption')) + '</span></div>';
+      }
+      function signOut() {
+        return '<div class="ac-rowwrap ac-out-row">' + row('button', 'back', T('account.signOut'), '', 'type="button" data-open="ac-out-dialog" aria-haspopup="dialog"', 'ac-row--danger') + '</div>';
+      }
+
+      // ---- Dialogs: the live choice sheets and confirms --------------------
+      function sheet(id, title, opts) {
+        return '<dialog class="ac-dialog" id="' + id + '" aria-labelledby="' + id + '-t"><h2 class="ma-h2" id="' + id + '-t">' + E(title) + '</h2>' +
+          '<ul class="ac-opts" role="list">' + opts.map(function (o) {
+            return '<li><a class="ac-opt" href="' + E(o.href) + '"' + (o.on ? ' aria-current="true"' : '') + (o.attrs || '') + '><span>' + o.label + '</span>' + (o.on ? I('check') : '') + '</a></li>';
+          }).join('') + '</ul>' +
+          '<div class="ac-dialog__actions"><button type="button" class="ma-btn ma-btn--secondary" data-close>' + E(T('ac.close')) + '</button></div></dialog>';
+      }
+      function confirmDlg(id, title, body, okHtml) {
+        return '<dialog class="ac-dialog" id="' + id + '" aria-labelledby="' + id + '-t" aria-describedby="' + id + '-b"><h2 class="ma-h2" id="' + id + '-t">' + E(title) + '</h2>' +
+          '<p id="' + id + '-b">' + E(body) + '</p><div class="ac-dialog__actions">' +
+          '<button type="button" class="ma-btn ma-btn--secondary" data-close>' + E(T('ac.cancel')) + '</button>' + okHtml + '</div></dialog>';
+      }
+      function dialogs() {
+        var out = sheet('ac-lang-sheet', T('account.language'), [
+          { label: '<span lang="ar" dir="rtl">' + E(T('ac.langAr')) + '</span>', href: MA.selfHref({ lang: 'ar' }), on: MA.lang === 'ar', attrs: ' hreflang="ar"' },
+          { label: '<span lang="en" dir="ltr">' + E(T('ac.langEn')) + '</span>', href: MA.selfHref({ lang: 'en' }), on: MA.lang === 'en', attrs: ' hreflang="en"' }
+        ]) + sheet('ac-theme-sheet', T('ac.theme'), [
+          { label: E(T('ac.themeSystem')), href: MA.selfHref({ theme: null }), on: tp === null },
+          { label: E(T('nav.themeLight')), href: MA.selfHref({ theme: 'light' }), on: tp === 'light' },
+          { label: E(T('nav.themeDark')), href: MA.selfHref({ theme: 'dark' }), on: tp === 'dark' }
+        ]);
+        if (signedIn) {
+          out += confirmDlg('ac-out-dialog', T('ac.signOutTitle'), T('ac.signOutBody'),
+            '<a class="ma-btn ma-btn--danger" href="' + E(MA.selfHref({ signedin: '0' })) + '">' + E(T('account.signOut')) + '</a>');
+          if (!owner) {
+            out += confirmDlg('ac-open-dialog', T('ac.openTitle'), T('ac.openBody'),
+              '<a class="ma-btn ma-btn--primary" href="' + E(MA.href('stub.html', { s: 'add-business' })) + '">' + E(T('account.startCta')) + '</a>');
+          }
+        }
+        return out;
+      }
+
+      var html;
+      if (!signedIn) {
+        // The live tab embeds sign-in in place; language and theme still work.
+        html = '<div class="ac ac--out"><section class="ac-signedout" aria-labelledby="ac-out-title">' +
+            '<h2 class="ma-h2" id="ac-out-title">' + E(T('ac.signedOutTitle')) + '</h2>' +
+            '<p>' + E(T('account.signInPrompt')) + '</p>' +
+            '<a class="ma-btn ma-btn--primary" href="' + E(MA.selfHref({ signedin: null })) + '">' + I('account') + E(T('account.signIn')) + '</a>' +
+          '</section>' + settings() + '</div>';
+      } else {
+        html = '<div class="ac">' +
+          '<div class="ac-rail">' + profile() + doors() + callout() + business() + '</div>' +
+          '<div class="ac-pane"><h2 class="ma-h2 ac-pane__title">' + E(T('ac.settings')) + '</h2>' + settings() + signOut() + '</div>' +
+        '</div>';
+      }
+      document.getElementById('ac-root').innerHTML = html;
+      document.getElementById('ac-dialogs').innerHTML = dialogs();
+
+      // Desktop: a shopper's identity is the edit link (the live rail card).
+      if (signedIn && !owner && window.matchMedia('(min-width: 900px)').matches) {
+        var who = document.querySelector('.ac-prof--shopper .ac-who');
+        if (who) {
+          var a = document.createElement('a');
+          a.className = 'ac-who ac-who--link';
+          a.href = MA.href('stub.html', { s: 'details' });
+          a.setAttribute('aria-label', T('account.name') + ', ' + T('ac.edit'));
+          a.innerHTML = who.innerHTML.replace(/<a class="ac-chip ac-chip--phone"[^>]*>[^<]*<\/a>/, '') + '<span class="ac-pencil">' + I('edit') + '</span>';
+          who.replaceWith(a);
+        }
+      }
+
+      document.addEventListener('click', function (ev) {
+        var opener = ev.target.closest('[data-open]');
+        if (opener) {
+          var d = document.getElementById(opener.getAttribute('data-open'));
+          if (d && d.showModal) d.showModal();
+          return;
+        }
+        var closer = ev.target.closest('[data-close]');
+        if (closer) { var dd = closer.closest('dialog'); if (dd) dd.close(); }
+      });
+
+      // Ranked and Near me link to account.html#my-business. The row is
+      // rendered after the browser's own hash scroll, so scroll to it now.
+      if (window.location.hash === '#my-business') {
+        var el = document.getElementById('my-business');
+        if (el) {
+          var reduce = false;
+          try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* old browser */ }
+          el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -47,6 +47,7 @@ import '../ui/pages/explore/compare_page.dart';
 import '../ui/reviews/earned_page.dart';
 import '../ui/pages/User/order_page.dart';
 import '../ui/store/owner_posts_page.dart';
+import '../ui/store/components/owner_chrome.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/Notification/notification_preferences_page.dart';
 import '../ui/pages/notification_test_page.dart';
@@ -585,6 +586,39 @@ final routerRefreshListenableProvider = Provider<Listenable>((ref) {
 
 // Canonical router provider that handles redirects reactively
 final routerProvider = Provider<GoRouter>((ref) {
+  // An owner route: the page inside `OwnerChrome`, which draws the shell's
+  // owner navigation around it in owner mode (merchant, 2026-11-30) and is a
+  // pass-through otherwise. In owner mode the page appears without the web
+  // scale-in, which would otherwise animate the navigation in with it on
+  // every tap; outside it the transition is unchanged. One page type either
+  // way, so a change of mode updates the route instead of replacing it.
+  Page<void> ownerRoutePage(
+    GoRouterState state,
+    OwnerDestination current,
+    Widget child,
+  ) {
+    // Both durations: the builder below draws no animation in owner mode, so
+    // a 300 ms reverse would leave a popped page frozen on screen.
+    final Duration duration = ref.read(ownerNavActiveProvider)
+        ? Duration.zero
+        : const Duration(milliseconds: 300);
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: OwnerChrome(current: current, child: child),
+      transitionDuration: duration,
+      reverseTransitionDuration: duration,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          ref.read(ownerNavActiveProvider)
+              ? child
+              : _buildOptimizedTransition(
+                  context,
+                  animation,
+                  secondaryAnimation,
+                  child,
+                ),
+    );
+  }
+
   final router = GoRouter(
     navigatorKey: appNavigatorKey,
     observers: [SeoNavigatorObserver(), RoutingNavigatorObserver()],
@@ -1073,10 +1107,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/OrderPage',
         name: 'OrderPage',
         pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: const OrderPage(),
-            transitionsBuilder: _buildOptimizedTransition,
+          return ownerRoutePage(
+            state,
+            OwnerDestination.orders,
+            const OrderPage(),
           );
         },
       ),
@@ -1084,10 +1118,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/OrderDetail',
         name: 'OrderDetail',
         pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: OrderDetailPage(orderId: state.extra as String?),
-            transitionsBuilder: _buildOptimizedTransition,
+          return ownerRoutePage(
+            state,
+            OwnerDestination.orders,
+            OrderDetailPage(orderId: state.extra as String?),
           );
         },
       ),
@@ -1095,10 +1129,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/AddProduct',
         name: 'AddProduct',
         pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: const _AddProductRouteGate(),
-            transitionsBuilder: _buildOptimizedTransition,
+          return ownerRoutePage(
+            state,
+            OwnerDestination.offer,
+            const _AddProductRouteGate(),
           );
         },
       ),
@@ -1117,22 +1151,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/OwnerPosts',
         name: 'OwnerPosts',
-        pageBuilder: (context, state) => CustomTransitionPage(
-          key: state.pageKey,
-          child: const OwnerPostsPage(),
-          transitionsBuilder: _buildOptimizedTransition,
+        pageBuilder: (context, state) => ownerRoutePage(
+          state,
+          OwnerDestination.posts,
+          const OwnerPostsPage(),
         ),
       ),
       GoRoute(
         path: '/Dashboard',
         name: 'Dashboard',
         pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: Dashboard(
+          return ownerRoutePage(
+            state,
+            OwnerDestination.insights,
+            Dashboard(
               storeInfo: state.extra,
             ),
-            transitionsBuilder: _buildOptimizedTransition,
           );
         },
       ),
@@ -1163,10 +1197,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/ProductType',
         name: 'ProductType',
         pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: const ProductType(),
-            transitionsBuilder: _buildOptimizedTransition,
+          return ownerRoutePage(
+            state,
+            OwnerDestination.offer,
+            const ProductType(),
           );
         },
       ),
@@ -1249,10 +1283,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/EditStoreProfilePage',
         name: 'EditStoreProfilePage',
         pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: const _EditStoreProfileRoute(),
-            transitionsBuilder: _buildOptimizedTransition,
+          return ownerRoutePage(
+            state,
+            OwnerDestination.page,
+            const _EditStoreProfileRoute(),
           );
         },
       ),
@@ -1260,10 +1294,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/EditProduct',
         name: 'EditProduct',
         pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: const EditProductFields(),
-            transitionsBuilder: _buildOptimizedTransition,
+          return ownerRoutePage(
+            state,
+            OwnerDestination.offer,
+            const EditProductFields(),
           );
         },
       ),
@@ -1433,10 +1467,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           final storeId = state.extra is String
               ? state.extra as String
               : state.uri.queryParameters['storeId'] ?? '';
+          // Analytics sits under Insights in the owner navigation.
           if (storeId.isEmpty) {
-            return CustomTransitionPage(
-              key: state.pageKey,
-              child: Scaffold(
+            return ownerRoutePage(
+              state,
+              OwnerDestination.insights,
+              Scaffold(
                 appBar: AppBar(
                   title: Builder(
                     builder: (context) => Text(
@@ -1453,13 +1489,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                   ),
                 ),
               ),
-              transitionsBuilder: _buildOptimizedTransition,
             );
           }
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: AnalyticsDashboard(storeId: storeId),
-            transitionsBuilder: _buildOptimizedTransition,
+          return ownerRoutePage(
+            state,
+            OwnerDestination.insights,
+            AnalyticsDashboard(storeId: storeId),
           );
         },
       ),

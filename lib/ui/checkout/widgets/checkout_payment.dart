@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
+import 'checkout_metrics.dart';
 import 'checkout_step.dart';
 
 /// Step 3 — how it is paid for.
@@ -43,14 +44,16 @@ class CheckoutPayment extends ConsumerWidget {
           Icon(
             Icons.payments_outlined,
             size: AgoraTokens.icon19,
-            color: AgoraTokens.accentOn(context),
+            // The theme's primary, so a custom colour theme carries here too
+            // (`accentOn` was a fixed plum).
+            color: colorScheme.primary,
           ),
           const SizedBox(width: AgoraTokens.s10),
           Expanded(
             child: Text(
               l10n.checkoutCashOnly,
               style: ref
-                  .localizedStyle(AgoraTokens.body135)
+                  .localizedStyle(checkoutBodyStyle)
                   .copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),

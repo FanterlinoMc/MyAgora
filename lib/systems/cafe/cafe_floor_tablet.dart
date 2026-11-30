@@ -216,8 +216,7 @@ class _Floor extends ConsumerWidget {
             ),
             child: Text(
               l10n.cafeExtraTabsNote(latinInt(floor.extraOpenTabs)),
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkDim),
             ),
           ),
@@ -258,7 +257,7 @@ class CafeTabsWithoutTableNote extends ConsumerWidget {
       children: <Widget>[
         Text(
           l10n.cafeTabsWithoutTableNote(latinInt(count)),
-          style: cafeProse(ref, AgoraTokens.label115)
+          style: cafeProse(ref, CafeType.label)
               .copyWith(color: palette.inkSecondary),
         ),
         CafeButton(
@@ -320,8 +319,7 @@ class _TopBar extends ConsumerWidget {
                 cafeFullDate(context, now),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ref
-                    .localizedStyle(AgoraTokens.label115)
+                style: cafeProse(ref, CafeType.label)
                     .copyWith(color: palette.inkDim),
               ),
               const SizedBox(height: 2),
@@ -383,14 +381,12 @@ class _TopBar extends ConsumerWidget {
             child: TextField(
               controller: find,
               onChanged: onQuery,
-              style: ref
-                  .localizedStyle(AgoraTokens.body135)
+              style: cafeProse(ref, CafeType.body)
                   .copyWith(color: palette.ink),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: l10n.cafeFindTab,
-                hintStyle: ref
-                    .localizedStyle(AgoraTokens.body135)
+                hintStyle: cafeProse(ref, CafeType.body)
                     .copyWith(color: palette.inkDim),
                 prefixIcon: Icon(
                   Icons.search,
@@ -537,8 +533,7 @@ class CafeFloorEmpty extends ConsumerWidget {
               Text(
                 l10n.posFloorEmptyBody,
                 textAlign: TextAlign.center,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
+                style: cafeProse(ref, CafeType.body)
                     .copyWith(color: palette.inkMuted),
               ),
               const SizedBox(height: AgoraTokens.s18),
@@ -571,8 +566,7 @@ class _NoMatches extends ConsumerWidget {
         child: Text(
           l10n.cafeNoMatches(query),
           textAlign: TextAlign.center,
-          style: ref
-              .localizedStyle(AgoraTokens.body135)
+          style: cafeProse(ref, CafeType.body)
               .copyWith(color: palette.inkMuted),
         ),
       ),
@@ -679,8 +673,7 @@ void showCafeNewTabPicker(BuildContext context, CafeFloor floor) {
                   if (free.isEmpty)
                     Text(
                       l10n.cafeNoFreeTables,
-                      style: ref
-                          .localizedStyle(AgoraTokens.body135)
+                      style: cafeProse(ref, CafeType.body)
                           .copyWith(color: palette.inkMuted),
                     )
                   else

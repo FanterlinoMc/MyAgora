@@ -1,11 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:myagoraz/Models/review.dart';
 import 'package:myagoraz/Models/review_reaction.dart';
+import 'package:myagoraz/Models/store.dart';
+import 'package:myagoraz/helpers/streams_providers.dart'
+    show selectedStoreStream;
 import 'package:myagoraz/services/event_bus/app_event_bus.dart';
 import 'package:myagoraz/ui/reviews/review_repository.dart';
 
 import 'auth_user_state.dart';
 import 'repository_providers.dart';
+import 'supabase_auth_providers.dart';
 import 'package:myagoraz/helpers/app_logger.dart';
 
 final reviewRepositoryProvider =
@@ -25,7 +29,68 @@ final storeReviewsProvider =
   return ref.read(reviewRepositoryProvider).watchStoreReviews(storeId);
 });
 
-/// Watch replies for a specific review (family parameter: storeId+reviewId)
+/// Whether the signed-in user owns a store, as far as the app can tell yet.
+enum StoreOwnership {
+  /// The store row has not arrived. Hide both "Write a review" and Reply, so
+  /// neither flashes and then vanishes.
+  unknown,
+
+  /// The signed-in user owns this store: no review of it, Reply instead.
+  owner,
+
+  /// Anyone else, signed-out shoppers included (the write sheet asks them to
+  /// sign in). Also the answer when the store could not be read: the
+  /// `reviews_reject_self` trigger is the real rule, so the UI fails open.
+  notOwner,
+}
+
+/// True when [userId] is the owner of [store].
+///
+/// `stores.owner_id` is TEXT and may still hold a legacy Firebase UID while
+/// [userId] is a Supabase UUID, so on older stores this can miss. That is the
+/// safe direction: the owner sees the button, and the trigger refuses the
+/// review. Shared by the screens, `WriteReviewSheet.show` and
+/// [ReviewActionNotifier.submitReview], so the rule is answered once.
+bool storeOwnedByUser(StoreModel? store, String? userId) {
+  final uid = userId?.trim() ?? '';
+  final ownerId = store?.ownerId.trim() ?? '';
+  return uid.isNotEmpty && ownerId.isNotEmpty && ownerId == uid;
+}
+
+/// Ownership of [storeId] for the signed-in user, synchronously.
+///
+/// Built on `selectedStoreStream`, which the review screens already watch, so
+/// it costs no extra read. Not `orderOwnStoreIdProvider`: that reads only the
+/// first store an owner has, so an owner of two would be offered a review of
+/// the second.
+final storeOwnershipProvider =
+    Provider.autoDispose.family<StoreOwnership, String>((ref, storeId) {
+  final userId = ref.watch(currentUserIdProvider)?.trim() ?? '';
+  if (userId.isEmpty || storeId.trim().isEmpty) return StoreOwnership.notOwner;
+  final storeAsync = ref.watch(selectedStoreStream(storeId));
+  if (!storeAsync.hasValue) {
+    // `selectedStoreStream` turns its own failures into null, so an error
+    // here is unexpected; fail open like a missing row.
+    return storeAsync.hasError
+        ? StoreOwnership.notOwner
+        : StoreOwnership.unknown;
+  }
+  return storeOwnedByUser(storeAsync.valueOrNull, userId)
+      ? StoreOwnership.owner
+      : StoreOwnership.notOwner;
+});
+
+/// Owner replies for every review of a store, in one read.
+///
+/// `available` is false while `review_replies` does not exist (the normal case
+/// until `20261130_review_replies.sql` is applied) or could not be read: the
+/// rows then show no reply and the owner is offered no Reply button. Replies
+/// are never read by the ranking.
+final storeReviewRepliesProvider =
+    FutureProvider.autoDispose.family<ReviewRepliesSnapshot, String>(
+        (ref, storeId) {
+  return ref.read(reviewRepositoryProvider).getStoreReplies(storeId);
+});
 
 /// Watch reactions for a specific review (family parameter: storeId+reviewId)
 final reviewReactionsProvider =
@@ -113,8 +178,7 @@ class ReviewActionNotifier extends StateNotifier<AsyncValue<void>> {
     try {
       final store =
           await _ref.read(storeRepositoryProvider).getStoreById(storeId);
-      final ownerId = store?.ownerId.trim();
-      return ownerId != null && ownerId.isNotEmpty && ownerId == userId.trim();
+      return storeOwnedByUser(store, userId);
     } catch (e) {
       AppLogger.error('Could not verify store ownership for review: $e');
       return false;

@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:myagoraz/Widgets/adaptive_appbar.dart';
 import 'package:myagoraz/helpers/snackbar_helper.dart';
 import 'package:myagoraz/helpers/streams_providers.dart';
 import 'package:myagoraz/ui/Notification/commerce_ui.dart';
 
+import '../../Widgets/design_tokens.dart';
 import '../../Widgets/state_builders.dart';
-import '../../Widgets/text_styles.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_url_resolver.dart';
 import '../../l10n/app_localizations.dart';
@@ -16,28 +15,15 @@ import '../../providers/supabase_auth_providers.dart'
 import '../pages/User/orders_data.dart'
     show ShopperOrder, orderPlacedLabel, orderPriceNumerals;
 import '../pages/User/orders_sections.dart'
-    show OrderMoney, orderProductNameLabel, orderStatusLabel;
+    show OrderMoney, OrderStatusPill, orderProductNameLabel, orderStatusLabel;
 import 'components/order_fulfilment.dart';
 
-/// The status tokens `OrderCard` (commerce_ui.dart) already renders in the
-/// reader's language, each with its own colour and icon. Those are passed to
-/// it raw so the pill keeps them. Anything else — `refunded`, `returned`, a
-/// token nobody documented — would reach the card's `default` branch and be
-/// printed as the English token, so it is handed over already worded by
-/// `orderStatusLabel`, the vocabulary 2f and `/OrderDetail` use.
-const Set<String> _orderCardStatuses = <String>{
-  'pending',
-  'processing',
-  'confirmed',
-  'preparing',
-  'ready',
-  'out_for_delivery',
-  'shipped',
-  'delivered',
-  'completed',
-  'cancelled',
-  'canceled',
-};
+/// The widest the desktop column grows — the shopper order page's 760. Past
+/// it a card's two halves (photo and facts, and its two buttons) drift apart.
+const double _desktopMaxWidth = 760;
+
+/// Air between two order cards (2f's list rhythm).
+const double _cardGap = AgoraTokens.s16;
 
 /// The first value that is not blank, trimmed, or `''`.
 ///
@@ -61,9 +47,10 @@ class OrderPage extends ConsumerStatefulWidget {
 class _OrderPageState extends ConsumerState<OrderPage> {
   int? _lastOrderCount;
 
-  /// Orders with a status write in flight. [OrderCard]'s primary callback is
-  /// non-nullable, so the button cannot be disabled while it writes; this
-  /// guard is what stops a double tap writing twice.
+  /// Orders with a status write in flight. [_advance] refuses a second write
+  /// for one of them (a double tap), and the card is built with no primary
+  /// action while its order is in here ([_advanceFromCard] rebuilds the list
+  /// when a write starts and ends).
   final Set<String> _busyOrderIds = <String>{};
 
   /// Advances one order a single rung, through the same writer 3c's queue and
@@ -84,6 +71,17 @@ class _OrderPageState extends ConsumerState<OrderPage> {
     } finally {
       _busyOrderIds.remove(target.orderId);
     }
+  }
+
+  /// The card's primary action: [_advance], unchanged, with a rebuild on
+  /// either side so the card drops its primary button while the write is in
+  /// flight. [_advance] adds the id to [_busyOrderIds] before its first
+  /// `await`, so the rebuild right after the call already sees it.
+  Future<void> _advanceFromCard(StoreOrderTarget target, String status) async {
+    final write = _advance(target, status);
+    if (mounted) setState(() {});
+    await write;
+    if (mounted) setState(() {});
   }
 
   @override
@@ -122,17 +120,26 @@ class _OrderPageState extends ConsumerState<OrderPage> {
         ? listedStore.id
         : null;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AdaptiveAppBar(
-        title: Text(
-          ref.l((localizations) => localizations.fixBStoreOrdersTitle),
-          style: appBarTitle.copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-        ),
-      ),
-      body: AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    // The frame (redesign, 2026-11-30): the shopper order page's shape — a
+    // back control and the title at the head of the body, then ONE list.
+    // `AdaptiveAppBar` drew the title with no way back (it does not imply a
+    // leading button), on a page every owner reaches by a push. Phone: 2f's
+    // 424 frame. Desktop (>= 900): one centred column, as `/UserOrders/:id`;
+    // the list stays one list, never a grid, so the order a store reads its
+    // queue in does not change with the window. Chosen from the viewport,
+    // which is this full-width route's width, so no `LayoutBuilder` and no
+    // `ref` call during layout.
+    final bool desktop = AgoraTokens.isWeb(context);
+    final double inset =
+        desktop ? AgoraTokens.webContentInset : AgoraTokens.mobilePageInset;
+    final EdgeInsetsGeometry listPadding = EdgeInsetsDirectional.fromSTEB(
+      inset,
+      desktop ? AgoraTokens.s22 : AgoraTokens.s16,
+      inset,
+      AgoraTokens.s26 + MediaQuery.paddingOf(context).bottom,
+    );
+
+    final Widget list = AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
         value: orders,
         isEmpty: (value) => value.docs.isEmpty,
         empty: () => EmptyStateWidget(
@@ -140,15 +147,15 @@ class _OrderPageState extends ConsumerState<OrderPage> {
           title: ref.l((localizations) => localizations.noOrdersYet),
           message: ref.l((localizations) => localizations.storeNoOrdersHint),
         ),
-        loading: () => const Padding(
-          padding: EdgeInsets.all(16),
-          child: LoadingSkeleton.list(itemCount: 4),
+        loading: () => Padding(
+          padding: listPadding,
+          child: const LoadingSkeleton.list(itemCount: 4),
         ),
         data: (value) {
           return ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: listPadding,
             itemCount: value.docs.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
+            separatorBuilder: (_, __) => const SizedBox(height: _cardGap),
             itemBuilder: (context, index) {
               final orderData =
                   (value.docs[index].data() as Map<String, dynamic>?) ??
@@ -186,27 +193,33 @@ class _OrderPageState extends ConsumerState<OrderPage> {
               final nextStatus = canManage
                   ? storeOrderNextStatus(target.status, target.type)
                   : null;
+              final isWriting = _busyOrderIds.contains(target.orderId);
 
               return OrderCard(
                 orderNumber: _resolveOrderNumber(orderData),
                 status: _resolveStatus(l10n, orderData),
+                // The shopper side's own pill (orders_sections.dart): the
+                // words of `orderStatusLabel` and its three looks (in flight,
+                // settled, closed), so this list and 2f/4f cannot disagree.
+                statusPill: OrderStatusPill(
+                  order: ShopperOrder.fromRow(orderData),
+                ),
                 productName: _resolveProductName(l10n, orderData),
                 storeName: _resolveStoreName(l10n, orderData),
                 priceLabel: _resolvePriceLabel(l10n, orderData),
                 address: _resolveAddress(l10n, orderData),
                 imageUrl: _resolveImageUrl(orderData),
-                // `OrderCard` requires a primary action. When there is no
-                // step to take — a finished or cancelled order, or an account
-                // that does not own the store — it opens the order instead of
-                // rendering a control that does nothing.
+                // The next rung, or no primary at all: with no step to take
+                // (a finished or cancelled order, or an account that does not
+                // own the store) the card shows only Details, across the row.
+                // While this order's write is in flight the callback is null,
+                // so the card draws no primary until the write settles.
                 primaryActionLabel: nextStatus != null
                     ? storeOrderActionLabel(l10n, nextStatus, target.type)
-                    : ref.l(
-                        (localizations) => localizations.ordersDetailsTitle,
-                      ),
-                onPrimaryAction: nextStatus != null
-                    ? () => _advance(target, nextStatus)
-                    : openDetails,
+                    : null,
+                onPrimaryAction: nextStatus != null && !isWriting
+                    ? () => _advanceFromCard(target, nextStatus)
+                    : null,
                 secondaryActionLabel: ref.l(
                   (localizations) => localizations.details,
                 ),
@@ -222,6 +235,43 @@ class _OrderPageState extends ConsumerState<OrderPage> {
           actionLabel: ref.l((localizations) => localizations.tryAgain),
           onAction: () => ref.refresh(getStoreOrders),
         ),
+      );
+
+    final Widget page = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            inset,
+            desktop ? AgoraTokens.webContentInset : AgoraTokens.s10,
+            inset,
+            0,
+          ),
+          child: _OrdersHeader(desktop: desktop),
+        ),
+        Expanded(child: list),
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: SafeArea(
+        bottom: false,
+        child: desktop
+            ? Align(
+                alignment: AlignmentDirectional.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _desktopMaxWidth),
+                  child: page,
+                ),
+              )
+            // min(424, viewport): a clamp on a wide phone, a no-op at 360.
+            : Center(
+                child: SizedBox(
+                  width: AgoraTokens.mobileFrame.width,
+                  child: page,
+                ),
+              ),
       ),
     );
   }
@@ -234,7 +284,13 @@ class _OrderPageState extends ConsumerState<OrderPage> {
     return null;
   }
 
+  /// The reference the shopper's card prints (`ShopperOrder.shortReference`:
+  /// a short `order_number` as is, a long one by its last six characters), so
+  /// the owner reads out the same `#…` the shopper is looking at. A row with
+  /// no `order_number` falls back as before.
   String _resolveOrderNumber(Map<String, dynamic> orderData) {
+    final shortReference = ShopperOrder.fromRow(orderData).shortReference;
+    if (shortReference != null) return shortReference;
     return orderData['order_number']?.toString() ??
         orderData['orderNumber']?.toString() ??
         orderData['id']?.toString() ??
@@ -249,10 +305,9 @@ class _OrderPageState extends ConsumerState<OrderPage> {
         .toString()
         .trim()
         .toLowerCase();
-    if (raw.isEmpty) return 'pending';
-    return _orderCardStatuses.contains(raw)
-        ? raw
-        : orderStatusLabel(l10n, raw);
+    // Read only by the card's built-in pill, which `statusPill` replaces;
+    // given in the reader's words all the same.
+    return orderStatusLabel(l10n, raw);
   }
 
   String _resolveProductName(
@@ -375,5 +430,83 @@ class _OrderPageState extends ConsumerState<OrderPage> {
   DateTime? _resolveCreatedAt(Map<String, dynamic> orderData) {
     final raw = orderData['created_at']?.toString();
     return raw == null ? null : DateTime.tryParse(raw);
+  }
+}
+
+/// Back, then "Store orders": the shopper order page's header (`_Header` in
+/// `order_page.dart`), here with a 44 tap area round the 34 box.
+class _OrdersHeader extends ConsumerWidget {
+  final bool desktop;
+
+  const _OrdersHeader({required this.desktop});
+
+  /// Back to wherever the owner came from (their page, the side nav, the
+  /// dashboard); on a cold link, with nothing to pop, to the app's start.
+  void _goBack(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Row(
+      children: <Widget>[
+        Semantics(
+          button: true,
+          label: l10n.back,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _goBack(context),
+              borderRadius: BorderRadius.circular(AgoraTokens.r10),
+              child: SizedBox(
+                width: AgoraTokens.minTarget,
+                height: AgoraTokens.minTarget,
+                child: Center(
+                  child: Container(
+                    width: AgoraTokens.iconButton34,
+                    height: AgoraTokens.iconButton34,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AgoraTokens.r10),
+                      border: Border.all(
+                        color: AgoraTokens.hairlineOn(context),
+                        width: AgoraTokens.hairlineWidth,
+                      ),
+                    ),
+                    // Declares `matchTextDirection`, so it mirrors in RTL.
+                    child: Icon(
+                      Icons.chevron_left_rounded,
+                      size: AgoraTokens.icon19,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: AgoraTokens.s10),
+        Expanded(
+          child: Text(
+            l10n.fixBStoreOrdersTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(
+                  desktop
+                      ? AgoraTokens.displayWeb28
+                      : AgoraTokens.displayMobile22,
+                )
+                .copyWith(color: theme.colorScheme.onSurface),
+          ),
+        ),
+      ],
+    );
   }
 }

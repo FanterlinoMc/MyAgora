@@ -9,15 +9,15 @@
 //   there is no category-tint role yet. The prototype's shell draws "My
 //   business" and the way back to browsing; the live app has no owner shell, so
 //   the mode row stays, in the card.
-// HONESTY: "Switch to shopping" leaves the dashboard — that is all it claims,
-//   and that is exactly what it does. There is no reversible role switch in
-//   this codebase (screen 2g established this), so the control is a way out of
-//   a pushed route, not a toggle pretending to change who you are.
+// HONESTY: "Back to browsing" leaves owner mode (`ownerModeProvider`, the
+//   session-only switch the shells read) and lands on the shopper shell. It
+//   does not change the account's role. In owner mode the page is inside
+//   `OwnerChrome`, whose strip already carries that exit, so the header drops
+//   its own (2026-11-30); outside owner mode it is this screen's way out.
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../Models/store.dart';
 import '../../../Widgets/design_tokens.dart';
@@ -27,6 +27,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../../pages/explore/category_theme.dart' show localizedCategoryTitle;
 import 'dashboard_data.dart';
+import 'owner_chrome.dart';
 
 /// Spec 2h: "header pad 16/18/18" — 16 above the eyebrow, 18 at the sides, 18
 /// below the identity row. Read as top/horizontal/bottom, the way
@@ -124,20 +125,25 @@ class _ModeRow extends ConsumerWidget {
                 ),
           ),
         ),
-        const SizedBox(width: AgoraTokens.s10),
-        const Flexible(flex: 3, child: _LeaveBusinessMode()),
+        // The owner strip under the page carries the exit in owner mode.
+        if (!OwnerChromeScope.isActive(context)) ...<Widget>[
+          const SizedBox(width: AgoraTokens.s10),
+          const Flexible(flex: 3, child: _LeaveBusinessMode()),
+        ],
       ],
     );
   }
 }
 
-/// Back to shopping.
+/// Back to browsing (the owner strip's words, `navBackToShopping`).
 ///
-/// Pops when there is something beneath — the ordinary path, in from the You
-/// tab's Business row. `/Dashboard` is also directly routable, and on a cold
-/// open there is nothing to pop to, so it goes home instead. That is the same
-/// pair of real outcomes screen 2b's cover back button carries; a pop-only
-/// version would be dead on the deep link.
+/// Leaves owner mode, then lands on the shopper shell. Before 2026-11-30 it
+/// only popped (or went home on a cold link) and never cleared
+/// [ownerModeProvider], so the owner landed on the owner bar again, or on
+/// another owner screen beneath this one. It now writes the provider the way
+/// its other writers do (you_page.dart, account_desktop_rail.dart, both
+/// shells) and always `go('/')`: a pop could land on `/EditProduct` or
+/// `/OwnerPosts`, which are owner screens.
 class _LeaveBusinessMode extends ConsumerWidget {
   const _LeaveBusinessMode();
 
@@ -152,13 +158,9 @@ class _LeaveBusinessMode extends ConsumerWidget {
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
         child: InkWell(
-          onTap: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            } else {
-              context.go('/');
-            }
-          },
+          // Clears the flag, then pops to the shell beneath (its kept tabs
+          // survive), or `go('/')` on a cold link.
+          onTap: () => leaveOwnerMode(context, ref),
           borderRadius: BorderRadius.circular(AgoraTokens.r11),
           child: Container(
             constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
@@ -177,7 +179,7 @@ class _LeaveBusinessMode extends ConsumerWidget {
               children: <Widget>[
                 Flexible(
                   child: Text(
-                    l10n.dashboardSwitchToShopping,
+                    l10n.navBackToShopping,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: ref

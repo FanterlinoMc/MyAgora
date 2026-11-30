@@ -141,7 +141,7 @@ class _HeaderLink extends ConsumerWidget {
         style: TextButton.styleFrom(
           minimumSize: const Size(0, AgoraTokens.minTarget),
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
-          foregroundColor: AgoraTokens.accentOn(context),
+          foregroundColor: Theme.of(context).colorScheme.primary,
         ),
         child: Text(
           label,
@@ -207,7 +207,7 @@ class DashboardDesktopOrders extends ConsumerWidget {
                     Divider(
                       height: AgoraTokens.hairlineWidth,
                       thickness: AgoraTokens.hairlineWidth,
-                      color: AgoraTokens.hairlineOn(context),
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
                   _OrderRow(storeId: storeId, row: queue[i]),
                 ],

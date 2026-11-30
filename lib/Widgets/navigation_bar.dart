@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:myagoraz/ui/pages/shopping_feed.dart';
 
 import '../helpers/localization_helper.dart';
@@ -11,6 +10,7 @@ import '../ui/pages/User/owner_storefront_page.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/pages/explore/home_page.dart';
 import '../ui/pages/near_me_page.dart';
+import '../ui/store/components/owner_chrome.dart';
 import 'design_tokens.dart';
 
 /// App shell for the 2026-09 redesign.
@@ -33,8 +33,11 @@ import 'design_tokens.dart';
 /// **Owner mode** (MyAgora redesign, 2026-11-22): while a store owner has
 /// [ownerModeProvider] on, the bar is the owner's five (Page · What you offer
 /// · Orders · Posts & chat · Insights) under a "My business / Back to
-/// browsing" strip. Page is the fifth tab's storefront; the rest push
-/// `/EditProduct`, `/OrderPage`, `/OwnerPosts` and `/Dashboard`.
+/// browsing" strip. Page is the fifth tab's storefront; the rest are the
+/// routes `/EditProduct`, `/OrderPage`, `/OwnerPosts` and `/Dashboard`, which
+/// draw this same bar around themselves through `OwnerChrome`
+/// (`lib/ui/store/components/owner_chrome.dart`, 2026-11-30), so the owner
+/// navigation never disappears.
 class NaviBar extends ConsumerStatefulWidget {
   const NaviBar({super.key, this.initialTab});
 
@@ -169,17 +172,31 @@ class _NaviBarState extends ConsumerState<NaviBar> {
         ],
       ),
       bottomNavigationBar: ownerMode
-          ? const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _OwnerContextStrip(),
-                _OwnerBottomNav(),
-              ],
-            )
+          ? const OwnerBottomBar(current: OwnerDestination.page)
           : _AgoraBottomNav(
               selectedIndex: _selectedPage,
               onItemSelected: _onItemSelected,
             ),
+    );
+  }
+}
+
+/// The owner's bar: the "My business" strip over the five destinations, with
+/// [current] selected. Drawn by this shell on Page and by `OwnerChrome` under
+/// every other owner route, so there is one owner bar, not two.
+class OwnerBottomBar extends StatelessWidget {
+  const OwnerBottomBar({super.key, required this.current});
+
+  final OwnerDestination current;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        const _OwnerContextStrip(),
+        _OwnerBottomNav(current: current),
+      ],
     );
   }
 }
@@ -229,8 +246,9 @@ class _OwnerContextStrip extends ConsumerWidget {
             ),
           ),
           TextButton(
-            onPressed: () =>
-                ref.read(ownerModeProvider.notifier).state = false,
+            // In the shell only the flag changes; on an owner route it also
+            // returns to the shell, which a pass-through page would strand.
+            onPressed: () => leaveOwnerMode(context, ref),
             style: TextButton.styleFrom(
               foregroundColor: scheme.primary,
               minimumSize: const Size(0, AgoraTokens.minTarget),
@@ -248,17 +266,22 @@ class _OwnerContextStrip extends ConsumerWidget {
   }
 }
 
-/// The owner's five, in the prototype's OWNER_NAV order. Page is the shell's
-/// own storefront tab, so it is the only one that can be "here"; the rest
-/// push the screens that already exist for them.
+/// The owner's five, in the prototype's OWNER_NAV order ([OwnerDestination]).
+/// [current] is selected; a tap opens the destination without growing the
+/// stack ([openOwnerDestination]).
 class _OwnerBottomNav extends ConsumerWidget {
-  const _OwnerBottomNav();
+  const _OwnerBottomNav({required this.current});
+
+  final OwnerDestination current;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final int unread =
         ref.watch(unreadNotificationsCountProvider).valueOrNull ?? 0;
+    // Orders still open at the store, as the dashboard's grid shows them;
+    // null (no badge) until the order stream has answered.
+    final int? openOrders = ref.watch(ownerOpenOrdersProvider);
 
     final items = <_NavItem>[
       // The unread count rides the Page tab, as it rides Business outside
@@ -269,16 +292,13 @@ class _OwnerBottomNav extends ConsumerWidget {
         badgeCount: unread > 0 ? unread : null,
       ),
       _NavItem(Icons.inventory_2_outlined, ref.l((l) => l.ownerNavOffer)),
-      _NavItem(Icons.receipt_long_outlined, ref.l((l) => l.orders)),
+      _NavItem(
+        Icons.receipt_long_outlined,
+        ref.l((l) => l.orders),
+        badgeCount: (openOrders ?? 0) > 0 ? openOrders : null,
+      ),
       _NavItem(Icons.forum_outlined, ref.l((l) => l.navOwnerPosts)),
       _NavItem(Icons.insights_outlined, ref.l((l) => l.ownerNavInsights)),
-    ];
-    final routes = <String?>[
-      null,
-      '/EditProduct',
-      '/OrderPage',
-      '/OwnerPosts',
-      '/Dashboard',
     ];
 
     return _BarFrame(
@@ -288,11 +308,9 @@ class _OwnerBottomNav extends ConsumerWidget {
           Expanded(
             child: _NavButton(
               item: items[i],
-              selected: i == 0,
-              onTap: () {
-                final route = routes[i];
-                if (route != null) context.push(route);
-              },
+              selected: i == current.index,
+              onTap: () =>
+                  openOwnerDestination(context, OwnerDestination.values[i]),
               theme: theme,
             ),
           ),
@@ -397,8 +415,9 @@ class _NavItem {
   final IconData icon;
   final String label;
 
-  /// Unread notifications, or null for no badge. Only the fourth tab carries
-  /// one; a zero is null, never a badge reading 0.
+  /// A count, or null for no badge: unread notifications on the fourth tab
+  /// (and the owner's Page), open orders on the owner's Orders. A zero is
+  /// null, never a badge reading 0.
   final int? badgeCount;
 
   const _NavItem(this.icon, this.label, {this.badgeCount});

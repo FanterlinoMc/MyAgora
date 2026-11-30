@@ -151,8 +151,7 @@ class _PhoneFloor extends ConsumerWidget {
               cafeFullDate(context, now),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkDim),
             ),
             const SizedBox(height: 2),
@@ -307,8 +306,7 @@ class _PhoneFloor extends ConsumerWidget {
               const SizedBox(height: AgoraTokens.s10),
               Text(
                 l10n.cafeExtraTabsNote(latinInt(floor.extraOpenTabs)),
-                style: ref
-                    .localizedStyle(AgoraTokens.label115)
+                style: cafeProse(ref, CafeType.label)
                     .copyWith(color: palette.inkDim),
               ),
             ],
@@ -437,8 +435,7 @@ class _Tab extends ConsumerWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: ink),
                   ),
                 ],

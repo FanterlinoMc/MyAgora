@@ -42,6 +42,7 @@ import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../ui/Notification/commerce_ui.dart';
 import '../../ui/checkout/widgets/money_text.dart';
+import '../cafe/cafe_floor_parts.dart' show CafeType, cafeProse;
 import '../models.dart';
 
 /// How a menu grid is sized, given the width of the pane it is actually in.
@@ -208,8 +209,7 @@ class MenuItemCard extends ConsumerWidget {
                   description,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.inkMuted),
                 ),
               ],
@@ -217,7 +217,7 @@ class MenuItemCard extends ConsumerWidget {
               MoneyText(
                 amount: item.price,
                 numeralStyle: AgoraTokens.numeral17,
-                currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+                currencyStyle: CafeType.label,
                 color: palette.priceInk,
               ),
             ],

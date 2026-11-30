@@ -2580,6 +2580,24 @@ class AppLocalizations {
       'reviewsWhatPeopleMention': 'What people mention',
       'reviewsMentionsNote':
           'Read from review wording in English and Arabic. It describes what people say and does not change the score.',
+      'reviewReply': 'Reply',
+      'reviewReplyEdit': 'Edit reply',
+      'reviewReplyDelete': 'Delete reply',
+      'reviewReplyHint': 'Write a public reply to this review',
+      'reviewReplySend': 'Post reply',
+      'reviewReplyFromBusiness': 'Reply from the business',
+      'reviewReplyPublicNote':
+          'Everyone can read your reply. It does not change your score.',
+      'reviewReplySaveFailed': 'Your reply was not saved. Try again.',
+      'reviewReplyDeleted': 'Reply deleted',
+      'reviewOwnerCannotReview':
+          'You can\'t review your own business. You can reply to its reviews.',
+      'productManagerCafeNote':
+          'Your café\'s items are edited in the menu, the one list the till and the QR menu read.',
+      'productAvailableToOrder': 'Available to order',
+      'orderHandToCourier': 'Hand to courier',
+      'orderCourierTakesOver':
+          'The courier app takes it from here and marks it delivered.',
       'reviewsAllStars': 'All stars',
       'reviewsStarFilterTooltip': 'Filter by stars',
 
@@ -5499,6 +5517,22 @@ class AppLocalizations {
       'reviewsWhatPeopleMention': 'ما يذكره الناس',
       'reviewsMentionsNote':
           'مستخلصة من صياغة المراجعات بالعربية والإنجليزية. تصف ما يقوله الناس، ولا تغيّر النتيجة.',
+      'reviewReply': 'رد',
+      'reviewReplyEdit': 'تعديل الرد',
+      'reviewReplyDelete': 'حذف الرد',
+      'reviewReplyHint': 'اكتب ردًا علنيًا على هذه المراجعة',
+      'reviewReplySend': 'نشر الرد',
+      'reviewReplyFromBusiness': 'رد صاحب النشاط',
+      'reviewReplyPublicNote': 'الكل يقدر يقرأ ردك، ومش بيغيّر النتيجة.',
+      'reviewReplySaveFailed': 'ردك ما اتحفظش. حاول تاني.',
+      'reviewReplyDeleted': 'اتحذف الرد',
+      'reviewOwnerCannotReview':
+          'مينفعش تكتب مراجعة لنشاطك. تقدر ترد على المراجعات.',
+      'productManagerCafeNote':
+          'أصناف الكافيه بتتعدّل من القائمة، نفس القائمة اللي بيقرا منها الكاشير ومنيو الـQR.',
+      'productAvailableToOrder': 'متاح للطلب',
+      'orderHandToCourier': 'سلّم للمندوب',
+      'orderCourierTakesOver': 'تطبيق المندوب بيكمّل من هنا ويعلّم إن الطلب اتسلّم.',
       'reviewsAllStars': 'كل النجوم',
       'reviewsStarFilterTooltip': 'تصفية حسب النجوم',
 
@@ -8574,6 +8608,20 @@ class AppLocalizations {
   String get reviewsWhatPeopleMention =>
       _translate('reviewsWhatPeopleMention');
   String get reviewsMentionsNote => _translate('reviewsMentionsNote');
+  String get reviewReply => _translate('reviewReply');
+  String get reviewReplyEdit => _translate('reviewReplyEdit');
+  String get reviewReplyDelete => _translate('reviewReplyDelete');
+  String get reviewReplyHint => _translate('reviewReplyHint');
+  String get reviewReplySend => _translate('reviewReplySend');
+  String get reviewReplyFromBusiness => _translate('reviewReplyFromBusiness');
+  String get reviewReplyPublicNote => _translate('reviewReplyPublicNote');
+  String get reviewReplySaveFailed => _translate('reviewReplySaveFailed');
+  String get reviewReplyDeleted => _translate('reviewReplyDeleted');
+  String get reviewOwnerCannotReview => _translate('reviewOwnerCannotReview');
+  String get productManagerCafeNote => _translate('productManagerCafeNote');
+  String get productAvailableToOrder => _translate('productAvailableToOrder');
+  String get orderHandToCourier => _translate('orderHandToCourier');
+  String get orderCourierTakesOver => _translate('orderCourierTakesOver');
   String get reviewsAllStars => _translate('reviewsAllStars');
   String get reviewsStarFilterTooltip =>
       _translate('reviewsStarFilterTooltip');

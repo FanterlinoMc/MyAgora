@@ -15,13 +15,19 @@
 //   figure nobody wrote. The chart is the centre of the page because the
 //   totals are answered by the cards above it in one sweep.
 //
-// OWN-WORLD: The page is themed throughout — `colorScheme` roles,
-//   `hairlineOn(context)`, `accentOn(context)` — in both light and dark. The
-//   only filled accent is the bar mark and the rank chip, and neither carries
-//   text; where accent does carry text it is `AgoraTokens.onAccent` navy.
+// OWN-WORLD: The page is themed throughout on `colorScheme` roles — rules on
+//   `outlineVariant`, the money figures and the bar mark on `primary` — in
+//   both light and dark, the same roles the redesigned Insights (2h/3c)
+//   siblings use. The only filled accent is the bar mark.
+//   NOT a café surface: any store type opens it from the owner dashboard, so
+//   it stays on the app's (redesign) theme, not `CafePalette` (2026-11-30).
 //   This screen is *pushed* (from 2h's action grid and 3c's side nav), not a
-//   shell tab, so it takes a back affordance rather than 3c's side rail —
-//   see the note on `DashboardDesktopNav` below.
+//   shell tab, so it takes a back affordance rather than 3c's side rail.
+//
+// ONE HOME FOR "WHAT IS SELLING" (CTO, 2026-11-30, merchant audit item 9):
+//   Insights (`/Dashboard`) owns the item board. This screen is takings over
+//   time only; the old "Most ordered items" panel is gone, and a quiet link
+//   under the chart goes back to Insights.
 //
 // HONESTY — every figure and where it comes from:
 //   · Today's takings / today's orders — `orders` rows for this store, bucketed
@@ -42,10 +48,9 @@
 //   · Busiest hour is the mode of the local order hour across the whole read,
 //     and the caption says how many orders sit in it so a "peak" of two is not
 //     mistaken for a pattern. It used to be the UTC hour, three hours out.
-//   · Most ordered items come from `order_items` (which the store owner can
-//     read — `order_items_access`), falling back to the `items` JSON on the
-//     order. When neither exists the panel says the breakdown was not recorded
-//     rather than showing an empty list that reads as "you sold nothing".
+//   · Which items sell is NOT drawn here: Insights' "What is selling" answers
+//     it (30 days, cancelled excluded). `AnalyticsData.mostOrderedItems` is
+//     still filled by the repository but no screen reads it.
 //   · This store's rows are ALL its rows: `getStoreAnalytics` filters on
 //     `store_id` alone, so a coffee shop's counter orders and its marketplace
 //     delivery orders are in the same totals. The orders card says the mix.
@@ -93,16 +98,15 @@
 //
 // WIDTHS THIS WAS BUILT AGAINST (3c's arithmetic)
 //   Desktop inner = viewport − 2×32, capped at the 1376 spine and centred.
-//   Split = chart column (flex, floor 440) + 436 items panel, gap 28 → 904.
+//   The chart takes the full inner width (the items panel beside it went to
+//   Insights on 2026-11-30), so its 14 slots only widen; bars stay at the
+//   24 cap and the leftover is air.
 //   KPI goes four-up at 860 and two-up below: money plates are wider than 3c's
 //   rank plates, so the floor is 860, not 3c's 720.
-//   1440: inner 1376 → KPI 332 (300 inside); chart column 912, panel 876 wide.
-//   1280: inner 1216 → KPI 292; chart column 752, panel 716.
-//   1272: inner 1208 → KPI 290; chart column 744, panel 708.
-//   1024 (POS tablet, landscape): inner 960 → KPI 228 (196 inside); chart
-//        column 496, panel interior 460 → 14 slots of 32.9, bars at the 24 cap.
-//   900:  inner 836 → under both floors: KPI two-up at 410, panels stacked at
-//        836. This is the narrowest desktop composition.
+//   1440: inner 1376 → KPI 332 (300 inside).
+//   1280: inner 1216 → KPI 292.
+//   1024 (POS tablet, landscape): inner 960 → KPI 228 (196 inside).
+//   900:  inner 836 → KPI two-up at 410. The narrowest desktop composition.
 //   899:  the mobile composition, clamped to the 424 frame.
 //   424:  interior 388 → KPI two-up 186 (154 inside); panel interior 352 → 14
 //        slots of 25.1, bars 22.1 with a 3px gap.
@@ -110,13 +114,6 @@
 //        bars 14.7. Every numeral plate is inside `withNoTextScaling` +
 //        `FittedBox`, so Arabic at 1.3× shrinks the figure rather than bursting
 //        the card.
-//
-// NEEDS A PARAMETER ELSEWHERE (not changed here — `lib/ui/store/**` is shipped
-//   2h/3c work): `DashboardDesktopNav` hard-codes `selected: true` on its
-//   Overview row, so this screen cannot reuse the rail without lighting the
-//   wrong destination. It wants a `selected` field on `_NavRow` lifted to a
-//   parameter of `DashboardDesktopNav` before any second desktop business
-//   screen can share it.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,10 +122,28 @@ import 'package:go_router/go_router.dart';
 import '../Widgets/adaptive_appbar.dart';
 import '../Widgets/design_tokens.dart';
 import '../helpers/localization_helper.dart';
+import '../helpers/search_text.dart' show latinDigits;
 import '../l10n/app_localizations.dart';
 import '../ui/pages/User/orders_data.dart' show orderPriceNumerals;
 import '../ui/pages/explore/web/ranked_desktop_kit.dart';
 import 'providers.dart';
+
+// ── Type on the redesign's readability floor ────────────────────────────────
+//
+// Body at least 16 px, secondary text at least 14 px (docs/design/redesign/
+// BRIEF.md, Part 1). Arabic goes through `ref.localizedStyle`, which keeps the
+// Latin size (the old −2 px was dropped 2026-11-30) and takes only the
+// leading and cleared tracking, so no per-screen size workaround is needed.
+abstract final class _AnalyticsType {
+  static const TextStyle body =
+      TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.5);
+  static const TextStyle small =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.5);
+  static const TextStyle label =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+  static const TextStyle eyebrow =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 0.5);
+}
 
 // ── Measurements ────────────────────────────────────────────────────────────
 
@@ -141,16 +156,6 @@ const double _cardGap = AgoraTokens.s16;
 /// inside its padding, which is where a six-figure sum at [AgoraTokens.numeral24]
 /// stops needing `FittedBox` to shrink it.
 const double _fourUpMinWidth = 860;
-
-/// The narrowest the chart column may be beside the items panel. At 440 the
-/// panel is 404 inside `RankedPanel`'s 18 padding, giving the fortnight 28.8px
-/// slots — still above the bar cap, so the marks do not thin.
-const double _minChartColumn = 440;
-
-const double _itemsColumn = AgoraTokens.webSideColumnMax;
-
-const double _splitFloor =
-    _minChartColumn + AgoraTokens.webColumnGapMax + _itemsColumn;
 
 /// The window the chart covers. One fortnight, at every width, so a tablet
 /// rotating between 1024 and 768 does not change what the chart is *of*. It
@@ -165,10 +170,6 @@ const double _barCapRadius = 4;
 
 const double _plotHeightMobile = 140;
 const double _plotHeightWide = 184;
-
-/// How many rows the item board shows before it stops. Ten was the old number
-/// and made the panel taller than the chart beside it.
-const int _topItemCount = 8;
 
 // ── Screen ──────────────────────────────────────────────────────────────────
 
@@ -243,8 +244,8 @@ class _MobileAnalytics extends ConsumerWidget {
   }
 }
 
-/// At and above the web breakpoint: a masthead, the KPI row, and the chart
-/// beside the item board once there is room for both.
+/// At and above the web breakpoint: a masthead, the KPI row,
+/// and the chart under it at full width.
 class _DesktopAnalytics extends ConsumerWidget {
   final String storeId;
 
@@ -385,7 +386,7 @@ class _Masthead extends ConsumerWidget {
                   subline,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                  style: ref.localizedStyle(_AnalyticsType.body).copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                 ),
@@ -426,7 +427,7 @@ class _BackButton extends StatelessWidget {
         child: Material(
           color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
           shape: CircleBorder(
-            side: BorderSide(color: AgoraTokens.hairlineOn(context)),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -453,7 +454,7 @@ class _BackButton extends StatelessWidget {
   }
 }
 
-/// The KPI row, the chart and the item board.
+/// The KPI row, the chart, and the way to "what is selling" on Insights.
 class _Figures extends StatelessWidget {
   final AnalyticsData data;
   final bool wide;
@@ -462,41 +463,106 @@ class _Figures extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chart = _RevenuePanel(data: data, wide: wide);
-    final items = _TopItemsPanel(data: data);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final split = wide && constraints.maxWidth >= _splitFloor;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (!wide) ...<Widget>[
-              _MobilePeriodLine(data: data),
-              const SizedBox(height: AgoraTokens.s14),
-            ],
-            _KpiRow(data: data),
-            SizedBox(height: wide ? AgoraTokens.s22 : AgoraTokens.s14),
-            if (split)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(child: chart),
-                  const SizedBox(width: AgoraTokens.webColumnGapMax),
-                  SizedBox(width: _itemsColumn, child: items),
-                ],
-              )
-            else ...<Widget>[
-              chart,
-              const SizedBox(height: AgoraTokens.s18),
-              items,
-            ],
-          ],
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (!wide) ...<Widget>[
+          _MobilePeriodLine(data: data),
+          const SizedBox(height: AgoraTokens.s14),
+        ],
+        _KpiRow(data: data),
+        SizedBox(height: wide ? AgoraTokens.s22 : AgoraTokens.s14),
+        _RevenuePanel(data: data, wide: wide),
+        const SizedBox(height: AgoraTokens.s10),
+        const _InsightsLink(),
+      ],
     );
+  }
+}
+
+/// "What is selling · Insights →": the item board lives on Insights
+/// (`/Dashboard`) since 2026-11-30, so this screen points there instead of
+/// keeping a second answer that could disagree with it.
+///
+/// Opened from Insights (2h's action grid, or 3c's side nav on `/Dashboard`):
+/// pop back to it, because pushing `/Dashboard` would stack Insights →
+/// Analytics → Insights. Opened from anywhere else (3c's side nav also draws
+/// on `/OwnerPosts`): replace this route with Insights, so back returns to
+/// where the owner started. A cold link: go. The same rule as merchant's
+/// `_returnToManager` in `product.dart`.
+class _InsightsLink extends ConsumerWidget {
+  const _InsightsLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    final label = '${l10n.dashboardSellingTitle} · ${l10n.ownerNavInsights}';
+
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Semantics(
+        link: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: () => _open(context),
+        child: InkWell(
+          onTap: () => _open(context),
+          borderRadius: BorderRadius.circular(AgoraTokens.r10),
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    Icons.insights_outlined,
+                    size: AgoraTokens.icon19,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AgoraTokens.s10),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(_AnalyticsType.label)
+                          .copyWith(color: colors.primary),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  // `arrow_forward` is `matchTextDirection`: it mirrors itself.
+                  Icon(
+                    Icons.arrow_forward,
+                    size: AgoraTokens.icon19,
+                    color: colors.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _open(BuildContext context) {
+    const insights = '/Dashboard';
+    final matches =
+        GoRouter.of(context).routerDelegate.currentConfiguration.matches;
+    final openedFromInsights = matches.length >= 2 &&
+        matches[matches.length - 2].matchedLocation == insights;
+    if (openedFromInsights && Navigator.of(context).canPop()) {
+      context.pop();
+    } else if (Navigator.of(context).canPop()) {
+      context.pushReplacement(insights);
+    } else {
+      context.go(insights);
+    }
   }
 }
 
@@ -514,7 +580,7 @@ class _MobilePeriodLine extends ConsumerWidget {
 
     return Text(
       line,
-      style: ref.localizedStyle(AgoraTokens.body13).copyWith(
+      style: ref.localizedStyle(_AnalyticsType.small).copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
     );
@@ -630,7 +696,7 @@ class _Card extends ConsumerWidget {
         ),
         borderRadius: BorderRadius.circular(AgoraTokens.r16),
         border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
+          color: theme.colorScheme.outlineVariant,
           width: AgoraTokens.hairlineWidth,
         ),
       ),
@@ -642,7 +708,7 @@ class _Card extends ConsumerWidget {
             ref.eyebrow(eyebrow),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+            style: ref.localizedStyle(_AnalyticsType.eyebrow).copyWith(
                   color: muted,
                 ),
           ),
@@ -654,8 +720,7 @@ class _Card extends ConsumerWidget {
               caption!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: ref.localizedStyle(_AnalyticsType.label)
                   .copyWith(color: muted),
             ),
           ],
@@ -667,8 +732,7 @@ class _Card extends ConsumerWidget {
               secondCaption!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
+              style: ref.localizedStyle(_AnalyticsType.label)
                   .copyWith(color: muted),
             ),
           ],
@@ -693,7 +757,7 @@ class _MoneyPlate extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Plate(
       text: orderPriceNumerals(value),
-      color: AgoraTokens.accentOn(context),
+      color: Theme.of(context).colorScheme.primary,
     );
   }
 }
@@ -828,7 +892,9 @@ class _RevenuePanel extends ConsumerWidget {
     final captions = <String>[
       if (peakDay != null)
         l10n.analyticsBusiestDay(
-          MaterialLocalizations.of(context).formatMediumDate(peakDay.date),
+          latinDigits(
+            MaterialLocalizations.of(context).formatMediumDate(peakDay.date),
+          ),
           '${orderPriceNumerals(peakDay.revenue)} ${l10n.egp}',
         ),
       if (data.peakHour != null)
@@ -849,7 +915,7 @@ class _RevenuePanel extends ConsumerWidget {
             // The money the chart is *of*, said once, so no bar needs a label.
             '${l10n.egp} · ${l10n.dashboardGoodsOnly}',
             style:
-                ref.localizedStyle(AgoraTokens.label115).copyWith(color: muted),
+                ref.localizedStyle(_AnalyticsType.label).copyWith(color: muted),
           ),
           const SizedBox(height: AgoraTokens.s14),
           if (peak <= 0)
@@ -857,8 +923,7 @@ class _RevenuePanel extends ConsumerWidget {
               padding: const EdgeInsetsDirectional.symmetric(vertical: 12),
               child: Text(
                 l10n.analyticsNoRevenueInWindow,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
+                style: ref.localizedStyle(_AnalyticsType.body)
                     .copyWith(color: muted),
               ),
             )
@@ -901,12 +966,12 @@ class _Plot extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final rule = AgoraTokens.hairlineOn(context);
+    final rule = theme.colorScheme.outlineVariant;
     final plotHeight = wide ? _plotHeightWide : _plotHeightMobile;
     final dates = MaterialLocalizations.of(context);
 
     final labelStyle =
-        ref.localizedStyle(AgoraTokens.label11).copyWith(color: muted);
+        ref.localizedStyle(_AnalyticsType.label).copyWith(color: muted);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -920,7 +985,7 @@ class _Plot extends ConsumerWidget {
             orderPriceNumerals(peak),
             textDirection: TextDirection.ltr,
             maxLines: 1,
-            style: AgoraTokens.numerals(AgoraTokens.label11)
+            style: AgoraTokens.numerals(_AnalyticsType.label)
                 .copyWith(color: muted),
           ),
         ),
@@ -957,7 +1022,7 @@ class _Plot extends ConsumerWidget {
                         peak: peak,
                         plotHeight: plotHeight,
                         message: <String>[
-                          dates.formatMediumDate(day.date),
+                          latinDigits(dates.formatMediumDate(day.date)),
                           '${orderPriceNumerals(day.revenue)} ${l10n.egp}',
                           l10n.ordersCountSummary(day.orders),
                         ].join(' · '),
@@ -977,7 +1042,7 @@ class _Plot extends ConsumerWidget {
           children: <Widget>[
             Flexible(
               child: Text(
-                dates.formatMediumDate(days.first.date),
+                latinDigits(dates.formatMediumDate(days.first.date)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: labelStyle,
@@ -987,7 +1052,7 @@ class _Plot extends ConsumerWidget {
               const SizedBox(width: AgoraTokens.s10),
               Flexible(
                 child: Text(
-                  dates.formatMediumDate(days.last.date),
+                  latinDigits(dates.formatMediumDate(days.last.date)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
@@ -1042,7 +1107,7 @@ class _Column extends StatelessWidget {
               decoration: BoxDecoration(
                 // One colour for every bar. Colouring by height would burn the
                 // only free channel on what the bar's length already says.
-                color: AgoraTokens.accentOn(context),
+                color: Theme.of(context).colorScheme.primary,
                 // A rounded data-end, square at the baseline.
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(_barCapRadius),
@@ -1052,131 +1117,6 @@ class _Column extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-// ── The item board ──────────────────────────────────────────────────────────
-
-class _TopItemsPanel extends ConsumerWidget {
-  final AnalyticsData data;
-
-  const _TopItemsPanel({required this.data});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final items = data.mostOrderedItems.take(_topItemCount).toList();
-
-    return RankedPanel(
-      title: l10n.mostOrderedItems,
-      child: items.isEmpty
-          // Not an empty list, which would read as "you sold nothing" when the
-          // orders above it say otherwise. `order_items` carries no row for
-          // these orders and the `items` JSON on them is empty.
-          ? Text(
-              l10n.analyticsNoItemBreakdown,
-              style: ref.localizedStyle(AgoraTokens.body135).copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (var index = 0; index < items.length; index++) ...<Widget>[
-                  if (index > 0) const SizedBox(height: 12),
-                  _ItemRow(rank: index + 1, item: items[index]),
-                ],
-              ],
-            ),
-    );
-  }
-}
-
-class _ItemRow extends ConsumerWidget {
-  final int rank;
-  final OrderedItemStats item;
-
-  const _ItemRow({required this.rank, required this.item});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final name = item.name.trim();
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        // Accent-filled, so its numeral is navy — white on #4FB8F0 is 2.22:1.
-        MediaQuery.withNoTextScaling(
-          child: Container(
-            width: AgoraTokens.avatar32,
-            height: AgoraTokens.avatar32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AgoraTokens.accent,
-              borderRadius: BorderRadius.circular(AgoraTokens.r10),
-            ),
-            child: Text(
-              rank.toString(),
-              textDirection: TextDirection.ltr,
-              maxLines: 1,
-              style: AgoraTokens.numerals(AgoraTokens.label12)
-                  .copyWith(color: AgoraTokens.onAccent),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                // The row never invents a name: an order line that carried
-                // none says so, in the reader's language.
-                name.isEmpty ? l10n.analyticsUnnamedItem : name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: ref.localizedStyle(AgoraTokens.title14).copyWith(
-                      color: theme.colorScheme.onSurface,
-                    ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                l10n.analyticsSoldCount(item.totalQuantity.toString()),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ref.localizedStyle(AgoraTokens.label115).copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: AgoraTokens.s10),
-        // Capped rather than Flexible: a Flexible here would halve the row and
-        // leave the name wrapping beside empty space.
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 140),
-          child: MediaQuery.withNoTextScaling(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(
-                '${orderPriceNumerals(item.totalRevenue)} ${l10n.egp}',
-                textDirection: TextDirection.ltr,
-                maxLines: 1,
-                style: AgoraTokens.numerals(AgoraTokens.numeral17)
-                    .copyWith(color: theme.colorScheme.onSurface),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1240,7 +1180,7 @@ class _Message extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   body!,
-                  style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                  style: ref.localizedStyle(_AnalyticsType.body).copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                 ),
@@ -1280,7 +1220,7 @@ String? _periodLine(
   final first = data.firstOrderAt;
   if (first == null) return null;
   return l10n.analyticsSincePeriod(
-    MaterialLocalizations.of(context).formatMediumDate(first),
+    latinDigits(MaterialLocalizations.of(context).formatMediumDate(first)),
   );
 }
 
@@ -1316,6 +1256,8 @@ class AnalyticsData {
   /// Local calendar date → order count.
   final Map<String, int> dailyOrders;
 
+  /// Still filled by `AnalyticsRepository`, but no screen draws it since
+  /// 2026-11-30: "what is selling" has one home, Insights.
   final List<OrderedItemStats> mostOrderedItems;
   final double todayRevenue;
   final int todayOrders;
@@ -1336,10 +1278,8 @@ class AnalyticsData {
 
   /// Of [totalOrders], how many had any line items to read.
   ///
-  /// Counted but not yet drawn: the item board's empty state says the
-  /// breakdown was not recorded without quantifying it. It is here so that
-  /// sentence can name a number ("none of these 40 orders recorded lines")
-  /// without another pass over the rows.
+  /// Counted but not drawn: the item board it was meant for moved to
+  /// Insights on 2026-11-30.
   final int itemisedOrders;
 
   /// The span the figures actually cover, from the rows. [firstOrderAt] is the

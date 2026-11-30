@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Feed, after the live app (spec 2a phone / 4d desktop: shopping_feed.dart,
+       feed/feed_desktop_page.dart, feed_post_list.dart, enhanced_feed.dart,
+       post_actions_row.dart), in the prototype's tokens (BRIEF part 1d).
+       Page-scoped classes are fd-*. Logical properties only.
+
+       Phone (<900): the tab chips, then a stream of posts. Each post is the
+       live stream variant: header inset, media edge to edge, caption, actions,
+       a hairline between posts. No cards.
+       Desktop (>=900): the live 4d composition inside the shell: a left rail
+       (eyebrow + the tabs as rail items), a column of post cards, and a right
+       rail (Open the board, New businesses worth a look) when the page is wide
+       enough. Columns drop from three to two to one by the page's own width
+       (container queries in rem, so 200% text falls back too).
+
+       Not drawn (BRIEF 1b/1c/1d): likes and their counts, Follow and the
+       Following tab, the followed-stores rail, monthly movers (flag off in
+       live), the bell (no notifications screen; push is excluded). The
+       shell's top bar carries the title and Search. */
+    .fd { container-type: inline-size; }
+    .fd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+    .fd-rail, .fd-aside { display: none; }
+    .fd-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; align-content: start; }
+
+    /* The tab chips (live _FeedTabs: For you · Top ranked; one row, scrolls). */
+    .fd-chips { display: flex; flex-wrap: nowrap; gap: var(--space-2); overflow-x: auto; padding-block: 0.125rem; scrollbar-width: none; }
+    .fd-chips::-webkit-scrollbar { display: none; }
+    .fd-chips .ma-chip { flex: none; }
+    .fd-chips .ma-chip[aria-selected="true"] { background: var(--primary-tint); border-color: var(--primary); color: var(--primary); font-weight: var(--fw-semibold); }
+
+    /* ---------------------------------------------------------- posts */
+    .fd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); list-style: none; margin: 0; padding: 0; }
+    .fd-list > li { display: grid; min-inline-size: 0; }
+    .fd-list .ma-post { max-inline-size: 100%; }
+    .fd-list .ma-post__head { grid-template-columns: auto minmax(0, 1fr); }
+    .fd-avatar { inline-size: 2.5rem; block-size: 2.5rem; border-radius: 50%; }
+    .fd-nameline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); min-inline-size: 0; }
+    .fd-nameline .ma-pill--rank { flex: none; max-inline-size: 100%; }
+    .fd-meta { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+    .fd-meta .ma-num { unicode-bidi: isolate; }
+    .fd-why { grid-column: 1 / -1; justify-self: start; }
+    .fd-list .ma-post__media { cursor: zoom-in; }
+    .fd-list .ma-post__media.is-video { cursor: pointer; }
+    /* Live _DurationChip: m:ss, kept left to right, at the media's lower end. */
+    .fd-dur {
+      position: absolute; inset-block-end: var(--space-3); inset-inline-end: var(--space-3);
+      padding: 0.125rem 0.625rem; border-radius: var(--radius-pill);
+      background: var(--text); color: var(--bg);
+      font-family: var(--font-numeral); font-size: var(--fs-small); line-height: var(--lh-small);
+      direction: ltr; unicode-bidi: isolate;
+    }
+    .fd-open { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; padding: 0; margin: 0; background: transparent; cursor: zoom-in; }
+    .fd-open:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+    .ma-post__more[hidden] { display: none; }
+    .fd-list .ma-post__actions { gap: var(--space-1) var(--space-2); }
+    .fd-list .ma-post__offer { margin-inline-start: auto; }
+
+    /* Phone: the live stream variant, posts edge to edge with a hairline. */
+    @media (max-width: 899.98px) {
+      .fd-list { gap: 0; margin-inline: calc(-1 * var(--gutter)); }
+      .fd-list .ma-post { border: 0; border-radius: 0; border-block-end: var(--border); background: transparent; }
+      .fd-list > li:last-child .ma-post { border-block-end: 0; }
+      .fd-list .ma-post__head, .fd-list .ma-post__body { padding-inline: var(--gutter); }
+      .fd-list .ma-post__body { padding-block-end: var(--space-5); }
+    }
+
+    /* Footer of the list (live _FeedFooter): the end line. */
+    .fd-end { margin: 0; padding: var(--space-5) var(--space-4) var(--space-2); text-align: center; color: var(--text-muted); border-block-start: var(--border); }
+    @media (max-width: 899.98px) { .fd-end { border-block-start: 0; } }
+    .fd-fail { display: grid; justify-items: center; gap: var(--space-2); }
+    .fd-fail p { margin: 0; }
+    .fd-wrap .ma-empty__owner { font-size: var(--fs-body); }
+
+    /* ---------------------------------------------------------- rails */
+    .fd-eyebrow { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+    :lang(ar) .fd-eyebrow { letter-spacing: 0; }
+    .fd-railnav { display: grid; gap: var(--space-1); }
+    .fd-railitem {
+      display: flex; align-items: center; gap: var(--space-3);
+      min-block-size: var(--tap); padding: var(--space-2) var(--space-3);
+      border: 1px solid transparent; border-radius: var(--radius-md);
+      background: transparent; color: var(--text-muted);
+      font: inherit; font-weight: var(--fw-medium); text-align: start; cursor: pointer;
+    }
+    .fd-railitem .ma-icon { inline-size: 1.125rem; block-size: 1.125rem; flex: none; }
+    .fd-railitem:hover { background: var(--surface-2); color: var(--text); }
+    .fd-railitem[aria-selected="true"] { background: var(--primary-tint); border-color: var(--primary); color: var(--primary); font-weight: var(--fw-semibold); }
+    .fd-railitem:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    .fd-aside { gap: var(--space-4); }
+    .fd-boardlink { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap); justify-self: start; }
+    .fd-panel { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+    .fd-panel__title { margin: 0; font-family: var(--font-heading); font-size: var(--fs-body); line-height: var(--lh-h3); font-weight: var(--fw-semibold); }
+    .fd-newlist { list-style: none; margin: 0; padding: 0; display: grid; }
+    .fd-newrow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); min-block-size: 3.5rem; padding-block: var(--space-1); color: var(--text); text-decoration: none; border-radius: var(--radius-md); }
+    .fd-newrow:hover .fd-newrow__name { color: var(--primary); text-decoration: underline; }
+    .fd-newrow__body { display: grid; min-inline-size: 0; }
+    .fd-newrow__name { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+    .fd-newrow__meta { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+    .fd-newrow .ma-avatar { inline-size: 2.25rem; block-size: 2.25rem; border-radius: 50%; }
+
+    /* Two columns: rail + card column (live: >= webFeedTwoColumnMin). */
+    @media (min-width: 900px) {
+      @container (min-width: 50rem) {
+        .fd-grid { grid-template-columns: 12rem minmax(0, 38.75rem); justify-content: center; gap: var(--space-6); }
+        .fd-rail { display: grid; gap: var(--space-4); align-content: start; position: sticky; inset-block-start: calc(var(--topbar-h) + var(--space-5)); }
+        .fd-chips { display: none; }
+      }
+      /* Three columns: plus the right rail (live: >= webFeedThreeColumnMin). */
+      @container (min-width: 66rem) {
+        .fd-grid { grid-template-columns: 11rem minmax(0, 36rem) minmax(14rem, 17rem); gap: var(--space-6); }
+        .fd-aside { display: grid; align-content: start; position: sticky; inset-block-start: calc(var(--topbar-h) + var(--space-5)); }
+      }
+    }
+
+    /* Viewer: a full-screen <dialog> (live EnhancedReelsFeedScreen for video,
+       ImageFullScreenViewer for a photo). Flat ink in both themes. */
+    .fd-viewer {
+      inline-size: 100%; block-size: 100%;
+      max-inline-size: 100vw; max-block-size: 100vh; max-block-size: 100dvh;
+      margin: 0; padding: 0; border: 0;
+      background: #0F2A1D; color: #FFFFFF;
+    }
+    .fd-viewer::backdrop { background: #0F2A1D; }
+    .fd-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+    .fd-viewer__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--gutter); }
+    .fd-viewer__title { font-family: var(--font-heading); font-weight: var(--fw-semibold); overflow-wrap: anywhere; min-inline-size: 0; margin: 0; font-size: var(--fs-body); }
+    .fd-viewer__close { color: #FFFFFF; flex: none; border: 1px solid rgba(255, 255, 255, 0.6); }
+    .fd-viewer__close:hover { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
+    .fd-viewer__close:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+    .fd-viewer__stage {
+      display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+      place-items: center; padding: var(--space-2) var(--gutter); min-block-size: 0; min-inline-size: 0;
+      container-type: size;
+    }
+    .fd-viewer__slot {
+      display: grid; place-items: center; align-content: center; gap: var(--space-2);
+      inline-size: min(100cqi, 80cqb); block-size: auto;
+      aspect-ratio: 4 / 5; overflow: hidden; text-align: center;
+      border-radius: var(--radius-lg);
+      background: var(--tint, #EDF4EF); color: #0F2A1D;
+      font-weight: var(--fw-medium);
+    }
+    .fd-viewer__slot .ma-icon { inline-size: 3rem; block-size: 3rem; }
+    .fd-viewer__foot { display: grid; gap: var(--space-3); padding: var(--space-3) var(--gutter) var(--space-5); color: #FFFFFF; }
+    .fd-viewer__foot p { margin: 0; max-inline-size: var(--measure); }
+    .fd-viewer__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .fd-viewer__acts .ma-btn { color: #FFFFFF; border-color: rgba(255, 255, 255, 0.6); background: transparent; }
+    .fd-viewer__acts .ma-btn:hover { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
+    .fd-viewer__acts .ma-btn:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+    html.fd-lock { overflow: hidden; }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div class="fd-wrap" id="fd-root"></div>
+  </main>
+  <div class="ma-toast" id="fd-toast" role="status" aria-live="polite" hidden></div>
+  <dialog class="fd-viewer" id="fd-viewer" aria-labelledby="fd-viewer-title">
+    <div class="fd-viewer__bar">
+      <h2 class="fd-viewer__title" id="fd-viewer-title"></h2>
+      <button type="button" class="ma-iconbtn fd-viewer__close" id="fd-viewer-close"></button>
+    </div>
+    <div class="fd-viewer__stage"><div class="fd-viewer__slot" id="fd-viewer-slot" role="img"></div></div>
+    <div class="fd-viewer__foot">
+      <p id="fd-viewer-foot"></p>
+      <div class="fd-viewer__acts">
+        <button type="button" class="ma-btn ma-btn--quiet" id="fd-viewer-share"></button>
+        <a class="ma-btn ma-btn--quiet" id="fd-viewer-offer" href="#"></a>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'fd.listTitle': 'Posts',
+        'fd.captionLong': '[Caption text: a longer caption, long enough to run past three lines on a phone, so the rest of it opens with “more”. The business writes this part; here it only shows how a long caption folds and opens again.]',
+        'fd.viewerTitle': 'Video from {business}',
+        'fd.photoTitle': 'Photo from {business}',
+        'fd.viewerSlot': '[Video]',
+        'fd.photoSlot': '[Photo]',
+        'fd.openPhoto': 'Open the photo',
+        'fd.viewerNote': '[Caption text]',
+        'fd.duration': '[0:15]',
+        'fd.durationLabel': 'Length {d}',
+        'fd.shareFail': 'The link couldn’t be copied.',
+        'fd.ownerLine': 'Own a business here? You can post photos and videos from My business.',
+        'fd.ownerLink': 'Go to Posts & chat',
+        'fd.monogram': '[B]',
+        'fd.end': 'You’ve reached the end of the Feed.',
+        'fd.moreFail': 'Couldn’t load more posts.',
+        'fd.openBoard': 'Open the board',
+        'fd.newTitle': 'New businesses worth a look',
+        'fd.reviewsSoFar': '[3] reviews so far'
+      },
+      ar: {
+        'fd.listTitle': 'المنشورات',
+        'fd.captionLong': '[نص المنشور: كلام أطول، طويل كفاية إنه يعدّي تلات سطور على الموبايل، فباقيه يتفتح بـ «أكتر». المكان هو اللي بيكتب الجزء ده؛ هنا بس بيوضح الكلام الطويل بيتطوي ويتفتح إزاي.]',
+        'fd.viewerTitle': 'فيديو من {business}',
+        'fd.photoTitle': 'صورة من {business}',
+        'fd.viewerSlot': '[فيديو]',
+        'fd.photoSlot': '[صورة]',
+        'fd.openPhoto': 'افتح الصورة',
+        'fd.viewerNote': '[نص المنشور]',
+        'fd.duration': '[0:15]',
+        'fd.durationLabel': 'المدة {d}',
+        'fd.shareFail': 'مقدرناش ننسخ اللينك.',
+        'fd.ownerLine': 'عندك مكان هنا؟ تقدر تنشر صور وفيديوهات من «شغلي».',
+        'fd.ownerLink': 'روح للمنشورات والشات',
+        'fd.monogram': '[م]',
+        'fd.end': 'كده وصلت لآخر المنشورات.',
+        'fd.moreFail': 'مقدرناش نجيب منشورات تانية.',
+        'fd.openBoard': 'افتح الترتيب',
+        'fd.newTitle': 'أماكن جديدة تستاهل تبص عليها',
+        'fd.reviewsSoFar': '[3] مراجعة لحد دلوقتي'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+
+      // ---- Inputs from the URL -------------------------------------------
+      // ?tab=top opens Top ranked · ?empty=1 shows the empty Feed ·
+      // ?more=fail shows the live footer for a next page that failed to load.
+      var isEmpty = qs.get('empty') === '1';
+      var moreFail = qs.get('more') === 'fail';
+      var tab = qs.get('tab') === 'top' ? 'top' : 'foryou';
+      var biz = T('common.placeholderBusiness');
+
+      MA.mountShell({ kind: 'customer', active: 'feed', title: T('feed.title'), back: null });
+
+      // Six placeholder posts per tab, each from a different category, photo
+      // and video mixed. For you is newest first; Top ranked walks the board.
+      var POSTS = {
+        foryou: [
+          { cat: 'beauty-spa',     video: false },
+          { cat: 'tech-stores',    video: true },
+          { cat: 'pets',           video: false, long: true },
+          { cat: 'fashion',        video: true },
+          { cat: 'home-services',  video: false },
+          { cat: 'coffee-shops',   video: false }
+        ],
+        top: [
+          { cat: 'health-medical', video: true },
+          { cat: 'event-planning', video: false },
+          { cat: 'hotels-travel',  video: false, long: true },
+          { cat: 'shopping',       video: true },
+          { cat: 'active-life',    video: false },
+          { cat: 'art-entertainment', video: false }
+        ]
+      };
+      // Right rail: live _NewStoresPanel shows up to four.
+      var NEW_STORES = ['cinema', 'local-flavor', 'pets', 'tech-stores'];
+      var TABS = [['foryou', 'feed.tabForYou', 'discover'], ['top', 'feed.tabTopRanked', 'ranked']];
+
+      function bizHref(cat, hash) { return MA.href('~/screens/business.html' + (hash || ''), { cat: cat }); }
+      function whyHref(cat) { return MA.href('~/screens/earned.html', { 'for': 'business', cat: cat }); }
+      function chatHref(cat) { return MA.href('~/screens/chat.html', { biz: cat }); }
+
+      // "#[3]" kept whole and LTR inside either language's template.
+      function rankHtml(cat) {
+        return E(T('common.rankIn', { n: '@@N', cat: MA.catLabel(cat) }))
+          .replace('#@@N', '<bdi dir="ltr" class="ma-num">#[3]</bdi>');
+      }
+
+      function media(p, k) {
+        if (!p.video) {
+          return '<div class="ma-photo ma-post__media ma-cat-' + p.cat + '" data-photo="' + k + '">' +
+            '<button type="button" class="fd-open" aria-haspopup="dialog" aria-label="' + E(T('fd.openPhoto')) + '" data-openphoto="' + k + '"></button>' +
+            I('photo') + '<span aria-hidden="true">' + E(T('feed.photoLabel')) + '</span></div>';
+        }
+        return '<div class="ma-photo ma-post__media is-video ma-cat-' + p.cat + '" data-video="' + k + '">' +
+          '<span class="ma-post__badge">' + I('video') + E(T('feed.video')) + '</span>' +
+          '<button type="button" class="ma-post__play" aria-haspopup="dialog" aria-label="' + E(T('feed.play')) + '" data-play="' + k + '">' + I('play') + '</button>' +
+          '<span aria-hidden="true">' + E(T('feed.videoLabel')) + '</span>' +
+          '<span class="fd-dur" aria-label="' + E(T('fd.durationLabel', { d: T('fd.duration') })) + '">' + E(T('fd.duration')) + '</span></div>';
+      }
+
+      // One post, in the live order: header (avatar · name + rank chip ·
+      // category · time), media, caption with more/less, actions.
+      function post(p, k) {
+        var cat = p.cat;
+        var nameId = 'fd-name-' + k;
+        return '<li><article class="ma-post" aria-labelledby="' + nameId + '" data-cat="' + cat + '">' +
+          '<div class="ma-post__head">' +
+            '<span class="ma-avatar fd-avatar ma-avatar--biz ma-cat-' + cat + '" aria-hidden="true">' + E(T('fd.monogram')) + '</span>' +
+            '<div class="ma-post__who">' +
+              '<div class="fd-nameline"><a class="ma-post__name" id="' + nameId + '" href="' + E(bizHref(cat)) + '">' + E(biz) + '</a>' +
+                '<span class="ma-pill ma-pill--rank">' + rankHtml(cat) + '</span></div>' +
+              '<span class="fd-meta">' + E(MA.catLabel(cat)) + ' · <span class="ma-num">' + E(T('feed.timePlaceholder')) + '</span></span>' +
+            '</div>' +
+            '<a class="ma-textlink ma-whylink fd-why" href="' + E(whyHref(cat)) + '">' + E(T('common.howEarned')) + I('chevron', { dir: true }) + '</a>' +
+          '</div>' +
+          media(p, k) +
+          '<div class="ma-post__body">' +
+            '<p class="ma-post__caption is-clamped" id="fd-cap-' + k + '">' + E(T(p.long ? 'fd.captionLong' : 'feed.caption')) + '</p>' +
+            '<button type="button" class="ma-post__more" aria-expanded="false" aria-controls="fd-cap-' + k + '" data-more="' + E(T('feed.more')) + '" data-less="' + E(T('feed.less')) + '">' + E(T('feed.more')) + '</button>' +
+            '<div class="ma-post__actions">' +
+              '<button type="button" class="ma-btn ma-btn--quiet ma-share" data-share="' + cat + '">' + I('share') + E(T('feed.share')) + '</button>' +
+              '<a class="ma-btn ma-btn--quiet ma-share" href="' + E(chatHref(cat)) + '">' + I('chat') + E(T('common.chat')) + '</a>' +
+              '<a class="ma-btn ma-btn--secondary ma-post__offer" href="' + E(bizHref(cat, '#offers')) + '">' + E(T('feed.seeWhatItOffers')) + '</a>' +
+            '</div>' +
+          '</div>' +
+        '</article></li>';
+      }
+
+      // ---- Tabs: chips (one column) and rail items (wider) -------------------
+      function chips() {
+        return '<div class="fd-chips" role="tablist" aria-label="' + E(T('feed.tabs')) + '">' + TABS.map(function (t) {
+          var on = t[0] === tab;
+          return '<button type="button" class="ma-chip" role="tab" id="fd-tab-' + t[0] + '" data-tab="' + t[0] + '" aria-controls="fd-panel"' +
+            ' aria-selected="' + on + '" tabindex="' + (on ? '0' : '-1') + '">' + E(T(t[1])) + '</button>';
+        }).join('') + '</div>';
+      }
+      function rail() {
+        return '<nav class="fd-rail" aria-label="' + E(T('feed.tabs')) + '">' +
+          '<p class="fd-eyebrow">' + E(T('feed.title')) + '</p>' +
+          '<div class="fd-railnav" role="tablist" aria-orientation="vertical" aria-label="' + E(T('feed.tabs')) + '">' + TABS.map(function (t) {
+            var on = t[0] === tab;
+            return '<button type="button" class="fd-railitem" role="tab" id="fd-rtab-' + t[0] + '" data-tab="' + t[0] + '" aria-controls="fd-panel"' +
+              ' aria-selected="' + on + '" tabindex="' + (on ? '0' : '-1') + '">' + I(t[2]) + '<span>' + E(T(t[1])) + '</span></button>';
+          }).join('') + '</div>' +
+        '</nav>';
+      }
+      function aside(noStores) {
+        var rows = NEW_STORES.map(function (cat) {
+          return '<li><a class="fd-newrow" href="' + E(bizHref(cat)) + '">' +
+            '<span class="ma-avatar ma-avatar--biz ma-cat-' + cat + '" aria-hidden="true">' + E(T('fd.monogram')) + '</span>' +
+            '<span class="fd-newrow__body"><span class="fd-newrow__name">' + E(biz) + '</span>' +
+              '<span class="fd-newrow__meta">' + E(MA.catLabel(cat)) + ' · ' + E(T('fd.reviewsSoFar')) + '</span></span>' +
+          '</a></li>';
+        }).join('');
+        return '<aside class="fd-aside" aria-label="' + E(T('fd.newTitle')) + '">' +
+          '<a class="ma-textlink fd-boardlink" href="' + E(MA.href('~/screens/ranked.html')) + '">' + E(T('fd.openBoard')) + I('forward', { dir: true }) + '</a>' +
+          (noStores ? '' : '<section class="fd-panel"><h2 class="fd-panel__title" id="fd-new-title">' + E(T('fd.newTitle')) + '</h2>' +
+            '<ul class="fd-newlist" role="list">' + rows + '</ul></section>') +
+        '</aside>';
+      }
+
+      // ---- The tab panel: posts + end of feed, or the empty state -----------
+      function panelHtml() {
+        if (isEmpty) {
+          return '<div class="ma-empty"><span class="ma-empty__icon">' + I('feed') + '</span>' +
+            '<h2 class="ma-h3">' + E(T('feed.emptyTitle')) + '</h2>' +
+            '<p class="ma-empty__text">' + E(T('feed.emptyBody')) + '</p>' +
+            '<div class="ma-empty__actions"><a class="ma-btn ma-btn--primary" href="' + E(MA.href('~/screens/ranked.html')) + '">' +
+              I('ranked') + E(T('feed.emptyCta')) + '</a></div>' +
+            '<p class="ma-empty__owner">' + E(T('fd.ownerLine')) + ' ' +
+              '<a class="ma-textlink" href="' + E(MA.href('~/screens/owner-posts.html')) + '">' + E(T('fd.ownerLink')) + '</a></p>' +
+          '</div>';
+        }
+        var list = POSTS[tab].map(function (p, i) { return post(p, tab + '-' + i); }).join('');
+        return '<h2 class="ma-visually-hidden">' + E(T('fd.listTitle')) + '</h2>' +
+          '<ul class="fd-list" role="list">' + list + '</ul>' +
+          (moreFail
+            ? '<div class="fd-end fd-fail"><p>' + E(T('fd.moreFail')) + '</p>' +
+              '<button type="button" class="ma-btn ma-btn--quiet" id="fd-retry">' + E(T('common.retry')) + '</button></div>'
+            : '<p class="fd-end">' + E(T('fd.end')) + '</p>');
+      }
+
+      document.getElementById('fd-root').innerHTML =
+        '<div class="fd"><div class="fd-grid">' + rail() +
+          '<div class="fd-col">' + chips() +
+            '<div id="fd-panel" role="tabpanel" aria-labelledby="fd-tab-' + tab + '" class="fd-col ma-enter">' + panelHtml() + '</div>' +
+          '</div>' + aside(isEmpty) +
+        '</div></div>';
+
+      var panel = document.getElementById('fd-panel');
+
+      // ---- "more" only where the caption is actually clamped -----------------
+      function syncMore() {
+        panel.querySelectorAll('.ma-post__more').forEach(function (btn) {
+          if (btn.getAttribute('aria-expanded') === 'true') return;
+          var cap = document.getElementById(btn.getAttribute('aria-controls'));
+          btn.hidden = !cap || cap.scrollHeight <= cap.clientHeight + 1;
+        });
+      }
+      syncMore();
+      var rz;
+      window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(syncMore, 120); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncMore);
+
+      // ---- Tabs (both tablists drive the one panel) ---------------------------
+      var allTabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+      function isShown(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
+      function selectTab(id, focusFrom) {
+        tab = id;
+        allTabs.forEach(function (b) {
+          var on = b.getAttribute('data-tab') === id;
+          b.setAttribute('aria-selected', String(on));
+          b.setAttribute('tabindex', on ? '0' : '-1');
+        });
+        if (focusFrom) {
+          var same = focusFrom.parentNode.querySelector('[data-tab="' + id + '"]');
+          if (same) same.focus();
+        }
+        var shownTab = allTabs.filter(function (b) { return b.getAttribute('data-tab') === id && isShown(b); })[0];
+        panel.setAttribute('aria-labelledby', shownTab ? shownTab.id : 'fd-tab-' + id);
+        panel.innerHTML = panelHtml();
+        panel.classList.remove('ma-enter');
+        void panel.offsetWidth; // restart the gentle entrance
+        panel.classList.add('ma-enter');
+        syncMore();
+        try { window.history.replaceState(null, '', MA.selfHref({ tab: id === 'top' ? 'top' : null })); } catch (e) { /* file:// */ }
+        var other = MA.lang === 'ar' ? 'en' : 'ar';
+        document.querySelectorAll('.ma-langswitch').forEach(function (a) { a.setAttribute('href', MA.selfHref({ lang: other })); });
+        var dark = MA.theme === 'dark';
+        document.querySelectorAll('.ma-themeswitch').forEach(function (a) { a.setAttribute('href', MA.selfHref({ theme: dark ? 'light' : 'dark' })); });
+      }
+      allTabs.forEach(function (b) {
+        b.addEventListener('click', function () { selectTab(b.getAttribute('data-tab'), null); });
+        b.addEventListener('keydown', function (e) {
+          var group = Array.prototype.slice.call(b.parentNode.querySelectorAll('[role="tab"]'));
+          var i = group.indexOf(b), n = null;
+          var vertical = b.parentNode.getAttribute('aria-orientation') === 'vertical';
+          var rtl = MA.dir === 'rtl';
+          if (vertical && e.key === 'ArrowDown') n = i + 1;
+          else if (vertical && e.key === 'ArrowUp') n = i - 1;
+          else if (e.key === 'ArrowRight') n = rtl ? i - 1 : i + 1;
+          else if (e.key === 'ArrowLeft') n = rtl ? i + 1 : i - 1;
+          else if (e.key === 'Home') n = 0;
+          else if (e.key === 'End') n = group.length - 1;
+          if (n === null) return;
+          e.preventDefault();
+          n = (n + group.length) % group.length;
+          selectTab(group[n].getAttribute('data-tab'), b);
+        });
+      });
+
+      // ---- Toast ----------------------------------------------------------------
+      var toast = document.getElementById('fd-toast'), toastTimer;
+      function showToast(msg) {
+        clearTimeout(toastTimer);
+        toast.textContent = '';
+        toast.hidden = false;
+        setTimeout(function () { toast.textContent = msg; }, 50);
+        toastTimer = setTimeout(function () { toast.hidden = true; toast.textContent = ''; }, 3000);
+      }
+
+      // ---- Share: the system sheet when there is one, else copy the link -------
+      function copyText(text) {
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed'; ta.style.insetBlockStart = '-100vh'; ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          ta.remove();
+          return ok;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(); });
+        }
+        return Promise.resolve(fallback());
+      }
+      function share(cat) {
+        var url = new URL(bizHref(cat), window.location.href).href;
+        var title = T('feed.postBy', { business: biz });
+        if (navigator.share) {
+          navigator.share({ title: title, url: url }).catch(function (err) {
+            if (err && err.name === 'AbortError') return; // the viewer cancelled
+            copyText(url).then(function (ok) { showToast(T(ok ? 'feed.shared' : 'fd.shareFail')); });
+          });
+          return;
+        }
+        copyText(url).then(function (ok) { showToast(T(ok ? 'feed.shared' : 'fd.shareFail')); });
+      }
+
+      // ---- Viewer (placeholder; nothing plays in the mock) ----------------------
+      var viewer = document.getElementById('fd-viewer');
+      var vClose = document.getElementById('fd-viewer-close');
+      var vSlot = document.getElementById('fd-viewer-slot');
+      var vShare = document.getElementById('fd-viewer-share');
+      var vOffer = document.getElementById('fd-viewer-offer');
+      var opener = null, viewerCat = 'pets';
+      vClose.setAttribute('aria-label', T('common.close'));
+      vClose.innerHTML = I('close');
+      vShare.innerHTML = I('share') + E(T('feed.share'));
+      vOffer.textContent = T('feed.seeWhatItOffers');
+      function openViewer(isVideo, from) {
+        var art = from.closest('.ma-post');
+        var cat = art ? art.getAttribute('data-cat') : 'pets';
+        viewerCat = cat;
+        opener = from;
+        document.getElementById('fd-viewer-title').textContent = T(isVideo ? 'fd.viewerTitle' : 'fd.photoTitle', { business: biz });
+        vSlot.className = 'fd-viewer__slot ma-cat-' + cat;
+        vSlot.setAttribute('aria-label', T(isVideo ? 'fd.viewerSlot' : 'fd.photoSlot'));
+        vSlot.innerHTML = I(isVideo ? 'play' : 'photo') + '<span aria-hidden="true">' + E(T(isVideo ? 'fd.viewerSlot' : 'fd.photoSlot')) + '</span>';
+        document.getElementById('fd-viewer-foot').textContent = T('fd.viewerNote');
+        vOffer.setAttribute('href', bizHref(cat, '#offers'));
+        document.documentElement.classList.add('fd-lock');
+        if (viewer.showModal) viewer.showModal(); else viewer.setAttribute('open', '');
+        vClose.focus();
+      }
+      function closeViewer() { if (viewer.close) viewer.close(); else { viewer.removeAttribute('open'); onClosed(); } }
+      function onClosed() {
+        document.documentElement.classList.remove('fd-lock');
+        if (opener && document.body.contains(opener)) opener.focus();
+        opener = null;
+      }
+      viewer.addEventListener('close', onClosed);
+      vClose.addEventListener('click', closeViewer);
+      vShare.addEventListener('click', function () { share(viewerCat); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && viewer.hasAttribute('open') && !viewer.showModal) closeViewer();
+      });
+
+      // ---- Delegated post behaviour --------------------------------------------
+      panel.addEventListener('click', function (e) {
+        var t = e.target;
+        var more = t.closest('.ma-post__more');
+        if (more) {
+          var open = more.getAttribute('aria-expanded') !== 'true';
+          more.setAttribute('aria-expanded', String(open));
+          more.textContent = more.getAttribute(open ? 'data-less' : 'data-more');
+          var cap = document.getElementById(more.getAttribute('aria-controls'));
+          if (cap) cap.classList.toggle('is-clamped', !open);
+          return;
+        }
+        if (t.closest('#fd-retry')) { moreFail = false; var f = t.closest('.fd-fail'); var pEnd = document.createElement('p'); pEnd.className = 'fd-end'; pEnd.textContent = T('fd.end'); f.replaceWith(pEnd); return; }
+        var sh = t.closest('[data-share]');
+        if (sh) { share(sh.getAttribute('data-share')); return; }
+        var play = t.closest('[data-play]');
+        if (play) { openViewer(true, play); return; }
+        var ph = t.closest('[data-openphoto]');
+        if (ph) { openViewer(false, ph); return; }
+        var slot = t.closest('[data-video]');
+        if (slot) { openViewer(true, slot.querySelector('[data-play]') || slot); }
+      });
+    })();
+  </script>
+</body>
+</html>

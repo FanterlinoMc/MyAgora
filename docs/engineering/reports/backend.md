@@ -970,3 +970,125 @@ Filed by the team lead.
   - Nothing was run against the database. The live `stores` policy set is the migrations' word, and no Supabase MCP tools were loaded in this session.
   - The Dart file was not analyzed (no analyze, as briefed). It imports Flutter through `category_theme.dart`, so it could not be `dart run` standalone either.
   - The Arabic labels need a native read.
+
+## 2026-11-30 — Review replies: the store owner answers, never reviews
+- **Built:**
+  - `supabase/migrations/20261130_review_replies.sql` (new, NOT applied). Table `public.review_replies`, exactly as briefed: `review_id` PK → reviews CASCADE (one reply per review), `store_id` → stores CASCADE, `author_id` → users CASCADE, `body` CHECK `char_length(btrim(body)) BETWEEN 1 AND 1000`, `created_at`, `updated_at`. Indexes on `store_id` and `author_id`.
+  - Trigger `review_replies_enforce` (BEFORE INSERT OR UPDATE, per row) → `enforce_review_reply()`: SECURITY DEFINER, `SET search_path = public`, owner postgres, EXECUTE revoked from PUBLIC/anon/authenticated.
+    - Forces `NEW.store_id` from `reviews.store_id`, on INSERT and on UPDATE. RLS WITH CHECK runs after BEFORE triggers, so the policy checks the real store and a spoofed `store_id` is refused.
+    - Raises `review_reply_review_not_found` (23503) and `review_reply_review_has_no_store` (23514, a product-only review).
+    - On UPDATE raises `review_reply_identity_immutable` (42501) if `review_id` or `author_id` changes.
+    - Stamps `created_at` on insert (keeps OLD on update) and `updated_at` always.
+  - RLS on. `REVOKE ALL` from PUBLIC/anon/authenticated, then SELECT to anon and authenticated, INSERT/UPDATE/DELETE to authenticated (the `product_options` pattern).
+  - Policies:
+    - `review_replies_select_all`: SELECT `USING (true)`.
+    - `review_replies_insert_store_owner`, `review_replies_update_store_owner` (USING and WITH CHECK) and `review_replies_delete_store_owner`, all TO authenticated. Each requires `author_id = auth.uid()` AND `EXISTS (stores s WHERE s.id = review_replies.store_id AND s.owner_id = auth.uid()::text)`.
+  - Realtime: added to `supabase_realtime` (guarded), because `reviews`, `review_reactions` and `review_likes` are all published.
+  - `NOTIFY pgrst, 'reload schema'`.
+  - Nine read-only checks in a comment block at the end.
+  - Not touched: the ranking (no trigger calls `ranking_score`/`refresh_top_ranks`), `reviews`, `stores`, and no count column. The model's `replyCount` stays unused.
+- **Fixed:** none. The "owner may not review" half already holds server-side: `reject_self_review` (20260907) refuses a review of the author's own store with 42501 `self_review_not_allowed`.
+- **Planned:** none.
+- **Needs from the lead:** none. The OWNERS check already covers the new `.sql` (gate: owners ok).
+- **Needs from other teams:** ranking → its review repository and reply UI. What the Dart side must know:
+  - **Unmigrated database:** a direct read of `review_replies` fails with PGRST205 (42P01 on older PostgREST). An embed such as `reviews?select=*,review_replies(*)` fails the *whole* review read with PGRST200. Do not add an embed to the existing reviews select without a fallback, or every review list breaks until the migration is applied. A separate query `review_replies?review_id=in.(...)` that degrades to "no replies" is safest.
+  - **Writes:**
+    - A non-owner INSERT fails with **42501** (RLS).
+    - A non-owner UPDATE or DELETE does **not** error: RLS filters it to zero rows (200/204). Chain `.select()` and treat an empty result as refused.
+    - A second reply to the same review fails with **23505**. Upsert with `onConflict: 'review_id'` works for the owner, since both the INSERT and UPDATE policies pass.
+    - A blank or over-1000 body fails with **23514**, as does a product-only review (`review_reply_review_has_no_store`). Trim on the client.
+    - A missing review fails with **23503**.
+    - A changed review_id or author_id fails with **42501** (`review_reply_identity_immutable`).
+    - An owner with no `public.users` row fails with 23503 (FK).
+  - `store_id` may be omitted on insert; the trigger fills it. `author_id` must be sent as the signed-in user's id.
+  - Realtime: a DELETE event carries only `review_id`. PostgREST should embed the reply as one object or null (one-to-one through the PK), but check this rather than assume it.
+- **Needs from the CTO:**
+  1. Apply `supabase/migrations/20261130_review_replies.sql`. It is independent of every pending migration, so any position works, and re-running it is safe.
+     - **Unblocks:** store owners' public replies to reviews of their store.
+     - **While unapplied:** nothing else degrades, provided ranking reads replies in a separate, failure-tolerant query: reviews show with no replies and the reply action fails. If ranking embeds replies in the reviews select without a fallback, review lists fail until this is applied.
+     - Check after applying: the nine read-only checks at the bottom of the file (RLS on, four policies, grants, trigger, definer and owner, three cascading FKs, publication, reviews' triggers unchanged, store agreement 0).
+  2. Decision, not blocking: owners can still review *other* stores (only their own is refused). Say if that should change.
+  - Known limit: if a review's `store_id` were ever changed, its reply keeps the old `store_id` until the reply is next edited. The app never moves a review between stores, and check 9 counts any drift.
+- **Files touched:**
+  - `supabase/migrations/20261130_review_replies.sql` (new)
+  - `docs/engineering/teams/backend.md` (pending note, `review_replies` row in §Schema today, trigger functions, Migration history, Data access index)
+  - `docs/engineering/reports/backend.md` (this entry)
+  - `docs/engineering/STATUS.md` not touched. §1's numbered migration list stops at the 2026-09 files, and 20261122 lives only in the header line, so there was no list to add to.
+- **Verified:**
+  - libpg-query (npm, in the scratchpad): `OK statements: 26`; `parsePlPgSQL` on the whole file OK; the three DO bodies, wrapped as plpgsql functions, `DO bodies plpgsql OK: 3`.
+  - `delete_my_account` (20260921) read, not edited. It deletes the user's `reviews` (~:667), which cascade their replies, and then `public.users` (~:819), which cascades `author_id`. That covers an owner whose store is kept closed. Cascades bypass RLS and do not fire the INSERT/UPDATE trigger, so deletion cannot fail on this table. These rows are not in its returned counts.
+  - Gate (`bash tool/team_verify.sh --team backend supabase/migrations/20261130_review_replies.sql docs/engineering/teams/backend.md docs/engineering/reports/backend.md`):
+    - `ok    every file is backend's`
+    - `ok    no Dart files`
+    - `ok    invisible characters: 3/3 files add none`
+    - `ok    strings: 0 uses checked against 2142 AppLocalizations members, 0 missing`
+    - `ok    l10n: keys en 2168 -> 2178, ar 2212 -> 2222; Arabic characters 43529 -> 43695 (+166); parity en-only 11 -> 11, ar-only 55 -> 55` (another batch's uncommitted strings, not this task's)
+    - `ok    444  total`
+    - `PASS`
+- **Not verified:** nothing was run against the database. The live `reviews`/`stores` policies and the publication membership are taken from the migrations. Whether RLS WITH CHECK sees the trigger-forced `store_id` is documented PostgreSQL behaviour, not tested here. No signed-in test of a reply, a non-owner refusal or the realtime stream.
+
+## 2026-11-30 — Orders reduce stock (CTO decision; merchant audit item 4)
+- **Built:** `supabase/migrations/20261130_orders_reduce_stock.sql`, written, **NOT applied**. Placing an order now takes its units off the shelf, and cancelling it puts them back. No checkout or pos function is rewritten, and no money column is read or written.
+  - **Where lines live:** `public.order_items`. Only SECURITY DEFINER functions write it. Both checkouts do one INSERT ... SELECT into an order created in the same call. `pos_submit_order` v1 (live) and v2 (0920) DELETE all of a tab's lines on every round and re-INSERT the merged bill row by row, so a round never UPDATEs a line. `pos_set_round_state` cancel (0920) works the same way. `orders.items` is a display copy and is not read.
+  - **Design:** a ledger table `order_stock_holds (order_id, product_id, qty_held)` records what each order has actually taken. It has no FK, RLS is on with no policy, and every privilege is revoked.
+    - One SECURITY DEFINER function, `order_stock_sync(order_id)`, does all the work. Wanted = Σ `order_items.quantity` per product while the order is not cancelled, otherwise 0. For each product the order wants or holds, in product_id order, it locks the product `FOR UPDATE` and moves wanted − held. It then sets BOTH `stock_count` and `quantity` to the new effective stock, GREATEST(COALESCE(stock_count,0), COALESCE(quantity,0)) ∓ moved, never below 0, and records the move.
+    - It is called by statement-level AFTER INSERT / UPDATE / DELETE triggers on `order_items` (transition tables, once per distinct order) and by AFTER UPDATE OF status on `orders`, but only when the order moves into or out of cancelled.
+    - So every writer runs through the same code: a new order, a café round (the DELETE gives back and the re-INSERT takes, which nets out to the new round), a round cancel, a quantity edit and a tab cancel. A repeated or double fire moves nothing.
+  - **Cancel/restore rule:** a status of `cancelled` or `canceled` (after lower and btrim) gives back everything the order holds. That covers the shopper or store via `marketplace_set_order_status`, `pos_set_order_status`, and `pos_cancel_tab` (0922). It happens exactly once, because nothing is held afterwards.
+    - Completed, delivered and every other status keep the stock, because the goods left. No writer produces `refunded`, `returned` or `rejected`, so those are not treated as cancels.
+    - Leaving cancelled re-takes the stock, clamped. No app path does that today.
+  - **Untracked stock:** there is none to mirror. The checkout refuses `out_of_stock` whenever the effective stock is below the quantity, including at 0, so every marketplace product is tracked and 0 does not mean unlimited. The café never checks stock (v1 header; v2 only warns `item_off_menu`). So a take is clamped to the shelf and never refuses: a café tab that outsells its counted stock leaves the shelf at 0 and holds only what was there.
+  - **Orders placed before the apply never move stock.** `order_stock_settings.installed_at` is stamped at the first apply and kept on a re-run. Without this, cancelling an old order would inflate the shelf, and the next round on an old open tab would take the whole earlier bill. A café tab opened before the apply stays uncounted until it closes.
+- **Fixed:** "5 in stock" never ran out. The checkouts only checked stock, under `FOR UPDATE`, and nothing ever decremented it.
+- **Deviation from the brief, and why:** the brief asked the trigger to raise the checkout's out-of-stock code. It does not, and it never raises.
+  - The code is unreachable from a trigger. Both checkouts and `pos_submit_order` end in `EXCEPTION WHEN OTHERS`, so a raise would come back as `checkout_internal_failure` or `pos_order_internal_failure`, not `out_of_stock`.
+  - It is also not needed. Both checkouts lock each product `FOR UPDATE` and return the envelope code **`out_of_stock`** (status `stale`) before inserting a line, and that lock is held until commit. A simultaneous second order waits, then sees the decremented stock and gets the existing `out_of_stock` and the app's existing message: `checkout_data.dart:505`, `product_detail_actions.dart:123/204`, `product_grid.dart:146`.
+  - A raise on the café path would be a new refusal, which v1 and v2 deliberately avoid.
+- **Café availability trigger** (`20260920_cafe_item_options.sql`, `products_sync_cafe_availability`): when a take brings an IN_STORE item to 0, the item switches Off. That is SPEC 12.4's "stock 0 is Off". A give-back does NOT switch it On again, because that trigger only ever forces false. The owner puts it back from the menu manager by sending stock and `is_available` in one patch. DELIVERY rows are untouched. This file works the same with that one applied before, after or never.
+- **Planned:** after the CTO applies it, run the six read-only checks in the file's trailing comment and the five-step manual test, A to E.
+  - Proposed, needs CTO approval: a compare-and-set stock RPC for the product forms (see Needs from other teams).
+- **Needs from the lead:** none. No strings, tokens or routes.
+- **Needs from other teams:**
+  - **merchant → `lib/Models/product.dart:130/196` + `lib/Widgets/Froms/edit_product_fileds.dart:1393` (save at `:1404`):** this is a lost update. `Product.toMap` always sends `stock_count`, so ANY save from the edit form writes back the stock figure loaded when the form opened, even a price-only edit. An order placed while the form is open is silently undone. Send `stock_count`/`quantity` only when the owner actually changed the stock field. The merchant product list (`allProductsStreamProvider`, `lib/helpers/streams_providers.dart:806`) is a realtime stream, so it refreshes by itself and needs no manual refresh.
+  - **pos → `lib/systems/cafe/cafe_item_panel.dart:306`:** same lost update. The patch always writes absolute `stock_count` and `quantity`. Send them only when the stock was edited.
+  - **pos (menu manager):** once both this file and `20260920_cafe_item_options` are applied, a café item that sells down to 0 shows Off with no reason, and a cancelled tab does not switch it back On. That is expected; consider "sold out" copy for an Off item at stock 0.
+  - **commerce:** no change is needed. Cart reconciliation (`cart_repository.dart:257-261`) already reads the live effective stock.
+- **Needs from the CTO:**
+  1. **Apply `supabase/migrations/20261130_orders_reduce_stock.sql`.** It is independent of every other file, including the pending 0918, 0920, 0921, 0922, 0924 and 1122 files, and any order works. It is idempotent.
+     - **Unblocks:** orders reduce stock, and cancels give it back.
+     - **While unapplied:** nothing changes. Stock is checked and never decremented, as today.
+     - **Best applied together with the merchant/pos fix above.** Until then, an owner saving a product form can overwrite an order's decrement.
+  2. **Decision:** `pos_cancel_tab` on a tab whose rounds were already served (a walkout, for example) gives back units that were consumed. That is what the brief asked for. The alternative, once 0920 is live, is to keep the holds for rounds with `served_at` set. Say if you want that. **(Decided 2026-12-01: served rounds keep their stock. Built in the revision below.)**
+- **Files touched:** `supabase/migrations/20261130_orders_reduce_stock.sql` (new), `docs/engineering/teams/backend.md`, `docs/engineering/reports/backend.md`.
+- **Verified:**
+  - **Parse:** `libpg-query` (npm, scratchpad) `SQL OK, statements: 34`. `parsePlPgSQL` on the whole file returns 8 bodies (3 functions + 5 DO blocks), all OK, and a deliberately broken body fails as it should (`syntax error at or near ";"`).
+  - **Read, not run:** `sync_product_mirror_from_products` (20260321) now fires inside every checkout and round. It is the same upsert an owner's product edit already fires.
+  - **Gate** (`bash tool/team_verify.sh --team backend` on the migration, `teams/backend.md` and `reports/backend.md`):
+    - `ok    every file is backend's`
+    - `ok    no Dart files`
+    - `ok    invisible characters: 3/3 files add none`
+    - `ok    strings: 0 uses checked against 2144 AppLocalizations members, 0 missing`
+    - `ok    l10n: keys en 2168 -> 2180, ar 2212 -> 2224; Arabic characters 43529 -> 43748 (+219); parity en-only 11 -> 11, ar-only 55 -> 55` (another batch's uncommitted strings, not this task's)
+    - `ok    445  total`
+    - `PASS`
+- **Not verified:** nothing was run against the database. The Supabase MCP tools were not loaded in this session, so live trigger lists, live status values (refunded/returned) and `order_items` contents are taken from the migrations. The transition-table triggers, the clamp and the café Off interaction have not been exercised on the real schema. No signed-in test.
+- **2026-12-01 revision (CTO decision on item 2: served rounds stay used):** `supabase/migrations/20261130_orders_reduce_stock.sql` updated in place, still **NOT applied** by this session.
+  - **Rule as implemented:** in `order_stock_sync`, a cancelled order now wants `LEAST(served units, held)` per product instead of 0. Served units are the Σ `cafe_round_lines.quantity` on rounds with `served_at` set and `cancelled_at` null. So a café tab cancel (`pos_cancel_tab`, a walkout, the till) gives back only the unserved rounds. A marketplace cancel has no rounds and still gives everything back. Lines with no round (marketplace, tabs opened before `pos_submit_order` v2, null product_id) count as 0, as before. A gone order wants 0, as before. Live orders are unchanged.
+  - **Where served state is read from:** `public.cafe_rounds.served_at`, which only `pos_set_round_state(..., 'served')` stamps, joined to `public.cafe_round_lines` on `round_id` for product_id and quantity. `order_items` has no round link, so it is not used. The lookup runs only when the order is found and cancelled, and only when `to_regclass` finds both tables. The statement sits inside that IF, so it is never planned without them. Without 20260920 a café cancel gives everything back, and the file stays independent.
+  - **A cancelled order never takes:** wanted is capped at the hold. A replayed cancel moves nothing. A tab whose take was clamped below its bill keeps at most what it holds.
+  - **Served after a cancel is reachable and moves nothing.** `pos_set_round_state 'served'` does not check the tab's status. `cafe_rounds` has no trigger into the sync, and the cap would block a take anyway. **Un-serving:** no function clears `served_at`; only hand-written SQL could. If it did, nothing moves until the next sync of that order, and on a cancelled tab nothing fires one (a round cancel refuses a cancelled tab). A sync that did run would give back only down to the new served quantity. The hold is the ledger, so nothing is counted twice. Accepted.
+  - **Re-run safety:** CREATE OR REPLACE of the three functions, triggers dropped and re-created. `order_stock_holds`, `installed_at` and products are untouched. **Gap:** a tab cancelled between a first apply of the 11-30 copy and this re-apply already gave back its served units (hold 0). That is not corrected retroactively: the cap keeps it at 0 and nothing is re-taken.
+  - **Header, both function COMMENTs, check 5 and the manual test updated.** Check 5 is now "a cancelled order's hold ≤ its served units", plus 5b listing what cancelled tabs kept. Test D now names "serve neither". New tests: F (walkout, round 1 served, round 2 not: stock back by round 2 only, replay and serve-after-cancel move nothing) and G (all served: nothing back).
+  - **Files touched:** `supabase/migrations/20261130_orders_reduce_stock.sql`, `docs/engineering/teams/backend.md` (stock lines 22/72/145/210), `docs/engineering/reports/backend.md`.
+  - **Needs from the CTO:** 1. Apply (or re-apply over the 11-30 copy) `supabase/migrations/20261130_orders_reduce_stock.sql`. It is still independent and idempotent. **Unblocks:** orders reduce stock, and cancels give back all but served café rounds. **While unapplied:** nothing changes. **If 20260920_cafe_rounds is not live:** café cancels give everything back.
+  - **Verified:**
+    - **Parse:** `libpg-query` (scratchpad `pgparse`) `SQL OK, statements: 34`. `parsePlPgSQL` returns 8 bodies, and each CREATE FUNCTION / DO statement re-parsed alone (sliced by byte offset) is `ok`: `order_stock_sync`, `order_items_sync_stock`, `orders_sync_stock_on_status` and 5 DO blocks.
+    - **Gate** (`bash tool/team_verify.sh --team backend supabase/migrations/20261130_orders_reduce_stock.sql docs/engineering/teams/backend.md docs/engineering/reports/backend.md`; no Dart files, so dart never ran):
+      - `ok    every file is backend's`
+      - `ok    no Dart files`
+      - `ok    invisible characters: 3/3 files add none`
+      - `ok    strings: 0 uses checked against 2145 AppLocalizations members, 0 missing`
+      - `ok    l10n: keys en 2168 -> 2181, ar 2212 -> 2225; Arabic characters 43529 -> 43815 (+286); parity en-only 11 -> 11, ar-only 55 -> 55` (another batch's uncommitted strings, not this task's)
+      - `ok    446  total`
+      - `PASS`
+  - **Not verified:** nothing was run against the database. Whether 20260920 is live is taken from the lead's brief; CLAUDE.md's deploy notes still say it is unapplied, and the `to_regclass` guard covers both cases.

@@ -39,8 +39,9 @@
 //   that pre-selects the store's category, `_triggerAllValidation` and its
 //   exact validator keys, `_validateForm`, the whole of `_handleSubmit` (store
 //   lookup, media upload, category fallback chain, product-type resolution,
-//   `createProduct`), `_clearForm`, and the push to `/EditProduct` are the same
-//   code in the same order. Two repairs are called out at their sites: stock,
+//   `createProduct`) and `_clearForm` are the same code in the same order.
+//   The way back to `/EditProduct` after a save is `_returnToManager`
+//   (2026-11-30: pop or replace, no longer a push per save). Two repairs are called out at their sites: stock,
 //   above, and a removed photo that was never reported back to this form.
 //
 // WIDTHS: the frame owns them; see `merchant_form_parts.dart`. The one row
@@ -90,8 +91,6 @@ class _ProductState extends ConsumerState<AddProduct> {
   /// — see `_handleSubmit`.
   final TextEditingController _quantity = TextEditingController();
 
-  final TextEditingController _offerController = TextEditingController();
-
   final FocusNode _nameFocus = FocusNode();
   final FocusNode _descriptionFocus = FocusNode();
   final FocusNode _priceFocus = FocusNode();
@@ -110,7 +109,6 @@ class _ProductState extends ConsumerState<AddProduct> {
 
   String? _cachedMediaPath;
   String? _cachedFileName;
-  bool _hasOffer = false;
   double _uploadProgress = 0.0;
   String _stepStatus = '';
 
@@ -122,7 +120,6 @@ class _ProductState extends ConsumerState<AddProduct> {
     _description.dispose();
     _price.dispose();
     _quantity.dispose();
-    _offerController.dispose();
     _nameFocus.dispose();
     _descriptionFocus.dispose();
     _priceFocus.dispose();
@@ -411,11 +408,6 @@ class _ProductState extends ConsumerState<AddProduct> {
             note: l10n.productSectionMediaNote,
             children: <Widget>[_buildMediaPanel(l10n)],
           ),
-          MerchantSection(
-            title: l10n.productSectionOffer,
-            note: l10n.productSectionOfferNote,
-            children: <Widget>[_buildOfferPanel(l10n)],
-          ),
         ],
       ),
     );
@@ -559,14 +551,14 @@ class _ProductState extends ConsumerState<AddProduct> {
                 ? Icons.local_shipping_rounded
                 : Icons.storefront_rounded,
             title: l10n.productFulfilmentLabel,
-            tint: AgoraTokens.accentOn(context),
+            tint: Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(height: kMerchantControlGap),
           Text(
             isDelivery
                 ? l10n.productFulfilmentDelivery
                 : l10n.productFulfilmentInStore,
-            style: ref.localizedStyle(AgoraTokens.title15).copyWith(
+            style: ref.localizedStyle(AgoraTokens.title17).copyWith(
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
           ),
@@ -598,7 +590,7 @@ class _ProductState extends ConsumerState<AddProduct> {
                 : Icons.add_photo_alternate_outlined,
             title: l10n.productSectionMedia,
             tint: hasMedia
-                ? AgoraTokens.accentOn(context)
+                ? Theme.of(context).colorScheme.primary
                 : Theme.of(context).colorScheme.onSurfaceVariant,
             marker: hasMedia ? null : l10n.storeSetupOptional,
           ),
@@ -632,73 +624,6 @@ class _ProductState extends ConsumerState<AddProduct> {
             // the URL here and read it nowhere.
             onUploadSuccess: (_) {},
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOfferPanel(AppLocalizations l10n) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return MerchantPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      l10n.productOfferToggle,
-                      style: ref
-                          .localizedStyle(AgoraTokens.title15)
-                          .copyWith(color: colorScheme.onSurface),
-                    ),
-                    const SizedBox(height: 4),
-                    MerchantNote(text: l10n.productOfferToggleNote),
-                  ],
-                ),
-              ),
-              const SizedBox(width: kMerchantControlGap),
-              Switch(
-                value: _hasOffer,
-                // Set through WidgetStateProperty rather than `activeColor`,
-                // which is deprecated on this Flutter. The thumb on a filled
-                // plum track is white (onPrimary), as the redesign switch.
-                thumbColor: WidgetStateProperty.resolveWith(
-                  (Set<WidgetState> states) =>
-                      states.contains(WidgetState.selected)
-                          ? colorScheme.onPrimary
-                          : colorScheme.onSurfaceVariant,
-                ),
-                trackColor: WidgetStateProperty.resolveWith(
-                  (Set<WidgetState> states) =>
-                      states.contains(WidgetState.selected)
-                          ? colorScheme.primary
-                          : colorScheme.surfaceContainer,
-                ),
-                trackOutlineColor: WidgetStateProperty.resolveWith(
-                  (Set<WidgetState> states) =>
-                      states.contains(WidgetState.selected)
-                          ? colorScheme.primary
-                          : colorScheme.outline,
-                ),
-                onChanged: (bool v) => setState(() => _hasOffer = v),
-              ),
-            ],
-          ),
-          if (_hasOffer) ...<Widget>[
-            const SizedBox(height: AgoraTokens.s14),
-            MerchantTextField(
-              controller: _offerController,
-              label: l10n.productOfferTextLabel,
-              hint: l10n.productOfferTextHint,
-            ),
-          ],
         ],
       ),
     );
@@ -755,7 +680,7 @@ class _ProductState extends ConsumerState<AddProduct> {
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }
       if (context.mounted) {
-        context.push('/EditProduct');
+        _returnToManager();
       }
     } catch (e) {
       _showFeedback(e.toString().replaceAll('Exception: ', ''), false);
@@ -766,6 +691,28 @@ class _ProductState extends ConsumerState<AddProduct> {
           _stepStatus = '';
         });
       }
+    }
+  }
+
+  /// After a save, the owner goes to their product list without stacking a
+  /// new one each time (it used to push `/EditProduct`, so the stack grew
+  /// Add → Manager → Add → Manager). Opened from the manager: pop back to it.
+  /// Opened from anywhere else: replace this route with the manager, so back
+  /// from the manager returns to where the owner started. A cold link: go.
+  void _returnToManager() {
+    // The new row reaches the manager's grid through realtime; refresh it as
+    // well, because a popped-back manager does not re-read on its own.
+    ref.invalidate(productRow);
+    final matches =
+        GoRouter.of(context).routerDelegate.currentConfiguration.matches;
+    final openedFromManager = matches.length >= 2 &&
+        matches[matches.length - 2].matchedLocation == '/EditProduct';
+    if (openedFromManager && Navigator.of(context).canPop()) {
+      context.pop();
+    } else if (Navigator.of(context).canPop()) {
+      context.pushReplacement('/EditProduct');
+    } else {
+      context.go('/EditProduct');
     }
   }
 
@@ -865,8 +812,6 @@ class _ProductState extends ConsumerState<AddProduct> {
       storePhotoUrl: storePhoto,
       latitude: lat,
       longitude: lng,
-      hasOffer: _hasOffer,
-      offerText: _offerController.text,
       createdAt: now,
       updatedAt: now,
     );
@@ -881,10 +826,8 @@ class _ProductState extends ConsumerState<AddProduct> {
         _price.clear();
         _description.clear();
         _quantity.clear();
-        _offerController.clear();
         _cachedMediaPath = null;
         _cachedFileName = null;
-        _hasOffer = false;
         _submitted = false;
         _uploadProgress = 0.0;
         _mediaKey++;

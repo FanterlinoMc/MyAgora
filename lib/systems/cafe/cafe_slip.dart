@@ -99,13 +99,16 @@ void showCafeSlip(
 }) {
   showDialog<void>(
     context: context,
-    barrierColor: const Color(0x66000000),
+    barrierColor: CafePalette.warm.dark.withValues(alpha: 0.4),
     builder: (dialogContext) => CafeSurface(
       child: Builder(
         builder: (context) {
           final palette = CafePalette.of(context);
           return Dialog(
             backgroundColor: palette.page,
+            // Flat, per the redesign: no M3 surface tint and no lift.
+            surfaceTintColor: palette.page,
+            elevation: 0,
             insetPadding: const EdgeInsets.all(AgoraTokens.s22),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(CafeMetrics.radiusCard),
@@ -274,7 +277,7 @@ class CafeSlip extends ConsumerWidget {
           Text(
             l10n.cafeSlipNotAReceipt,
             textAlign: TextAlign.center,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.ink, fontWeight: FontWeight.w900),
           ),
           const _SlipRule(),
@@ -314,7 +317,7 @@ class CafeSlip extends ConsumerWidget {
                 cafeClockTime(context, tab.openedAt),
             ].join(' · '),
             textAlign: TextAlign.center,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkSecondary),
           ),
           if ((tab.serverName ?? '').trim().isNotEmpty) ...<Widget>[
@@ -322,7 +325,7 @@ class CafeSlip extends ConsumerWidget {
             Text(
               '${l10n.cafeSlipServer}: ${tab.serverName!.trim()}',
               textAlign: TextAlign.center,
-              style: cafeProse(ref, AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkMuted),
             ),
           ],
@@ -331,7 +334,7 @@ class CafeSlip extends ConsumerWidget {
             Text(
               l10n.cafeOrderedByQr,
               textAlign: TextAlign.center,
-              style: cafeProse(ref, AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.accentDeep),
             ),
           ],
@@ -340,7 +343,7 @@ class CafeSlip extends ConsumerWidget {
             Text(
               l10n.cafeRoundsNotOnBody,
               textAlign: TextAlign.center,
-              style: cafeProse(ref, AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkDim),
             ),
           ],
@@ -350,7 +353,7 @@ class CafeSlip extends ConsumerWidget {
           if (printed == null || printed.lines.isEmpty)
             Text(
               l10n.posOrderNoLines,
-              style: cafeProse(ref, AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkMuted),
             )
           else
@@ -371,7 +374,7 @@ class CafeSlip extends ConsumerWidget {
                 children: <Widget>[
                   Text(
                     l10n.cafeSlipKitchenNote,
-                    style: cafeProse(ref, AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(
                           color: palette.ink,
                           fontWeight: FontWeight.w900,
@@ -380,7 +383,7 @@ class CafeSlip extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     printed!.note!.trim(),
-                    style: cafeProse(ref, AgoraTokens.body135)
+                    style: cafeProse(ref, CafeType.body)
                         .copyWith(color: palette.ink),
                   ),
                 ],
@@ -402,7 +405,7 @@ class CafeSlip extends ConsumerWidget {
                             l10n.cafeRoundNumber(latinInt(round.number)))
                         .join(' · '),
                   ),
-            style: cafeProse(ref, AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkMuted),
           ),
           const SizedBox(height: 6),
@@ -412,7 +415,7 @@ class CafeSlip extends ConsumerWidget {
               Expanded(
                 child: Text(
                   l10n.cafeSlipRunningTab,
-                  style: cafeProse(ref, AgoraTokens.label125)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.ink),
                 ),
               ),
@@ -436,7 +439,7 @@ class CafeSlip extends ConsumerWidget {
                     const TextSpan(text: ' '),
                     TextSpan(
                       text: l10n.egp,
-                      style: cafeProse(ref, AgoraTokens.label115),
+                      style: cafeProse(ref, CafeType.label),
                     ),
                   ],
                 ),
@@ -451,7 +454,7 @@ class CafeSlip extends ConsumerWidget {
           Text(
             l10n.cafeSlipPayAtCounter,
             textAlign: TextAlign.center,
-            style: cafeProse(ref, AgoraTokens.label125)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.ink),
           ),
         ],
@@ -502,7 +505,7 @@ class _SlipLine extends ConsumerWidget {
                   line.name.trim().isEmpty
                       ? l10n.posOrderItemsColumn
                       : line.name.trim(),
-                  style: cafeProse(ref, AgoraTokens.body135)
+                  style: cafeProse(ref, CafeType.body)
                       .copyWith(color: palette.ink),
                 ),
               ),
@@ -519,7 +522,7 @@ class _SlipLine extends ConsumerWidget {
               padding: const EdgeInsetsDirectional.only(start: 26, top: 1),
               child: Text(
                 '· $option',
-                style: cafeProse(ref, AgoraTokens.label115)
+                style: cafeProse(ref, CafeType.label)
                     .copyWith(color: palette.inkSecondary),
               ),
             ),
@@ -575,7 +578,7 @@ class _SlipMessage extends ConsumerWidget {
         child: Text(
           message,
           textAlign: TextAlign.center,
-          style: cafeProse(ref, AgoraTokens.body135)
+          style: cafeProse(ref, CafeType.body)
               .copyWith(color: palette.inkMuted),
         ),
       ),

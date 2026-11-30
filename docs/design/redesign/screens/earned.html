@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* "How a place is earned": the one home for the explanation.
+       Two modes in one file:
+       - general: one line, five short steps (one list), an example behind a
+         disclosure, what doesn't count as chips, one link to a business view;
+       - ?for=business (&cat=<id>, &few=1, &new=1): one business, shaped like
+         the business page: header, stat tiles, one action row, then one list
+         (ratings by stars, how much the rating counts, what adds a little).
+       One column, capped. Page-scoped classes are ea-*. Logical properties
+       only; container queries in rem, so 200% text gives one column. */
+    .ea { container: ea / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); max-inline-size: 48rem; }
+    .ea-lead { font-size: var(--fs-body-lg); line-height: var(--lh-body); font-weight: var(--fw-medium); max-inline-size: var(--measure); margin: 0; }
+    .ea-sec { display: grid; gap: var(--space-4); min-inline-size: 0; }
+    .ea-sec__title { font-family: var(--font-heading); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: var(--fw-semibold); margin: 0; }
+
+    /* Steps: one list, title in bold, one short line under it. */
+    .ea-steps { list-style: none; margin: 0; padding: 0; background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+    .ea-steps > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-4); padding: var(--space-4); }
+    .ea-steps > li + li { border-block-start: var(--border); }
+    .ea-step__n {
+      grid-row: span 2; display: inline-flex; align-items: center; justify-content: center;
+      inline-size: 2.5rem; block-size: 2.5rem; border-radius: 50%;
+      background: var(--primary-tint); color: var(--primary);
+      font-family: var(--font-numeral); font-weight: var(--fw-semibold);
+    }
+    .ea-step__t { font-family: var(--font-heading); font-size: var(--fs-body); font-weight: var(--fw-semibold); line-height: var(--lh-body); margin: 0; }
+    .ea-step__b { color: var(--text-muted); max-inline-size: var(--measure); margin: 0; }
+
+    /* The example, behind a disclosure */
+    .ea-more { background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+    .ea-more > summary {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+      min-block-size: var(--tap); padding: var(--space-3) var(--space-4); cursor: pointer; list-style: none;
+      font-weight: var(--fw-semibold); color: var(--primary);
+    }
+    .ea-more > summary::-webkit-details-marker { display: none; }
+    .ea-more > summary .ma-icon { transition: transform var(--dur) var(--ease-out); flex: none; }
+    .ea-more[open] > summary .ma-icon { transform: rotate(180deg); }
+    .ea-fig { margin: 0; display: grid; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
+    .ea-biz { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); }
+    .ea-biz__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+    .ea-biz__name { font-family: var(--font-heading); font-weight: var(--fw-semibold); }
+    .ea-biz__line { display: grid; gap: var(--space-1); }
+    .ea-biz__label { font-size: var(--fs-small); color: var(--text-muted); }
+    .ea-dots { display: flex; flex-wrap: wrap; gap: 0.3rem; min-block-size: 1rem; align-items: center; }
+    .ea-dots i { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; background: var(--primary); display: inline-block; }
+    .ea-fig .ma-bar { block-size: 0.875rem; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .ea-fig__verdict { font-weight: var(--fw-semibold); }
+    .ea-fig figcaption { color: var(--text-muted); max-inline-size: var(--measure); }
+
+    /* What doesn't count: chips */
+    .ea-not { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+    .ea-not li { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-pill); background: var(--neutral-tint); color: var(--text); }
+    .ea-not .ma-icon { inline-size: 1rem; block-size: 1rem; color: var(--text-muted); flex: none; }
+    .ea-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+    .ea-links .ma-textlink { min-block-size: var(--tap); }
+
+    /* ---- For one business: the live score anatomy (2c phone / 4g desktop)
+       plus the 3a hero's score terms. Header · overview card (name, average,
+       stars, review count, last 30 days, freshness line, bars by stars,
+       Write a review) · what the score is made of (rating weight, recent
+       activity, helpful votes) · links. Desktop: the card is a fixed column,
+       the terms sit beside it. */
+    .ef { container: ef / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); max-inline-size: 72rem; }
+    .ef-head { display: grid; gap: var(--space-2); justify-items: start; }
+    .ef-head h1 { font-size: var(--fs-h1); line-height: var(--lh-h1); overflow-wrap: anywhere; margin: 0; }
+    .ef-head__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
+    .ef-head .ma-pill { font-size: var(--fs-body); padding: var(--space-1) var(--space-3); }
+    .ef-head .ma-textlink { min-block-size: var(--tap); }
+    .ma-pill--rank { display: inline-block; overflow-wrap: break-word; }
+    .ma-pill--rank bdi { white-space: nowrap; }
+    .ef-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; min-inline-size: 0; }
+
+    .ef-card { display: grid; gap: var(--space-4); padding: var(--space-5); background: var(--surface); border: var(--border); border-radius: var(--radius-xl); min-inline-size: 0; }
+    .ef-card__name { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+    .ef-headline { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-4); align-items: center; }
+    .ef-avg { grid-row: span 4; font-family: var(--font-numeral); font-size: 2.75rem; line-height: 1; font-weight: var(--fw-bold); letter-spacing: -0.02em; unicode-bidi: isolate; }
+    .ef-headline .ma-stars .ma-icon { inline-size: 1.2rem; block-size: 1.2rem; }
+    .ef-line { margin: 0; color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .ef-line--strong { color: var(--text); font-size: var(--fs-body); line-height: var(--lh-body); }
+    .ef-fresh { margin: 0; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--success); font-size: var(--fs-small); font-weight: var(--fw-semibold); }
+    .ef-fresh .ma-icon { inline-size: 1rem; block-size: 1rem; }
+    .ef-card .ma-bar { block-size: 0.625rem; }
+    .ef-card .ma-btn--primary { justify-self: stretch; }
+    .ef-card .ma-empty { padding: var(--space-2) 0; border: 0; background: none; }
+
+    .ef-terms { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-inline-size: 0; }
+    .ef-terms__title { font-family: var(--font-heading); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: var(--fw-semibold); margin: 0; }
+    .ef-term { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); align-items: center; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface); border: var(--border); min-inline-size: 0; }
+    .ef-term__t { margin: 0; font-weight: var(--fw-semibold); }
+    .ef-term__note { grid-column: 1 / -1; margin: 0; color: var(--text-muted); max-inline-size: var(--measure); }
+    .ef-term__v { display: grid; justify-items: end; text-align: end; }
+    .ef-term__num { font-family: var(--font-numeral); font-size: var(--fs-numeral); font-weight: var(--fw-semibold); line-height: 1.3; color: var(--success); unicode-bidi: isolate; }
+    .ef-term__lbl { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+    .ef-term .ma-confidence { grid-column: 1 / -1; padding: 0; background: none; }
+    .ef-few { grid-column: 1 / -1; display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--brand-tint); color: var(--on-brand-tint); }
+    .ef-few p { margin: 0; }
+    .ef-few__t { font-weight: var(--fw-semibold); }
+    .ef-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); }
+    .ef-links .ma-textlink { min-block-size: var(--tap); }
+
+    @container ef (max-width: 22rem) {
+      .ef-headline { grid-template-columns: minmax(0, 1fr); }
+      .ef-avg { grid-row: auto; }
+      .ef-term { grid-template-columns: minmax(0, 1fr); }
+      .ef-term__v { justify-items: start; text-align: start; }
+    }
+    @container ef (min-width: 56rem) {
+      .ef-body { grid-template-columns: 24.75rem minmax(0, 1fr); gap: var(--space-8); }
+      .ef-card { padding: var(--space-6); position: sticky; inset-block-start: calc(var(--topbar-h) + var(--space-4)); }
+      .ef-avg { font-size: 3.25rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) { .ea-more > summary .ma-icon { transition: none; } }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div data-flow-step="4" data-flow-next="#ef-write"></div>
+    <div id="ea-root"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'ea.example': 'See an example',
+        'ea.fig.a': '[Business A]',
+        'ea.fig.b': '[Business B]',
+        'ea.fig.sameRating': 'Same rating',
+        'ea.fig.reviews': 'Reviews',
+        'ea.fig.oneReview': 'One review',
+        'ea.fig.manyReviews': 'Many reviews',
+        'ea.fig.less': 'Counts for less, for now',
+        'ea.fig.more': 'Counts for more',
+        'ea.fig.caption': 'An illustration, not real figures.',
+        'ea.scaleLo': 'Few reviews',
+        'ea.scaleHi': 'Many reviews',
+        'ea.forLink': 'See it for one business',
+        'ea.for.open': 'Open {business}',
+        'ea.for.last30': '{n} in the last 30 days',
+        'ea.for.fresh': 'freshness bonus earned',
+        'ea.for.beFirst': 'Be the first to share your experience.',
+        'ea.for.madeOf': 'What the score is made of',
+        'ea.for.full': 'Rating counts at full strength',
+        'ea.for.building': 'Rating still building',
+        'ea.for.fewTitle': 'Only a few reviews so far',
+        'ea.for.fewBody': 'So its rating counts for less for now.',
+        'ea.for.activity': 'activity bonus',
+        'ea.for.helpfulBonus': 'helpful bonus',
+        'ea.for.recentNote': 'Reviews from the last 30 days add a little. Old reviews never expire; a quiet business just misses the extra.',
+        'ea.for.helpfulNote': 'Reviews other customers mark helpful add a little.',
+        'ea.for.noPay': 'Nobody can pay for a place.',
+        'ea.for.readReviews': 'Read the reviews'
+      },
+      ar: {
+        'ea.example': 'شوف مثال',
+        'ea.fig.a': '[المكان أ]',
+        'ea.fig.b': '[المكان ب]',
+        'ea.fig.sameRating': 'نفس التقييم',
+        'ea.fig.reviews': 'المراجعات',
+        'ea.fig.oneReview': 'مراجعة واحدة',
+        'ea.fig.manyReviews': 'مراجعات كتير',
+        'ea.fig.less': 'بيتحسب أقل دلوقتي',
+        'ea.fig.more': 'بيتحسب أكتر',
+        'ea.fig.caption': 'ده توضيح، مش أرقام حقيقية.',
+        'ea.scaleLo': 'مراجعات قليلة',
+        'ea.scaleHi': 'مراجعات كتير',
+        'ea.forLink': 'شوفها على مكان واحد',
+        'ea.for.open': 'افتح {business}',
+        'ea.for.last30': '{n} في آخر 30 يوم',
+        'ea.for.fresh': 'زيادة المراجعات الجديدة اتحسبت',
+        'ea.for.beFirst': 'خليك أول واحد يحكي تجربته.',
+        'ea.for.madeOf': 'النتيجة متكوّنة من إيه',
+        'ea.for.full': 'التقييم بيتحسب بوزنه كامل',
+        'ea.for.building': 'التقييم لسه بيتبني',
+        'ea.for.fewTitle': 'لسه المراجعات قليلة',
+        'ea.for.fewBody': 'فتقييمه بيتحسب أقل دلوقتي.',
+        'ea.for.activity': 'زيادة المراجعات الجديدة',
+        'ea.for.helpfulBonus': 'زيادة التصويت المفيد',
+        'ea.for.recentNote': 'المراجعات اللي اتكتبت في آخر 30 يوم بتزوّد شوية. المراجعات القديمة عمرها ما بتنتهي، والمكان الهادي بس بيفوّت الزيادة.',
+        'ea.for.helpfulNote': 'المراجعات اللي زباين تانيين علّموا عليها إنها مفيدة بتزوّد شوية.',
+        'ea.for.noPay': 'محدش يقدر يشتري مرتبة.',
+        'ea.for.readReviews': 'اقرا المراجعات'
+      },
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+
+      // ?for=business one business's breakdown (&cat=<id>, default pets;
+      // &few=1 only a few reviews; &new=1 no reviews yet). Otherwise general.
+      var forBiz = qs.get('for') === 'business';
+      var catId = qs.get('cat');
+      if (!MA.cat(catId)) catId = 'pets';
+      var catName = MA.catLabel(catId);
+      var few = qs.get('few') === '1';
+      var isNew = qs.get('new') === '1';
+      var biz = T('common.placeholderBusiness');
+      var root = document.getElementById('ea-root');
+      var NOT = ['ads', 'payment', 'price', 'distance', 'orders', 'followers', 'engagement'];
+
+      function stars(filled) {
+        var out = '';
+        for (var s = 1; s <= 5; s++) out += I(s <= filled ? 'star-filled' : 'star');
+        return out;
+      }
+      function sec(id, title, body) {
+        return '<section class="ea-sec" aria-labelledby="' + id + '"><h2 class="ea-sec__title" id="' + id + '">' + E(title) + '</h2>' + body + '</section>';
+      }
+
+      // =============================================================== general
+      function general() {
+        // Five short steps. Step 2 carries "one five-star review can't buy the
+        // top spot"; step 1 already says a place is within its category.
+        var STEPS = [
+          ['earned.step1.title', 'earned.step1.body'],
+          ['earned.step2.title', 'earned.oneReview'],
+          ['earned.step3.title', null],
+          ['earned.step4.title', 'earned.step4.body'],
+          ['earned.step5.title', 'earned.step5.body']
+        ];
+        var steps = STEPS.map(function (s, i) {
+          return '<li><span class="ea-step__n" aria-hidden="true">' + (i + 1) + '</span>' +
+            '<p class="ea-step__t">' + E(T(s[0])) + '</p>' +
+            (s[1] ? '<p class="ea-step__b">' + E(T(s[1])) + '</p>' : '') + '</li>';
+        }).join('');
+
+        function bizRow(nameKey, dots, weight, verdictKey, reviewsKey) {
+          var d = '';
+          for (var k = 0; k < dots; k++) d += '<i></i>';
+          return '<div class="ea-biz">' +
+            '<div class="ea-biz__top"><span class="ea-biz__name">' + E(T(nameKey)) + '</span>' +
+              '<span class="ma-rating"><span class="ma-stars" aria-hidden="true">' + stars(5) + '</span>' +
+              '<span class="ma-visually-hidden">' + E(T('ea.fig.sameRating')) + '</span></span></div>' +
+            '<div class="ea-biz__line"><span class="ea-biz__label">' + E(T('ea.fig.reviews')) + ': ' + E(T(reviewsKey)) + '</span>' +
+              '<span class="ea-dots" aria-hidden="true">' + d + '</span></div>' +
+            '<div class="ea-biz__line"><span class="ea-biz__label">' + E(T('earned.for.weight')) + '</span>' +
+              '<span class="ma-bar" aria-hidden="true"><span class="ma-bar__fill" style="--value: ' + weight + '%"></span></span>' +
+              '<span class="ea-fig__verdict">' + E(T(verdictKey)) + '</span></div>' +
+          '</div>';
+        }
+        var example = '<details class="ea-more"><summary>' + E(T('ea.example')) + I('chevron-down') + '</summary>' +
+          '<figure class="ea-fig">' +
+            bizRow('ea.fig.a', 1, 25, 'ea.fig.less', 'ea.fig.oneReview') +
+            bizRow('ea.fig.b', 12, 100, 'ea.fig.more', 'ea.fig.manyReviews') +
+            '<figcaption>' + E(T('ea.fig.caption')) + '</figcaption>' +
+          '</figure></details>';
+
+        var notItems = NOT.map(function (k) {
+          return '<li>' + I('close') + '<span>' + E(T('earned.notCount.' + k)) + '</span></li>';
+        }).join('');
+
+        root.innerHTML = '<div class="ea">' +
+          '<p class="ea-lead">' + E(T('earned.answer')) + '</p>' +
+          sec('ea-steps-title', T('earned.stepsTitle'), '<ol class="ea-steps" role="list">' + steps + '</ol>' + example) +
+          sec('ea-not-title', T('earned.notCountTitle'), '<ul class="ea-not" role="list">' + notItems + '</ul>') +
+          '<div class="ea-links"><a class="ma-textlink" href="' + E(MA.href('earned.html', { 'for': 'business', cat: catId })) + '">' + E(T('ea.forLink')) + I('chevron') + '</a></div>' +
+        '</div>';
+      }
+
+      // ========================================================= one business
+      // The live score anatomy (StoreReviewsOverview, 2c/4g) and the 3a hero's
+      // score terms. Left out on purpose: "What people mention" (review
+      // wording, weighted 0), the star breakdown and the review list (their
+      // home is review.html: one link). Every figure is a bracketed placeholder.
+      function oneBusiness() {
+        var rank = E(T('common.rankIn', { n: '@@N', cat: catName })).replace('#@@N', '<bdi dir="ltr" class="ma-num">#[3]</bdi>');
+        var head = '<header class="ef-head ma-enter">' +
+          '<h1>' + E(T('earned.for.title', { business: biz })) + '</h1>' +
+          '<div class="ef-head__row">' +
+            (isNew ? '' : '<span class="ma-pill ma-pill--rank">' + rank + '</span>') +
+            '<a class="ma-textlink" href="' + E(MA.href('business.html', { cat: catId })) + '">' + E(T('ea.for.open', { business: biz })) + I('chevron') + '</a>' +
+          '</div></header>';
+        // The one primary (#ef-write is walk-through step 4's target). 4g docks
+        // it inside the card, under the bars.
+        var write = '<a class="ma-btn ma-btn--primary" id="ef-write" href="' + E(MA.href('review.html', { cat: catId, write: 1 })) + '">' + I('pen') + E(T('earned.for.cta')) + '</a>';
+        var links = '<div class="ef-links">' +
+          (isNew ? '' : '<a class="ma-textlink" href="' + E(MA.href('review.html', { cat: catId })) + '">' + E(T('ea.for.readReviews')) + I('chevron') + '</a>') +
+          '<a class="ma-textlink" href="' + E(MA.href('earned.html', { 'for': null, few: null, 'new': null })) + '">' + E(T('earned.for.general')) + I('chevron') + '</a>' +
+        '</div>';
+
+        if (isNew) {
+          var emptyCard = '<section class="ef-card ma-cat-' + E(catId) + '" aria-labelledby="ef-card-name">' +
+            '<h2 class="ef-card__name" id="ef-card-name">' + E(biz) + '</h2>' +
+            '<div class="ma-empty"><span class="ma-empty__icon">' + I('star') + '</span>' +
+              '<h3 class="ma-h3">' + E(T('empty.reviews.title')) + '</h3>' +
+              '<p class="ma-empty__text">' + E(T('ea.for.beFirst')) + '</p></div>' + write + '</section>';
+          root.innerHTML = '<div class="ef">' + head + '<div class="ef-body">' + emptyCard + '<div class="ef-terms">' + links + '</div></div></div>';
+          return;
+        }
+
+        var count = few ? '[3]' : '[128]';
+        var card = '<section class="ef-card" aria-labelledby="ef-card-name">' +
+          '<h2 class="ef-card__name" id="ef-card-name">' + E(biz) + '</h2>' +
+          '<div class="ef-headline">' +
+            '<span class="ef-avg" dir="ltr">' + (few ? '[4.7]' : '[4.6]') + '</span>' +
+            '<span class="ma-stars" role="img" aria-label="' + E(T('common.ratingOutOf', { n: few ? '[4.7]' : '[4.6]' })) + '">' + stars(5) + '</span>' +
+            '<p class="ef-line ef-line--strong ma-num">' + E(T('common.reviews', { n: count })) + '</p>' +
+            '<p class="ef-line ma-num">' + E(T('ea.for.last30', { n: few ? '[1]' : '[14]' })) + '</p>' +
+            '<p class="ef-fresh">' + I('forward', { dir: true }) + '<span>' + E(T('ea.for.fresh')) + '</span></p>' +
+          '</div>' +
+          write + '</section>';
+
+        var wLabel = T('earned.for.weight'), wState = T(few ? 'ea.for.building' : 'ea.for.full'), wValue = few ? 48 : 100;
+        var weight = '<div class="ef-term">' +
+          '<p class="ef-term__t">' + E(wLabel) + '</p>' +
+          '<div class="ef-term__v"><span class="ef-term__lbl">' + E(wState) + '</span></div>' +
+          '<div class="ma-confidence"><div class="ma-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + wValue + '" aria-valuetext="' + E(wState) + '" aria-label="' + E(wLabel) + '">' +
+              '<span class="ma-bar__fill" style="--value: ' + wValue + '%"></span></div>' +
+            '<div class="ma-confidence__scale"><span>' + E(T('ea.scaleLo')) + '</span><span>' + E(T('ea.scaleHi')) + '</span></div></div>' +
+          '<p class="ef-term__note">' + E(T('earned.oneReview')) + '</p>' +
+          (few ? '<div class="ef-few"><p class="ef-few__t">' + E(T('ea.for.fewTitle')) + '</p><p>' + E(T('ea.for.fewBody')) + '</p></div>' : '') +
+        '</div>';
+        function term(title, num, lbl, note) {
+          return '<div class="ef-term"><p class="ef-term__t">' + E(T(title)) + '</p>' +
+            '<div class="ef-term__v"><span class="ef-term__num" dir="ltr">' + num + '</span><span class="ef-term__lbl">' + E(T(lbl)) + '</span></div>' +
+            '<p class="ef-term__note">' + E(T(note)) + '</p></div>';
+        }
+        var terms = '<section class="ef-terms" aria-labelledby="ef-terms-title">' +
+          '<h2 class="ef-terms__title" id="ef-terms-title">' + E(T('ea.for.madeOf')) + '</h2>' +
+          weight +
+          term('earned.for.recent', few ? '[+0.20]' : '[+0.11]', 'ea.for.activity', 'ea.for.recentNote') +
+          term('earned.for.helpful', few ? '[+0.00]' : '[+0.27]', 'ea.for.helpfulBonus', 'ea.for.helpfulNote') +
+          '<p class="ef-line ef-line--strong">' + E(T('ea.for.noPay')) + '</p>' +
+          links + '</section>';
+
+        root.innerHTML = '<div class="ef">' + head + '<div class="ef-body">' + card + terms + '</div></div>';
+      }
+
+      if (forBiz) {
+        MA.mountShell({ kind: 'customer', active: null, title: T('earned.title'), back: 'business.html?cat=' + catId, heading: false });
+        oneBusiness();
+      } else {
+        // The top bar's title is the page's h1 here; nothing repeats it below.
+        MA.mountShell({ kind: 'customer', active: null, title: T('earned.title'), back: 'history' });
+        general();
+        // The flow step belongs to the one-business view only.
+        var slot = document.querySelector('[data-flow-step]');
+        if (slot) slot.remove();
+      }
+    })();
+  </script>
+  <!-- ===== Clickable-flow hint. CANONICAL COPY: other screens paste this <script id="ma-flow"> block verbatim,
+       last in <body> (after shell.js, mountShell and page rendering), and put
+       <div data-flow-step="n" data-flow-next="CSS selector"></div> as the first child of <main id="main">.
+       With ?flow=1: every same-site link gets flow=1, the hint renders, and the next tap is outlined.
+       Without it: the hint div is removed and nothing else changes.
+       For JS navigation use window.MA_FLOW.href(path, params) instead of MA.href (adds flow=1 when on). ===== -->
+  <script id="ma-flow">
+  (function () {
+    'use strict';
+    var on = new URLSearchParams(window.location.search).get('flow') === '1';
+    var lang = (window.MA && MA.lang) || document.documentElement.lang || 'ar';
+    function withFlow(url) {
+      var u;
+      try { u = new URL(url, window.location.href); } catch (e) { return url; }
+      if (u.protocol !== window.location.protocol || u.host !== window.location.host) return url;
+      if (u.searchParams.get('flow') === '1') return url;
+      u.searchParams.set('flow', '1');
+      return u.href;
+    }
+    function addFlow(a) {
+      var raw = a.getAttribute('href');
+      if (!raw || raw.charAt(0) === '#' || a.hasAttribute('data-flow-exit')) return;
+      if (/^(mailto|tel|javascript):/i.test(raw)) return;
+      var next = withFlow(raw);
+      if (next !== raw) a.setAttribute('href', next);
+    }
+    window.MA_FLOW = {
+      on: on,
+      href: function (path, params) {
+        var h = window.MA ? MA.href(path, params) : path;
+        return on ? withFlow(h) : h;
+      }
+    };
+    var slots = document.querySelectorAll('[data-flow-step]');
+    if (!on) { slots.forEach(function (s) { s.remove(); }); return; }
+
+    var COPY = {
+      en: {
+        step: 'Step {n} of 5', show: 'Show me', hide: 'Hide this hint', exit: 'Leave the walk-through',
+        s1: 'Start here: every category is on this screen.', n1: 'Next: tap any category.',
+        s2: 'You picked a category.', n2: 'Next: open a business from the list.',
+        s3: 'You opened a business page.', n3: 'Next: tap “How it earned its place”.',
+        s4: 'This is how the business earned its place.', n4: 'Next: tap “Write a review”.',
+        s5: 'Last step: write a review.', n5: 'Pick your stars and post it. That ends the walk-through.'
+      },
+      ar: {
+        step: 'الخطوة {n} من 5', show: 'وريني', hide: 'خبّي التلميح', exit: 'اخرج من الجولة',
+        s1: 'ابدأ من هنا: كل الأقسام على الشاشة دي.', n1: 'بعد كده: دوس على أي قسم.',
+        s2: 'اخترت قسم.', n2: 'بعد كده: افتح مكان من القايمة.',
+        s3: 'فتحت صفحة مكان.', n3: 'بعد كده: دوس على «وصل لمرتبته إزاي».',
+        s4: 'كده شايف المكان وصل لمرتبته إزاي.', n4: 'بعد كده: دوس على «اكتب مراجعة».',
+        s5: 'آخر خطوة: اكتب مراجعة.', n5: 'اختار النجوم وانشرها. كده الجولة خلصت.'
+      }
+    };
+    var C = COPY[lang] || COPY.ar;
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function icon(name) { return window.MA ? MA.icon(name) : ''; }
+
+    if (!document.getElementById('ma-flow-css')) {
+      var st = document.createElement('style');
+      st.id = 'ma-flow-css';
+      st.textContent =
+        '.ma-flowhint{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2);' +
+        'margin-block-end:var(--space-6);padding:var(--space-4);padding-inline-end:calc(var(--tap) + var(--space-3));' +
+        'border:2px solid var(--primary);border-radius:var(--radius-lg);background:var(--primary-tint);color:var(--text)}' +
+        '.ma-flowhint__step{font-family:var(--font-heading);font-weight:var(--fw-semibold);color:var(--primary);font-size:var(--fs-small)}' +
+        '.ma-flowhint__text{max-inline-size:var(--measure)}' +
+        '.ma-flowhint__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4)}' +
+        '.ma-flowhint__close{position:absolute;inset-block-start:var(--space-1);inset-inline-end:var(--space-1)}' +
+        '.ma-flow-target{outline:3px dashed var(--primary)!important;outline-offset:4px;border-radius:var(--radius-lg)}';
+      document.head.appendChild(st);
+    }
+
+    slots.forEach(function (slot) {
+      var n = parseInt(slot.getAttribute('data-flow-step'), 10);
+      if (!(n >= 1 && n <= 5)) { slot.remove(); return; }
+      var key = 'ma.flow.hidden.' + n;
+      var hidden = false;
+      try { hidden = window.sessionStorage.getItem(key) === '1'; } catch (e) { hidden = false; }
+      var sel = slot.getAttribute('data-flow-next');
+      var target = null;
+      try { target = sel ? document.querySelector(sel) : null; } catch (e) { target = null; }
+      if (target) target.classList.add('ma-flow-target');
+      if (hidden) { slot.remove(); return; }
+
+      var stepLabel = C.step.replace('{n}', String(n));
+      var exitHref = (window.MA && MA.selfHref) ? MA.selfHref({ flow: null }) : window.location.pathname;
+      slot.className = 'ma-flowhint ma-enter';
+      slot.setAttribute('role', 'region');
+      slot.setAttribute('aria-label', stepLabel);
+      slot.innerHTML =
+        '<p class="ma-flowhint__step"><bdi>' + esc(stepLabel) + '</bdi></p>' +
+        '<p class="ma-flowhint__text"><strong>' + esc(C['s' + n]) + '</strong> ' + esc(C['n' + n]) + '</p>' +
+        '<div class="ma-flowhint__actions">' +
+          (target ? '<button type="button" class="ma-btn ma-btn--quiet" data-flow-show>' + esc(C.show) + '</button>' : '') +
+          '<a class="ma-textlink" data-flow-exit href="' + esc(exitHref) + '">' + esc(C.exit) + '</a>' +
+        '</div>' +
+        '<button type="button" class="ma-iconbtn ma-flowhint__close" data-flow-hide aria-label="' + esc(C.hide) + '">' + icon('close') + '</button>';
+
+      var show = slot.querySelector('[data-flow-show]');
+      if (show) show.addEventListener('click', function () {
+        var reduce = false;
+        try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+        target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        var focusable = target.matches('a[href], button, input, select, textarea, [tabindex]') ? target : target.querySelector('a[href], button');
+        if (focusable) focusable.focus({ preventScroll: true });
+      });
+      slot.querySelector('[data-flow-hide]').addEventListener('click', function () {
+        try { window.sessionStorage.setItem(key, '1'); } catch (e) { /* private mode */ }
+        slot.remove();
+      });
+    });
+
+    // Carry flow=1 on every same-site link: now, and at click time for links rendered later.
+    document.querySelectorAll('a[href]').forEach(addFlow);
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) addFlow(a);
+    }, true);
+  })();
+  </script>
+</body>
+</html>

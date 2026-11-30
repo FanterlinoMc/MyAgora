@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora redesign</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <style>
+    .rt-wrap { max-inline-size: var(--content-max); margin-inline: auto; padding-inline: var(--gutter); }
+    .rt-head { background: var(--surface); border-block-end: var(--border); }
+    .rt-head__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: 4rem; }
+    .rt-head__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-inline-start: auto; }
+    .rt-main { padding-block: var(--space-8) var(--space-16); }
+
+    .ix-top { container-type: inline-size; }
+    .ix-top__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+    @container (min-width: 56rem) {
+      .ix-top__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
+    }
+    .ix-intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .ix-intro p { max-inline-size: var(--measure); }
+    .ix-mark { font-family: 'Readex Pro', system-ui, sans-serif; font-weight: var(--fw-bold); font-size: var(--fs-display); line-height: 1.1; }
+
+    .ix-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-6); border-radius: var(--radius-xl); background: var(--brand-tint); color: var(--on-brand-tint); }
+    .ix-start .ma-btn { justify-self: start; }
+
+    .ix-sec { margin-block-start: var(--space-12); }
+    .ix-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--space-3); list-style: none; margin: 0; padding: 0; }
+    .ix-cards > li { display: grid; }
+    .ix-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding: var(--space-4) var(--space-5); background: var(--surface); border: var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; }
+    .ix-card:hover { border-color: var(--primary); color: var(--text); }
+    .ix-card__title { font-family: var(--font-heading); font-weight: var(--fw-semibold); font-size: var(--fs-h3); line-height: var(--lh-h3); color: var(--primary); }
+    .ix-card__text { color: var(--text-muted); }
+
+    .ix-screens { list-style: none; margin: 0; padding: 0; background: var(--surface); border: var(--border); border-radius: var(--radius-lg); }
+    .ix-screen { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); align-items: center; padding: var(--space-2) var(--space-4); border-block-end: var(--border); }
+    .ix-screen:last-child { border-block-end: 0; }
+    .ix-screen__name { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+    .ix-screen__file { display: block; color: var(--text-muted); font-size: var(--fs-small); font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+    .ix-screen__links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+    .ix-screen__links .ma-textlink { min-inline-size: var(--tap); justify-content: center; }
+    @media (min-width: 900px) { .ix-screen { padding-inline: var(--space-5); } }
+  </style>
+</head>
+<body>
+  <header class="rt-head">
+    <div class="rt-wrap rt-head__row" id="rt-head"></div>
+  </header>
+
+  <main id="main" class="rt-wrap rt-main" tabindex="-1">
+    <div class="ix-top">
+      <div class="ix-top__grid">
+        <section class="ix-intro" aria-labelledby="ix-title">
+          <p class="ix-mark" lang="en" dir="ltr">MyAgora</p>
+          <h1 class="ma-h1" id="ix-title" data-t="ix.title"></h1>
+          <p class="ma-body-lg" data-t="ix.what"></p>
+          <p data-t="ix.idea"></p>
+          <p class="ma-muted" data-t="ix.data"></p>
+          <p class="ma-muted" data-t="ix.params"></p>
+        </section>
+
+        <section class="ix-start" aria-labelledby="ix-start-title">
+          <h2 class="ma-h2" id="ix-start-title" data-t="ix.startTitle"></h2>
+          <p data-t="ix.startBody"></p>
+          <a class="ma-btn ma-btn--primary" id="ix-flow"></a>
+          <a class="ma-textlink" id="ix-discover"></a>
+        </section>
+      </div>
+    </div>
+
+    <section class="ix-sec" aria-labelledby="ix-sheets-title">
+      <div class="ma-sechead"><h2 class="ma-sechead__title" id="ix-sheets-title" data-t="ix.sheetsTitle"></h2></div>
+      <ul class="ix-cards" role="list" id="ix-sheets"></ul>
+    </section>
+
+    <section class="ix-sec" aria-labelledby="ix-screens-title">
+      <div class="ma-sechead">
+        <h2 class="ma-sechead__title" id="ix-screens-title" data-t="ix.screensTitle"></h2>
+        <p class="ma-sechead__sub" data-t="ix.screensIntro"></p>
+      </div>
+      <ul class="ix-screens" role="list" id="ix-screens"></ul>
+    </section>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'ix.title': 'The redesign prototype',
+        'ix.what': 'A clickable, static prototype of the new MyAgora web app: how it is organised, how it looks, and where each feature is introduced. Every screen works at 390px and 1440px, in English and in Egyptian Arabic.',
+        'ix.idea': 'The idea it carries: a business is seen because of what its customers say. Its place in its category comes from customers’ ratings and reviews, and every business page shows how that place was built.',
+        'ix.data': 'Every name, number and photo is a labelled placeholder, such as [Business name] or [4.6].',
+        'ix.params': 'Any page takes ?lang=en or ?lang=ar, and ?theme=light or ?theme=dark. Links carry them forward.',
+        'ix.startTitle': 'Start here',
+        'ix.startBody': 'Walk through the main path in five steps: Discover, a category page, a business, how it earned its place, and a review.',
+        'ix.startCta': 'Start the walk-through',
+        'ix.openDiscover': 'Or open Discover on its own',
+        'ix.sheetsTitle': 'Overviews and sheets',
+        'ix.screensTitle': 'Every screen',
+        'ix.screensIntro': 'Each one is a single responsive page. Open it in either language.',
+        'ix.inEn': 'English',
+        'ix.inAr': 'عربي',
+        'ix.s.viewer': 'Viewer', 'ix.d.viewer': 'Every screen framed at 390 and 1440, in English and Arabic.',
+        'ix.s.sitemap': 'Sitemap and navigation', 'ix.d.sitemap': 'The sitemap, the customer and owner navigation, and why it beats the current structure.',
+        'ix.s.flow': 'Clickable walk-through', 'ix.d.flow': 'The five steps, with a start button.',
+        'ix.s.contact': 'Category contact sheet', 'ix.d.contact': 'The category page on each category, plus a category with no businesses yet.',
+        'ix.s.tokens': 'Tokens', 'ix.d.tokens': 'Colour roles light and dark, type scale with Arabic line heights, spacing and radii.',
+        'ix.s.components': 'Components', 'ix.d.components': 'Navigation, category tiles, the Ranked chips and rows, cards, reviews, breakdowns, order steps, inputs, empty states, posts, chat and the post composer.',
+        'ix.p.discover': 'Discover (home)',
+        'ix.p.discoverOrder': 'Discover, with an active order',
+        'ix.p.feed': 'Feed: For you',
+        'ix.p.feedTop': 'Feed: Top ranked',
+        'ix.p.feedEmpty': 'Feed, no posts yet',
+        'ix.p.chat': 'Chat: your conversations',
+        'ix.p.chatWith': 'Chat: one conversation',
+        'ix.p.chatNew': 'Chat: start one with a business',
+        'ix.p.chatEmpty': 'Chat, no conversations yet',
+        'ix.p.category': 'Category page: {cat}',
+        'ix.p.categoryCompare': 'Category page, two businesses side by side',
+        'ix.p.categoryEmpty': 'Category page, no businesses yet: {cat}',
+        'ix.p.ranked': 'Ranked: the live board',
+        'ix.p.rankedCat': 'Ranked, filtered to {cat}',
+        'ix.p.rankedEmpty': 'Ranked, a category with no businesses yet: {cat}',
+        'ix.p.near': 'Near me',
+        'ix.p.search': 'Search',
+        'ix.p.searchResults': 'Search with results',
+        'ix.p.business': 'A business page: Products',
+        'ix.p.businessPosts': 'A business page: Posts',
+        'ix.p.earned': 'How a place is earned',
+        'ix.p.earnedFor': 'How one business earned its place',
+        'ix.p.review': 'Write a review',
+        'ix.p.orders': 'Orders',
+        'ix.p.account': 'Account',
+        'ix.p.insights': 'My business: Insights',
+        'ix.p.ownerPosts': 'My business: Posts',
+        'ix.p.ownerChat': 'My business: Chat',
+        'ix.p.ownerPostsEmpty': 'My business: Posts, none yet',
+        'ix.p.stub': 'A screen outside this pass'
+      },
+      ar: {
+        'ix.title': 'نموذج التصميم الجديد',
+        'ix.what': 'ده نموذج ثابت تقدر تدوس فيه، لشكل MyAgora الجديد على الويب: متقسم إزاي، شكله عامل إزاي، وكل ميزة بتظهر فين. كل شاشة شغالة على 390 و1440 بكسل، بالإنجليزي وبالمصري.',
+        'ix.idea': 'الفكرة اللي ماشية في كل حتة: المكان بيبان باللي زباينه بيقولوه عنه. مرتبته في قسمه جاية من تقييم ومراجعات الزباين، وصفحة كل مكان بتوري مرتبته اتبنت إزاي.',
+        'ix.data': 'كل اسم ورقم وصورة هنا مكانهم محجوز وعليهم علامة، زي [اسم المكان] أو [4.6].',
+        'ix.params': 'أي صفحة بتاخد ?lang=en أو ?lang=ar، و?theme=light أو ?theme=dark. واللينكات بتشيلهم معاها.',
+        'ix.startTitle': 'ابدأ من هنا',
+        'ix.startBody': 'امشي في الطريق الأساسي في خمس خطوات: اكتشف، وصفحة قسم، ومكان، والمكان وصل لمرتبته إزاي، ومراجعة.',
+        'ix.startCta': 'ابدأ الجولة',
+        'ix.openDiscover': 'أو افتح اكتشف لوحدها',
+        'ix.sheetsTitle': 'نظرة عامة وصفحات المرجع',
+        'ix.screensTitle': 'كل الشاشات',
+        'ix.screensIntro': 'كل شاشة صفحة واحدة بتظبط نفسها على المقاس. افتحها بأي لغة.',
+        'ix.inEn': 'English',
+        'ix.inAr': 'عربي',
+        'ix.s.viewer': 'العارض', 'ix.d.viewer': 'كل الشاشات في إطار 390 و1440، بالإنجليزي وبالعربي.',
+        'ix.s.sitemap': 'خريطة الموقع والتنقل', 'ix.d.sitemap': 'خريطة الموقع، والتنقل للزباين ولأصحاب الأماكن، وليه أحسن من الشكل الحالي.',
+        'ix.s.flow': 'جولة تقدر تدوس فيها', 'ix.d.flow': 'الخمس خطوات، وزرار تبدأ بيه.',
+        'ix.s.contact': 'كل الأقسام في صفحة واحدة', 'ix.d.contact': 'صفحة القسم على كل قسم، ومعاها قسم لسه مفيهوش أماكن.',
+        'ix.s.tokens': 'الألوان والخطوط', 'ix.d.tokens': 'أدوار الألوان فاتح وغامق، ومقاسات الخط بمسافات السطور العربي، والمسافات والحواف.',
+        'ix.s.components': 'المكونات', 'ix.d.components': 'التنقل ومربعات الأقسام وأزرار وصفوف الترتيب والكروت والمراجعات وتفاصيل التقييم وخطوات الطلب والخانات والشاشات الفاضية، والمنشورات والشات وخانة كتابة المنشور.',
+        'ix.p.discover': 'اكتشف (الرئيسية)',
+        'ix.p.discoverOrder': 'اكتشف، ومعاك طلب شغال',
+        'ix.p.feed': 'المنشورات: ليك',
+        'ix.p.feedTop': 'المنشورات: الأعلى مرتبة',
+        'ix.p.feedEmpty': 'المنشورات، ولسه مفيش منشورات',
+        'ix.p.chat': 'الشات: المحادثات بتاعتك',
+        'ix.p.chatWith': 'الشات: محادثة واحدة',
+        'ix.p.chatNew': 'الشات: ابدأ محادثة مع مكان',
+        'ix.p.chatEmpty': 'الشات، ولسه مفيش محادثات',
+        'ix.p.category': 'صفحة القسم: {cat}',
+        'ix.p.categoryCompare': 'صفحة القسم، مكانين جنب بعض',
+        'ix.p.categoryEmpty': 'صفحة القسم، لسه مفيهاش أماكن: {cat}',
+        'ix.p.ranked': 'الترتيب',
+        'ix.p.rankedCat': 'الترتيب في {cat}',
+        'ix.p.rankedEmpty': 'الترتيب، قسم لسه مفيهوش أماكن: {cat}',
+        'ix.p.near': 'جنبي',
+        'ix.p.search': 'دوّر',
+        'ix.p.searchResults': 'دوّر، ومعاه نتايج',
+        'ix.p.business': 'صفحة مكان: المنتجات',
+        'ix.p.businessPosts': 'صفحة مكان: المنشورات',
+        'ix.p.earned': 'المرتبة بتتكسب إزاي',
+        'ix.p.earnedFor': 'مكان واحد وصل لمرتبته إزاي',
+        'ix.p.review': 'اكتب مراجعة',
+        'ix.p.orders': 'طلباتي',
+        'ix.p.account': 'حسابي',
+        'ix.p.insights': 'شغلي: الأرقام',
+        'ix.p.ownerPosts': 'شغلي: المنشورات',
+        'ix.p.ownerChat': 'شغلي: الشات',
+        'ix.p.ownerPostsEmpty': 'شغلي: المنشورات، ولسه مفيش',
+        'ix.p.stub': 'شاشة برّه المرحلة دي'
+      }
+    };
+  </script>
+  <script src="shared/categories.js"></script>
+  <script src="shared/icons.js"></script>
+  <script src="shared/copy.js"></script>
+  <script src="shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var E = MA.escape;
+      function $(id) { return document.getElementById(id); }
+      document.title = MA.t('ix.title') + ' · MyAgora';
+
+      // Header: wordmark, language switch, theme switch (no app shell on this page).
+      var other = MA.lang === 'ar' ? 'en' : 'ar';
+      var dark = MA.theme === 'dark';
+      $('rt-head').innerHTML =
+        '<a class="ma-wordmark" href="' + E(MA.href('index.html')) + '" lang="en" dir="ltr">MyAgora</a>' +
+        '<div class="rt-head__actions">' +
+          '<a class="ma-iconbtn ma-langswitch" href="' + E(MA.selfHref({ lang: other })) + '" hreflang="' + other + '" lang="' + other +
+            '" aria-label="' + E(MA.t('nav.languageSwitchLabel')) + '"><span aria-hidden="true">' + E(MA.t('nav.languageSwitch')) + '</span></a>' +
+          '<a class="ma-iconbtn ma-themeswitch" href="' + E(MA.selfHref({ theme: dark ? 'light' : 'dark' })) + '" aria-label="' +
+            E(MA.t(dark ? 'common.themeToLight' : 'common.themeToDark')) + '">' + MA.icon(dark ? 'sun' : 'moon') + '</a>' +
+        '</div>';
+
+      var flow = $('ix-flow');
+      flow.href = MA.href('flow.html');
+      flow.innerHTML = '<span>' + E(MA.t('ix.startCta')) + '</span>' + MA.icon('forward');
+      var disc = $('ix-discover');
+      disc.href = MA.href('screens/discover.html');
+      disc.innerHTML = E(MA.t('ix.openDiscover')) + MA.icon('chevron');
+
+      var SHEETS = [
+        ['viewer', 'viewer.html'], ['sitemap', 'sitemap.html'], ['flow', 'flow.html'],
+        ['contact', 'contact-sheet.html'], ['tokens', 'tokens.html'], ['components', 'components.html']
+      ];
+      $('ix-sheets').innerHTML = SHEETS.map(function (s) {
+        return '<li><a class="ix-card" href="' + E(MA.href(s[1])) + '">' +
+          '<span class="ix-card__title">' + E(MA.t('ix.s.' + s[0])) + '</span>' +
+          '<span class="ix-card__text">' + E(MA.t('ix.d.' + s[0])) + '</span></a></li>';
+      }).join('');
+
+      var pets = MA.catLabel('pets'), cinema = MA.catLabel('cinema');
+      var SCREENS = [
+        ['ix.p.discover', 'screens/discover.html', { order: 0 }],
+        ['ix.p.discoverOrder', 'screens/discover.html', { order: 1 }],
+        ['ix.p.category', 'screens/category.html', { cat: 'pets' }, { cat: pets }],
+        ['ix.p.categoryCompare', 'screens/category.html', { cat: 'pets', compare: 1 }],
+        ['ix.p.categoryEmpty', 'screens/category.html', { cat: 'cinema', empty: 1 }, { cat: cinema }],
+        ['ix.p.ranked', 'screens/ranked.html'],
+        ['ix.p.rankedCat', 'screens/ranked.html', { cat: 'pets' }, { cat: pets }],
+        ['ix.p.rankedEmpty', 'screens/ranked.html', { cat: 'cinema', empty: 1 }, { cat: cinema }],
+        ['ix.p.feed', 'screens/feed.html'],
+        ['ix.p.feedTop', 'screens/feed.html', { tab: 'top' }],
+        ['ix.p.feedEmpty', 'screens/feed.html', { empty: 1 }],
+        ['ix.p.near', 'screens/near-me.html'],
+        ['ix.p.search', 'screens/search.html'],
+        ['ix.p.searchResults', 'screens/search.html', { q: '[query]' }],
+        ['ix.p.business', 'screens/business.html'],
+        ['ix.p.businessPosts', 'screens/business.html', { tab: 'posts' }],
+        ['ix.p.earned', 'screens/earned.html'],
+        ['ix.p.earnedFor', 'screens/earned.html', { 'for': 'business' }],
+        ['ix.p.review', 'screens/review.html'],
+        ['ix.p.chat', 'screens/chat.html'],
+        ['ix.p.chatWith', 'screens/chat.html', { 'with': 1 }],
+        ['ix.p.chatNew', 'screens/chat.html', { biz: 'pets' }],
+        ['ix.p.chatEmpty', 'screens/chat.html', { empty: 1 }],
+        ['ix.p.orders', 'screens/orders.html'],
+        ['ix.p.account', 'screens/account.html'],
+        ['ix.p.ownerPosts', 'screens/owner-posts.html'],
+        ['ix.p.ownerChat', 'screens/owner-posts.html', { tab: 'chat' }],
+        ['ix.p.ownerPostsEmpty', 'screens/owner-posts.html', { empty: 1 }],
+        ['ix.p.insights', 'screens/owner-insights.html'],
+        ['ix.p.stub', 'screens/stub.html', { s: 'owner-page' }]
+      ];
+      $('ix-screens').innerHTML = SCREENS.map(function (s) {
+        var p = s[2] || {};
+        var file = s[1].replace('screens/', '') + (Object.keys(p).length ? '?' + new URLSearchParams(p).toString() : '');
+        var en = {}, ar = {};
+        Object.keys(p).forEach(function (k) { en[k] = p[k]; ar[k] = p[k]; });
+        en.lang = 'en'; ar.lang = 'ar';
+        return '<li class="ix-screen"><span><span class="ix-screen__name">' + E(MA.t(s[0], s[3])) + '</span>' +
+          '<span class="ix-screen__file" dir="ltr">' + E(file) + '</span></span>' +
+          '<span class="ix-screen__links">' +
+            '<a class="ma-textlink" lang="en" hreflang="en" href="' + E(MA.href(s[1], en)) + '">' + E(MA.t('ix.inEn')) + '</a>' +
+            '<a class="ma-textlink" lang="ar" hreflang="ar" href="' + E(MA.href(s[1], ar)) + '">' + E(MA.t('ix.inAr')) + '</a>' +
+          '</span></li>';
+      }).join('');
+
+      MA.applyCopy();
+    })();
+  </script>
+</body>
+</html>

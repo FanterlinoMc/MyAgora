@@ -82,8 +82,14 @@ class CheckoutStep extends ConsumerWidget {
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
+            // The redesign's section title (17, the heading face), as the
+            // shopper order page's section heads. At 360 the step's inner
+            // width is 296 (324 frame - 2 x 14); badge + gap leave 264, and
+            // "Delivery address" / its Arabic at 17 is ~140, so the title
+            // shares its line with "Use my location" or the action drops to
+            // its own run (the `Wrap` below); it never overflows.
             style: ref
-                .localizedStyle(AgoraTokens.title15)
+                .localizedStyle(AgoraTokens.title17)
                 .copyWith(color: colorScheme.onSurface),
           ),
         ),

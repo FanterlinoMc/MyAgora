@@ -497,8 +497,7 @@ class _RailJob extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: ink),
                   ),
                 ],
@@ -598,8 +597,7 @@ class _TabColumn extends ConsumerWidget {
                   const EdgeInsetsDirectional.only(bottom: AgoraTokens.s14),
               child: Text(
                 l10n.cafeTillNoOpenTabs,
-                style: ref
-                    .localizedStyle(AgoraTokens.label125)
+                style: cafeProse(ref, CafeType.label)
                     .copyWith(color: palette.inkMuted),
               ),
             ),
@@ -618,14 +616,13 @@ class _TabColumn extends ConsumerWidget {
             const SizedBox(height: AgoraTokens.s14),
             Text(
               l10n.cafeNoTableGroup,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkDim),
             ),
             const SizedBox(height: 2),
             Text(
               l10n.cafeNoTableGroupBody,
-              style: cafeProse(ref, AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkMuted),
             ),
             const SizedBox(height: 6),
@@ -636,8 +633,7 @@ class _TabColumn extends ConsumerWidget {
             const SizedBox(height: AgoraTokens.s14),
             Text(
               l10n.cafeNewTab,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkDim),
             ),
             const SizedBox(height: 6),
@@ -738,7 +734,7 @@ class _TabCard extends ConsumerWidget {
                     MoneyText(
                       amount: tab.totalDue,
                       numeralStyle: AgoraTokens.numeral17,
-                      currencyStyle: AgoraTokens.label115,
+                      currencyStyle: CafeType.label,
                       color: isLate ? palette.onAlarm : palette.priceInk,
                     ),
                   ],
@@ -752,8 +748,7 @@ class _TabCard extends ConsumerWidget {
                       : l10n.cafeOpenedAt(cafeClockTime(context, tab.openedAt)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: meta),
                 ),
                 if (pending > 0) ...<Widget>[
@@ -762,8 +757,7 @@ class _TabCard extends ConsumerWidget {
                     l10n.cafeTillPendingUnits(latinInt(pending)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(
                           color: isLate ? palette.onAlarm : palette.accentDeep,
                         ),
@@ -778,7 +772,7 @@ class _TabCard extends ConsumerWidget {
                     making,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: cafeProse(ref, AgoraTokens.label125).copyWith(
+                    style: cafeProse(ref, CafeType.label).copyWith(
                       color: isLate ? palette.onAlarm : palette.ink,
                       fontWeight: FontWeight.w700,
                     ),
@@ -878,7 +872,7 @@ class _StrayTabCard extends ConsumerWidget {
                 MoneyText(
                   amount: order.total,
                   numeralStyle: AgoraTokens.numeral17,
-                  currencyStyle: AgoraTokens.label115,
+                  currencyStyle: CafeType.label,
                   color: palette.priceInk,
                 ),
               ],
@@ -888,7 +882,7 @@ class _StrayTabCard extends ConsumerWidget {
               l10n.cafeOpenedAt(openedText),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: cafeProse(ref, AgoraTokens.label115)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkMuted),
             ),
             if (making != null) ...<Widget>[
@@ -897,7 +891,7 @@ class _StrayTabCard extends ConsumerWidget {
                 making,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: cafeProse(ref, AgoraTokens.label125).copyWith(
+                style: cafeProse(ref, CafeType.label).copyWith(
                   color: palette.ink,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1081,7 +1075,7 @@ class _RoundStrip extends ConsumerWidget {
                           : l10n.posMenuThisRoundTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: cafeProse(ref, AgoraTokens.label115)
+                      style: cafeProse(ref, CafeType.label)
                           .copyWith(color: palette.inkMuted),
                     ),
                   ],
@@ -1095,7 +1089,7 @@ class _RoundStrip extends ConsumerWidget {
                     MoneyText(
                       amount: cafePunchRoundTotal(round),
                       numeralStyle: AgoraTokens.numeral19,
-                      currencyStyle: AgoraTokens.label115,
+                      currencyStyle: CafeType.label,
                       color: palette.priceInk,
                     ),
                     // Provisional: the client sends no prices, and the server
@@ -1104,7 +1098,7 @@ class _RoundStrip extends ConsumerWidget {
                       l10n.cafeTillProvisionalTotal,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: cafeProse(ref, AgoraTokens.label115)
+                      style: cafeProse(ref, CafeType.label)
                           .copyWith(color: palette.inkDim),
                     ),
                   ],
@@ -1184,8 +1178,7 @@ class _PunchChip extends ConsumerWidget {
                   line.name.trim(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label125)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: palette.ink),
                 ),
                 // The options this line was punched with (batch 2A): two
@@ -1196,7 +1189,7 @@ class _PunchChip extends ConsumerWidget {
                     cafePunchOptionsText(line.options),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: cafeProse(ref, AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: palette.inkMuted),
                   ),
               ],
@@ -1278,8 +1271,7 @@ class _MenuPane extends ConsumerWidget {
           child: Text(
             l10n.posMenuLoadFailed,
             textAlign: TextAlign.center,
-            style: ref
-                .localizedStyle(AgoraTokens.body135)
+            style: cafeProse(ref, CafeType.body)
                 .copyWith(color: palette.inkMuted),
           ),
         ),
@@ -1316,7 +1308,7 @@ class _MenuPane extends ConsumerWidget {
                         label: l10n.posMenuCategoryAll,
                         compact: true,
                         tone: category == null
-                            ? CafeButtonTone.primary
+                            ? CafeButtonTone.selected
                             : CafeButtonTone.quiet,
                         onPressed: () => ref
                             .read(cafeTillCategoryProvider.notifier)
@@ -1330,7 +1322,7 @@ class _MenuPane extends ConsumerWidget {
                           label: entry.name,
                           compact: true,
                           tone: category == entry.id
-                              ? CafeButtonTone.primary
+                              ? CafeButtonTone.selected
                               : CafeButtonTone.quiet,
                           onPressed: () => ref
                               .read(cafeTillCategoryProvider.notifier)
@@ -1360,8 +1352,7 @@ class _MenuPane extends ConsumerWidget {
                             Text(
                               l10n.posMenuEmptyBody,
                               textAlign: TextAlign.center,
-                              style: ref
-                                  .localizedStyle(AgoraTokens.body135)
+                              style: cafeProse(ref, CafeType.body)
                                   .copyWith(color: palette.inkMuted),
                             ),
                           ],
@@ -1492,7 +1483,7 @@ class _PunchTile extends ConsumerWidget {
               MoneyText(
                 amount: item.price,
                 numeralStyle: AgoraTokens.numeral17,
-                currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+                currencyStyle: CafeType.label,
                 color: palette.priceInk,
               ),
             ],
@@ -1650,7 +1641,7 @@ class _OptionPickerState extends ConsumerState<_OptionPicker> {
             MoneyText(
               amount: unit,
               numeralStyle: AgoraTokens.numeral19,
-              currencyStyle: AgoraTokens.label115,
+              currencyStyle: CafeType.label,
               color: palette.priceInk,
             ),
           ],
@@ -1660,7 +1651,7 @@ class _OptionPickerState extends ConsumerState<_OptionPicker> {
             const SizedBox(height: AgoraTokens.s14),
             Text(
               cafeGuestOptionKindLabel(l10n, kind),
-              style: cafeProse(ref, AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: palette.inkSecondary),
             ),
             const SizedBox(height: 6),
@@ -1682,7 +1673,7 @@ class _OptionPickerState extends ConsumerState<_OptionPicker> {
                       cafeTillOptionFor(widget.options, kind, _chosen[kind]),
                       option,
                     )
-                        ? CafeButtonTone.primary
+                        ? CafeButtonTone.selected
                         : CafeButtonTone.quiet,
                     onPressed: () =>
                         setState(() => _chosen[kind] = option.name),
@@ -1694,7 +1685,7 @@ class _OptionPickerState extends ConsumerState<_OptionPicker> {
           const SizedBox(height: AgoraTokens.s10),
           Text(
             l10n.cafeTillExtrasNotCharged,
-            style: cafeProse(ref, AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: palette.inkMuted),
           ),
         ],
@@ -1876,7 +1867,7 @@ class _PhoneTabPicker extends ConsumerWidget {
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: cafeProse(ref, AgoraTokens.label115)
+                      style: cafeProse(ref, CafeType.label)
                           .copyWith(color: palette.inkMuted),
                     ),
                   ],
@@ -1981,8 +1972,7 @@ class _NoStoreHint extends ConsumerWidget {
             Text(
               l10n.posFloorEmptyBody,
               textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.body135)
+              style: cafeProse(ref, CafeType.body)
                   .copyWith(color: palette.inkMuted),
             ),
           ],

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    .stub { display: grid; justify-items: start; gap: var(--space-4); max-inline-size: var(--measure); padding-block: var(--space-8); }
+    .stub__tag { display: inline-flex; }
+    .stub__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <section class="stub" aria-labelledby="stub-title">
+      <span class="ma-pill ma-pill--closed stub__tag" data-t="stub.tag"></span>
+      <h1 id="stub-title"></h1>
+      <p class="ma-body-lg" data-t="stub.line"></p>
+      <div class="stub__actions">
+        <button type="button" class="ma-btn ma-btn--primary" id="stub-back"></button>
+        <a class="ma-btn ma-btn--secondary" id="stub-home"></a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'stub.tag': 'Not designed yet',
+        'stub.line': 'This screen is outside this design pass.',
+        'stub.back': 'Go back',
+        'stub.homeCustomer': 'Go to Discover',
+        'stub.homeOwner': 'Go to Insights',
+        'stub.unknown': 'This screen',
+        'stub.title.chat': 'Chat with a business',
+        'stub.title.reviews': 'Your reviews',
+        'stub.title.details': 'Your details',
+        'stub.title.help': 'Help',
+        'stub.title.add-business': 'Add your business',
+        'stub.title.owner-page': 'Your page',
+        'stub.title.owner-offer': 'What you offer',
+        'stub.title.owner-orders': 'Orders from customers',
+        'stub.title.directions': 'Directions in your maps app'
+      },
+      ar: {
+        'stub.tag': 'لسه متصممتش',
+        'stub.line': 'الشاشة دي مش ضمن مرحلة التصميم دي.',
+        'stub.back': 'ارجع',
+        'stub.homeCustomer': 'روح لاكتشف',
+        'stub.homeOwner': 'روح للأرقام',
+        'stub.unknown': 'الشاشة دي',
+        'stub.title.chat': 'كلّم المكان',
+        'stub.title.reviews': 'مراجعاتك',
+        'stub.title.details': 'بياناتك',
+        'stub.title.help': 'مساعدة',
+        'stub.title.add-business': 'ضيف مكانك',
+        'stub.title.owner-page': 'صفحتك',
+        'stub.title.owner-offer': 'اللي بتقدّمه',
+        'stub.title.owner-orders': 'طلبات الزباين',
+        'stub.title.directions': 'الطريق في تطبيق الخرايط'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      var s = new URLSearchParams(window.location.search).get('s') || '';
+      // Every id the prototype links here has its own title in both languages
+      // (stub.title.<id>), then the nav label; an unknown id never shows as raw
+      // Latin text. 'chat' stays for links not yet moved to screens/chat.html.
+      var title = MA.has('stub.title.' + s) ? MA.t('stub.title.' + s) : (MA.navLabel(s) || MA.t('stub.unknown'));
+      var owner = s.indexOf('owner-') === 0;
+      var nav = owner ? MA.OWNER_NAV : MA.CUSTOMER_NAV;
+      var active = nav.some(function (i) { return i.id === s; }) ? s : null;
+
+      MA.mountShell({
+        kind: owner ? 'owner' : 'customer',
+        active: active,
+        title: title,
+        back: 'history',
+        heading: false
+      });
+
+      document.getElementById('stub-title').textContent = title;
+
+      var back = document.getElementById('stub-back');
+      back.innerHTML = MA.icon('back');
+      var span = document.createElement('span');
+      span.textContent = MA.t('stub.back');
+      back.appendChild(span);
+      back.addEventListener('click', function () {
+        if (window.history.length > 1) window.history.back();
+        else window.location.href = home.href;
+      });
+
+      var home = document.getElementById('stub-home');
+      home.href = MA.href(owner ? 'owner-insights.html' : 'discover.html');
+      home.textContent = MA.t(owner ? 'stub.homeOwner' : 'stub.homeCustomer');
+    })();
+  </script>
+</body>
+</html>

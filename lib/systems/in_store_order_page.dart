@@ -70,6 +70,7 @@ import '../helpers/search_text.dart' show latinDigits;
 import '../l10n/app_localizations.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt;
 import '../ui/checkout/widgets/money_text.dart';
+import 'cafe/cafe_floor_parts.dart' show CafeType, cafeProse;
 import 'cafe/cafe_guest.dart';
 import 'models.dart';
 import 'pos/pos_table_number.dart';
@@ -360,8 +361,7 @@ class _OrderTitle extends ConsumerWidget {
             tableLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: cafeGuestPalette.inkMuted),
           ),
       ],
@@ -411,8 +411,7 @@ class _HeroCard extends ConsumerWidget {
             // comment here; `MaterialLocalizations` is simply the closer
             // source.)
             l.posOrderPlacedAt(_placedStamp(context, order.createdAt)),
-            style: ref
-                .localizedStyle(AgoraTokens.label115)
+            style: cafeProse(ref, CafeType.label)
                 .copyWith(color: cafeGuestPalette.inkMuted),
           ),
           if (customer.isNotEmpty) ...<Widget>[
@@ -456,8 +455,7 @@ class _CancelledBanner extends ConsumerWidget {
           Expanded(
             child: Text(
               l.posOrderCancelledBanner,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
+              style: cafeProse(ref, CafeType.label)
                   .copyWith(color: cafeGuestPalette.ink),
             ),
           ),
@@ -508,8 +506,7 @@ class _TabClosedNote extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text(
                   l.posOrderTabClosedBody,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label125)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ],
@@ -623,8 +620,7 @@ class _OrderDetailsCard extends ConsumerWidget {
             const SizedBox(height: AgoraTokens.s16),
             Text(
               ref.eyebrow(l.notes),
-              style: ref
-                  .localizedStyle(AgoraTokens.eyebrow11)
+              style: cafeProse(ref, CafeType.eyebrow)
                   .copyWith(color: cafeGuestPalette.inkMuted),
             ),
             const SizedBox(height: 6),
@@ -637,8 +633,7 @@ class _OrderDetailsCard extends ConsumerWidget {
               ),
               child: Text(
                 notes,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
+                style: cafeProse(ref, CafeType.body)
                     .copyWith(color: cafeGuestPalette.ink),
               ),
             ),
@@ -677,16 +672,14 @@ class _OrderItemsCard extends ConsumerWidget {
                   ref.eyebrow(l.posOrderItemsColumn),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.eyebrow11)
+                  style: cafeProse(ref, CafeType.eyebrow)
                       .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ),
               const SizedBox(width: AgoraTokens.s10),
               Text(
                 ref.eyebrow(l.price),
-                style: ref
-                    .localizedStyle(AgoraTokens.eyebrow11)
+                style: cafeProse(ref, CafeType.eyebrow)
                     .copyWith(color: cafeGuestPalette.inkMuted),
               ),
             ],
@@ -695,8 +688,7 @@ class _OrderItemsCard extends ConsumerWidget {
           if (order.items.isEmpty)
             Text(
               l.posOrderNoLines,
-              style: ref
-                  .localizedStyle(AgoraTokens.body135)
+              style: cafeProse(ref, CafeType.body)
                   .copyWith(color: cafeGuestPalette.inkMuted),
             ),
           for (var i = 0; i < order.items.length; i++) ...<Widget>[
@@ -753,8 +745,7 @@ class _OrderItemsCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     l.posOrderTotalMismatch,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
+                    style: cafeProse(ref, CafeType.label)
                         .copyWith(color: cafeGuestPalette.alarm),
                   ),
                 ),
@@ -799,8 +790,7 @@ class _OrderItemRow extends ConsumerWidget {
                   extras,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.label115)
+                  style: cafeProse(ref, CafeType.label)
                       .copyWith(color: cafeGuestPalette.inkMuted),
                 ),
               ],
@@ -808,7 +798,7 @@ class _OrderItemRow extends ConsumerWidget {
               Text(
                 l.checkoutLineQuantity(latinInt(item.quantity)),
                 textDirection: TextDirection.ltr,
-                style: AgoraTokens.numerals(AgoraTokens.label12)
+                style: AgoraTokens.numerals(CafeType.label)
                     .copyWith(color: cafeGuestPalette.inkMuted),
               ),
             ],
@@ -823,7 +813,7 @@ class _OrderItemRow extends ConsumerWidget {
             child: MoneyText(
               amount: item.total,
               numeralStyle: AgoraTokens.numeral17,
-              currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+              currencyStyle: CafeType.label,
               color: cafeGuestPalette.priceInk,
             ),
           ),
@@ -867,7 +857,7 @@ class _TimelineStageTile extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.start,
-            style: AgoraTokens.numerals(AgoraTokens.label115)
+            style: AgoraTokens.numerals(CafeType.label)
                 .copyWith(color: cafeGuestPalette.inkMuted),
           ),
         ),
@@ -945,8 +935,7 @@ class _DetailRow extends ConsumerWidget {
         Expanded(
           child: Text(
             ref.eyebrow(label),
-            style: ref
-                .localizedStyle(AgoraTokens.eyebrow11)
+            style: cafeProse(ref, CafeType.eyebrow)
                 .copyWith(color: cafeGuestPalette.inkMuted),
           ),
         ),
@@ -1004,7 +993,7 @@ class _Pill extends ConsumerWidget {
       ),
       child: Text(
         label,
-        style: ref.localizedStyle(AgoraTokens.label125).copyWith(
+        style: cafeProse(ref, CafeType.label).copyWith(
               color: filled ? cafeGuestPalette.card : cafeGuestPalette.ink,
             ),
       ),
@@ -1052,7 +1041,7 @@ class _StatusChip extends ConsumerWidget {
       ),
       child: Text(
         label,
-        style: ref.localizedStyle(AgoraTokens.label125).copyWith(color: tone),
+        style: cafeProse(ref, CafeType.label).copyWith(color: tone),
       ),
     );
   }
@@ -1122,8 +1111,7 @@ class _PosEmptyState extends ConsumerWidget {
             Text(
               body,
               textAlign: TextAlign.center,
-              style: ref
-                  .localizedStyle(AgoraTokens.body135)
+              style: cafeProse(ref, CafeType.body)
                   .copyWith(color: cafeGuestPalette.inkMuted),
             ),
             if (action != null) ...<Widget>[

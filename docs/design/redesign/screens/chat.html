@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyAgora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <style>
+    /* Chat with a business, rebuilt on the live app's layout
+       (lib/ui/pages/chat_list.dart, chat_screen.dart, chat_sections.dart).
+       Page-scoped classes are ch-*; logical properties only.
+
+       Live layout, in this prototype's tokens:
+       - phone (<900): the list is a page (title + unread total, then rows);
+         a conversation is its own page (avatar + name, thread, composer).
+       - desktop (>=900): one surface split in two. A 340px rail (title +
+         unread total, rows, the open one tinted), a 1px rule, then the pane:
+         "Select a conversation" when none is open, otherwise the
+         conversation in a centred reading column.
+       The split also needs room in rem (a container query), so at 200% text a
+       desktop window falls back to the one-view phone composition. */
+    .ch-wrap { container-type: inline-size; }
+    .ch { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+    .ch-rail, .ch-pane { display: grid; gap: var(--space-3); min-inline-size: 0; align-content: start; }
+    .ch[data-view="list"] .ch-pane { display: none; }
+    .ch[data-view="thread"] .ch-rail { display: none; }
+
+    /* Rail head: the title and the count of what is waiting (live _ListHeader
+       on the phone, the rail header on desktop). */
+    .ch-railhead { display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--tap); }
+    .ch-railhead h2 {
+      flex: 1 1 auto; min-inline-size: 0; margin: 0;
+      font-family: var(--font-heading); font-size: var(--fs-h3, 1.25rem); font-weight: var(--fw-semibold);
+      overflow-wrap: anywhere;
+    }
+
+    /* Rows: a 48px monogram, then name + stamp on one line, then a one-line
+       preview + the unread count. */
+    .ch-rail .ma-convlist { border-radius: var(--radius-lg); }
+    .ch-rail .ma-convrow { grid-template-columns: auto minmax(0, 1fr); min-block-size: 4.75rem; align-items: start; }
+    .ch-rail .ma-avatar { inline-size: 3rem; block-size: 3rem; }
+    .ch-rowtop, .ch-rowbot { display: flex; align-items: baseline; gap: var(--space-3); min-inline-size: 0; }
+    .ch-rowtop { flex-wrap: wrap; column-gap: var(--space-3); row-gap: 0; }
+    .ch-rowbot { align-items: center; }
+    .ch-rowtop .ma-convrow__time { margin-inline-start: auto; }
+    .ch-rowtop .ma-convrow__name, .ch-headname a { position: relative; }
+    .ch-rowtop .ma-convrow__name { flex: 1 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ch-rowtop .ma-convrow__time { flex: none; }
+    .ch-rowbot .ma-convrow__last {
+      flex: 1 1 auto; min-inline-size: 0;
+      display: block; -webkit-line-clamp: unset; line-clamp: unset;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* The conversation (phone: the whole page). */
+    .ch-chat { grid-template-rows: auto minmax(0, 1fr) auto; }
+    .ch-chat .ma-chat__head { grid-template-columns: auto minmax(0, 1fr); }
+    .ch-chat .ma-chat__head .ma-avatar { inline-size: 2.375rem; block-size: 2.375rem; }
+    .ch-headname { margin: 0; font-family: var(--font-heading); font-size: 1.0625rem; font-weight: var(--fw-semibold); min-inline-size: 0; }
+    .ch-headname a { display: inline-flex; align-items: center; min-block-size: var(--tap); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+    .ch-headname a:hover { color: var(--primary); text-decoration: underline; }
+    .ch-chat .ma-chat__thread { min-block-size: 20rem; }
+    .ch-chat .ma-chat__thread[hidden] { display: none; }
+    .ch-threadbox { display: grid; min-block-size: 20rem; min-inline-size: 0; }
+    .ch-threadbox > .ch-notice { align-self: center; }
+    .ch-text { white-space: pre-wrap; }
+    .ch-bubble-photo { --ratio: 4 / 3; inline-size: min(14rem, 100%); }
+
+    /* Notices (live MessagingNotice): icon, title, optional body. */
+    .ch-notice {
+      display: grid; justify-items: center; align-content: center; gap: var(--space-3);
+      padding: var(--space-8) var(--space-5); text-align: center; min-block-size: 14rem;
+    }
+    .ch-notice .ma-icon { inline-size: 1.75rem; block-size: 1.75rem; color: var(--text-muted); }
+    .ch-notice h2, .ch-notice h3 { margin: 0; font-family: var(--font-heading); font-size: 1.0625rem; font-weight: var(--fw-semibold); }
+    .ch-notice p { margin: 0; max-inline-size: var(--measure-narrow); color: var(--text-muted); }
+    .ch-notice[hidden] { display: none; }
+
+    /* Composer: a filled field and a square send button. */
+    .ch-chat .ma-chatbar { align-items: flex-end; }
+    .ch-chat .ma-chatbar .ma-textarea { background: var(--surface-2); min-block-size: 3rem; block-size: 3rem; }
+    .ch-send { flex: none; inline-size: 3rem; block-size: 3rem; min-inline-size: 3rem; padding: 0; justify-content: center; border-radius: var(--radius-lg); }
+    .ch-send .ma-icon { inline-size: 1.25rem; block-size: 1.25rem; }
+
+    /* Desktop split. */
+    @media (min-width: 900px) {
+      @container (min-width: 50rem) {
+        .ch {
+          grid-template-columns: 21.25rem minmax(0, 1fr); gap: 0; align-items: stretch;
+          background: var(--surface); border: var(--border); border-radius: var(--radius-lg); overflow: hidden;
+          min-block-size: 40rem;
+        }
+        .ch[data-view="list"] .ch-pane,
+        .ch[data-view="thread"] .ch-rail { display: grid; }
+        .ch-rail { border-inline-end: var(--border); padding: var(--space-4) var(--space-3); align-content: start; }
+        .ch-railhead { padding-inline: var(--space-2); }
+        .ch-rail .ma-convlist { border: 0; border-radius: 0; background: transparent; display: grid; gap: var(--space-1); }
+        .ch-rail .ma-convlist > li + li { border-block-start: 0; }
+        .ch-rail .ma-convrow { border-radius: var(--radius-lg); }
+        .ch-pane { align-content: stretch; padding-inline: var(--space-6); }
+        .ch-pane > * { inline-size: 100%; max-inline-size: 45rem; justify-self: center; }
+        .ch-chat { border: 0; border-radius: 0; background: transparent; }
+        .ch-chat .ma-chat__head, .ch-chat .ma-chatbar { padding-inline: 0; background: transparent; }
+        .ch-chat .ma-chat__thread { padding-inline: 0; min-block-size: 26rem; max-block-size: 34rem; overflow-y: auto; }
+      }
+    }
+
+    /* Empty: no conversations yet */
+    .ch-empty { max-inline-size: 40rem; margin-inline: auto; inline-size: 100%; }
+    .ch-empty .ma-empty__icon { --tint: var(--primary-tint); color: var(--primary); }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <div class="ch-wrap" id="ch-root"></div>
+  </main>
+
+  <script>
+    window.MA_PAGE_COPY = {
+      en: {
+        'ch.messages': 'Messages',
+        'ch.unreadTotal': 'unread messages',
+        'ch.pickTitle': 'Select a conversation',
+        'ch.pickBody': 'Choose a conversation from the list to read it here.',
+        'ch.noMessages': 'No messages yet',
+        'ch.typeMessage': 'Type a message…',
+        'ch.emptyBody': 'Start a conversation with a business to ask about what it offers.',
+        'ch.emptyCta': 'Find businesses',
+        'ch.yesterday': 'Yesterday',
+        'ch.daysAgo': '[3]d ago',
+        'ch.longMessage': '[Longer message text that wraps onto a second line]',
+        'ch.justNow': 'Just now',
+        'ch.monogram': '[B]'
+      },
+      ar: {
+        'ch.messages': 'الرسايل',
+        'ch.unreadTotal': 'رسايل مش مقروءة',
+        'ch.pickTitle': 'اختار محادثة',
+        'ch.pickBody': 'اختار محادثة من القايمة عشان تقراها هنا.',
+        'ch.noMessages': 'لسه مفيش رسايل',
+        'ch.typeMessage': 'اكتب رسالة…',
+        'ch.emptyBody': 'ابدأ محادثة مع مكان واسأله عن اللي بيقدّمه.',
+        'ch.emptyCta': 'دوّر على أماكن',
+        'ch.yesterday': 'إمبارح',
+        'ch.daysAgo': 'من [3] أيام',
+        'ch.longMessage': '[نص رسالة أطول بيكمّل على سطر تاني]',
+        'ch.justNow': 'دلوقتي',
+        'ch.monogram': '[م]'
+      }
+    };
+  </script>
+  <script src="../shared/categories.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../shared/copy.js"></script>
+  <script src="../shared/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var T = MA.t, E = MA.escape, I = MA.icon;
+      var qs = new URLSearchParams(window.location.search);
+
+      // ---- Inputs from the URL -------------------------------------------
+      // ?with=<n> opens conversation n (1-4) · ?biz=<cat> opens a NEW
+      // conversation with a business in that category (from a business page
+      // or a post) · ?empty=1 no conversations yet. biz beats with; both
+      // beat empty. With none, the phone shows the list and a wide screen
+      // shows the list beside "Select a conversation" (the live ChatList).
+      var CONVS = [
+        { cat: 'pets',          unread: 2, stamp: '[12:45]' },
+        { cat: 'beauty-spa',    unread: 0, stamp: 'yesterday' },
+        { cat: 'home-services', unread: 0, stamp: 'days' },
+        { cat: 'tech-stores',   unread: 0, stamp: '[12/10]' }
+      ];
+      var bizCat = qs.get('biz');
+      if (bizCat !== null && !MA.cat(bizCat)) bizCat = 'pets';
+      var withN = parseInt(qs.get('with'), 10);
+      var hasWith = qs.has('with');
+      if (hasWith && !(withN >= 1 && withN <= CONVS.length)) withN = 1;
+      var isNew = bizCat !== null;
+      var isEmpty = !isNew && !hasWith && qs.get('empty') === '1';
+
+      var biz = T('common.placeholderBusiness');
+      var listHref = '~/screens/chat.html';
+      var openThread = isNew || hasWith;
+      var current = isNew ? { cat: bizCat, isNew: true } : (hasWith ? CONVS[withN - 1] : null);
+
+      MA.mountShell({
+        kind: 'customer',
+        active: 'chat',
+        title: T('chat.title'),
+        back: openThread ? listHref : '~/screens/account.html'
+      });
+
+      function bizHref(cat) { return MA.href('~/screens/business.html', { cat: cat }); }
+      function avatar(cat) {
+        return '<span class="ma-avatar ma-avatar--biz ma-cat-' + cat + '" aria-hidden="true">' + E(T('ch.monogram')) + '</span>';
+      }
+      function stampText(s) {
+        if (s === 'yesterday') return T('ch.yesterday');
+        if (s === 'days') return T('ch.daysAgo');
+        return s;
+      }
+      function countBadge(n) {
+        return '<span class="ma-countbadge" dir="ltr">[' + n + ']</span>';
+      }
+
+      // ---- Empty: no conversations yet ------------------------------------
+      if (isEmpty) {
+        document.getElementById('ch-root').innerHTML =
+          '<section class="ch-empty ma-empty ma-enter" aria-labelledby="ch-empty-title">' +
+            '<span class="ma-empty__icon">' + I('chat') + '</span>' +
+            '<h2 class="ma-h3" id="ch-empty-title">' + E(T('chat.emptyTitle')) + '</h2>' +
+            '<p class="ma-empty__text">' + E(T('ch.emptyBody')) + '</p>' +
+            '<div class="ma-empty__actions">' +
+              '<a class="ma-btn ma-btn--primary" href="' + E(MA.href('~/screens/discover.html')) + '">' + I('discover') + E(T('ch.emptyCta')) + '</a>' +
+            '</div>' +
+          '</section>';
+        return;
+      }
+
+      // ---- The rail / the phone list ----------------------------------------
+      function row(c, n) {
+        var active = !isNew && hasWith && n === withN;
+        var unread = active ? 0 : c.unread;   // opening it reads it
+        return '<li>' +
+          '<a class="ma-convrow' + (unread ? ' is-unread' : '') + (active ? ' is-active' : '') + '"' +
+            ' href="' + E(MA.href(listHref, { 'with': n, biz: null, empty: null })) + '"' + (active ? ' aria-current="page"' : '') + '>' +
+            avatar(c.cat) +
+            '<span class="ma-convrow__body">' +
+              '<span class="ch-rowtop"><span class="ma-convrow__name">' + E(biz) +
+                '<span class="ma-visually-hidden">, ' + E(MA.catLabel(c.cat)) + '</span></span>' +
+                '<span class="ma-convrow__time">' + E(stampText(c.stamp)) + '</span></span>' +
+              '<span class="ch-rowbot"><span class="ma-convrow__last" dir="auto">' + E(T('chat.messagePlaceholder')) + '</span>' +
+                (unread ? countBadge(unread) + '<span class="ma-visually-hidden">' + E(T('chat.unread')) + '</span>' : '') +
+              '</span>' +
+            '</span>' +
+          '</a></li>';
+      }
+      function newRow() {
+        return '<li>' +
+          '<a class="ma-convrow is-active" aria-current="page" href="' + E(MA.href(listHref, { biz: bizCat, 'with': null })) + '">' +
+            avatar(bizCat) +
+            '<span class="ma-convrow__body">' +
+              '<span class="ch-rowtop"><span class="ma-convrow__name">' + E(biz) +
+                '<span class="ma-visually-hidden">, ' + E(MA.catLabel(bizCat)) + '</span></span></span>' +
+              '<span class="ch-rowbot"><span class="ma-convrow__last" id="ch-newlast" dir="auto">' + E(T('ch.noMessages')) + '</span></span>' +
+            '</span>' +
+          '</a></li>';
+      }
+      function rail() {
+        var total = 0;
+        CONVS.forEach(function (c, i) { if (!(hasWith && !isNew && i + 1 === withN)) total += c.unread; });
+        var rows = (isNew ? newRow() : '') + CONVS.map(function (c, i) { return row(c, i + 1); }).join('');
+        return '<section class="ch-rail" aria-labelledby="ch-list-title">' +
+          '<div class="ch-railhead"><h2 id="ch-list-title">' + E(T('ch.messages')) + '</h2>' +
+            (total ? countBadge(total) + '<span class="ma-visually-hidden">' + E(T('ch.unreadTotal')) + '</span>' : '') +
+          '</div>' +
+          '<ul class="ma-convlist" id="ch-convlist" role="list">' + rows + '</ul>' +
+        '</section>';
+      }
+
+      // ---- The pane ---------------------------------------------------------
+      function bubble(me, text, clock, photo) {
+        return '<li class="ma-bubble ma-bubble--' + (me ? 'me' : 'them') + '">' +
+          '<span class="ma-visually-hidden">' + E(me ? T('chat.you') : biz) + ': </span>' +
+          (photo ? '<span class="ma-photo ch-bubble-photo" role="img" aria-label="' + E(T('common.photo')) + '">' + I('photo') + '<span aria-hidden="true">' + E(T('common.photo')) + '</span></span>' : '') +
+          (text ? '<span class="ch-text" dir="auto">' + E(text) + '</span>' : '') +
+          '<span class="ma-bubble__time" dir="ltr">' + E(clock) + '</span></li>';
+      }
+      function pickNotice() {
+        return '<section class="ch-pane" aria-labelledby="ch-pick-title">' +
+          '<div class="ch-notice">' + I('chat') +
+            '<h2 id="ch-pick-title">' + E(T('ch.pickTitle')) + '</h2>' +
+            '<p>' + E(T('ch.pickBody')) + '</p>' +
+          '</div></section>';
+      }
+      function conversation() {
+        var c = current;
+        var msg = T('chat.messagePlaceholder');
+        var bubbles = c.isNew ? '' :
+          bubble(true, msg, '[12:30]') +
+          bubble(false, T('ch.longMessage'), '[12:34]') +
+          bubble(false, '', '[12:35]', true) +
+          bubble(true, msg, '[12:40]') +
+          bubble(false, msg, '[12:45]');
+        return '<section class="ch-pane" aria-labelledby="ch-thread-title">' +
+          '<div class="ma-chat ch-chat">' +
+            '<div class="ma-chat__head">' + avatar(c.cat) +
+              '<h2 class="ch-headname" id="ch-thread-title"><a href="' + E(bizHref(c.cat)) + '">' + E(biz) +
+                '<span class="ma-visually-hidden">, ' + E(MA.catLabel(c.cat)) + '</span></a></h2>' +
+            '</div>' +
+            '<div class="ch-threadbox" role="log" aria-live="polite" aria-label="' + E(T('chat.with', { business: biz })) + '">' +
+              '<div class="ch-notice" id="ch-start"' + (c.isNew ? '' : ' hidden') + '>' + I('chat') +
+                '<h3>' + E(T('ch.noMessages')) + '</h3></div>' +
+              '<ol class="ma-chat__thread" id="ch-thread" role="list"' + (c.isNew ? ' hidden' : '') + '>' + bubbles + '</ol>' +
+            '</div>' +
+            '<form class="ma-chatbar" id="ch-form" action="#" novalidate>' +
+              '<label class="ma-visually-hidden" for="ch-input">' + E(T('chat.label')) + '</label>' +
+              '<textarea class="ma-textarea" id="ch-input" rows="1" dir="auto" placeholder="' + E(T('ch.typeMessage')) + '"></textarea>' +
+              '<button type="submit" class="ma-btn ma-btn--primary ch-send" aria-label="' + E(T('chat.send')) + '" title="' + E(T('chat.send')) + '">' + I('send') + '</button>' +
+            '</form>' +
+          '</div>' +
+        '</section>';
+      }
+
+      document.getElementById('ch-root').innerHTML =
+        '<div class="ch ma-enter" data-view="' + (openThread ? 'thread' : 'list') + '">' +
+          rail() + (current ? conversation() : pickNotice()) +
+        '</div>';
+
+      if (!current) return;
+
+      // ---- Behaviour ---------------------------------------------------------
+      var threadEl = document.getElementById('ch-thread');
+      function toBottom() {
+        if (threadEl && threadEl.scrollHeight > threadEl.clientHeight) threadEl.scrollTop = threadEl.scrollHeight;
+      }
+      toBottom();
+
+      // Sending: text only. The message appears in the thread; nothing claims
+      // it was delivered or read. An empty field sends nothing.
+      var form = document.getElementById('ch-form');
+      var input = document.getElementById('ch-input');
+      var start = document.getElementById('ch-start');
+      function send() {
+        var text = input.value.trim();
+        if (!text) { input.focus(); return; }
+        var li = document.createElement('li');
+        li.className = 'ma-bubble ma-bubble--me';
+        li.innerHTML = '<span class="ma-visually-hidden">' + E(T('chat.you')) + ': </span>' +
+          '<span class="ch-text" dir="auto">' + E(text) + '</span><span class="ma-bubble__time">' + E(T('ch.justNow')) + '</span>';
+        threadEl.hidden = false;
+        threadEl.appendChild(li);
+        if (start) start.hidden = true;
+        var activeLast = document.querySelector('.ma-convrow.is-active .ma-convrow__last');
+        if (activeLast) activeLast.textContent = text;
+        var activeTime = document.querySelector('.ma-convrow.is-active .ma-convrow__time');
+        if (activeTime) activeTime.textContent = T('ch.justNow');
+        input.value = '';
+        input.focus();
+        toBottom();
+        if (threadEl.scrollHeight <= threadEl.clientHeight) {
+          var reduce = false;
+          try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+          form.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+        }
+      }
+      form.addEventListener('submit', function (e) { e.preventDefault(); send(); });
+      // Enter sends; Shift+Enter starts a new line.
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+      });
+
+      // Arriving from a business page or a post: ready to type.
+      if (isNew) { try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } }
+    })();
+  </script>
+</body>
+</html>
