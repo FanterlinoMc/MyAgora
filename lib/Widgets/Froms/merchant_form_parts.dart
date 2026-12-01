@@ -31,8 +31,8 @@
 //   the error under it. Type is the prototype's: 16 for field text, labels,
 //   chips and buttons, 14 for helpers, errors and notes ([kMerchantBodyStyle],
 //   [kMerchantSmallStyle], ...), and every control is at least
-//   [kMerchantTapMin] (44) high. `localizedStyle` still takes 2px off in
-//   Arabic, as everywhere in the app.
+//   [kMerchantTapMin] (44) high. `localizedStyle` keeps the Latin size in
+//   Arabic and clears letterSpacing, as everywhere in the app.
 //
 // WIDTHS THIS WAS BUILT AGAINST. The frame owns the page inset and the column
 //   cap; nothing below it re-reads MediaQuery. The branch is on the
@@ -54,11 +54,17 @@
 //   [AgoraTokens.formFieldPairFloor] (336) and rows above it — 424 gives 194
 //   each, 320 stacks.
 
+import 'dart:io' show File;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../helpers/localization_helper.dart';
+import '../../helpers/media_uploader.dart' show MediaUploaderHelper;
+import '../../helpers/remote_image_decode.dart';
 import '../design_tokens.dart';
 
 /// Gap between two controls inside one group, and between a group's heading
@@ -636,6 +642,7 @@ class MerchantTextField extends ConsumerWidget {
     this.onSubmitted,
     this.suffix,
     this.inputFormatters,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
@@ -668,6 +675,10 @@ class MerchantTextField extends ConsumerWidget {
   /// [AgoraTokens.numerals]; draw the count beside the field instead.
   final List<TextInputFormatter>? inputFormatters;
 
+  /// Focus this field when the page opens (the add-product form's name).
+  /// Off by default, so existing callers are unaffected.
+  final bool autofocus;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -686,6 +697,7 @@ class MerchantTextField extends ConsumerWidget {
     final Widget field = TextField(
       controller: controller,
       focusNode: focusNode,
+      autofocus: autofocus,
       enabled: enabled,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
@@ -1338,5 +1350,128 @@ class MerchantIconButton extends StatelessWidget {
     final message = tooltip;
     if (message == null) return button;
     return Tooltip(message: message, child: button);
+  }
+}
+
+/// A form's one photo, as a plain field (2026-12-01, the simple product
+/// forms): its label, the photo itself drawn large once there is one, and
+/// [uploader] (a `MediaUploader`, whose full-width button is the tap target:
+/// "Add photo", or "Change photo" once one is chosen) directly under it. No
+/// panel and no explanatory note.
+///
+/// The preview reads what the uploader cached: [pickedPath] is a key into
+/// `MediaUploaderHelper.getWebMedia` on the web and a file path elsewhere;
+/// otherwise [storedUrl], the photo already on the row. Both are decoded at
+/// the box ([coverDecodeWidth]; remote photos may be camera-sized). With
+/// neither, no box is drawn: an empty frame that cannot be tapped would look
+/// like the button. The picker is private to `MediaUploader`, so the box
+/// itself cannot open it (a platform request).
+class MerchantPhotoField extends StatelessWidget {
+  const MerchantPhotoField({
+    super.key,
+    required this.label,
+    required this.uploader,
+    this.marker,
+    this.pickedPath,
+    this.storedUrl,
+  });
+
+  final String label;
+
+  /// "Optional", beside the label.
+  final String? marker;
+
+  final Widget uploader;
+  final String? pickedPath;
+  final String? storedUrl;
+
+  /// The preview's height: tall enough to see the product, short enough that
+  /// the name field stays on a phone's first screen.
+  static const double previewHeight = 180;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final picked = pickedPath;
+    final stored = (storedUrl ?? '').trim();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        MerchantFieldHeading(label: label, marker: marker),
+        if (picked != null || stored.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final double width = constraints.maxWidth;
+              final int? decode =
+                  coverDecodeWidth(context, width, previewHeight);
+              Widget placeholder() => ColoredBox(
+                    color: colorScheme.surfaceContainer,
+                    child: Center(
+                      child: Icon(
+                        Icons.image_rounded,
+                        size: AgoraTokens.icon20,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  );
+
+              Widget image;
+              if (picked != null) {
+                if (kIsWeb) {
+                  final bytes = MediaUploaderHelper.getWebMedia(picked);
+                  image = bytes == null
+                      ? placeholder()
+                      : Image.memory(
+                          bytes,
+                          fit: BoxFit.cover,
+                          cacheWidth: decode,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, __, ___) => placeholder(),
+                        );
+                } else {
+                  image = Image.file(
+                    File(picked),
+                    fit: BoxFit.cover,
+                    cacheWidth: decode,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, __, ___) => placeholder(),
+                  );
+                }
+              } else {
+                image = CachedNetworkImage(
+                  imageUrl: stored,
+                  fit: BoxFit.cover,
+                  memCacheWidth: decode,
+                  imageRenderMethodForWeb: remoteImageWebRender,
+                  placeholder: (_, __) => placeholder(),
+                  errorWidget: (_, __, ___) => placeholder(),
+                );
+              }
+
+              return ExcludeSemantics(
+                child: Container(
+                  height: previewHeight,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLow,
+                    borderRadius:
+                        BorderRadius.circular(kMerchantControlRadius),
+                    border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  child: ClipRRect(
+                    borderRadius:
+                        BorderRadius.circular(kMerchantControlRadius),
+                    child: SizedBox.expand(child: image),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+        uploader,
+      ],
+    );
   }
 }

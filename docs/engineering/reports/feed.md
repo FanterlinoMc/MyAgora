@@ -496,3 +496,34 @@ Append-only. One entry per task, newest entry at the bottom.
   PASS
   ```
 - **Not verified:** no analyze, build or render.
+
+## 2026-12-01 — Add post: one plain column
+
+- **Built:** `/AddPost` (`AddPost`) is now one plain column with the same colours and theme roles. Before: a header with a subtitle, a "Photo or video" section with its note, a bordered panel with a header and a "Required" marker, a "ready to post" line, the uploader's button, a "What to say" section with its note, the caption, a preview panel with an eyebrow and a not-published note, then the pinned Post. After, in order:
+  1. Photo or video. While nothing is picked it is one large tap area, 168 px tall (the uploader's own button, made tall through an `outlinedButtonTheme` `minimumSize`, merged into the app's own outlined-button theme). Once a file is picked: a 220 px thumbnail, then the uploader's file row with Remove, then a normal-height "Change the file". A missing file after Post shows `pleaseSelectMedia` as an error line.
+  2. The caption: `MerchantTextField`, 5 lines, labelled `postSectionWords`, with no hint. `enterDescription`'s Arabic says *product* description.
+  3. No optional row. The form has no product link today, and adding one would be a new feature.
+  4. The pinned Post button, with the progress line above it while posting.
+
+  Removed: the subtitle (`postComposeSubtitle`), both `MerchantSection` titles and notes, `MerchantPanel` and `MerchantPanelHeader` with the Required marker, the `postMediaReady*` line (it is now the uploader's selected label), and `_buildPreview` with `postPreviewNote`. The data path did not change: `_handlePost`, both checks (a caption and a file are both still required, caption checked first), the upload path, the reuse on retry, `savePost`, `clearCache`, `productPro` and the pop, plus the uploader's arguments (100 MB, extensions, `onCleared`, key). `/OwnerPosts` pushes `/AddPost` (`owner_posts_page.dart:79`) and has no composer of its own, so nothing changes there.
+- **Fixed:** the map (`teams/feed.md`). Its `post_from.dart` rows now point at symbols, not stale line numbers. Bug #2 is marked fixed: `_handlePost` has awaited `savePost()` since 2026-09-14. The stamp names this change.
+- **Planned:** feed bug #19 (the English "Store profile not found" before the store stream emits) is still open.
+- **Needs from the lead:** optional, not blocking. The button uses `post`, whose Arabic منشور is a noun ("a post"), not an action:
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `postPublish` | get | Post | انشر | `post_from.dart` `_buildFooter` (replaces `l10n.post`) |
+- **Needs from other teams:** platform → `lib/helpers/media_uploader.dart`: a public way to open the picker (a controller or a `builder` slot), or a flag that hides the built-in selection row. Then the composer could draw its own tile, with the thumbnail itself as the tap area, rather than resizing the uploader's button through the theme.
+- **Needs from the CTO:** none
+- **Files touched:** `lib/Widgets/Froms/post_from.dart` (`build` :120, `_buildMedia` :188, `_buildThumbnail` :282; header comment), `docs/engineering/teams/feed.md`, `docs/engineering/reports/feed.md`
+- **Verified:**
+  ```
+  ok    every file is feed's
+  ok    1 Dart file(s) parse
+  ok    invisible characters: 1/1 files add none
+  ok    strings: 18 uses checked against 2146 AppLocalizations members, 0 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    444  total
+  PASS
+  ```
+  `dart analyze lib/Widgets/Froms/post_from.dart`: No issues found!
+- **Not verified:** no render. These were reasoned, not seen: the theme's `minimumSize` reaching the uploader's `OutlinedButton` (its `styleFrom` leaves `minimumSize` unset, so the theme value should apply), fit at 320, 424 and desktop widths, RTL, and a pick, post and pop signed in.

@@ -4,11 +4,8 @@
 //
 // THERE IS NO SPEC SCREEN FOR THIS. The specification is 26 screens and none
 //   of them is an add-product form, so this extends the system rather than
-//   transcribing a frame. It follows the store setup step rebuilt this week —
-//   the same field, section rhythm, required marker, media panel and pinned
-//   footer — through the shared parts in `merchant_form_parts.dart`. See that
-//   file's header for why those parts are themed rather than lifted from the
-//   onboarding canvas.
+//   transcribing a frame. It is drawn from the shared parts in
+//   `merchant_form_parts.dart` (field, chips, photo field, pinned footer).
 //
 // HONESTY. Three things here are stated in the terms the code actually uses:
 //   · STOCK IS NOW WRITTEN. This form asked for a "Quantity" and wrote it to
@@ -27,32 +24,39 @@
 //     and a store-category value do get translated. The stored value is the
 //     string itself, untouched: the product manager's tabs and the store page
 //     compare against it.
-//   · FULFILMENT IS SHOWN, NOT ASKED. `_handleSubmit` derives DELIVERY or
-//     IN_STORE from the store, never from this form, and that is what decides
-//     whether the thing travels to an address. So the form states the answer
-//     and where it came from instead of offering a control that does nothing.
-//     The chooser it replaced (`ProDrop`) invented three categories —
-//     'General', 'New Arrivals', 'Featured' — for a store with none; this
-//     shows the honest empty state and a way to fix it.
+//   · FULFILMENT COMES FROM THE STORE. `_handleSubmit` derives DELIVERY or
+//     IN_STORE from the store (`productTypeWordForStore`'s rule), and that
+//     decides whether the thing travels to an address. The form asks only a
+//     store whose categories genuinely span both kinds
+//     (`storeCategoriesSpanBothTypes`, e.g. "Fashion, Coffee Shops"): two
+//     small chips under the group. The chooser before `ProDrop`'s removal
+//     invented 'General', 'New Arrivals', 'Featured'; none is invented here.
 //
-// WHAT WAS NOT TOUCHED: the data path. The auth gate, the `getStore` listener
-//   that pre-selects the store's category, `_triggerAllValidation` and its
-//   exact validator keys, `_validateForm`, the whole of `_handleSubmit` (store
-//   lookup, media upload, category fallback chain, product-type resolution,
-//   `createProduct`) and `_clearForm` are the same code in the same order.
-//   The way back to `/EditProduct` after a save is `_returnToManager`
-//   (2026-11-30: pop or replace, no longer a push per save). Two repairs are called out at their sites: stock,
-//   above, and a removed photo that was never reported back to this form.
+// LAYOUT (CTO, 2026-12-01, "make them simple"): one plain column, no titled
+//   sections, no section notes. Photo (`MerchantPhotoField`), Name
+//   (autofocus), Price beside Stock, Group chips with "Name your groups"
+//   (optional, nothing preselected), Description (optional, last), and one
+//   pinned "Add product". The keyboard walks Name -> Price -> Stock ->
+//   Description. The description stopped being required here (it never was
+//   in the editor).
+//
+// WHAT WAS NOT TOUCHED: the data path. The auth gate, `_triggerAllValidation`
+//   and its exact validator keys, `_handleSubmit` (store lookup, media upload
+//   under the store's folder, category fallback chain, product-type
+//   resolution, stock to both columns, `createProduct`), `_clearForm` and
+//   `_returnToManager` (pop or replace, never a push per save).
 //
 // WIDTHS: the frame owns them; see `merchant_form_parts.dart`. The one row
 //   that could overflow here is price beside stock, and `MerchantFieldPair`
-//   stacks it below 336 — so at 320 (284 of content) the two are full-width
-//   rather than 110px each.
+//   stacks it below 336, so at 320 (284 of content) the two are full-width
+//   rather than 110px each. At 900 and wider the same column is capped at the
+//   form column width and centred.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:myagoraz/Models/product.dart';
+import 'package:myagoraz/Models/store.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/utils/store_type_resolver.dart';
@@ -114,6 +118,22 @@ class _ProductState extends ConsumerState<AddProduct> {
 
   int _mediaKey = 0;
 
+  /// The owner's fulfilment pick, asked only of a store whose categories span
+  /// both kinds (`storeCategoriesSpanBothTypes`). Null: the store's word.
+  String? _chosenProductType;
+
+  @override
+  void initState() {
+    super.initState();
+    // The group is optional and starts empty (CTO, 2026-12-01). `productPro`
+    // is not autoDispose, so a group picked on an abandoned visit would
+    // otherwise come back selected. Cleared after the first frame, because
+    // `clear` notifies listeners.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(productPro).clear();
+    });
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -128,8 +148,9 @@ class _ProductState extends ConsumerState<AddProduct> {
   }
 
   bool _validateForm(ValidatorProvider validators) {
+    // The description is optional (CTO, 2026-12-01), as it already was in
+    // the editor; `_triggerAllValidation` still sends it with the other keys.
     return validators.isProductNameValid &&
-        validators.isDescriptionValid &&
         validators.isPriceValid &&
         _stockValid;
   }
@@ -191,23 +212,14 @@ class _ProductState extends ConsumerState<AddProduct> {
         // would throw here, above the `error:` branch below that draws it.
         final user = authState.valueOrNull;
 
-        // Sync product category with store category if empty. Unchanged.
-        ref.listen(getStore(user?.uid ?? ''), (previous, next) {
-          final nextStores = next.valueOrNull;
-          if (nextStores != null && nextStores.isNotEmpty) {
-            final storeData = nextStores.first;
-            final storeCategory = storeData.categories;
-            if (storeCategory.isNotEmpty &&
-                ref.read(productPro).productType.isEmpty) {
-              // Defer to avoid MouseTracker re-entrancy issues
-              Future.microtask(() {
-                if (context.mounted) {
-                  ref.read(productPro).changeProductType(storeCategory);
-                }
-              });
-            }
-          }
-        });
+        // The owner's store. Watched, not only read: this keeps the
+        // autoDispose `getStore` alive for `_onSave` / `_handleSubmit`, which
+        // `ref.read` it, and gives the fulfilment choice its store. (The old
+        // listener here preselected the store's category as the group; the
+        // group now starts empty and the save falls back to that category.)
+        final stores = ref.watch(getStore(user?.uid ?? '')).valueOrNull;
+        final StoreModel? storeData =
+            (stores != null && stores.isNotEmpty) ? stores.first : null;
 
         return authState.when(
           loading: () => _busy(colorScheme),
@@ -222,7 +234,7 @@ class _ProductState extends ConsumerState<AddProduct> {
               error: (e, s) => _failed(colorScheme, e),
               // The list itself is not drawn here; the form simply waits for it
               // the way the shipped screen did.
-              data: (_) => _buildForm(validators),
+              data: (_) => _buildForm(validators, storeData),
             );
           },
         );
@@ -293,7 +305,7 @@ class _ProductState extends ConsumerState<AddProduct> {
     );
   }
 
-  Widget _buildForm(ValidatorProvider validators) {
+  Widget _buildForm(ValidatorProvider validators, StoreModel? storeData) {
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
 
     String? errorFor(bool isValid, String message) {
@@ -301,330 +313,271 @@ class _ProductState extends ConsumerState<AddProduct> {
       return message;
     }
 
+    const Widget gap = SizedBox(height: AgoraTokens.s22);
+
+    // One plain column, in the order an owner thinks (CTO, 2026-12-01):
+    // photo, name, price and stock, group, description. No section titles,
+    // no section notes, no preview; the keyboard walks Name -> Price ->
+    // Stock -> Description.
     return MerchantFormFrame(
       title: l10n.productFormTitle,
-      subtitle: l10n.productFormSubtitle,
       onBack: Navigator.of(context).canPop() ? () => context.pop() : null,
       footer: _buildFooter(l10n, validators),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          MerchantSection(
-            title: l10n.productSectionBasics,
-            note: l10n.productSectionBasicsNote,
-            showRule: false,
-            children: <Widget>[
-              MerchantTextField(
-                controller: _name,
-                focusNode: _nameFocus,
-                label: l10n.productName,
-                hint: l10n.productNameHint,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _focusNext(_descriptionFocus),
-                errorText: errorFor(
-                  validators.isProductNameValid,
-                  l10n.productNameRequired,
-                ),
-                onChanged: (_) {
-                  // Submission reads the controllers; nothing to normalise
-                  // here. Unchanged from the shipped form.
-                },
-              ),
-              MerchantTextField(
-                controller: _description,
-                focusNode: _descriptionFocus,
-                label: l10n.productDescription,
-                hint: l10n.enterDescription,
-                maxLines: 3,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _focusNext(_priceFocus),
-                errorText: errorFor(
-                  validators.isDescriptionValid,
-                  l10n.pleaseEnterDescription,
-                ),
-                onChanged: (_) {},
-              ),
-            ],
+          _buildPhotoField(l10n),
+          gap,
+          MerchantTextField(
+            controller: _name,
+            focusNode: _nameFocus,
+            autofocus: true,
+            label: l10n.productName,
+            hint: l10n.productNameHint,
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => _focusNext(_priceFocus),
+            errorText: errorFor(
+              validators.isProductNameValid,
+              l10n.productNameRequired,
+            ),
           ),
-          MerchantSection(
-            title: l10n.productSectionPricing,
-            note: l10n.productSectionPricingNote,
-            children: <Widget>[
-              MerchantFieldPair(
-                first: MerchantTextField(
-                  controller: _price,
-                  focusNode: _priceFocus,
-                  label: l10n.price,
-                  hint: '0.00',
-                  // The currency rides inside the field; a separate box would
-                  // be a third column competing for the narrow half.
-                  suffix: l10n.egp,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  // Figures are Western digits in both languages, like every
-                  // other price in the redesign.
-                  textDirection: TextDirection.ltr,
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (_) => _focusNext(_quantityFocus),
-                  errorText: errorFor(
-                    validators.isPriceValid,
-                    l10n.productPriceRequired,
-                  ),
-                ),
-                second: MerchantTextField(
-                  controller: _quantity,
-                  focusNode: _quantityFocus,
-                  label: l10n.productStockLabel,
-                  hint: '1',
-                  keyboardType: TextInputType.number,
-                  textDirection: TextDirection.ltr,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                  errorText: errorFor(
-                    _stockValid,
-                    l10n.productStockRequired,
-                  ),
-                  // `_stockValid` reads the controller, so the field repaints
-                  // its error as the owner types once Save has been pressed.
-                  onChanged: (_) {
-                    if (_submitted) setState(() {});
-                  },
-                ),
+          gap,
+          MerchantFieldPair(
+            first: MerchantTextField(
+              controller: _price,
+              focusNode: _priceFocus,
+              label: l10n.price,
+              hint: '0.00',
+              // The currency rides inside the field; a separate box would be a
+              // third column competing for the narrow half.
+              suffix: l10n.egp,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              // Figures are Western digits in both languages, like every other
+              // price in the redesign.
+              textDirection: TextDirection.ltr,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_quantityFocus),
+              errorText: errorFor(
+                validators.isPriceValid,
+                l10n.productPriceRequired,
               ),
-              MerchantNote(text: l10n.productStockNote),
-            ],
+            ),
+            second: MerchantTextField(
+              controller: _quantity,
+              focusNode: _quantityFocus,
+              label: l10n.productStockLabel,
+              hint: '1',
+              keyboardType: TextInputType.number,
+              textDirection: TextDirection.ltr,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_descriptionFocus),
+              errorText: errorFor(
+                _stockValid,
+                l10n.productStockRequired,
+              ),
+              // `_stockValid` reads the controller, so the field repaints its
+              // error as the owner types once Save has been pressed.
+              onChanged: (_) {
+                if (_submitted) setState(() {});
+              },
+            ),
           ),
-          MerchantSection(
-            title: l10n.productSectionCategory,
-            note: l10n.productSectionCategoryNote,
-            children: <Widget>[
-              _buildGroupChooser(l10n),
-              _buildFulfilmentNote(l10n),
-            ],
-          ),
-          MerchantSection(
-            title: l10n.productSectionMedia,
-            note: l10n.productSectionMediaNote,
-            children: <Widget>[_buildMediaPanel(l10n)],
+          gap,
+          _buildGroupChooser(l10n),
+          ..._buildFulfilmentChoice(l10n, storeData),
+          gap,
+          MerchantTextField(
+            controller: _description,
+            focusNode: _descriptionFocus,
+            label: l10n.productDescription,
+            hint: l10n.enterDescription,
+            helper: l10n.storeSetupOptional,
+            maxLines: 3,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
           ),
         ],
       ),
     );
   }
 
-  /// The store's own catalogue groups, as chips.
+  /// The store's own catalogue groups, as one row of chips, with "Name your
+  /// groups" at its end. Optional: nothing is preselected, and a second tap on
+  /// the chosen group clears it. Saved with no group, the product is filed
+  /// under the store's category (`_handleSubmit`'s fallback), which is what
+  /// the old preselect wrote.
   ///
-  /// The list is the same one `ProDrop` read — every `productType*` key on the
-  /// store row except the bare `productType` — minus its invented fallbacks. A
-  /// current selection that is not in the list is still shown, so a product
-  /// pre-filed under the store's main category does not appear unselected.
+  /// The list is every `productType*` key on the store row except the bare
+  /// `productType`, with no invented fallbacks. A current selection that is
+  /// not in the list is still shown.
   Widget _buildGroupChooser(AppLocalizations l10n) {
     final categoriesAsync = ref.watch(getStoreProductCategories);
     final manager = ref.watch(productPro);
     final selected = manager.productType.trim();
 
-    return categoriesAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: AgoraTokens.s14),
-        child: LinearProgressIndicator(minHeight: AgoraTokens.bar4),
-      ),
-      // A failed read is not "no groups": say so, and offer the read again,
-      // rather than the raw exception text this branch used to print.
-      error: (Object e, StackTrace s) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          MerchantNote(
-            text: l10n.errorLoadingCategories,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          const SizedBox(height: kMerchantControlGap),
-          MerchantPanelAction(
-            label: l10n.retry,
-            icon: Icons.refresh_rounded,
-            onPressed: () => ref.invalidate(getStoreProductCategories),
-          ),
-        ],
-      ),
-      data: (value) {
-        final groups = <String>[];
-        if (value.docs.isNotEmpty) {
-          final data = value.docs.first.data();
-          groups.addAll(
-            data.keys
-                .where((k) => k.startsWith('productType') && k != 'productType')
-                .map((k) => data[k]?.toString())
-                .where((v) => v != null && v.isNotEmpty)
-                .cast<String>()
-                .toSet()
-                .toList()
-              ..sort(),
-          );
-        }
-        if (selected.isNotEmpty && !groups.contains(selected)) {
-          groups.add(selected);
-        }
+    final Widget nameGroups = MerchantPanelAction(
+      label: l10n.productCategoryAction,
+      icon: Icons.sell_outlined,
+      onPressed: () => context.push('/ProductType'),
+    );
 
-        final missing = _submitted && selected.isEmpty;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            MerchantFieldHeading(
-              label: l10n.productCategoryLabel,
-              marker: selected.isEmpty ? l10n.storeSetupRequired : null,
-              isMissing: missing,
-            ),
-            const SizedBox(height: kMerchantControlGap),
-            if (groups.isEmpty) ...<Widget>[
-              // No invented groups. `ProDrop` filled this gap with 'General',
-              // 'New Arrivals' and 'Featured', which the store had never said.
-              MerchantNote(text: l10n.productCategoryNone),
-              const SizedBox(height: kMerchantControlGap),
-              MerchantPanelAction(
-                label: l10n.productCategoryAction,
-                icon: Icons.sell_outlined,
-                onPressed: () => context.push('/ProductType'),
-              ),
-            ] else
-              Wrap(
-                spacing: AgoraTokens.s10,
-                runSpacing: AgoraTokens.s10,
-                children: <Widget>[
-                  for (final String group in groups)
-                    MerchantChoiceChip(
-                      // A passthrough for the owner's own words, and a real
-                      // translation for the 'General' fallback and for a store
-                      // category that reached this column.
-                      label: localizedCategoryTitle(l10n, group),
-                      isSelected: group == selected,
-                      onTap: () => ref.read(productPro).changeProductType(
-                            TextNormalizer.normalizeForStorage(group),
-                          ),
-                    ),
-                ],
-              ),
-            if (missing) ...<Widget>[
-              const SizedBox(height: kMerchantControlGap),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        MerchantFieldHeading(
+          label: l10n.productCategoryLabel,
+          marker: l10n.storeSetupOptional,
+        ),
+        const SizedBox(height: kMerchantControlGap),
+        categoriesAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: AgoraTokens.s14),
+            child: LinearProgressIndicator(minHeight: AgoraTokens.bar4),
+          ),
+          // A failed read is not "no groups": say so, and offer the read
+          // again.
+          error: (Object e, StackTrace s) => Wrap(
+            spacing: AgoraTokens.s10,
+            runSpacing: AgoraTokens.s10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
               MerchantNote(
-                text: l10n.productCategoryMissing,
+                text: l10n.errorLoadingCategories,
                 color: Theme.of(context).colorScheme.error,
               ),
+              MerchantPanelAction(
+                label: l10n.retry,
+                icon: Icons.refresh_rounded,
+                onPressed: () => ref.invalidate(getStoreProductCategories),
+              ),
             ],
-          ],
-        );
-      },
+          ),
+          data: (value) {
+            final groups = <String>[];
+            if (value.docs.isNotEmpty) {
+              final data = value.docs.first.data();
+              groups.addAll(
+                data.keys
+                    .where(
+                        (k) => k.startsWith('productType') && k != 'productType')
+                    .map((k) => data[k]?.toString())
+                    .where((v) => v != null && v.isNotEmpty)
+                    .cast<String>()
+                    .toSet()
+                    .toList()
+                  ..sort(),
+              );
+            }
+            if (selected.isNotEmpty && !groups.contains(selected)) {
+              groups.add(selected);
+            }
+
+            return Wrap(
+              spacing: AgoraTokens.s10,
+              runSpacing: AgoraTokens.s10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                for (final String group in groups)
+                  MerchantChoiceChip(
+                    // A passthrough for the owner's own words, and a real
+                    // translation for the 'General' fallback and for a store
+                    // category that reached this column.
+                    label: localizedCategoryTitle(l10n, group),
+                    isSelected: group == selected,
+                    onTap: () => ref.read(productPro).changeProductType(
+                          group == selected
+                              ? ''
+                              : TextNormalizer.normalizeForStorage(group),
+                        ),
+                  ),
+                nameGroups,
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 
-  /// What this product's fulfilment will be, and what set it.
-  ///
-  /// The same two lines `_handleSubmit` runs: the store's own `product_type`
-  /// when it holds one of the two words, otherwise `resolveProductType` of the
-  /// store's category. Stated rather than offered, because nothing on this form
-  /// can change it.
-  Widget _buildFulfilmentNote(AppLocalizations l10n) {
-    final user = ref.watch(authStateStraem).value;
-    // `valueOrNull`: a failed store read draws no readout instead of throwing.
-    final stores = ref.watch(getStore(user?.uid ?? '')).valueOrNull;
-    final storeData =
-        (stores != null && stores.isNotEmpty) ? stores.first : null;
-    if (storeData == null) return const SizedBox.shrink();
-
-    final storeCategory = storeData.categories;
-    String typeStr = storeData.productType.toUpperCase();
-    if (typeStr != 'DELIVERY' && typeStr != 'IN_STORE') {
-      final type = resolveProductType(storeCategory);
-      typeStr = type == ProductType.delivery ? 'DELIVERY' : 'IN_STORE';
+  /// Fulfilment is the store's, not the form's: DELIVERY or IN_STORE comes
+  /// from the store's type (`productTypeWordForStore`, the rule
+  /// `_handleSubmit` writes with). Only a store whose categories genuinely
+  /// span both ("Fashion, Coffee Shops") is asked, with two small chips under
+  /// the group, defaulting to the derived word.
+  List<Widget> _buildFulfilmentChoice(
+    AppLocalizations l10n,
+    StoreModel? storeData,
+  ) {
+    if (storeData == null ||
+        !storeCategoriesSpanBothTypes(storeData.categories)) {
+      return const <Widget>[];
     }
-    final isDelivery = typeStr == 'DELIVERY';
+    final current = _chosenProductType ??
+        productTypeWordForStore(
+          storedType: storeData.productType,
+          categories: storeData.categories,
+        );
+    final isDelivery = current == 'DELIVERY';
 
-    return MerchantPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+    return <Widget>[
+      const SizedBox(height: AgoraTokens.s16),
+      Wrap(
+        spacing: AgoraTokens.s10,
+        runSpacing: AgoraTokens.s10,
         children: <Widget>[
-          MerchantPanelHeader(
-            icon: isDelivery
-                ? Icons.local_shipping_rounded
-                : Icons.storefront_rounded,
-            title: l10n.productFulfilmentLabel,
-            tint: Theme.of(context).colorScheme.primary,
+          MerchantChoiceChip(
+            label: l10n.productFulfilmentDelivery,
+            icon: Icons.local_shipping_rounded,
+            isSelected: isDelivery,
+            onTap: () => setState(() => _chosenProductType = 'DELIVERY'),
           ),
-          const SizedBox(height: kMerchantControlGap),
-          Text(
-            isDelivery
-                ? l10n.productFulfilmentDelivery
-                : l10n.productFulfilmentInStore,
-            style: ref.localizedStyle(AgoraTokens.title17).copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-          ),
-          const SizedBox(height: 6),
-          MerchantNote(
-            text: l10n.productFulfilmentFromStore.replaceAll(
-              '{category}',
-              localizedCategoryTitle(l10n, storeCategory),
-            ),
+          MerchantChoiceChip(
+            label: l10n.productFulfilmentInStore,
+            icon: Icons.storefront_rounded,
+            isSelected: !isDelivery,
+            onTap: () => setState(() => _chosenProductType = 'IN_STORE'),
           ),
         ],
       ),
-    );
+    ];
   }
 
-  Widget _buildMediaPanel(AppLocalizations l10n) {
-    final hasMedia = _cachedMediaPath != null;
-
-    return MerchantPanel(
-      borderColor: hasMedia ? Theme.of(context).colorScheme.primary : null,
-      borderWidth: hasMedia ? AgoraTokens.focusRingWidth : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          MerchantPanelHeader(
-            icon: hasMedia
-                ? Icons.check_circle_rounded
-                : Icons.add_photo_alternate_outlined,
-            title: l10n.productSectionMedia,
-            tint: hasMedia
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.onSurfaceVariant,
-            marker: hasMedia ? null : l10n.storeSetupOptional,
-          ),
-          const SizedBox(height: kMerchantControlGap),
-          MerchantNote(text: l10n.productMediaOptionalNote),
-          MediaUploader(
-            key: ValueKey('media_$_mediaKey'),
-            storageFolder: 'product-images',
-            pickLabel: l10n.storeSetupPhotoAdd,
-            changeLabel: l10n.storeSetupPhotoChange,
-            selectedLabel: l10n.storeSetupPhotoSelected,
-            removeTooltip: l10n.storeSetupPhotoRemove,
-            onMediaSelected: (path, name, isVideo) {
-              setState(() {
-                _cachedMediaPath = path;
-                _cachedFileName = name;
-              });
-            },
-            // Removing the file used to leave this form holding a path to a
-            // cache entry that had been cleared, and `_handleSubmit` would
-            // then try to upload it. `onMediaSelected` takes non-nullable
-            // arguments, so clearing cannot be reported through it.
-            onCleared: () {
-              setState(() {
-                _cachedMediaPath = null;
-                _cachedFileName = null;
-              });
-            },
-            // `MediaUploader` caches rather than uploads, so it never calls
-            // this; the upload is `_handleSubmit`'s. The shipped form stored
-            // the URL here and read it nowhere.
-            onUploadSuccess: (_) {},
-          ),
-        ],
+  /// The photo: its label, the chosen photo drawn large, and the uploader's
+  /// full-width "Add photo" / "Change photo" button with its remove control.
+  Widget _buildPhotoField(AppLocalizations l10n) {
+    return MerchantPhotoField(
+      label: l10n.productPhotoLabel,
+      marker: l10n.storeSetupOptional,
+      pickedPath: _cachedMediaPath,
+      uploader: MediaUploader(
+        key: ValueKey('media_$_mediaKey'),
+        storageFolder: 'product-images',
+        pickLabel: l10n.storeSetupPhotoAdd,
+        changeLabel: l10n.storeSetupPhotoChange,
+        selectedLabel: l10n.storeSetupPhotoSelected,
+        removeTooltip: l10n.storeSetupPhotoRemove,
+        onMediaSelected: (path, name, isVideo) {
+          setState(() {
+            _cachedMediaPath = path;
+            _cachedFileName = name;
+          });
+        },
+        // Removing the file used to leave this form holding a path to a
+        // cache entry that had been cleared, and `_handleSubmit` would then
+        // try to upload it. `onMediaSelected` takes non-nullable arguments,
+        // so clearing cannot be reported through it.
+        onCleared: () {
+          setState(() {
+            _cachedMediaPath = null;
+            _cachedFileName = null;
+          });
+        },
+        // `MediaUploader` caches rather than uploads, so it never calls this;
+        // the upload is `_handleSubmit`'s.
+        onUploadSuccess: (_) {},
       ),
     );
   }
@@ -639,7 +592,7 @@ class _ProductState extends ConsumerState<AddProduct> {
           const SizedBox(height: AgoraTokens.s14),
         ],
         MerchantPrimaryButton(
-          label: l10n.saveProduct,
+          label: l10n.productFormAddButton,
           isBusy: _isLoading,
           onPressed: () => _onSave(validators),
         ),
@@ -784,6 +737,11 @@ class _ProductState extends ConsumerState<AddProduct> {
       final type = resolveProductType(storeCategoryVal);
       typeStr = type == ProductType.delivery ? 'DELIVERY' : 'IN_STORE';
     }
+    // A store that genuinely does both was asked (`_buildFulfilmentChoice`).
+    final chosenType = _chosenProductType;
+    if (chosenType != null && storeCategoriesSpanBothTypes(storeCategoryVal)) {
+      typeStr = chosenType;
+    }
 
     AppLogger.info(
         'Saving product with category: $finalCategory and type: $typeStr');
@@ -828,6 +786,7 @@ class _ProductState extends ConsumerState<AddProduct> {
         _quantity.clear();
         _cachedMediaPath = null;
         _cachedFileName = null;
+        _chosenProductType = null;
         _submitted = false;
         _uploadProgress = 0.0;
         _mediaKey++;

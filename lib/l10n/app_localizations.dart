@@ -2595,6 +2595,10 @@ class AppLocalizations {
       'productManagerCafeNote':
           'Your café\'s items are edited in the menu, the one list the till and the QR menu read.',
       'productAvailableToOrder': 'Available to order',
+      'postPublish': 'Post',
+      'productFormAddButton': 'Add product',
+      'productPhotoLabel': 'Photo',
+      'productDeleteAction': 'Delete this product',
       'orderHandToCourier': 'Hand to courier',
       'orderCourierTakesOver':
           'The courier app takes it from here and marks it delivered.',
@@ -5531,6 +5535,10 @@ class AppLocalizations {
       'productManagerCafeNote':
           'أصناف الكافيه بتتعدّل من القائمة، نفس القائمة اللي بيقرا منها الكاشير ومنيو الـQR.',
       'productAvailableToOrder': 'متاح للطلب',
+      'postPublish': 'انشر',
+      'productFormAddButton': 'أضف المنتج',
+      'productPhotoLabel': 'الصورة',
+      'productDeleteAction': 'امسح المنتج ده',
       'orderHandToCourier': 'سلّم للمندوب',
       'orderCourierTakesOver': 'تطبيق المندوب بيكمّل من هنا ويعلّم إن الطلب اتسلّم.',
       'reviewsAllStars': 'كل النجوم',
@@ -8620,6 +8628,10 @@ class AppLocalizations {
   String get reviewOwnerCannotReview => _translate('reviewOwnerCannotReview');
   String get productManagerCafeNote => _translate('productManagerCafeNote');
   String get productAvailableToOrder => _translate('productAvailableToOrder');
+  String get postPublish => _translate('postPublish');
+  String get productFormAddButton => _translate('productFormAddButton');
+  String get productPhotoLabel => _translate('productPhotoLabel');
+  String get productDeleteAction => _translate('productDeleteAction');
   String get orderHandToCourier => _translate('orderHandToCourier');
   String get orderCourierTakesOver => _translate('orderCourierTakesOver');
   String get reviewsAllStars => _translate('reviewsAllStars');

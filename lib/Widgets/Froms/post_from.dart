@@ -6,14 +6,12 @@
 //   the system through the shared parts in `merchant_form_parts.dart`, which
 //   follow the store setup step rebuilt this week.
 //
-// THE PREVIEW NOW PREVIEWS SOMETHING. The block this replaced was gated on
-//   `_uploadedImageUrl` / `_uploadedVideoUrl`, and those two are assigned
-//   nowhere except inside the submit handler, *after* the upload succeeds and
-//   immediately before `_clearForm()` empties the form and the screen pops —
-//   `onUploadSuccess` discarded its argument. Neither branch could ever render
-//   for a reader. What a composer can honestly show before publishing is what
-//   it actually holds: the caption as typed, and the name and kind of the file
-//   the picker cached. That is what it shows, and it says it is not published.
+// LAYOUT (2026-12-01, CTO: "make them simple"): one plain column. The photo
+//   or video first (one large tap area; once picked, the thumbnail with the
+//   uploader's own Remove and Change), the caption under it, and the pinned
+//   Post button. The titled sections, their notes, the subtitle and the
+//   caption preview were removed. The picked photo is drawn from the cache at
+//   its box (`_buildThumbnail`); a video is an icon, never a player.
 //
 // WHAT WAS NOT TOUCHED: the data path. The description gate, the "media is
 //   required" gate, the `storeId/postId/fileName` object path, the Supabase
@@ -32,6 +30,9 @@
 //   tree that already has `AgoraTokens.webBreakpoint` and reads its own
 //   constraints.
 
+import 'dart:io' show File;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -39,6 +40,7 @@ import 'package:uuid/uuid.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
+import '../../helpers/remote_image_decode.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../helpers/text_normalizer.dart';
 import '../../l10n/app_localizations.dart';
@@ -118,212 +120,221 @@ class _AddPostState extends ConsumerState<AddPost> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
 
+    // One plain column, in the order a post is made: the photo or video, then
+    // the caption, then the pinned Post button (2026-12-01, CTO: "make them
+    // simple"). No titled sections, no explanatory paragraphs, no preview.
     return MerchantFormFrame(
       title: l10n.addPost,
-      subtitle: l10n.postComposeSubtitle,
       onBack: Navigator.of(context).canPop()
           ? () => Navigator.of(context).pop()
           : null,
       footer: _buildFooter(l10n),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          MerchantSection(
-            title: l10n.postSectionMedia,
-            note: l10n.postSectionMediaNote,
-            showRule: false,
-            children: <Widget>[_buildMediaPanel(l10n)],
-          ),
-          MerchantSection(
-            title: l10n.postSectionWords,
-            note: l10n.postSectionWordsNote,
-            children: <Widget>[
-              // Scoped so a keystroke rebuilds this field and not the frame:
-              // both of these are ChangeNotifiers that fire on every character.
-              // The shipped screen read them instead of watching, so the
-              // field's own validity never redrew it.
-              Consumer(
-                builder: (BuildContext context, WidgetRef ref, Widget? _) {
-                  final post = ref.watch(postNotifire);
-                  final validators = ref.watch(validatorProvider);
+          _buildMedia(l10n),
+          const SizedBox(height: AgoraTokens.s26),
+          // Scoped so a keystroke rebuilds this field and not the frame:
+          // both of these are ChangeNotifiers that fire on every character.
+          // The shipped screen read them instead of watching, so the
+          // field's own validity never redrew it.
+          Consumer(
+            builder: (BuildContext context, WidgetRef ref, Widget? _) {
+              final post = ref.watch(postNotifire);
+              final validators = ref.watch(validatorProvider);
 
-                  return MerchantTextField(
-                    controller: _description,
-                    label: l10n.post,
-                    hint: l10n.enterDescription,
-                    maxLines: 4,
-                    errorText: _submitted && !validators.isDescriptionValid
-                        ? l10n.pleaseEnterDescription
-                        : null,
-                    onChanged: (String value) {
-                      final normalizedContent =
-                          TextNormalizer.normalizeForStorage(value);
-                      post.changePostcontent(normalizedContent);
-                      // Validity is what colours the field, so it has to be
-                      // recomputed as the owner types rather than only on
-                      // submit.
-                      validators.validateDescription(value);
-                      setState(() {});
-                    },
-                  );
+              return MerchantTextField(
+                controller: _description,
+                label: l10n.postSectionWords,
+                maxLines: 5,
+                errorText: _submitted && !validators.isDescriptionValid
+                    ? l10n.pleaseEnterDescription
+                    : null,
+                onChanged: (String value) {
+                  final normalizedContent =
+                      TextNormalizer.normalizeForStorage(value);
+                  post.changePostcontent(normalizedContent);
+                  // Validity is what colours the field, so it has to be
+                  // recomputed as the owner types rather than only on
+                  // submit.
+                  validators.validateDescription(value);
+                  setState(() {});
                 },
-              ),
-              _buildPreview(l10n),
-            ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMediaPanel(AppLocalizations l10n) {
-    final colorScheme = Theme.of(context).colorScheme;
+  /// Height of the empty pick area: one large tap target.
+  static const double _pickAreaHeight = 168;
+
+  /// Height of the picked photo's thumbnail.
+  static const double _thumbHeight = 220;
+
+  /// The photo or video: the chosen file's thumbnail, then platform's
+  /// [MediaUploader], which owns picking, resizing (1600 px photos; GIFs and
+  /// videos untouched), video compression and the cache.
+  ///
+  /// Its pick action is private, so the large empty tap area is its own
+  /// button made tall through the outlined-button theme: the button's style
+  /// sets padding, edge, shape and fill but not `minimumSize`, which therefore
+  /// comes from the theme. Once a file is chosen the theme is not applied,
+  /// and the uploader's own file row (with Remove) and Change button are the
+  /// small change and remove.
+  Widget _buildMedia(AppLocalizations l10n) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final hasMedia = _cachedMediaPath != null && _cachedMediaFileName != null;
     final missing = _submitted && !hasMedia;
 
-    return MerchantPanel(
-      borderColor: missing
-          ? colorScheme.error
-          // The theme's primary, not the dark-signage `accent` (a pale pink
-          // that all but vanished as a rule on the light page).
-          : hasMedia
-              ? colorScheme.primary
-              : null,
-      borderWidth: missing || hasMedia ? AgoraTokens.focusRingWidth : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          MerchantPanelHeader(
-            icon: hasMedia
-                ? (_isVideo
-                    ? Icons.videocam_rounded
-                    : Icons.check_circle_rounded)
-                : Icons.add_photo_alternate_outlined,
-            title: l10n.postSectionMedia,
-            tint: missing
-                ? colorScheme.error
-                : hasMedia
-                    ? AgoraTokens.accentOn(context)
-                    : colorScheme.onSurfaceVariant,
-            marker: hasMedia ? null : l10n.storeSetupRequired,
-            markerIsMissing: missing,
-          ),
-          if (hasMedia) ...<Widget>[
-            const SizedBox(height: kMerchantControlGap),
-            Text(
-              _isVideo ? l10n.postMediaReadyVideo : l10n.postMediaReadyPhoto,
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
-                  .copyWith(color: colorScheme.onSurface),
-            ),
-          ],
-          MediaUploader(
-            key: ValueKey('media_$_mediaKey'),
-            enableVideoUpload: true,
-            storageFolder: 'post-media',
-            pickLabel: l10n.postMediaAdd,
-            changeLabel: l10n.postMediaChange,
-            selectedLabel: l10n.storeSetupPhotoSelected,
-            removeTooltip: l10n.storeSetupPhotoRemove,
-            onUploadSuccess: (_) {},
-            onMediaSelected: (String localPath, String fileName, bool isVideo) {
-              setState(() {
-                _cachedMediaPath = localPath;
-                _cachedMediaFileName = fileName;
-                _isVideo = isVideo;
-                _uploadedMediaUrl = null;
-                _uploadedForPath = null;
-              });
-            },
-            // Without this the form kept believing a removed file was still
-            // there — and submit *requires* a cached path, so it would upload
-            // a cache entry that had been cleared and fail with "Cached media
-            // not found". `onMediaSelected` takes non-nullable arguments, so
-            // clearing cannot be reported through it.
-            onCleared: () {
-              setState(() {
-                _cachedMediaPath = null;
-                _cachedMediaFileName = null;
-                _isVideo = false;
-                _uploadedMediaUrl = null;
-                _uploadedForPath = null;
-              });
-            },
-            maxFileSizeMB: 100.0,
-            allowedExtensions: const [
-              'jpg',
-              'jpeg',
-              'png',
-              'gif',
-              'mp4',
-              'mov',
-              'avi',
-              'mkv',
-              'webm'
-            ],
+    final Widget uploader = MediaUploader(
+      key: ValueKey('media_$_mediaKey'),
+      enableVideoUpload: true,
+      storageFolder: 'post-media',
+      pickLabel: l10n.postMediaAdd,
+      changeLabel: l10n.postMediaChange,
+      selectedLabel: _isVideo
+          ? l10n.postMediaReadyVideo
+          : l10n.postMediaReadyPhoto,
+      removeTooltip: l10n.storeSetupPhotoRemove,
+      onUploadSuccess: (_) {},
+      onMediaSelected: (String localPath, String fileName, bool isVideo) {
+        setState(() {
+          _cachedMediaPath = localPath;
+          _cachedMediaFileName = fileName;
+          _isVideo = isVideo;
+          _uploadedMediaUrl = null;
+          _uploadedForPath = null;
+        });
+      },
+      // Without this the form kept believing a removed file was still
+      // there — and submit *requires* a cached path, so it would upload
+      // a cache entry that had been cleared and fail with "Cached media
+      // not found". `onMediaSelected` takes non-nullable arguments, so
+      // clearing cannot be reported through it.
+      onCleared: () {
+        setState(() {
+          _cachedMediaPath = null;
+          _cachedMediaFileName = null;
+          _isVideo = false;
+          _uploadedMediaUrl = null;
+          _uploadedForPath = null;
+        });
+      },
+      maxFileSizeMB: 100.0,
+      allowedExtensions: const [
+        'jpg',
+        'jpeg',
+        'png',
+        'gif',
+        'mp4',
+        'mov',
+        'avi',
+        'mkv',
+        'webm'
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (hasMedia) _buildThumbnail(),
+        // The theme wraps the uploader in both states, and is keyed, so the
+        // uploader's State (which holds the picked file) survives the
+        // thumbnail and the error line appearing around it.
+        Theme(
+          key: const ValueKey<String>('post-media-uploader'),
+          data: hasMedia
+              ? theme
+              : theme.copyWith(
+                  outlinedButtonTheme: OutlinedButtonThemeData(
+                    // Merged into the app's outlined-button theme, so only
+                    // the height changes.
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(_pickAreaHeight),
+                    ).merge(theme.outlinedButtonTheme.style),
+                  ),
+                ),
+          child: uploader,
+        ),
+        if (missing) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(
+            l10n.pleaseSelectMedia,
+            style: ref
+                .localizedStyle(kMerchantSmallStyle)
+                .copyWith(color: colorScheme.error, fontWeight: FontWeight.w500),
           ),
         ],
-      ),
+      ],
     );
   }
 
-  /// What the composer actually holds, before anything is published.
-  ///
-  /// Not the post as the feed will draw it: the media is a local cache entry
-  /// with no URL yet, and drawing a frame around a file this screen cannot
-  /// render would be a picture of a post rather than the post.
-  Widget _buildPreview(AppLocalizations l10n) {
+  /// The picked file as it will be posted: a photo drawn from the cache
+  /// (bytes in memory on the web, a file elsewhere) decoded at the box's size,
+  /// or a video icon. No player is created for a preview: that would be a
+  /// controller with its own pause and dispose to manage.
+  Widget _buildThumbnail() {
     final colorScheme = Theme.of(context).colorScheme;
-    final caption = _description.text.trim();
-    if (caption.isEmpty) return const SizedBox.shrink();
+    final String picked = _cachedMediaPath!;
 
-    return MerchantPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(
-            ref.eyebrow(l10n.preview),
-            style: ref
-                .localizedStyle(AgoraTokens.eyebrow10)
-                .copyWith(color: colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: kMerchantControlGap),
-          Text(
-            caption,
-            style: ref
-                .localizedStyle(AgoraTokens.body135)
-                .copyWith(color: colorScheme.onSurface),
-          ),
-          if (_cachedMediaFileName != null) ...<Widget>[
-            const SizedBox(height: kMerchantControlGap),
-            Row(
-              children: <Widget>[
-                Icon(
-                  _isVideo ? Icons.videocam_rounded : Icons.image_rounded,
-                  size: AgoraTokens.icon15,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    _cachedMediaFileName!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.footnote115)
-                        .copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                ),
-              ],
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double width = constraints.maxWidth;
+        final int? decode = coverDecodeWidth(context, width, _thumbHeight);
+
+        Widget placeholder(IconData icon) => Center(
+              child: Icon(
+                icon,
+                size: AgoraTokens.icon24 * 2,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            );
+
+        final Widget image;
+        if (_isVideo) {
+          image = placeholder(Icons.videocam_rounded);
+        } else if (kIsWeb) {
+          final bytes = MediaUploaderHelper.getWebMedia(picked);
+          image = bytes == null
+              ? placeholder(Icons.image_rounded)
+              : Image.memory(
+                  bytes,
+                  fit: BoxFit.cover,
+                  cacheWidth: decode,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) =>
+                      placeholder(Icons.image_rounded),
+                );
+        } else {
+          image = Image.file(
+            File(picked),
+            fit: BoxFit.cover,
+            cacheWidth: decode,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => placeholder(Icons.image_rounded),
+          );
+        }
+
+        return Container(
+          height: _thumbHeight,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(kMerchantControlRadius),
+            border: Border.all(
+              color: colorScheme.outline,
+              width: AgoraTokens.hairlineWidth,
             ),
-          ],
-          const SizedBox(height: 6),
-          MerchantNote(text: l10n.postPreviewNote),
-        ],
-      ),
+          ),
+          child: SizedBox.expand(child: image),
+        );
+      },
     );
   }
 
@@ -337,7 +348,7 @@ class _AddPostState extends ConsumerState<AddPost> {
           const SizedBox(height: AgoraTokens.s14),
         ],
         MerchantPrimaryButton(
-          label: l10n.post,
+          label: l10n.postPublish,
           isBusy: _isLoading,
           onPressed: _handlePost,
         ),

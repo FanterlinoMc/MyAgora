@@ -41,9 +41,19 @@
 //   it: as a partial update a guarded 0 would have left a stale stock level
 //   behind while `quantity` went to 0.
 //
+// THE EDITOR IS ONE PLAIN COLUMN (CTO, 2026-12-01, "make them simple"), in
+//   the add form's order: photo (`MerchantPhotoField`), name, price beside
+//   stock, "Available to order", group chips with "Name your groups",
+//   description, then a quiet Delete (the manager card's confirm and
+//   `deleteProduct`, `_confirmAndDeleteProduct`). No section titles or notes,
+//   no live preview card. Fulfilment is asked only when the owner's store
+//   spans both kinds or the row disagrees with the store; otherwise the
+//   row's word is written back unchanged.
+//
 // WHAT WAS NOT TOUCHED: the media upload and its progress callback, the
-//   `copyWith` → `updateProduct` write, `deleteProduct`, the search debounce,
-//   and the back-out of the editor.
+//   lost-update guard in `_handleSave` (stock and `is_available` sent only
+//   when changed), `_availableAfterSave`, the search debounce, and the
+//   back-out of the editor.
 //
 // WIDTHS. The manager is a catalogue and is capped at the web spine rather
 //   than the 700 form column: 1440 − 2×32 = 1376 → 1376; 1272 → 1208; 1024 →
@@ -62,6 +72,8 @@ import 'package:myagoraz/Models/product.dart';
 import 'package:myagoraz/helpers/media_uploader.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/utils/store_type_resolver.dart'
+    show productTypeWordForStore, storeCategoriesSpanBothTypes;
 import '../../helpers/app_logger.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/remote_image_decode.dart';
@@ -556,7 +568,8 @@ class _CategoryProductGrid extends ConsumerWidget {
                 product: product,
                 mediaHeight: mediaHeight,
                 onEdit: () => onEdit(product),
-                onDelete: () => _handleDelete(context, ref, product, l10n),
+                onDelete: () =>
+                    _confirmAndDeleteProduct(context, ref, product, l10n),
               );
             },
           ),
@@ -589,51 +602,55 @@ class _CategoryProductGrid extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _handleDelete(
-    BuildContext context,
-    WidgetRef ref,
-    ProductModel product,
-    AppLocalizations l10n,
-  ) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(l10n.deleteProduct),
-        content: Text(l10n.confirmDeleteProduct),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
+/// Asks, then deletes [product] (`deleteProduct`: select, then a hard
+/// DELETE). True when the row was deleted. Used by the manager card and the
+/// editor's Delete.
+Future<bool> _confirmAndDeleteProduct(
+  BuildContext context,
+  WidgetRef ref,
+  ProductModel product,
+  AppLocalizations l10n,
+) async {
+  final confirm = await showDialog<bool>(
+    context: context,
+    builder: (BuildContext context) => AlertDialog(
+      title: Text(l10n.deleteProduct),
+      content: Text(l10n.confirmDeleteProduct),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: Text(l10n.delete),
-          ),
-        ],
-      ),
-    );
+          child: Text(l10n.delete),
+        ),
+      ],
+    ),
+  );
 
-    if (confirm == true) {
-      try {
-        final productRepo = ref.read(productRepositoryProvider);
-        await productRepo.deleteProduct(product.id);
-        if (context.mounted) {
-          SnackBarHelper.success(context, l10n.productDeleted);
-        }
-      } catch (e) {
-        if (context.mounted) {
-          SnackBarHelper.error(context, l10n.productDeleteFailed);
-        }
-      }
+  if (confirm != true) return false;
+  try {
+    final productRepo = ref.read(productRepositoryProvider);
+    await productRepo.deleteProduct(product.id);
+    if (context.mounted) {
+      SnackBarHelper.success(context, l10n.productDeleted);
     }
+    return true;
+  } catch (e) {
+    if (context.mounted) {
+      SnackBarHelper.error(context, l10n.productDeleteFailed);
+    }
+    return false;
   }
 }
 
-/// One product in the manager's grid, and the editor's live preview.
+/// One product in the manager's grid.
 ///
 /// The stock line is the reason this card is worth reading: it says
 /// "N in stock" or "Sold out" from `productEffectiveStock`, which is the same
@@ -1061,106 +1078,90 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
       return message;
     }
 
+    const Widget gap = SizedBox(height: AgoraTokens.s22);
+
+    // One plain column, the add form's order (CTO, 2026-12-01): photo, name,
+    // price and stock, "Available to order", group, description, then a
+    // quiet Delete. No section titles, no notes, no preview card.
     return MerchantFormFrame(
       title: l10n.editProduct,
-      subtitle: l10n.productEditorSubtitle,
       onBack: widget.onBack,
       footer: _buildFooter(l10n),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          MerchantSection(
-            title: l10n.productEditorLivePreview,
-            showRule: false,
-            children: <Widget>[_buildPreview()],
+          _buildPhotoField(l10n),
+          gap,
+          MerchantTextField(
+            controller: _name,
+            focusNode: _nameFocus,
+            label: l10n.productName,
+            hint: l10n.productNameHint,
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => _focusNext(_priceFocus),
+            errorText: errorFor(_nameValid, l10n.productNameRequired),
+            onChanged: (_) => setState(() {}),
           ),
-          MerchantSection(
-            title: l10n.productSectionBasics,
-            note: l10n.productSectionBasicsNote,
-            children: <Widget>[
-              MerchantTextField(
-                controller: _name,
-                focusNode: _nameFocus,
-                label: l10n.productName,
-                hint: l10n.productNameHint,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _focusNext(_descriptionFocus),
-                errorText: errorFor(_nameValid, l10n.productNameRequired),
-                onChanged: (_) => setState(() {}),
-              ),
-              MerchantTextField(
-                controller: _description,
-                focusNode: _descriptionFocus,
-                label: l10n.productDescription,
-                hint: l10n.enterDescription,
-                maxLines: 4,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _focusNext(_priceFocus),
-                onChanged: (_) => setState(() {}),
-              ),
-            ],
+          gap,
+          MerchantFieldPair(
+            first: MerchantTextField(
+              controller: _price,
+              focusNode: _priceFocus,
+              label: l10n.price,
+              hint: '0.00',
+              suffix: l10n.egp,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              textDirection: TextDirection.ltr,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_stockFocus),
+              errorText:
+                  errorFor(_parsedPrice != null, l10n.productPriceRequired),
+              onChanged: (_) => setState(() {}),
+            ),
+            second: MerchantTextField(
+              controller: _stock,
+              focusNode: _stockFocus,
+              label: l10n.productStockLabel,
+              hint: '0',
+              keyboardType: TextInputType.number,
+              textDirection: TextDirection.ltr,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_descriptionFocus),
+              errorText:
+                  errorFor(_parsedStock != null, l10n.productStockRequired),
+              onChanged: (_) => setState(() {}),
+            ),
           ),
-          MerchantSection(
-            title: l10n.productSectionPricing,
-            note: l10n.productSectionPricingNote,
-            children: <Widget>[
-              MerchantFieldPair(
-                first: MerchantTextField(
-                  controller: _price,
-                  focusNode: _priceFocus,
-                  label: l10n.price,
-                  hint: '0.00',
-                  suffix: l10n.egp,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  textDirection: TextDirection.ltr,
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (_) => _focusNext(_stockFocus),
-                  errorText:
-                      errorFor(_parsedPrice != null, l10n.productPriceRequired),
-                  onChanged: (_) => setState(() {}),
-                ),
-                second: MerchantTextField(
-                  controller: _stock,
-                  focusNode: _stockFocus,
-                  label: l10n.productStockLabel,
-                  hint: '0',
-                  keyboardType: TextInputType.number,
-                  textDirection: TextDirection.ltr,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                  errorText:
-                      errorFor(_parsedStock != null, l10n.productStockRequired),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              MerchantNote(text: l10n.productStockNote),
-              // "Available to order" (CTO, 2026-12-01): the owner's own
-              // On/Off for `is_available`, so an item that is Off with stock
-              // can be put back on here, not only from the café menu.
-              _buildAvailabilitySwitch(l10n),
-              if (!_availableAfterSave(_parsedStock ?? 0) &&
-                  (_parsedStock ?? 0) <= 0)
-                MerchantNote(
-                  text: '${l10n.cafeMenuOff} · ${l10n.cafeMenuNeedsStock}',
-                  color: Theme.of(context).colorScheme.error,
-                ),
-            ],
+          const SizedBox(height: AgoraTokens.s14),
+          // "Available to order" (CTO, 2026-12-01): the owner's own On/Off
+          // for `is_available`, so an item that is Off with stock can be put
+          // back on here, not only from the café menu.
+          _buildAvailabilitySwitch(l10n),
+          if (!_availableAfterSave(_parsedStock ?? 0) &&
+              (_parsedStock ?? 0) <= 0)
+            MerchantNote(
+              text: '${l10n.cafeMenuOff} · ${l10n.cafeMenuNeedsStock}',
+              color: Theme.of(context).colorScheme.error,
+            ),
+          gap,
+          _buildGroupChooser(l10n),
+          ..._buildFulfilmentChooser(l10n),
+          gap,
+          MerchantTextField(
+            controller: _description,
+            focusNode: _descriptionFocus,
+            label: l10n.productDescription,
+            hint: l10n.enterDescription,
+            helper: l10n.storeSetupOptional,
+            maxLines: 3,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
+            onChanged: (_) => setState(() {}),
           ),
-          MerchantSection(
-            title: l10n.productSectionCategory,
-            note: l10n.productSectionCategoryNote,
-            children: <Widget>[
-              _buildGroupChooser(l10n),
-              _buildFulfilmentChooser(l10n),
-            ],
-          ),
-          MerchantSection(
-            title: l10n.productSectionMedia,
-            note: l10n.productSectionMediaNote,
-            children: <Widget>[_buildMediaPanel(l10n)],
-          ),
+          const SizedBox(height: AgoraTokens.s26),
+          _buildDeleteAction(l10n),
         ],
       ),
     );
@@ -1222,189 +1223,201 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     );
   }
 
-  Widget _buildPreview() {
-    // Same extent arithmetic as the grid: the card's text block grows with the
-    // reader's text scale, and this box is fixed, so it has to grow with it
-    // too or the preview clips the thing it exists to show. At 1.0 the content
-    // needs about 99 of the 112 on offer.
-    final double rawScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final double scale = rawScale < 1.0
-        ? 1.0
-        : rawScale > 1.8
-            ? 1.8
-            : rawScale;
-
-    // A preview is a picture of the card, not the card. Without the
-    // IgnorePointer the tile's tap, its hover border and its Edit/Delete quick
-    // actions all looked live and did nothing; ExcludeSemantics stops a screen
-    // reader announcing the same dead "button". The two callbacks below are
-    // unreachable under the wrapper and are only there because the card
-    // requires them.
-    return Align(
-      alignment: AlignmentDirectional.topStart,
-      child: IgnorePointer(
-        child: ExcludeSemantics(
-          child: SizedBox(
-            width: 220,
-            height: AgoraTokens.productMediaMobile + (112 * scale),
-            child: PremiumProductCard(
-              product: widget.product.copyWith(
-                name: _name.text,
-                price: double.tryParse(_price.text) ?? widget.product.price,
-                quantity: _parsedStock ?? 0,
-                stockCount: _parsedStock ?? 0,
-                isAvailable: _availableAfterSave(_parsedStock ?? 0),
-                hasOffer: false,
-                offerText: '',
-              ),
-              onEdit: () {},
-              onDelete: () {},
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The store's own groups, as chips. The dropdown this replaced defaulted a
-  /// null selection to the first group silently, so opening a product filed
-  /// under nothing and pressing Save refiled it without the owner choosing.
+  /// The store's own groups, as one row of chips with "Name your groups" at
+  /// its end. The dropdown this replaced defaulted a null selection to the
+  /// first group silently, so opening a product filed under nothing and
+  /// pressing Save refiled it without the owner choosing.
   Widget _buildGroupChooser(AppLocalizations l10n) {
     final storeAsync = ref.watch(selectedStoreStream(widget.product.storeId));
     final selected = (_selectedGroup ?? '').trim();
 
-    return storeAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: AgoraTokens.s14),
-        child: LinearProgressIndicator(minHeight: AgoraTokens.bar4),
-      ),
-      error: (Object e, StackTrace s) => MerchantNote(
-        text: e.toString(),
-        color: Theme.of(context).colorScheme.error,
-      ),
-      data: (store) {
-        final groups = <String>[
-          if (store?.productType0.isNotEmpty ?? false) store!.productType0,
-          if (store?.productType1.isNotEmpty ?? false) store!.productType1,
-          if (store?.productType2.isNotEmpty ?? false) store!.productType2,
-          if (store?.productType3.isNotEmpty ?? false) store!.productType3,
-        ];
-        if (selected.isNotEmpty && !groups.contains(selected)) {
-          groups.add(selected);
+    // `/ProductType` refreshes `getStoreProductCategories` on save, not this
+    // editor's `selectedStoreStream`, so re-read it on the way back.
+    final Widget nameGroups = MerchantPanelAction(
+      label: l10n.productCategoryAction,
+      icon: Icons.sell_outlined,
+      onPressed: () async {
+        await context.push('/ProductType');
+        if (mounted) {
+          ref.invalidate(selectedStoreStream(widget.product.storeId));
         }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            MerchantFieldHeading(label: l10n.productCategoryLabel),
-            const SizedBox(height: kMerchantControlGap),
-            if (groups.isEmpty)
-              MerchantNote(text: l10n.productCategoryNone)
-            else
-              Wrap(
-                spacing: AgoraTokens.s10,
-                runSpacing: AgoraTokens.s10,
-                children: <Widget>[
-                  for (final String group in groups.toSet())
-                    MerchantChoiceChip(
-                      label: localizedCategoryTitle(l10n, group),
-                      isSelected: group == selected,
-                      onTap: () => setState(() => _selectedGroup = group),
-                    ),
-                ],
-              ),
-          ],
-        );
       },
     );
-  }
-
-  /// Fulfilment, which decides whether this product travels to an address or
-  /// is collected in person. It was two hard-coded English dropdown items with
-  /// nothing saying what the choice did.
-  Widget _buildFulfilmentChooser(AppLocalizations l10n) {
-    final isDelivery = _selectedProductType == 'DELIVERY';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        MerchantFieldHeading(label: l10n.productFulfilmentLabel),
+        MerchantFieldHeading(label: l10n.productCategoryLabel),
         const SizedBox(height: kMerchantControlGap),
-        Wrap(
-          spacing: AgoraTokens.s10,
-          runSpacing: AgoraTokens.s10,
-          children: <Widget>[
-            MerchantChoiceChip(
-              label: l10n.productFulfilmentDelivery,
-              icon: Icons.local_shipping_rounded,
-              isSelected: isDelivery,
-              onTap: () => setState(() => _selectedProductType = 'DELIVERY'),
-            ),
-            MerchantChoiceChip(
-              label: l10n.productFulfilmentInStore,
-              icon: Icons.storefront_rounded,
-              isSelected: !isDelivery,
-              onTap: () => setState(() => _selectedProductType = 'IN_STORE'),
-            ),
-          ],
+        storeAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: AgoraTokens.s14),
+            child: LinearProgressIndicator(minHeight: AgoraTokens.bar4),
+          ),
+          error: (Object e, StackTrace s) => Wrap(
+            spacing: AgoraTokens.s10,
+            runSpacing: AgoraTokens.s10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              MerchantNote(
+                text: l10n.errorLoadingCategories,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              MerchantPanelAction(
+                label: l10n.retry,
+                icon: Icons.refresh_rounded,
+                onPressed: () => ref.invalidate(
+                  selectedStoreStream(widget.product.storeId),
+                ),
+              ),
+            ],
+          ),
+          data: (store) {
+            final groups = <String>[
+              if (store?.productType0.isNotEmpty ?? false) store!.productType0,
+              if (store?.productType1.isNotEmpty ?? false) store!.productType1,
+              if (store?.productType2.isNotEmpty ?? false) store!.productType2,
+              if (store?.productType3.isNotEmpty ?? false) store!.productType3,
+            ];
+            if (selected.isNotEmpty && !groups.contains(selected)) {
+              groups.add(selected);
+            }
+
+            return Wrap(
+              spacing: AgoraTokens.s10,
+              runSpacing: AgoraTokens.s10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                for (final String group in groups.toSet())
+                  MerchantChoiceChip(
+                    label: localizedCategoryTitle(l10n, group),
+                    isSelected: group == selected,
+                    onTap: () => setState(() => _selectedGroup = group),
+                  ),
+                nameGroups,
+              ],
+            );
+          },
         ),
       ],
     );
   }
 
-  Widget _buildMediaPanel(AppLocalizations l10n) {
-    final hasNewMedia = _cachedMediaPath != null;
-    final hasStoredPhoto = (widget.product.photoUrl ?? '').isNotEmpty;
+  /// Fulfilment, which decides whether this product travels to an address or
+  /// is collected in person. It is the store's (CTO, 2026-12-01), so it is
+  /// asked only when the owner's store genuinely does both
+  /// (`storeCategoriesSpanBothTypes`), or when this row's word disagrees with
+  /// the store's (`productTypeWordForStore`), so a mis-filed row can be put
+  /// right. Otherwise nothing is drawn and the save writes the row's own word
+  /// back unchanged: re-deriving it would silently retype existing rows and
+  /// move items in or out of the café menu.
+  List<Widget> _buildFulfilmentChooser(AppLocalizations l10n) {
+    final store = ref.watch(dashboardStoreProvider).valueOrNull;
+    if (store == null) return const <Widget>[];
+    final storeWord = productTypeWordForStore(
+      storedType: store.productType,
+      categories: store.categories,
+    );
+    final rowWord = widget.product.productType.trim().toUpperCase();
+    if (!storeCategoriesSpanBothTypes(store.categories) &&
+        rowWord == storeWord) {
+      return const <Widget>[];
+    }
+    final isDelivery = _selectedProductType == 'DELIVERY';
 
-    return MerchantPanel(
-      borderColor: hasNewMedia ? Theme.of(context).colorScheme.primary : null,
-      borderWidth: hasNewMedia ? AgoraTokens.focusRingWidth : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+    return <Widget>[
+      const SizedBox(height: AgoraTokens.s16),
+      Wrap(
+        spacing: AgoraTokens.s10,
+        runSpacing: AgoraTokens.s10,
         children: <Widget>[
-          MerchantPanelHeader(
-            icon: hasNewMedia
-                ? Icons.check_circle_rounded
-                : Icons.add_photo_alternate_outlined,
-            title: l10n.productSectionMedia,
-            tint: hasNewMedia
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.onSurfaceVariant,
+          MerchantChoiceChip(
+            label: l10n.productFulfilmentDelivery,
+            icon: Icons.local_shipping_rounded,
+            isSelected: isDelivery,
+            onTap: () => setState(() => _selectedProductType = 'DELIVERY'),
           ),
-          if (hasStoredPhoto && !hasNewMedia) ...<Widget>[
-            const SizedBox(height: kMerchantControlGap),
-            MerchantNote(text: l10n.productEditorMediaOnFile),
-          ],
-          MediaUploader(
-            storageFolder: 'product-images',
-            pickLabel: l10n.storeSetupPhotoAdd,
-            changeLabel: l10n.storeSetupPhotoChange,
-            selectedLabel: l10n.storeSetupPhotoSelected,
-            removeTooltip: l10n.storeSetupPhotoRemove,
-            // `updateUpload` was passed here and `MediaUploader` never reads
-            // it; dropping it changes nothing and removes a dead argument.
-            onMediaSelected: (String p, String f, bool v) {
-              setState(() {
-                _cachedMediaPath = p;
-                _cachedFileName = f;
-              });
-            },
-            // Without this the editor kept a path to a cache entry the picker
-            // had already cleared, and the save would try to upload it.
-            onCleared: () {
-              setState(() {
-                _cachedMediaPath = null;
-                _cachedFileName = null;
-              });
-            },
-            onUploadSuccess: (String url) {
-              AppLogger.debug('Media uploaded: $url');
-            },
+          MerchantChoiceChip(
+            label: l10n.productFulfilmentInStore,
+            icon: Icons.storefront_rounded,
+            isSelected: !isDelivery,
+            onTap: () => setState(() => _selectedProductType = 'IN_STORE'),
           ),
         ],
+      ),
+    ];
+  }
+
+  /// The photo on file (or the one just chosen) drawn large, and the
+  /// uploader's "Change photo" / "Add photo" button under it. A stored photo
+  /// cannot be removed here: `toInsertMap` skips an empty `photo_url`, so the
+  /// clear would never reach the row (known issue 6).
+  Widget _buildPhotoField(AppLocalizations l10n) {
+    return MerchantPhotoField(
+      label: l10n.productPhotoLabel,
+      pickedPath: _cachedMediaPath,
+      storedUrl: widget.product.photoUrl,
+      uploader: MediaUploader(
+        storageFolder: 'product-images',
+        pickLabel: (widget.product.photoUrl ?? '').trim().isEmpty
+            ? l10n.storeSetupPhotoAdd
+            : l10n.storeSetupPhotoChange,
+        changeLabel: l10n.storeSetupPhotoChange,
+        selectedLabel: l10n.storeSetupPhotoSelected,
+        removeTooltip: l10n.storeSetupPhotoRemove,
+        onMediaSelected: (String p, String f, bool v) {
+          setState(() {
+            _cachedMediaPath = p;
+            _cachedFileName = f;
+          });
+        },
+        // Without this the editor kept a path to a cache entry the picker had
+        // already cleared, and the save would try to upload it.
+        onCleared: () {
+          setState(() {
+            _cachedMediaPath = null;
+            _cachedFileName = null;
+          });
+        },
+        onUploadSuccess: (String url) {
+          AppLogger.debug('Media uploaded: $url');
+        },
+      ),
+    );
+  }
+
+  /// Delete, quiet and last: a text action, not a second filled button. The
+  /// same confirm and `deleteProduct` as the manager card's delete; on
+  /// success the editor closes (the grid refreshes through realtime).
+  Widget _buildDeleteAction(AppLocalizations l10n) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton.icon(
+        onPressed: _isSaving
+            ? null
+            : () async {
+                final deleted = await _confirmAndDeleteProduct(
+                  context,
+                  ref,
+                  widget.product,
+                  l10n,
+                );
+                if (deleted && mounted) widget.onBack();
+              },
+        style: TextButton.styleFrom(
+          foregroundColor: colorScheme.error,
+          minimumSize: const Size(kMerchantTapMin, kMerchantTapMin),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AgoraTokens.s10,
+          ),
+        ),
+        icon: const Icon(Icons.delete_outline_rounded, size: AgoraTokens.icon19),
+        label: Text(
+          l10n.productDeleteAction,
+          style: ref.localizedStyle(kMerchantControlStyle),
+        ),
       ),
     );
   }
@@ -1419,7 +1432,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
           const SizedBox(height: AgoraTokens.s14),
         ],
         MerchantPrimaryButton(
-          label: l10n.saveUpdates,
+          label: l10n.save,
           isBusy: _isSaving,
           onPressed: () => _handleSave(context, ref, l10n),
         ),
