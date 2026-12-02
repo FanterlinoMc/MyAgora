@@ -1418,3 +1418,9 @@ Append-only. Newest entry at the bottom.
   - Autofocus opening the keyboard on a phone.
   - The both-kinds chips on a real "Fashion, Coffee Shops" store.
   - A delete from the editor against the live database.
+
+## 2026-12-02 — lead — product group is a required dropdown (`fe3b60fc`)
+- **Built:** `MerchantDropdownField` / `MerchantDropdownOption` in `merchant_form_parts.dart`; both product forms use it in place of the group chips. Save is refused with no group (`_groupValid`). A store with no groups sees `productCategoryNone` and "Name your groups".
+- **Supersedes:** the 2026-12-01 "group is optional" rule. `_handleSubmit`'s category fallback in `product.dart` is now unreachable from the form, and the file header comments in both forms still say "group chips".
+- **Verified:** `dart analyze` clean on the three files; `team_verify.sh` PASS; live hashes match on both domains.
+- **Not verified:** nothing rendered signed in.
