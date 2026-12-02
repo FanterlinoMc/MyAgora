@@ -152,8 +152,13 @@ class _ProductState extends ConsumerState<AddProduct> {
     // the editor; `_triggerAllValidation` still sends it with the other keys.
     return validators.isProductNameValid &&
         validators.isPriceValid &&
-        _stockValid;
+        _stockValid &&
+        _groupValid;
   }
+
+  /// The group is required (CTO, 2026-12-01: "make the product group
+  /// required and make a dropdown").
+  bool get _groupValid => ref.read(productPro).productType.trim().isNotEmpty;
 
   /// Stock is checked here, not by [ValidatorProvider.isQuantityValid], whose
   /// rule is `0 < quantity <= 9999`. The CTO approved listing a product at
@@ -403,35 +408,33 @@ class _ProductState extends ConsumerState<AddProduct> {
     );
   }
 
-  /// The store's own catalogue groups, as one row of chips, with "Name your
-  /// groups" at its end. Optional: nothing is preselected, and a second tap on
-  /// the chosen group clears it. Saved with no group, the product is filed
-  /// under the store's category (`_handleSubmit`'s fallback), which is what
-  /// the old preselect wrote.
+  /// The store's own catalogue groups, as a required dropdown (CTO,
+  /// 2026-12-01), with "Name your groups" under it. Nothing is preselected;
+  /// Save is refused until a group is picked.
   ///
   /// The list is every `productType*` key on the store row except the bare
   /// `productType`, with no invented fallbacks. A current selection that is
-  /// not in the list is still shown.
+  /// not in the list is still shown. A store with no groups yet is told to
+  /// name them first.
   Widget _buildGroupChooser(AppLocalizations l10n) {
     final categoriesAsync = ref.watch(getStoreProductCategories);
     final manager = ref.watch(productPro);
     final selected = manager.productType.trim();
+    final colorScheme = Theme.of(context).colorScheme;
 
-    final Widget nameGroups = MerchantPanelAction(
-      label: l10n.productCategoryAction,
-      icon: Icons.sell_outlined,
-      onPressed: () => context.push('/ProductType'),
+    final Widget nameGroups = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: MerchantPanelAction(
+        label: l10n.productCategoryAction,
+        icon: Icons.sell_outlined,
+        onPressed: () => context.push('/ProductType'),
+      ),
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        MerchantFieldHeading(
-          label: l10n.productCategoryLabel,
-          marker: l10n.storeSetupOptional,
-        ),
-        const SizedBox(height: kMerchantControlGap),
         categoriesAsync.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: AgoraTokens.s14),
@@ -475,24 +478,54 @@ class _ProductState extends ConsumerState<AddProduct> {
               groups.add(selected);
             }
 
-            return Wrap(
-              spacing: AgoraTokens.s10,
-              runSpacing: AgoraTokens.s10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                for (final String group in groups)
-                  MerchantChoiceChip(
-                    // A passthrough for the owner's own words, and a real
-                    // translation for the 'General' fallback and for a store
-                    // category that reached this column.
-                    label: localizedCategoryTitle(l10n, group),
-                    isSelected: group == selected,
-                    onTap: () => ref.read(productPro).changeProductType(
-                          group == selected
-                              ? ''
-                              : TextNormalizer.normalizeForStorage(group),
-                        ),
+            if (groups.isEmpty) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  MerchantFieldHeading(label: l10n.productCategoryLabel),
+                  const SizedBox(height: kMerchantControlGap),
+                  MerchantNote(
+                    text: l10n.productCategoryNone,
+                    color: _submitted ? colorScheme.error : null,
                   ),
+                  const SizedBox(height: kMerchantControlGap),
+                  nameGroups,
+                ],
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                MerchantDropdownField(
+                  label: l10n.productCategoryLabel,
+                  hint: l10n.productCategoryMissing,
+                  value: selected.isEmpty ? null : selected,
+                  // A passthrough for the owner's own words, and a real
+                  // translation for the 'General' fallback and for a store
+                  // category that reached this column.
+                  options: <MerchantDropdownOption>[
+                    for (final String group in groups)
+                      MerchantDropdownOption(
+                        group,
+                        localizedCategoryTitle(l10n, group),
+                      ),
+                  ],
+                  onChanged: (String? group) {
+                    if (group == null) return;
+                    ref
+                        .read(productPro)
+                        .changeProductType(
+                            TextNormalizer.normalizeForStorage(group));
+                    if (_submitted) setState(() {});
+                  },
+                  errorText: _submitted && selected.isEmpty
+                      ? l10n.productCategoryMissing
+                      : null,
+                ),
+                const SizedBox(height: kMerchantControlGap),
                 nameGroups,
               ],
             );

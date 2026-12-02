@@ -793,6 +793,133 @@ class MerchantTextField extends ConsumerWidget {
   }
 }
 
+/// One option of a [MerchantDropdownField]: the value saved, and the words shown.
+class MerchantDropdownOption {
+  const MerchantDropdownOption(this.value, this.label);
+  final String value;
+  final String label;
+}
+
+/// A pick-one field drawn exactly like [MerchantTextField]: the label standing
+/// above, a white box edged in `outline`, plum when focused, and the error
+/// under it. Used for the product group (CTO, 2026-12-01: "make the product
+/// group required and make a dropdown").
+class MerchantDropdownField extends ConsumerWidget {
+  const MerchantDropdownField({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+    this.hint,
+    this.errorText,
+  });
+
+  final String label;
+  final List<MerchantDropdownOption> options;
+
+  /// The chosen value; null (or a value not in [options]) shows [hint].
+  final String? value;
+  final ValueChanged<String?> onChanged;
+  final String? hint;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final metrics = MerchantFormMetrics.of(context);
+    final radius = BorderRadius.circular(kMerchantControlRadius);
+
+    OutlineInputBorder borderOf(Color color, double width) {
+      return OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
+
+    final textStyle = ref
+        .localizedStyle(kMerchantBodyStyle)
+        .copyWith(color: colorScheme.onSurface);
+    final current = options.any((o) => o.value == value) ? value : null;
+    final hintText = hint;
+
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            label,
+            style: ref
+                .localizedStyle(kMerchantLabelStyle)
+                .copyWith(color: colorScheme.onSurface),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            // Keyed on the value so an outside change (a group named on
+            // /ProductType, a cleared pick) redraws the field.
+            key: ValueKey<String?>(current),
+            initialValue: current,
+            isExpanded: true,
+            style: textStyle,
+            dropdownColor: colorScheme.surfaceContainerLow,
+            borderRadius: radius,
+            icon: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            hint: hintText == null
+                ? null
+                : Text(
+                    hintText,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(kMerchantBodyStyle)
+                        .copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+            items: <DropdownMenuItem<String>>[
+              for (final MerchantDropdownOption option in options)
+                DropdownMenuItem<String>(
+                  value: option.value,
+                  child: Text(
+                    option.label,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyle,
+                  ),
+                ),
+            ],
+            onChanged: onChanged,
+            decoration: InputDecoration(
+              errorText: errorText,
+              errorMaxLines: 3,
+              errorStyle: ref.localizedStyle(kMerchantSmallStyle).copyWith(
+                  color: colorScheme.error, fontWeight: FontWeight.w500),
+              isDense: true,
+              filled: true,
+              fillColor: colorScheme.surfaceContainerLow,
+              constraints: BoxConstraints(minHeight: metrics.fieldMinHeight),
+              contentPadding: const EdgeInsetsDirectional.symmetric(
+                horizontal: kMerchantFieldPadH,
+                vertical: kMerchantFieldPadV,
+              ),
+              border: borderOf(
+                  colorScheme.outlineVariant, AgoraTokens.hairlineWidth),
+              enabledBorder:
+                  borderOf(colorScheme.outline, AgoraTokens.hairlineWidth),
+              focusedBorder:
+                  borderOf(colorScheme.primary, AgoraTokens.focusRingWidth),
+              errorBorder:
+                  borderOf(colorScheme.error, AgoraTokens.hairlineWidth),
+              focusedErrorBorder:
+                  borderOf(colorScheme.error, AgoraTokens.focusRingWidth),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Two fields that belong together — a price and a stock level — side by side
 /// where there is room for both and stacked where there is not.
 ///

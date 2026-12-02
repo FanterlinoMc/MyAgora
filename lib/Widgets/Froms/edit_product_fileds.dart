@@ -1061,8 +1061,12 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     return value;
   }
 
+  /// The group is required (CTO, 2026-12-01: "make the product group
+  /// required and make a dropdown").
+  bool get _groupValid => (_selectedGroup ?? '').trim().isNotEmpty;
+
   bool get _isValid =>
-      _nameValid && _parsedPrice != null && _parsedStock != null;
+      _nameValid && _parsedPrice != null && _parsedStock != null && _groupValid;
 
   void _focusNext(FocusNode node) {
     if (!mounted) return;
@@ -1223,33 +1227,35 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     );
   }
 
-  /// The store's own groups, as one row of chips with "Name your groups" at
-  /// its end. The dropdown this replaced defaulted a null selection to the
-  /// first group silently, so opening a product filed under nothing and
-  /// pressing Save refiled it without the owner choosing.
+  /// The store's own groups, as a required dropdown (CTO, 2026-12-01) with
+  /// "Name your groups" under it. Nothing is picked for the owner: a product
+  /// filed under nothing shows the hint and Save asks for a group. (The old
+  /// dropdown defaulted a null selection to the first group silently.)
   Widget _buildGroupChooser(AppLocalizations l10n) {
     final storeAsync = ref.watch(selectedStoreStream(widget.product.storeId));
     final selected = (_selectedGroup ?? '').trim();
+    final colorScheme = Theme.of(context).colorScheme;
 
     // `/ProductType` refreshes `getStoreProductCategories` on save, not this
     // editor's `selectedStoreStream`, so re-read it on the way back.
-    final Widget nameGroups = MerchantPanelAction(
-      label: l10n.productCategoryAction,
-      icon: Icons.sell_outlined,
-      onPressed: () async {
-        await context.push('/ProductType');
-        if (mounted) {
-          ref.invalidate(selectedStoreStream(widget.product.storeId));
-        }
-      },
+    final Widget nameGroups = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: MerchantPanelAction(
+        label: l10n.productCategoryAction,
+        icon: Icons.sell_outlined,
+        onPressed: () async {
+          await context.push('/ProductType');
+          if (mounted) {
+            ref.invalidate(selectedStoreStream(widget.product.storeId));
+          }
+        },
+      ),
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        MerchantFieldHeading(label: l10n.productCategoryLabel),
-        const SizedBox(height: kMerchantControlGap),
         storeAsync.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: AgoraTokens.s14),
@@ -1284,17 +1290,47 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
               groups.add(selected);
             }
 
-            return Wrap(
-              spacing: AgoraTokens.s10,
-              runSpacing: AgoraTokens.s10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                for (final String group in groups.toSet())
-                  MerchantChoiceChip(
-                    label: localizedCategoryTitle(l10n, group),
-                    isSelected: group == selected,
-                    onTap: () => setState(() => _selectedGroup = group),
+            if (groups.isEmpty) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  MerchantFieldHeading(label: l10n.productCategoryLabel),
+                  const SizedBox(height: kMerchantControlGap),
+                  MerchantNote(
+                    text: l10n.productCategoryNone,
+                    color: _submitted ? colorScheme.error : null,
                   ),
+                  const SizedBox(height: kMerchantControlGap),
+                  nameGroups,
+                ],
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                MerchantDropdownField(
+                  label: l10n.productCategoryLabel,
+                  hint: l10n.productCategoryMissing,
+                  value: selected.isEmpty ? null : selected,
+                  options: <MerchantDropdownOption>[
+                    for (final String group in groups.toSet())
+                      MerchantDropdownOption(
+                        group,
+                        localizedCategoryTitle(l10n, group),
+                      ),
+                  ],
+                  onChanged: (String? group) {
+                    if (group == null) return;
+                    setState(() => _selectedGroup = group);
+                  },
+                  errorText: _submitted && selected.isEmpty
+                      ? l10n.productCategoryMissing
+                      : null,
+                ),
+                const SizedBox(height: kMerchantControlGap),
                 nameGroups,
               ],
             );
