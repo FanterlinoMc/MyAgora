@@ -3,45 +3,22 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/mobile_deep_link_repository_app_links.dart';
 import '../../data/repositories/deep_link_repository.dart';
 import '../../data/repositories/mobile_deep_link_repository.dart';
 import '../../data/repositories/web_deep_link_repository.dart';
-import '../../data/use_app_links.dart';
 import '../../domain/models/deep_link.dart';
 import '../deep_link_parser.dart';
 import 'link_router_provider.dart';
 import '../../../../helpers/app_logger.dart';
 
 /// Platform-aware provider that selects repository implementation.
+///
+/// Inbound links on Android do not come through here: the manifest sets
+/// `flutter_deeplinking_enabled`, so Flutter hands an opened
+/// `https://myagoraz.com/...` link straight to GoRouter, which has the
+/// `/product`, `/p` and `/table` routes. Listening with `app_links` as
+/// well would navigate twice.
 final deepLinkRepositorySelector = Provider<DeepLinkRepository>((ref) {
-  // Default: use the minimal mobile repo which ships without the
-  // `app_links` package to avoid forcing `flutter pub get` during
-  // local analysis. To enable the full mobile inbound handling:
-  // 1) Add `app_links` to `pubspec.yaml` and run `flutter pub get`.
-  // 2) Set `useAppLinks = true` in
-  //    `lib/core/deep_links/data/use_app_links.dart` and restart the app.
-  // After that you can swap to `MobileDeepLinkRepositoryAppLinks`.
-
-  // If the toggle is false keep current Web/Mobile conservative behavior.
-  if (useAppLinks) {
-    // Note: the actual `app_links` implementation file is present at
-    // `mobile_deep_link_repository_app_links.dart`. Enabling the toggle
-    // and running `flutter pub get` should allow you to replace the
-    // returned repository with the AppLinks-backed implementation.
-    try {
-      // Attempt to instantiate the AppLinks-backed repo. This requires
-      // that `app_links` is present in `pubspec.yaml` and packages are
-      // fetched. If that isn't the case the import or constructor may
-      // throw — we catch and fall back to the conservative implementation.
-      return MobileDeepLinkRepositoryAppLinks();
-    } catch (_) {
-      // fall through to conservative choice
-    }
-  }
-
-  // Conservative default: prefer Mobile implementation for non-web,
-  // otherwise Web implementation.
   if (kIsWeb) return WebDeepLinkRepository();
   return MobileDeepLinkRepository();
 });

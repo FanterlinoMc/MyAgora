@@ -1092,3 +1092,6 @@ Filed by the team lead.
       - `ok    446  total`
       - `PASS`
   - **Not verified:** nothing was run against the database. Whether 20260920 is live is taken from the lead's brief; CLAUDE.md's deploy notes still say it is unapplied, and the `to_regclass` guard covers both cases.
+
+## 2026-12-03 — lead — unused constants removed from `supabase_config.dart`
+- `serviceRoleKey` (a `'your-service-role-key'` placeholder; a service-role key never belongs in the client) and `debugLoggingEnabled = true` (read nowhere) are deleted.

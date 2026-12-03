@@ -585,3 +585,6 @@ Append-only. The newest entry is at the bottom.
 ### 2026-11-30 (lead) — first-run shopper step cut to two fields
 
 - CTO: "make the onboarding fields page simple and easy to fill". `UserProfileForm` with `isOnboarding` now shows only Full name (required, autofocus, name autofill, word caps) and Phone number · Optional (phone autofill, LTR, Enter saves) via `_buildQuickFields`. Photo, city and categories stay on the settings form (`isOnboarding: false`) only. Nothing read city or categories, so no behaviour is lost.
+
+## 2026-12-03 — lead — duplicate `supabaseSchemaReadyProvider` removed
+- `lib/providers/onboarding_providers.dart` declared a hard-coded `StateProvider<bool>((ref) => true)` ("Simplified for now") with the same name as the real check in `lib/providers/system_provider.dart`. Nothing read it (`main.dart` imports `system_provider.dart`), so it is deleted.

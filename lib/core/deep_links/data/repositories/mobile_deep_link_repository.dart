@@ -4,28 +4,20 @@ import 'package:url_launcher/url_launcher.dart' as launcher;
 
 import '../../data/repositories/deep_link_repository.dart';
 
-/// Minimal mobile implementation that uses `url_launcher` for outgoing
-/// navigation and provides a conservative inbound-link stream.
-///
-/// There's also a full `app_links`-backed implementation at
-/// `mobile_deep_link_repository_app_links.dart`. To enable it:
-/// 1. Add `app_links: ^<latest>` to your `pubspec.yaml` and run
-///    `flutter pub get`.
-/// 2. Replace usage of `MobileDeepLinkRepository` with the
-///    `MobileDeepLinkRepositoryAppLinks` class from the new file, or
-///    update `deepLinkRepositorySelector` to prefer it.
+/// Mobile implementation: `url_launcher` for outgoing links, and no
+/// inbound stream of its own. Android delivers opened links to GoRouter
+/// through Flutter's built-in deep linking (`flutter_deeplinking_enabled`
+/// in the manifest), so this repository deliberately reports none.
 class MobileDeepLinkRepository implements DeepLinkRepository {
   @override
   Future<Uri?> getInitialLink() async {
-    // Without a dedicated deep-link package we cannot reliably read
-    // the cold-start (initial) link on mobile. Returning null means
-    // the app will fall back to existing internal navigation.
+    // Flutter routes the cold-start link itself; see the class comment.
     return null;
   }
 
   @override
   Stream<Uri> getLinkStream() {
-    // No inbound link stream provided in this minimal implementation.
+    // Warm links also go to GoRouter directly; see the class comment.
     return const Stream.empty();
   }
 

@@ -106,4 +106,3 @@ final customerProfileProvider = StreamProvider.autoDispose<DocumentSnapshot<Map<
       });
 });
 
-final supabaseSchemaReadyProvider = StateProvider<bool>((ref) => true); // Simplified for now

@@ -117,7 +117,7 @@ class _OptimizedVideoPlayerState extends ConsumerState<OptimizedVideoPlayer>
         }
       } catch (e) {
         // Handle layout errors gracefully
-        print('Visibility check error: $e');
+        AppLogger.warning('Visibility check error', e);
       }
     }
   }

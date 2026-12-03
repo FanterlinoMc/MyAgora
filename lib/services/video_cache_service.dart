@@ -84,7 +84,7 @@ class VideoCacheService {
 
       return downloadUrl;
     } catch (e) {
-      print('Error getting Firebase URL: $e');
+      AppLogger.warning('Error getting Firebase URL', e);
       rethrow;
     }
   }
@@ -95,7 +95,7 @@ class VideoCacheService {
       // For now, just return the URL - can be expanded with actual caching later
       return videoUrl;
     } catch (e) {
-      print('Error pre-fetching video: $e');
+      AppLogger.warning('Error pre-fetching video', e);
       return null;
     }
   }
@@ -121,7 +121,7 @@ class VideoCacheService {
         }
       }
     } catch (e) {
-      print('Error clearing cache: $e');
+      AppLogger.warning('Error clearing cache', e);
     }
   }
 
@@ -131,7 +131,7 @@ class VideoCacheService {
       // For now, just return the URL - can be expanded with actual caching later
       return videoUrl;
     } catch (e) {
-      print('Error getting video path: $e');
+      AppLogger.warning('Error getting video path', e);
       return null;
     }
   }
@@ -150,7 +150,7 @@ class VideoCacheService {
         'cacheHitRate': 0.0,
       };
     } catch (e) {
-      print('Error getting cache stats: $e');
+      AppLogger.warning('Error getting cache stats', e);
       return {
         'cacheSize': 0,
         'cacheFileCount': 0,

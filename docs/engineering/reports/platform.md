@@ -1295,3 +1295,8 @@ This entry is the lead's, not the agent's.
   - `dart analyze lib/ui/Notification/commerce_ui.dart lib/ui/store/orders.dart` gave `No issues found!`.
   - **Width arithmetic:** at 360 the card's inner width is ~296. The header splits ~172/114 after the 10 gap. The body text column is 296-56-14 = 226.
   - **Not verified:** visual rendering, Arabic overflow on a device, and how the thumb looks next to a photo-less order.
+
+## 2026-12-03 — lead — the deep-link stub is gone
+- **Removed:** `lib/core/deep_links/data/mobile_deep_link_repository_app_links.dart` (a stub whose `launchUrl` threw `UnimplementedError`) and `use_app_links.dart` (`useAppLinks = false`). `deepLinkRepositorySelector` now returns the web or mobile repository with no dead branch.
+- **Why not wire `app_links`:** Android already hands opened `https://myagoraz.com/...` links to GoRouter through `flutter_deeplinking_enabled` in the manifest, and GoRouter has `/product`, `/p` and `/table`. A second listener would navigate twice. `MobileDeepLinkRepository`'s comments now say so. Verified App Links still need the release key's SHA-256 in `assetlinks.json` (STATUS §1 item 9).
+- **Verified:** `team_verify.sh` PASS; `dart analyze` on `lib/core/deep_links` and `main.dart`: 0 errors, 0 warnings (one existing info). **Not verified:** no device.

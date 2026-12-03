@@ -527,3 +527,7 @@ Append-only. One entry per task, newest entry at the bottom.
   ```
   `dart analyze lib/Widgets/Froms/post_from.dart`: No issues found!
 - **Not verified:** no render. These were reasoned, not seen: the theme's `minimumSize` reaching the uploader's `OutlinedButton` (its `styleFrom` leaves `minimumSize` unset, so the theme value should apply), fit at 320, 424 and desktop widths, RTL, and a pick, post and pop signed in.
+
+## 2026-12-03 — lead — raw `print(` calls replaced
+- `optimized_video_player.dart` (1) and `video_cache_service.dart` (5) log through `AppLogger.warning`; `enhanced_feed.dart` (1, already under `kDebugMode`) uses `debugPrint`. No raw `print(` remains in `lib/`.
+- **Verified:** `team_verify.sh` PASS; `dart analyze` on the three files: 0 errors, 0 warnings.

@@ -172,7 +172,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
       }
     } catch (e) {
       if (kDebugMode) {
-        print('Error in _onVisibilityChanged: $e');
+        debugPrint('Error in _onVisibilityChanged: $e');
       }
       if (e.toString().contains('disposed')) {
         _videoController = null;

@@ -183,40 +183,6 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-//
-  // Deprecated: this legacy entry point should no longer be used.
-  saveCart() {
-    // DEPRECATED: Old Firebase cart save - use Riverpod addToCartProvider
-    throw UnimplementedError('Use Riverpod addToCartProvider instead');
-    // // Validate price format
-    // double price;
-    // try {
-    //   price = double.parse(_productPrice);
-    // } catch (e) {
-    //   price = 0.0;
-    // }
-    //
-    // var saveCartr = CartModel(
-    //   productPhotoUrl: productPhotoUrl,
-    //   productName: productName,
-    //   productPrice: price,
-    //   storeId: storeId,
-    //   cartId: uuid.v4(),
-    //   storeName: storeName,
-    //   productId: productId,
-    //   productType: productType,
-    //   city: city,
-    //   description: description,
-    //   quantity: quantity,
-    //   storephotoUrl: storephotoUrl,
-    //   latitude: latitude,
-    //   longitude: longitude,
-    //   createdAt: DateTime.now(),
-    // );
-    // firestoreService.userCart(saveCartr);
-    // notifyListeners();
-  }
-
   // Clear all cart data
   clearCart() {
     _productName = '';
