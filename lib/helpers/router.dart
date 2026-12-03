@@ -396,14 +396,7 @@ class _AddProductRouteGate extends ConsumerWidget {
             }
 
             final store = stores.first;
-            final hasConfiguredCategories = [
-              store.productType0,
-              store.productType1,
-              store.productType2,
-              store.productType3,
-            ].any((value) => value.trim().isNotEmpty);
-
-            if (!hasConfiguredCategories) {
+            if (store.productGroups.isEmpty) {
               return const ProductType();
             }
 

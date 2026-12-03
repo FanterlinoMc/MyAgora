@@ -60,6 +60,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../Models/store.dart' show StoreModel;
 import '../../Widgets/cafe_palette.dart';
 import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
@@ -95,9 +96,10 @@ const double _controlWidthNarrow = 112;
 bool _isNarrow(BuildContext context) =>
     MediaQuery.sizeOf(context).width < _narrowWidth;
 
-/// The four group slots a store has (`stores."productType0".."productType3"`).
-/// Spec §6: "Exactly four names, first required. No dynamic group creation."
-const int cafeMenuGroupSlots = 4;
+/// The most groups a store can have (CTO, 2026-12-02, replacing spec §6's
+/// "exactly four"; 20261202_store_product_groups.sql). Four on a database
+/// without that migration, where the names are the four old slots.
+const int cafeMenuGroupSlots = 20;
 
 // ── One row of the menu ─────────────────────────────────────────────────────
 
@@ -165,7 +167,7 @@ class CafeMenuItem {
 
   final String? photoUrl;
 
-  /// 0..3 once `group_index` exists; null when unassigned or not applied yet.
+  /// The group's position once `group_index` exists; null when unassigned or not applied yet.
   final int? groupIndex;
 
   /// Stamped by the trigger, never by a client.
@@ -199,7 +201,7 @@ class CafeMenuList {
   /// In-store items only, active ones only, sorted by name.
   final List<CafeMenuItem> items;
 
-  /// The four slots, in order; an entry is null when that slot is unnamed.
+  /// The groups, in order; an entry is null when an old slot is unnamed.
   final List<String?> groupNames;
 
   /// False while `20260920_cafe_item_options.sql` is unapplied: no
@@ -209,7 +211,7 @@ class CafeMenuList {
   static const CafeMenuList empty = CafeMenuList(
     storeId: '',
     items: <CafeMenuItem>[],
-    groupNames: <String?>[null, null, null, null],
+    groupNames: <String?>[],
     cafeColumnsKnown: false,
   );
 
@@ -227,20 +229,15 @@ class CafeMenuList {
       .where((item) => !cafeColumnsKnown || item.hasStock)
       .toList(growable: false);
 
-  /// How many of the four slots carry a name. At four, the filter row says
-  /// "Rename one to free a slot" (§8) instead of offering a fifth.
-  int get namedGroups =>
-      groupNames.where((name) => (name ?? '').trim().isNotEmpty).length;
-
   /// Which group an item belongs to, or null.
   ///
   /// `group_index` wins. Without it, the item's free-text `category` is
-  /// matched against the four slot names, trimmed and case-folded — the same
+  /// matched against the group names, trimmed and case-folded — the same
   /// rule the migration's own backfill uses, so the screen groups items the
   /// same way before and after it is applied.
   int? groupOf(CafeMenuItem item) {
     final index = item.groupIndex;
-    if (index != null && index >= 0 && index < cafeMenuGroupSlots) {
+    if (index != null && index >= 0 && index < groupNames.length) {
       return index;
     }
     final category = item.category.trim().toLowerCase();
@@ -423,7 +420,7 @@ class CafeMenuReads {
     return written.first;
   }
 
-  /// The store's four group names. A failure here costs the filter row, not
+  /// The store's group names. A failure here costs the filter row, not
   /// the list, so it is caught rather than rethrown.
   Future<List<String?>> _groupNames(String storeId) async {
     try {
@@ -432,14 +429,11 @@ class CafeMenuReads {
           .select()
           .eq('id', storeId)
           .maybeSingle();
-      if (row == null) return const <String?>[null, null, null, null];
-      return <String?>[
-        for (var slot = 0; slot < cafeMenuGroupSlots; slot++)
-          _rowText(row['productType$slot']),
-      ];
+      if (row == null) return const <String?>[];
+      return StoreModel.groupSlotsOf(row).map(_rowText).toList();
     } catch (error) {
       debugPrint('cafe: group names read failed: $error');
-      return const <String?>[null, null, null, null];
+      return const <String?>[];
     }
   }
 
@@ -508,7 +502,7 @@ final cafeMenuProvider =
   (ref, storeId) => ref.watch(cafeMenuReadsProvider).load(storeId),
 );
 
-/// The group filter: a slot 0..3, [cafeMenuUngrouped] for the items in no
+/// The group filter: a group's position, [cafeMenuUngrouped] for the items in no
 /// group, or null for all.
 final cafeMenuGroupFilterProvider =
     StateProvider.autoDispose<int?>((ref) => null);
@@ -1039,11 +1033,8 @@ class _OffStrip extends ConsumerWidget {
 
 // ── The filter row ──────────────────────────────────────────────────────────
 
-/// Four groups, and no way to make a fifth (spec §5F, §6).
-///
-/// When all four slots carry a name the row says "Rename one to free a slot"
-/// (§8, verbatim) — as a statement, not a control: the names themselves live
-/// on the store form, which is merchant's.
+/// The store's groups. They are added, renamed and deleted on `/ProductType`,
+/// which is merchant's.
 class _GroupFilterRow extends ConsumerWidget {
   const _GroupFilterRow({required this.list});
 
@@ -1116,14 +1107,6 @@ class _GroupFilterRow extends ConsumerWidget {
               ],
             ),
           ),
-          if (list.namedGroups >= cafeMenuGroupSlots) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              l10n.cafeMenuGroupsFull,
-              style: cafeProse(ref, CafeType.eyebrow)
-                  .copyWith(color: palette.inkDim),
-            ),
-          ],
         ],
       ),
     );

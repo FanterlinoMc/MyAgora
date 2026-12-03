@@ -1292,8 +1292,6 @@ class AppLocalizations {
           'That item could not be changed.',
       'cafeMenuNoGroup':
           'No group',
-      'cafeMenuGroupsFull':
-          'Rename one to free a slot',
       'posWallOnTheBar':
           'On the bar',
       'posWallReadyRunItOut':
@@ -1303,7 +1301,7 @@ class AppLocalizations {
       'cafeItemGroup':
           'Group',
       'cafeItemGroupsOnStoreForm':
-          'The four group names are set on the store form.',
+          'Groups are managed from Your products.',
       'cafeItemGuestDescription':
           'What the guest sees',
       'cafeItemStockIsTheSwitch':
@@ -2662,7 +2660,7 @@ class AppLocalizations {
           'Choose which of your groups this product belongs to.',
       'productCategoryNone':
           'You have not named any product groups yet. Name them first and this product can be filed under one.',
-      'productCategoryAction': 'Name your groups',
+      'productCategoryAction': 'Manage your groups',
       'productFulfilmentLabel': 'Fulfilment',
       'productFulfilmentDelivery': 'Delivered to the shopper',
       'productFulfilmentInStore': 'Collected in the store',
@@ -2714,20 +2712,34 @@ class AppLocalizations {
       'productTypesSubtitle': 'How your own catalogue is divided.',
       'productTypesSection': 'Groups',
       'productTypesSectionNote':
-          'At least one. They become the tabs in your product manager, and every product is filed under one of them.',
-      'productTypesSlotFirst': 'First group',
-      'productTypesSlotSecond': 'Second group',
-      'productTypesSlotThird': 'Third group',
-      'productTypesSlotFourth': 'Fourth group',
+          'The tabs on your store page. Every product is in one of them.',
       'productTypesHintFirst': 'e.g. Shirts',
-      'productTypesHintSecond': 'e.g. Accessories',
-      'productTypesHintThird': 'e.g. Shoes',
-      'productTypesHintFourth': 'e.g. Sale',
-      'productTypesSaveAction': 'Save groups',
       'productTypesSaved': 'Your product groups are saved',
       'productTypesSaveFailed': 'Could not save your product groups',
-      'productTypesAtLeastOne': 'Enter at least one group',
-      'productTypesTooShort': 'A group name needs at least 4 characters',
+      'productGroupsAddLabel':
+          'New group',
+      'productGroupsAddAction':
+          'Add group',
+      'productGroupsLimit':
+          'You have {max} groups, the most a store can have.',
+      'productGroupsNameLength':
+          'Use 2 to 40 characters',
+      'productGroupsNameTaken':
+          'You already have a group with this name',
+      'productGroupsRename':
+          'Rename',
+      'productGroupsRenameNote':
+          'Its products move to the new name with it.',
+      'productGroupsMoveUp':
+          'Move up',
+      'productGroupsDeleteTitle':
+          'Delete {name}?',
+      'productGroupsDeleteEmptyNote':
+          'This group has no products.',
+      'productGroupsDeleteMoveNote':
+          'Its products need another group: {items}.',
+      'productGroupsMoveTo':
+          'Move them to',
       'productTypesNextStep': 'Next: list your first product.',
       'productTypesModelDelivery': 'Delivery store',
       'productTypesModelInStore': 'In-store',
@@ -3730,8 +3742,6 @@ class AppLocalizations {
           'تعذّر تغيير هذا الصنف.',
       'cafeMenuNoGroup':
           'بلا مجموعة',
-      'cafeMenuGroupsFull':
-          'غيّر اسم إحداها لتفريغ خانة',
       'posWallOnTheBar':
           'على البار',
       'posWallReadyRunItOut':
@@ -3741,7 +3751,7 @@ class AppLocalizations {
       'cafeItemGroup':
           'المجموعة',
       'cafeItemGroupsOnStoreForm':
-          'أسماء المجموعات الأربع تُضبط في نموذج المتجر.',
+          'تُدار المجموعات من صفحة منتجاتك.',
       'cafeItemGuestDescription':
           'ما يراه الضيف',
       'cafeItemStockIsTheSwitch':
@@ -5594,7 +5604,7 @@ class AppLocalizations {
       'productCategoryMissing': 'اختر المجموعة التي ينتمي إليها هذا المنتج.',
       'productCategoryNone':
           'لم تسمِّ أي مجموعات منتجات بعد. سمِّها أولاً ليمكن تصنيف هذا المنتج ضمن إحداها.',
-      'productCategoryAction': 'سمِّ مجموعاتك',
+      'productCategoryAction': 'إدارة مجموعاتك',
       'productFulfilmentLabel': 'طريقة الاستلام',
       'productFulfilmentDelivery': 'يُوصَّل إلى المتسوق',
       'productFulfilmentInStore': 'يُستلم من المتجر',
@@ -5641,20 +5651,34 @@ class AppLocalizations {
       'productTypesSubtitle': 'كيف ينقسم كتالوجك.',
       'productTypesSection': 'المجموعات',
       'productTypesSectionNote':
-          'واحدة على الأقل. تصبح تبويبات مدير المنتجات، ويُصنَّف كل منتج ضمن واحدة منها.',
-      'productTypesSlotFirst': 'المجموعة الأولى',
-      'productTypesSlotSecond': 'المجموعة الثانية',
-      'productTypesSlotThird': 'المجموعة الثالثة',
-      'productTypesSlotFourth': 'المجموعة الرابعة',
+          'هي تبويبات صفحة متجرك، وكل منتج ضمن واحدة منها.',
       'productTypesHintFirst': 'مثال: قمصان',
-      'productTypesHintSecond': 'مثال: إكسسوارات',
-      'productTypesHintThird': 'مثال: أحذية',
-      'productTypesHintFourth': 'مثال: تخفيضات',
-      'productTypesSaveAction': 'حفظ المجموعات',
       'productTypesSaved': 'تم حفظ مجموعات منتجاتك',
       'productTypesSaveFailed': 'تعذّر حفظ مجموعات منتجاتك',
-      'productTypesAtLeastOne': 'أدخل مجموعة واحدة على الأقل',
-      'productTypesTooShort': 'اسم المجموعة يجب ألا يقل عن 4 أحرف',
+      'productGroupsAddLabel':
+          'مجموعة جديدة',
+      'productGroupsAddAction':
+          'أضف مجموعة',
+      'productGroupsLimit':
+          'لديك {max} مجموعة، وهو الحد الأقصى للمتجر.',
+      'productGroupsNameLength':
+          'استخدم من 2 إلى 40 حرفاً',
+      'productGroupsNameTaken':
+          'لديك مجموعة بهذا الاسم بالفعل',
+      'productGroupsRename':
+          'إعادة التسمية',
+      'productGroupsRenameNote':
+          'تنتقل منتجاتها معها إلى الاسم الجديد.',
+      'productGroupsMoveUp':
+          'نقل لأعلى',
+      'productGroupsDeleteTitle':
+          'حذف {name}؟',
+      'productGroupsDeleteEmptyNote':
+          'لا توجد منتجات في هذه المجموعة.',
+      'productGroupsDeleteMoveNote':
+          'تحتاج منتجاتها إلى مجموعة أخرى: {items}.',
+      'productGroupsMoveTo':
+          'انقلها إلى',
       'productTypesNextStep': 'التالي: أدرج منتجك الأول.',
       'productTypesModelDelivery': 'متجر توصيل',
       'productTypesModelInStore': 'داخل المتجر',
@@ -7057,7 +7081,6 @@ class AppLocalizations {
       _translate('cafeMenuBackPartial').replaceAll('{done}', done).replaceAll('{total}', total);
   String get cafeMenuChangeFailed => _translate('cafeMenuChangeFailed');
   String get cafeMenuNoGroup => _translate('cafeMenuNoGroup');
-  String get cafeMenuGroupsFull => _translate('cafeMenuGroupsFull');
   String get posWallOnTheBar => _translate('posWallOnTheBar');
   String get posWallReadyRunItOut => _translate('posWallReadyRunItOut');
   String get cafeItemPanelEyebrow => _translate('cafeItemPanelEyebrow');
@@ -8779,19 +8802,33 @@ class AppLocalizations {
   String get productTypesSubtitle => _translate('productTypesSubtitle');
   String get productTypesSection => _translate('productTypesSection');
   String get productTypesSectionNote => _translate('productTypesSectionNote');
-  String get productTypesSlotFirst => _translate('productTypesSlotFirst');
-  String get productTypesSlotSecond => _translate('productTypesSlotSecond');
-  String get productTypesSlotThird => _translate('productTypesSlotThird');
-  String get productTypesSlotFourth => _translate('productTypesSlotFourth');
   String get productTypesHintFirst => _translate('productTypesHintFirst');
-  String get productTypesHintSecond => _translate('productTypesHintSecond');
-  String get productTypesHintThird => _translate('productTypesHintThird');
-  String get productTypesHintFourth => _translate('productTypesHintFourth');
-  String get productTypesSaveAction => _translate('productTypesSaveAction');
   String get productTypesSaved => _translate('productTypesSaved');
   String get productTypesSaveFailed => _translate('productTypesSaveFailed');
-  String get productTypesAtLeastOne => _translate('productTypesAtLeastOne');
-  String get productTypesTooShort => _translate('productTypesTooShort');
+  String get productGroupsAddLabel =>
+      _translate('productGroupsAddLabel');
+  String get productGroupsAddAction =>
+      _translate('productGroupsAddAction');
+  String productGroupsLimit(String max) =>
+      _translate('productGroupsLimit').replaceAll('{max}', max);
+  String get productGroupsNameLength =>
+      _translate('productGroupsNameLength');
+  String get productGroupsNameTaken =>
+      _translate('productGroupsNameTaken');
+  String get productGroupsRename =>
+      _translate('productGroupsRename');
+  String get productGroupsRenameNote =>
+      _translate('productGroupsRenameNote');
+  String get productGroupsMoveUp =>
+      _translate('productGroupsMoveUp');
+  String productGroupsDeleteTitle(String name) =>
+      _translate('productGroupsDeleteTitle').replaceAll('{name}', name);
+  String get productGroupsDeleteEmptyNote =>
+      _translate('productGroupsDeleteEmptyNote');
+  String productGroupsDeleteMoveNote(String items) =>
+      _translate('productGroupsDeleteMoveNote').replaceAll('{items}', items);
+  String get productGroupsMoveTo =>
+      _translate('productGroupsMoveTo');
   String get productTypesNextStep => _translate('productTypesNextStep');
   String get productTypesModelDelivery =>
       _translate('productTypesModelDelivery');

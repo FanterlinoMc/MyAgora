@@ -128,6 +128,7 @@ lib/helpers/seo_meta_mobile.dart                           storefront
 lib/helpers/seo_meta_web_browser.dart                      storefront
 lib/services/supabase/database/repositories/product_repository.dart storefront
 lib/services/supabase/database/repositories/store_repository.dart storefront
+lib/services/supabase/database/repositories/product_group_repository.dart merchant
 lib/Models/product.dart                                    storefront
 lib/Models/store.dart                                      storefront
 lib/Models/opening_hours.dart                              storefront

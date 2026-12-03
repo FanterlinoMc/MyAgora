@@ -34,8 +34,8 @@
 //
 // LAYOUT (CTO, 2026-12-01, "make them simple"): one plain column, no titled
 //   sections, no section notes. Photo (`MerchantPhotoField`), Name
-//   (autofocus), Price beside Stock, Group chips with "Name your groups"
-//   (optional, nothing preselected), Description (optional, last), and one
+//   (autofocus), Price beside Stock, the group dropdown with "Manage your
+//   groups" (required, nothing preselected), Description (optional, last), and one
 //   pinned "Add product". The keyboard walks Name -> Price -> Stock ->
 //   Description. The description stopped being required here (it never was
 //   in the editor).
@@ -66,7 +66,6 @@ import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../helpers/streams_providers.dart';
-import '../../helpers/text_normalizer.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/product_provider.dart';
@@ -412,10 +411,9 @@ class _ProductState extends ConsumerState<AddProduct> {
   /// 2026-12-01), with "Name your groups" under it. Nothing is preselected;
   /// Save is refused until a group is picked.
   ///
-  /// The list is every `productType*` key on the store row except the bare
-  /// `productType`, with no invented fallbacks. A current selection that is
-  /// not in the list is still shown. A store with no groups yet is told to
-  /// name them first.
+  /// The list is `StoreModel.productGroups`, in the owner's order, with no
+  /// invented fallbacks. A store with no groups yet is told to name them
+  /// first.
   Widget _buildGroupChooser(AppLocalizations l10n) {
     final categoriesAsync = ref.watch(getStoreProductCategories);
     final manager = ref.watch(productPro);
@@ -427,7 +425,23 @@ class _ProductState extends ConsumerState<AddProduct> {
       child: MerchantPanelAction(
         label: l10n.productCategoryAction,
         icon: Icons.sell_outlined,
-        onPressed: () => context.push('/ProductType'),
+        onPressed: () async {
+          await context.push('/ProductType');
+          if (!mounted) return;
+          // The picked group may have been renamed or deleted there, and the
+          // server refuses a product in no group: ask again.
+          try {
+            final rows = await ref.read(getStoreProductCategories.future);
+            if (!mounted || rows.docs.isEmpty) return;
+            final groups =
+                StoreModel.fromMap(rows.docs.first.data()).productGroups;
+            if (!groups.contains(ref.read(productPro).productType)) {
+              ref.read(productPro).changeProductType('');
+            }
+          } catch (_) {
+            // The chooser itself shows the failed read and Retry.
+          }
+        },
       ),
     );
 
@@ -459,24 +473,9 @@ class _ProductState extends ConsumerState<AddProduct> {
             ],
           ),
           data: (value) {
-            final groups = <String>[];
-            if (value.docs.isNotEmpty) {
-              final data = value.docs.first.data();
-              groups.addAll(
-                data.keys
-                    .where(
-                        (k) => k.startsWith('productType') && k != 'productType')
-                    .map((k) => data[k]?.toString())
-                    .where((v) => v != null && v.isNotEmpty)
-                    .cast<String>()
-                    .toSet()
-                    .toList()
-                  ..sort(),
-              );
-            }
-            if (selected.isNotEmpty && !groups.contains(selected)) {
-              groups.add(selected);
-            }
+            final groups = value.docs.isEmpty
+                ? const <String>[]
+                : StoreModel.fromMap(value.docs.first.data()).productGroups;
 
             if (groups.isEmpty) {
               return Column(
@@ -515,10 +514,7 @@ class _ProductState extends ConsumerState<AddProduct> {
                   ],
                   onChanged: (String? group) {
                     if (group == null) return;
-                    ref
-                        .read(productPro)
-                        .changeProductType(
-                            TextNormalizer.normalizeForStorage(group));
+                    ref.read(productPro).changeProductType(group);
                     if (_submitted) setState(() {});
                   },
                   errorText: _submitted && selected.isEmpty

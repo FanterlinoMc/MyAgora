@@ -10,7 +10,7 @@
 //
 // THE GROUP FILTER WAS COMPARING THE WRONG COLUMN. `_CategoryProductGrid`
 //   filtered on `product.productType == category`, where `category` is one of
-//   the store's own `productType0..3` words and `product.productType` is
+//   the store's own group names and `product.productType` is
 //   `'DELIVERY'` or `'IN_STORE'`. Those two can never be equal, so every tab
 //   except All was permanently empty — a store with four groups saw four empty
 //   screens and one full one. The store's filing lives in `products.category`,
@@ -43,7 +43,7 @@
 //
 // THE EDITOR IS ONE PLAIN COLUMN (CTO, 2026-12-01, "make them simple"), in
 //   the add form's order: photo (`MerchantPhotoField`), name, price beside
-//   stock, "Available to order", group chips with "Name your groups",
+//   stock, "Available to order", the group dropdown with "Manage your groups",
 //   description, then a quiet Delete (the manager card's confirm and
 //   `deleteProduct`, `_confirmAndDeleteProduct`). No section titles or notes,
 //   no live preview card. Fulfilment is asked only when the owner's store
@@ -69,6 +69,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:myagoraz/Models/product.dart';
+import 'package:myagoraz/Models/store.dart';
 import 'package:myagoraz/helpers/media_uploader.dart';
 import 'package:uuid/uuid.dart';
 
@@ -93,18 +94,9 @@ import 'merchant_form_parts.dart';
 
 /// The store's own groups, read off the store row.
 ///
-/// Every `productType*` key except the bare `productType`, which is the
-/// DELIVERY / IN_STORE word and is not a group.
-List<String> _storeGroupsFrom(Map<String, dynamic> data) {
-  return data.keys
-      .where((k) => k.startsWith('productType') && k != 'productType')
-      .map((k) => data[k]?.toString())
-      .where((v) => v != null && v.isNotEmpty)
-      .cast<String>()
-      .toSet()
-      .toList()
-    ..sort();
-}
+/// In the owner's order.
+List<String> _storeGroupsFrom(Map<String, dynamic> data) =>
+    StoreModel.fromMap(data).productGroups;
 
 class EditProductFields extends ConsumerStatefulWidget {
   const EditProductFields({super.key});
@@ -445,7 +437,11 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
             MerchantPanelAction(
               label: l10n.productCategoryAction,
               icon: Icons.sell_outlined,
-              onPressed: () => context.push('/ProductType'),
+              onPressed: () async {
+                await context.push('/ProductType');
+                // The filter may name a group that was renamed or deleted.
+                if (mounted) setState(() => _group = '');
+              },
             ),
           ],
         );
@@ -1245,8 +1241,25 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
         icon: Icons.sell_outlined,
         onPressed: () async {
           await context.push('/ProductType');
-          if (mounted) {
-            ref.invalidate(selectedStoreStream(widget.product.storeId));
+          if (!mounted) return;
+          ref.invalidate(selectedStoreStream(widget.product.storeId));
+          // This product's group may have been renamed, or deleted and the
+          // product moved: show where it is now, unless the owner had already
+          // picked another group that still exists.
+          try {
+            final store = await ref
+                .read(selectedStoreStream(widget.product.storeId).future);
+            final groups = store?.productGroups ?? const <String>[];
+            if (!mounted || groups.contains(_selectedGroup)) return;
+            final row = await ref
+                .read(productRepositoryProvider)
+                .getProductById(widget.product.id);
+            if (mounted && row != null) {
+              setState(() => _selectedGroup = row.category);
+            }
+          } catch (_) {
+            // Saving is still safe: the server keeps a product in its group
+            // when the name sent matches none.
           }
         },
       ),
@@ -1280,12 +1293,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
             ],
           ),
           data: (store) {
-            final groups = <String>[
-              if (store?.productType0.isNotEmpty ?? false) store!.productType0,
-              if (store?.productType1.isNotEmpty ?? false) store!.productType1,
-              if (store?.productType2.isNotEmpty ?? false) store!.productType2,
-              if (store?.productType3.isNotEmpty ?? false) store!.productType3,
-            ];
+            final groups = <String>[...?store?.productGroups];
             if (selected.isNotEmpty && !groups.contains(selected)) {
               groups.add(selected);
             }

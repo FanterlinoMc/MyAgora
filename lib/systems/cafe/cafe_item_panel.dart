@@ -578,7 +578,7 @@ Future<void> showCafeItemPanel(
 class CafeItemPanel extends ConsumerStatefulWidget {
   const CafeItemPanel({super.key, required this.list, required this.item});
 
-  /// The list the row was tapped on: its store, its four group names, and
+  /// The list the row was tapped on: its store, its group names, and
   /// whether the café columns are there.
   final CafeMenuList list;
 
@@ -605,7 +605,7 @@ class _CafeItemPanelState extends ConsumerState<CafeItemPanel> {
     for (final kind in CafeOptionKind.values) kind: TextEditingController(),
   };
 
-  /// The slot the form currently names, 0..3, or null for "no group".
+  /// The position of the group the form currently names, or null for "no group".
   int? _group;
 
   /// Whether the fields still need seeding from the row. Set again after a
@@ -1450,11 +1450,8 @@ class _StepButton extends StatelessWidget {
   }
 }
 
-/// The four group slots — and no way to make a fifth (§6, §12.5).
-///
-/// Only a NAMED slot gets a chip: a group with no name is not a group an
-/// owner can put anything into, and the names themselves live on the store
-/// form, which is merchant's.
+/// The store's groups. They are managed on `/ProductType`, which is
+/// merchant's; a nameless old slot gets no chip.
 class _GroupRow extends ConsumerWidget {
   const _GroupRow({
     required this.list,
@@ -1486,8 +1483,7 @@ class _GroupRow extends ConsumerWidget {
       children: <Widget>[
         _FieldLabel(l10n.cafeItemGroup),
         if (chips.isEmpty)
-          // Nothing to choose from, and no chip this screen could invent: the
-          // names are the store form's.
+          // Nothing to choose from, and no chip this screen could invent.
           _Note(l10n.cafeItemGroupsOnStoreForm)
         else ...<Widget>[
           const SizedBox(height: 6),
@@ -1497,13 +1493,7 @@ class _GroupRow extends ConsumerWidget {
             children: chips,
           ),
           const SizedBox(height: 4),
-          // Four slots, and no fifth (§6). At four the row says so in the
-          // words §8 fixes; below four it says where the names come from.
-          _Note(
-            list.namedGroups >= cafeMenuGroupSlots
-                ? l10n.cafeMenuGroupsFull
-                : l10n.cafeItemGroupsOnStoreForm,
-          ),
+          _Note(l10n.cafeItemGroupsOnStoreForm),
         ],
       ],
     );

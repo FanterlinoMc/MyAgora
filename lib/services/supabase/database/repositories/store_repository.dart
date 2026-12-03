@@ -661,6 +661,8 @@ class StoreRepository {
   ///   review count until its next review.
   /// * `ranking_score`, `created_at`: server defaults, never the client's.
   /// * `id`: the row is addressed by the filter, not rewritten.
+  /// * The product groups: changed only through `ProductGroupRepository`. A
+  ///   full-row save from a stale model used to write old names back.
   ///
   /// `toMap` does not emit the last three today; they are listed so a future
   /// field on the model cannot start writing them through this method.
@@ -671,6 +673,11 @@ class StoreRepository {
     'review_count',
     'ranking_score',
     'created_at',
+    'productType0',
+    'productType1',
+    'productType2',
+    'productType3',
+    'product_group_names',
   };
 
   /// Update store details.

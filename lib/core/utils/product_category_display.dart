@@ -40,10 +40,7 @@ List<String> buildStoreProductTabLabels({
   }
 
   if (store != null) {
-    addLabel(store.productType0);
-    addLabel(store.productType1);
-    addLabel(store.productType2);
-    addLabel(store.productType3);
+    store.productGroups.forEach(addLabel);
   }
 
   for (final product in products) {

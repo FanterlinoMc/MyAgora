@@ -27,6 +27,11 @@ class StoreModel {
   final String productType2;
   final String productType3;
 
+  /// `stores.product_group_names`: every product group, in order, kept by the
+  /// server (20261202_store_product_groups.sql). Empty on a database without
+  /// it. Read-only: `updateStore` never sends it. Use [productGroups].
+  final List<String> productGroupNames;
+
   /// Structured weekly hours (`stores.opening_hours`, feature 11), or null
   /// when the store has none, the value is malformed, or the database has no
   /// such column yet. Null means: never claim open or closed; show
@@ -79,6 +84,7 @@ class StoreModel {
     this.productType1 = '',
     this.productType2 = '',
     this.productType3 = '',
+    this.productGroupNames = const <String>[],
     this.openingHours,
     this.isActive = true,
     this.isOpenNow,
@@ -113,6 +119,9 @@ class StoreModel {
       'productType1': productType1,
       'productType2': productType2,
       'productType3': productType3,
+      // Only when set, so creating a store never names the column.
+      if (productGroupNames.isNotEmpty)
+        'product_group_names': productGroupNames,
       if (openingHours != null) 'opening_hours': openingHours!.toJson(),
       // Only when set: an unmigrated database refuses the key (PGRST204,
       // which `StoreRepository` drops and retries), and a model built without
@@ -147,6 +156,7 @@ class StoreModel {
       productType1: map['productType1'] ?? '',
       productType2: map['productType2'] ?? '',
       productType3: map['productType3'] ?? '',
+      productGroupNames: _readGroupNames(map['product_group_names']),
       // Never throws: a missing key, null or malformed value reads as null.
       openingHours: OpeningHours.tryParse(map['opening_hours']),
       isActive: map['is_active'] != false,
@@ -156,6 +166,31 @@ class StoreModel {
       updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
     );
   }
+
+  static List<String> _readGroupNames(Object? raw) => raw is List
+      ? <String>[for (final name in raw) name?.toString().trim() ?? '']
+      : const <String>[];
+
+  /// The group names of a raw `stores` row by position, the number
+  /// `products.group_index` holds. A database without
+  /// `product_group_names` gives the four old slots, where a slot may be
+  /// blank.
+  static List<String> groupSlotsOf(Map<String, dynamic> row) {
+    final names = _readGroupNames(row['product_group_names']);
+    if (names.isNotEmpty) return names;
+    return <String>[
+      for (var slot = 0; slot < 4; slot++)
+        row['productType$slot']?.toString().trim() ?? '',
+    ];
+  }
+
+  /// The store's product groups, in the owner's order.
+  List<String> get productGroups => <String>{
+        for (final name in productGroupNames.isNotEmpty
+            ? productGroupNames
+            : <String>[productType0, productType1, productType2, productType3])
+          if (name.trim().isNotEmpty) name.trim(),
+      }.toList();
 
   /// `sub_type` as stored, trimmed; missing, non-string or blank is null.
   static String? _readSubType(Object? raw) {
@@ -220,6 +255,7 @@ class StoreModel {
       productType1: productType1 ?? this.productType1,
       productType2: productType2 ?? this.productType2,
       productType3: productType3 ?? this.productType3,
+      productGroupNames: productGroupNames,
       openingHours:
           clearOpeningHours ? null : (openingHours ?? this.openingHours),
       isActive: isActive ?? this.isActive,

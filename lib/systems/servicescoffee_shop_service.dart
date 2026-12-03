@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Models/product.dart';
+import '../Models/store.dart' show StoreModel;
 import '../services/supabase/database/db_service.dart';
 import '../services/supabase/database/repositories/analytics_repository.dart';
 import '../services/supabase/database/repositories/order_repository.dart';
@@ -1319,12 +1320,10 @@ class CoffeeShopService {
         return const <String>[];
       }
 
-      final configured = <String>[
-        store['productType0']?.toString() ?? '',
-        store['productType1']?.toString() ?? '',
-        store['productType2']?.toString() ?? '',
-        store['productType3']?.toString() ?? '',
-      ].where((value) => value.trim().isNotEmpty).toSet().toList();
+      final configured = StoreModel.groupSlotsOf(store)
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .toList();
 
       if (configured.isNotEmpty) {
         return configured;

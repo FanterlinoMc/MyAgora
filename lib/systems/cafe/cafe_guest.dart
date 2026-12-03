@@ -40,6 +40,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../Models/store.dart' show StoreModel;
 import '../../Widgets/cafe_palette.dart';
 import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
@@ -253,35 +254,26 @@ class CafeGuestCashLine extends ConsumerWidget {
   }
 }
 
-// ── The four fixed groups (spec §6) ─────────────────────────────────────────
+// ── The store's groups ──────────────────────────────────────────────────────
 
-/// Exactly four, never five: "No dynamic group creation" (spec §6).
-const int cafeGuestGroupSlots = 4;
-
-/// The store's four group names, in slot order; an entry is null when that
-/// slot is unnamed.
-///
-/// Read straight from `stores."productType0..3"` — the same four columns the
-/// menu manager reads, and the same four the item migration backfills
-/// `group_index` from. `stores` is SELECT-for-all, so a guest resolves them
+/// The store's group names, in order; an entry is null when an old slot is
+/// unnamed. Same read as the menu manager's (`StoreModel.groupSlotsOf`).
+/// `stores` is SELECT-for-all, so a guest resolves them
 /// without a session. A failure costs the group rail, not the menu.
 final cafeGuestGroupNamesProvider =
     FutureProvider.autoDispose.family<List<String?>, String>((ref, storeId) async {
   final id = storeId.trim();
-  if (id.isEmpty) return const <String?>[null, null, null, null];
+  if (id.isEmpty) return const <String?>[];
   try {
     final row = await Supabase.instance.client
         .from('stores')
         .select()
         .eq('id', id)
         .maybeSingle();
-    if (row == null) return const <String?>[null, null, null, null];
-    return <String?>[
-      for (var slot = 0; slot < cafeGuestGroupSlots; slot++)
-        _trimmedOrNull(row['productType$slot']),
-    ];
+    if (row == null) return const <String?>[];
+    return StoreModel.groupSlotsOf(row).map(_trimmedOrNull).toList();
   } catch (_) {
-    return const <String?>[null, null, null, null];
+    return const <String?>[];
   }
 });
 

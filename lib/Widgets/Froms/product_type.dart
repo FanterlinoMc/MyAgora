@@ -1,54 +1,31 @@
-// DIRECTION CONTRACT — naming the store's own catalogue groups. Routed at
+// DIRECTION CONTRACT — the store's own product groups. Routed at
 // `/ProductType`, and reached automatically by `_AddProductRouteGate` when an
-// owner opens `/AddProduct` with no groups named yet. Pushed from the product
-// manager's group row and the add form's empty group chooser.
+// owner opens `/AddProduct` with no groups yet. Pushed from the product
+// manager's group row and the group dropdown of both product forms.
 //
-// THERE IS NO SPEC SCREEN FOR THIS either; it extends the system through the
-//   shared parts in `merchant_form_parts.dart`.
+// THERE IS NO SPEC SCREEN FOR THIS; it extends the system through the shared
+//   parts in `merchant_form_parts.dart`.
 //
-// WHAT THESE FOUR WORDS ARE. They are written to `stores.product_type0..3` and
-//   they are the store's own filing: the tabs in the product manager, and the
-//   value `products.category` is set to when a product is listed. They are NOT
-//   the store's category, and they do not decide fulfilment — the panel here
-//   says so, because the screen this replaced showed a DELIVERY / IN_STORE
-//   badge directly above these four fields with nothing explaining that the
-//   badge was a readout of a different setting entirely.
+// GROUPS ARE RECORDS (CTO, 2026-12-02: "changing or editing the groups should
+//   be applied to the whole products under that group"). This was four text
+//   boxes saved onto the store row, and a rename left the products behind.
+//   Now each group is a row with its own Rename and Delete, saved at once by a
+//   server function that carries its products along (`ProductGroupRepository`).
+//   A group with products asks where they go before it is deleted. The last
+//   group cannot be deleted. At most 20.
 //
-// A REPAIR, NOT A RESTYLE. A returning owner could not save this screen. The
-//   load populates the four controllers and the provider but never told
-//   [ValidatorProvider], whose `productType0` starts `false` — so an owner
-//   looking at their own pre-filled categories, changing nothing, pressed Save
-//   and was told "Please enter at least one category". The load now validates
-//   what it populated, the way the store setup step's `_syncAllToValidators`
-//   does, and a `ref.listen` covers the case where the categories arrive after
-//   the first frame (the original read them once, in a post-frame callback,
-//   and if the stream had not resolved by then nothing was ever populated).
+// THERE IS NO SAVE BUTTON, because nothing here waits to be saved. "Done"
+//   leaves (`_leave`): at the gate it refreshes `getStore` so the gate rebuilds
+//   into the add form; pushed, it pops; on a cold link it opens the manager.
 //
-// ALSO REMOVED: "Step 3 of 3: Product Categories". Onboarding is two steps and
-//   this screen is not one of them — it is not in the onboarding branch of the
-//   router at all. Claiming to be step 3 of a 3-step flow was simply untrue.
+// NAMES are title-cased like before (`TextNormalizer`), because the storefront
+//   prints its tabs that way.
 //
-// AFTER A SAVE (2026-11-30). This used to `go('/Dashboard')`, which wiped the
-//   stack: an owner sent here by the `/AddProduct` gate landed on Insights
-//   instead of the add form, and one who came from the manager lost it. Now
-//   `_leaveAfterSave`: at the gate it refreshes `getStore` so the gate rebuilds
-//   into the add form; pushed, it pops back; on a cold link it opens the
-//   manager.
-//
-// THE MODEL PANEL reads the owner's store (`dashboardStoreProvider`), not the
-//   store form's `selectedCategoryProvider`, which is null unless that form
-//   ran this session, so every store was told "delivery".
-//
-// WHAT WAS NOT TOUCHED: `createProductType`, the invalidation of
-//   `getStoreProductCategories`, the per-field normalisation through
-//   `TextNormalizer`, and `validateProductType`'s own index rules (0 required,
-//   1–3 optional).
-//
-// WIDTHS: the frame owns them. The four fields used to be a hard
-//   `MyTextfiled(width: 400)`, which overflows a 320 viewport by 116 before
-//   the page inset is counted; they are now full-width in the capped column.
+// THE MODEL PANEL says the groups do not decide fulfilment. It reads the
+//   owner's store (`dashboardStoreProvider`).
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:myagoraz/helpers/streams_providers.dart'
@@ -56,18 +33,38 @@ import 'package:myagoraz/helpers/streams_providers.dart'
 
 import '../../Models/store.dart';
 import '../../core/utils/store_type_resolver.dart' as resolver;
-import '../../helpers/change_notifiiers.dart';
+import '../../helpers/app_logger.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../helpers/text_normalizer.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/language_provider.dart';
-import '../../providers/product_provider.dart';
-import '../../providers/validator_provider.dart';
+import '../../providers/repository_providers.dart';
+import '../../services/event_bus/app_event_bus.dart';
+import '../../services/supabase/database/repositories/product_group_repository.dart';
+import '../../ui/checkout/checkout_data.dart' show latinInt;
 import '../../ui/pages/explore/category_theme.dart';
 import '../../ui/store/components/dashboard_data.dart';
 import '../design_tokens.dart';
 import 'merchant_form_parts.dart';
+
+final _groupRepositoryProvider =
+    Provider<ProductGroupRepository>((ref) => ProductGroupRepository());
+
+/// The signed-in owner's store id and its groups; null when they have none.
+final _ownerGroupsProvider = FutureProvider.autoDispose<
+    ({String storeId, List<ProductGroup> groups})?>((ref) async {
+  final userId = ref.watch(authStateStraem).valueOrNull?.uid;
+  if (userId == null) return null;
+  final stores =
+      await ref.watch(storeRepositoryProvider).getOwnerStores(userId);
+  if (stores.isEmpty) return null;
+  final storeId = stores.first.id;
+  return (
+    storeId: storeId,
+    groups: await ref.watch(_groupRepositoryProvider).getGroups(storeId),
+  );
+});
 
 class ProductType extends ConsumerStatefulWidget {
   const ProductType({super.key});
@@ -77,139 +74,146 @@ class ProductType extends ConsumerStatefulWidget {
 }
 
 class _ProductTypeState extends ConsumerState<ProductType> {
-  final TextEditingController _productTypeController0 = TextEditingController();
-  final TextEditingController _productTypeController1 = TextEditingController();
-  final TextEditingController _productTypeController2 = TextEditingController();
-  final TextEditingController _productTypeController3 = TextEditingController();
+  final TextEditingController _newName = TextEditingController();
 
-  final FocusNode _focus0 = FocusNode();
-  final FocusNode _focus1 = FocusNode();
-  final FocusNode _focus2 = FocusNode();
-  final FocusNode _focus3 = FocusNode();
+  /// Shown under the new-group field.
+  String? _newNameError;
 
-  bool _isLoading = false;
-
-  /// True once the owner has pressed Save. Field errors are shown only after
-  /// that, for the reason the store setup step gives.
-  bool _submitted = false;
-
-  /// True once the stored groups have been read into the controllers, so the
-  /// listener below cannot overwrite typing.
-  bool _loaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Pre-populate with existing categories if available
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadExistingCategories();
-    });
-  }
-
-  Future<void> _loadExistingCategories() async {
-    if (_loaded) return;
-    final categoriesAsync = ref.read(getStoreProductCategories);
-    final snapshot = categoriesAsync.valueOrNull;
-    if (snapshot != null && snapshot.docs.isNotEmpty) {
-      final data = snapshot.docs.first.data();
-      setState(() {
-        _loaded = true;
-        _productTypeController0.text = data['productType0'] ?? '';
-        _productTypeController1.text = data['productType1'] ?? '';
-        _productTypeController2.text = data['productType2'] ?? '';
-        _productTypeController3.text = data['productType3'] ?? '';
-
-        // Also update the provider
-        final product = ref.read(productTypePro);
-        product.changeProductType0(_productTypeController0.text);
-        product.changeProductType1(_productTypeController1.text);
-        product.changeProductType2(_productTypeController2.text);
-        product.changeProductType3(_productTypeController3.text);
-      });
-
-      // …and the validators. Without this the form refused to save categories
-      // the owner could see in front of them: `isProductType0Valid` starts
-      // false and only a keystroke ever set it.
-      _syncValidators();
-    }
-  }
-
-  void _syncValidators() {
-    final validators = ref.read(validatorProvider);
-    validators.validateProductType(_productTypeController0.text, 0);
-    validators.validateProductType(_productTypeController1.text, 1);
-    validators.validateProductType(_productTypeController2.text, 2);
-    validators.validateProductType(_productTypeController3.text, 3);
-  }
-
-  void _showFeedback(BuildContext context, String message, bool isSuccess) {
-    if (isSuccess) {
-      SnackBarHelper.success(context, message);
-    } else {
-      SnackBarHelper.error(context, message);
-    }
-  }
-
-  void _clearForm() {
-    _productTypeController0.clear();
-    _productTypeController1.clear();
-    _productTypeController2.clear();
-    _productTypeController3.clear();
-  }
+  /// One change at a time; every control is off while it runs.
+  bool _busy = false;
 
   @override
   void dispose() {
-    _productTypeController0.dispose();
-    _productTypeController1.dispose();
-    _productTypeController2.dispose();
-    _productTypeController3.dispose();
-    _focus0.dispose();
-    _focus1.dispose();
-    _focus2.dispose();
-    _focus3.dispose();
+    _newName.dispose();
     super.dispose();
   }
 
-  void _focusNext(FocusNode node) {
+  String _messageFor(AppLocalizations l10n, Object error) =>
+      switch (ProductGroupRepository.refusalOf(error)) {
+        ProductGroupRefusal.nameLength => l10n.productGroupsNameLength,
+        ProductGroupRefusal.nameTaken => l10n.productGroupsNameTaken,
+        ProductGroupRefusal.limit =>
+          l10n.productGroupsLimit(latinInt(ProductGroupRepository.maxGroups)),
+        ProductGroupRefusal.other => l10n.productTypesSaveFailed,
+      };
+
+  /// Runs one change, then re-reads everything that shows groups. Returns the
+  /// message of what went wrong, or null.
+  Future<String?> _change(
+    AppLocalizations l10n,
+    String storeId,
+    Future<void> Function(ProductGroupRepository repo) change,
+  ) async {
+    if (_busy) return l10n.productTypesSaveFailed;
+    setState(() => _busy = true);
+    String? problem;
+    try {
+      await change(ref.read(_groupRepositoryProvider));
+    } catch (e) {
+      AppLogger.error('Product group change failed: $e');
+      problem = _messageFor(l10n, e);
+    }
+    if (!mounted) return problem;
+    setState(() => _busy = false);
+    // After a failure too: another device may have changed the list.
+    ref.invalidate(_ownerGroupsProvider);
+    ref.invalidate(getStoreProductCategories);
+    ref.read(eventBusProvider).emit(StoreUpdatedEvent(storeId));
+    return problem;
+  }
+
+  Future<void> _add(AppLocalizations l10n, String storeId) async {
+    if (_busy) return;
+    final name = TextNormalizer.normalizeForStorage(_newName.text);
+    if (name.length < ProductGroupRepository.minNameLength) {
+      setState(() => _newNameError = l10n.productGroupsNameLength);
+      return;
+    }
+    final problem =
+        await _change(l10n, storeId, (repo) => repo.add(storeId, name));
     if (!mounted) return;
-    FocusScope.of(context).requestFocus(node);
+    if (problem == null) _newName.clear();
+    setState(() => _newNameError = problem);
+  }
+
+  Future<void> _rename(
+      AppLocalizations l10n, String storeId, ProductGroup group) async {
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDialog(group: group),
+    );
+    if (typed == null || !mounted) return;
+    final name = TextNormalizer.normalizeForStorage(typed);
+    if (name == group.name) return;
+    _report(
+      await _change(l10n, storeId, (repo) => repo.rename(group.id, name)),
+      l10n,
+    );
+  }
+
+  Future<void> _delete(
+    AppLocalizations l10n,
+    String storeId,
+    ProductGroup group,
+    List<ProductGroup> groups,
+  ) async {
+    final answer = await showDialog<({String? moveTo})>(
+      context: context,
+      builder: (_) => _DeleteDialog(
+        group: group,
+        others: <ProductGroup>[
+          for (final other in groups)
+            if (other.id != group.id) other,
+        ],
+      ),
+    );
+    if (answer == null || !mounted) return;
+    _report(
+      await _change(
+        l10n,
+        storeId,
+        (repo) => repo.delete(group.id, moveTo: answer.moveTo),
+      ),
+      l10n,
+    );
+  }
+
+  Future<void> _moveUp(
+    AppLocalizations l10n,
+    String storeId,
+    List<ProductGroup> groups,
+    int index,
+  ) async {
+    final ids = <String>[for (final group in groups) group.id];
+    ids.insert(index - 1, ids.removeAt(index));
+    final problem =
+        await _change(l10n, storeId, (repo) => repo.reorder(storeId, ids));
+    if (problem != null) _report(problem, l10n);
+  }
+
+  void _report(String? problem, AppLocalizations l10n) {
+    if (!mounted) return;
+    if (problem == null) {
+      SnackBarHelper.success(context, l10n.productTypesSaved);
+    } else {
+      SnackBarHelper.error(context, problem);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-    final product = ref.watch(productTypePro);
-    final validators = ref.watch(validatorProvider);
-
-    // The stored groups may resolve after the first frame; the post-frame read
-    // in `initState` would then find nothing and the owner would be shown an
-    // empty form over categories they had already named.
-    ref.listen(getStoreProductCategories, (previous, next) {
-      if (!_loaded && next.hasValue) {
-        _loadExistingCategories();
-      }
-    });
-
-    // The stored groups could not be read and none were loaded: the fields
-    // below would be an empty form over groups the owner already named, and
-    // Save would overwrite all four with it. Say so, offer the read again, and
-    // `_onSave` refuses until it succeeds (the listener above then fills in).
-    final bool categoriesFailed =
-        !_loaded && ref.watch(getStoreProductCategories).hasError;
-
-    String? errorFor(bool isValid) {
-      if (!_submitted || isValid) return null;
-      return l10n.productTypesTooShort;
-    }
+    final ownerGroups = ref.watch(_ownerGroupsProvider);
+    final hasGroups = ownerGroups.valueOrNull?.groups.isNotEmpty ?? false;
 
     return MerchantFormFrame(
       title: l10n.productTypesTitle,
       subtitle: l10n.productTypesSubtitle,
-      // Pushed from the manager and the add form, so a back arrow whenever
-      // there is somewhere to go back to (at the `/AddProduct` gate it leaves
-      // the add form, which is what back means there too).
+      // Pushed from the manager and the product forms, so a back arrow
+      // whenever there is somewhere to go back to (at the `/AddProduct` gate
+      // it leaves the add form, which is what back means there too).
       onBack: Navigator.of(context).canPop() ? () => context.pop() : null,
-      footer: _buildFooter(l10n, validators),
+      footer: _buildFooter(l10n, hasGroups),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -218,8 +222,14 @@ class _ProductTypeState extends ConsumerState<ProductType> {
             title: l10n.productTypesSection,
             note: l10n.productTypesSectionNote,
             showRule: false,
-            children: <Widget>[
-              if (categoriesFailed) ...<Widget>[
+            children: ownerGroups.when(
+              // The list stays up while a change re-reads it.
+              skipLoadingOnRefresh: true,
+              loading: () => const <Widget>[
+                LinearProgressIndicator(minHeight: AgoraTokens.bar4),
+              ],
+              // A failed read is not "no groups": say so, offer it again.
+              error: (Object e, StackTrace s) => <Widget>[
                 MerchantNote(
                   text: l10n.errorLoadingCategories,
                   color: Theme.of(context).colorScheme.error,
@@ -227,74 +237,13 @@ class _ProductTypeState extends ConsumerState<ProductType> {
                 MerchantPanelAction(
                   label: l10n.retry,
                   icon: Icons.refresh_rounded,
-                  onPressed: () => ref.invalidate(getStoreProductCategories),
+                  onPressed: () => ref.invalidate(_ownerGroupsProvider),
                 ),
               ],
-              MerchantTextField(
-                controller: _productTypeController0,
-                focusNode: _focus0,
-                label: l10n.productTypesSlotFirst,
-                hint: l10n.productTypesHintFirst,
-                helper: l10n.storeSetupRequired,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _focusNext(_focus1),
-                errorText: errorFor(validators.isProductType0Valid),
-                onChanged: (String value) {
-                  final normalizedName =
-                      TextNormalizer.normalizeForStorage(value);
-                  product.changeProductType0(normalizedName);
-                  validators.validateProductType(value, 0);
-                },
-              ),
-              MerchantTextField(
-                controller: _productTypeController1,
-                focusNode: _focus1,
-                label: l10n.productTypesSlotSecond,
-                hint: l10n.productTypesHintSecond,
-                helper: l10n.storeSetupOptional,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _focusNext(_focus2),
-                errorText: errorFor(validators.isProductType1Valid),
-                onChanged: (String value) {
-                  final normalizedName =
-                      TextNormalizer.normalizeForStorage(value);
-                  product.changeProductType1(normalizedName);
-                  validators.validateProductType(value, 1);
-                },
-              ),
-              MerchantTextField(
-                controller: _productTypeController2,
-                focusNode: _focus2,
-                label: l10n.productTypesSlotThird,
-                hint: l10n.productTypesHintThird,
-                helper: l10n.storeSetupOptional,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _focusNext(_focus3),
-                errorText: errorFor(validators.isProductType2Valid),
-                onChanged: (String value) {
-                  final normalizedName =
-                      TextNormalizer.normalizeForStorage(value);
-                  product.changeProductType2(normalizedName);
-                  validators.validateProductType(value, 2);
-                },
-              ),
-              MerchantTextField(
-                controller: _productTypeController3,
-                focusNode: _focus3,
-                label: l10n.productTypesSlotFourth,
-                hint: l10n.productTypesHintFourth,
-                helper: l10n.storeSetupOptional,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                errorText: errorFor(validators.isProductType3Valid),
-                onChanged: (String value) {
-                  final normalizedName =
-                      TextNormalizer.normalizeForStorage(value);
-                  product.changeProductType3(normalizedName);
-                  validators.validateProductType(value, 3);
-                },
-              ),
-            ],
+              data: (data) => data == null
+                  ? <Widget>[MerchantNote(text: l10n.errorLoadingCategories)]
+                  : _buildGroups(l10n, data.storeId, data.groups),
+            ),
           ),
           MerchantSection(
             title: l10n.productFulfilmentLabel,
@@ -305,14 +254,65 @@ class _ProductTypeState extends ConsumerState<ProductType> {
     );
   }
 
+  List<Widget> _buildGroups(
+    AppLocalizations l10n,
+    String storeId,
+    List<ProductGroup> groups,
+  ) {
+    return <Widget>[
+      for (var i = 0; i < groups.length; i++)
+        _GroupRow(
+          group: groups[i],
+          onRename: _busy ? null : () => _rename(l10n, storeId, groups[i]),
+          onMoveUp: _busy || i == 0
+              ? null
+              : () => _moveUp(l10n, storeId, groups, i),
+          showMoveUp: i > 0,
+          // The last group stays: every product needs one.
+          onDelete: _busy || groups.length < 2
+              ? null
+              : () => _delete(l10n, storeId, groups[i], groups),
+          showDelete: groups.length > 1,
+        ),
+      if (groups.length >= ProductGroupRepository.maxGroups)
+        MerchantNote(
+          text: l10n.productGroupsLimit(
+              latinInt(ProductGroupRepository.maxGroups)),
+        )
+      else ...<Widget>[
+        MerchantTextField(
+          controller: _newName,
+          label: l10n.productGroupsAddLabel,
+          hint: l10n.productTypesHintFirst,
+          errorText: _newNameError,
+          textInputAction: TextInputAction.done,
+          inputFormatters: <TextInputFormatter>[
+            LengthLimitingTextInputFormatter(
+                ProductGroupRepository.maxNameLength),
+          ],
+          onChanged: (_) {
+            if (_newNameError != null) setState(() => _newNameError = null);
+          },
+          onSubmitted: (_) => _add(l10n, storeId),
+        ),
+        MerchantPanelAction(
+          label: l10n.productGroupsAddAction,
+          icon: Icons.add_rounded,
+          isPrimary: true,
+          onPressed: _busy ? null : () => _add(l10n, storeId),
+        ),
+      ],
+    ];
+  }
+
   /// What the store's *category* decides, stated where an owner naming groups
-  /// might otherwise assume these four words decide it.
+  /// might otherwise assume these words decide it.
   ///
   /// The readout is the rule `AddProduct._handleSubmit` writes with: the
   /// owner's store's own `product_type` when it holds one of the two words,
-  /// otherwise `resolveProductType` of the store's category. The store is the
-  /// owner's own (`dashboardStoreProvider`). Until it is known, only the note
-  /// is drawn: no fulfilment is claimed that was not read.
+  /// otherwise `resolveProductType` of the store's category. Until the store
+  /// is known, only the note is drawn: no fulfilment is claimed that was not
+  /// read.
   Widget _buildModelPanel(AppLocalizations l10n) {
     final colorScheme = Theme.of(context).colorScheme;
     final StoreModel? store = ref.watch(dashboardStoreProvider).valueOrNull;
@@ -340,9 +340,6 @@ class _ProductTypeState extends ConsumerState<ProductType> {
             title: isDelivery
                 ? l10n.productTypesModelDelivery
                 : l10n.productTypesModelInStore,
-            // The two states used to be raw `Colors.blue` and `Colors.orange`,
-            // neither of which is in the system and neither of which is legible
-            // in both themes.
             tint: colorScheme.primary,
           ),
           if (category.trim().isNotEmpty) ...<Widget>[
@@ -361,19 +358,19 @@ class _ProductTypeState extends ConsumerState<ProductType> {
     );
   }
 
-  Widget _buildFooter(AppLocalizations l10n, ValidatorProvider validators) {
+  Widget _buildFooter(AppLocalizations l10n, bool hasGroups) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         MerchantPrimaryButton(
-          label: l10n.productTypesSaveAction,
-          isBusy: _isLoading,
-          onPressed: () => _onSave(l10n, validators),
+          label: l10n.done,
+          isBusy: _busy,
+          onPressed: hasGroups ? _leave : null,
         ),
-        // "Next: list your first product" is true only at the `/AddProduct`
-        // gate, where a save rebuilds the route into the add form.
-        if (!_isLoading && _atAddProductGate()) ...<Widget>[
+        // True only at the `/AddProduct` gate, where leaving rebuilds the
+        // route into the add form.
+        if (hasGroups && !_busy && _atAddProductGate()) ...<Widget>[
           const SizedBox(height: kMerchantControlGap),
           Align(
             alignment: Alignment.center,
@@ -382,50 +379,6 @@ class _ProductTypeState extends ConsumerState<ProductType> {
         ],
       ],
     );
-  }
-
-  /// The shipped save sequence, unchanged apart from the `_submitted` flag and
-  /// the localised wording.
-  Future<void> _onSave(
-      AppLocalizations l10n, ValidatorProvider validators) async {
-    if (_isLoading) return;
-
-    // `createProductType` writes all four `productType*` columns from what is
-    // typed here. With the stored groups unread, that would replace them.
-    if (!_loaded && ref.read(getStoreProductCategories).hasError) {
-      _showFeedback(context, l10n.errorLoadingCategories, false);
-      return;
-    }
-
-    if (!_submitted && mounted) setState(() => _submitted = true);
-    _syncValidators();
-
-    if (!_validateForm(validators)) {
-      _showFeedback(context, l10n.productTypesAtLeastOne, false);
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    try {
-      final product = ref.read(productTypePro);
-      await product.createProductType();
-      if (context.mounted) {
-        _showFeedback(context, l10n.productTypesSaved, true);
-      }
-      _clearForm();
-      if (context.mounted) {
-        ref.invalidate(getStoreProductCategories);
-        _leaveAfterSave();
-      }
-    } catch (e) {
-      if (context.mounted) {
-        _showFeedback(context, l10n.productTypesSaveFailed, false);
-      }
-    } finally {
-      if (context.mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
   }
 
   /// True when this screen is drawn by `_AddProductRouteGate` (router.dart)
@@ -438,13 +391,10 @@ class _ProductTypeState extends ConsumerState<ProductType> {
     }
   }
 
-  /// Where a saved owner goes. At the gate: nowhere; `getStore` is refreshed
-  /// (it never refreshes itself), and the gate watching it rebuilds into the
-  /// add form the owner asked for. Pushed (from the manager or the add form):
-  /// back there; both read `getStoreProductCategories`, invalidated by the
-  /// caller. A cold link with nothing beneath: the product manager.
-  void _leaveAfterSave() {
-    if (!mounted) return;
+  /// At the gate: `getStore` is refreshed (it never refreshes itself), and the
+  /// gate watching it rebuilds into the add form. Pushed: back. A cold link
+  /// with nothing beneath: the product manager.
+  void _leave() {
     if (_atAddProductGate()) {
       ref.invalidate(getStore);
       return;
@@ -455,11 +405,202 @@ class _ProductTypeState extends ConsumerState<ProductType> {
       context.go('/EditProduct');
     }
   }
+}
 
-  bool _validateForm(ValidatorProvider validators) {
-    return validators.isProductType0Valid &&
-        validators.isProductType1Valid &&
-        validators.isProductType2Valid &&
-        validators.isProductType3Valid;
+/// One group: its name, how many products it holds, and what can be done.
+class _GroupRow extends ConsumerWidget {
+  const _GroupRow({
+    required this.group,
+    required this.onRename,
+    required this.onMoveUp,
+    required this.showMoveUp,
+    required this.onDelete,
+    required this.showDelete,
+  });
+
+  final ProductGroup group;
+  final VoidCallback? onRename;
+  final VoidCallback? onMoveUp;
+  final bool showMoveUp;
+  final VoidCallback? onDelete;
+  final bool showDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+
+    return MerchantPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            localizedCategoryTitle(l10n, group.name),
+            style: ref
+                .localizedStyle(kMerchantLabelStyle)
+                .copyWith(color: colorScheme.onSurface),
+          ),
+          const SizedBox(height: 2),
+          MerchantNote(
+            text: l10n.searchGridItems(
+                group.productCount, latinInt(group.productCount)),
+          ),
+          const SizedBox(height: kMerchantControlGap),
+          // A Wrap, so Arabic labels at a raised text scale fall to a second
+          // line at 320 instead of overflowing.
+          Wrap(
+            spacing: AgoraTokens.s10,
+            runSpacing: AgoraTokens.s10,
+            children: <Widget>[
+              MerchantPanelAction(
+                label: l10n.productGroupsRename,
+                onPressed: onRename,
+              ),
+              if (showDelete)
+                MerchantPanelAction(
+                  label: l10n.delete,
+                  isDanger: true,
+                  onPressed: onDelete,
+                ),
+              if (showMoveUp)
+                MerchantIconButton(
+                  icon: Icons.arrow_upward_rounded,
+                  tooltip: l10n.productGroupsMoveUp,
+                  onPressed: onMoveUp,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pops the typed name, or null when cancelled.
+class _RenameDialog extends ConsumerStatefulWidget {
+  const _RenameDialog({required this.group});
+
+  final ProductGroup group;
+
+  @override
+  ConsumerState<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends ConsumerState<_RenameDialog> {
+  late final TextEditingController _name =
+      TextEditingController(text: widget.group.name);
+  bool _tooShort = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_name.text.trim().length < ProductGroupRepository.minNameLength) {
+      setState(() => _tooShort = true);
+      return;
+    }
+    Navigator.pop(context, _name.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    return AlertDialog(
+      scrollable: true,
+      content: MerchantTextField(
+        controller: _name,
+        label: l10n.productGroupsRename,
+        helper: widget.group.productCount > 0
+            ? l10n.productGroupsRenameNote
+            : null,
+        errorText: _tooShort ? l10n.productGroupsNameLength : null,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        inputFormatters: <TextInputFormatter>[
+          LengthLimitingTextInputFormatter(
+              ProductGroupRepository.maxNameLength),
+        ],
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(onPressed: _submit, child: Text(l10n.save)),
+      ],
+    );
+  }
+}
+
+/// Pops where the group's products go (null when it has none), or null when
+/// cancelled. Delete stays off until a group with products has a destination.
+class _DeleteDialog extends ConsumerStatefulWidget {
+  const _DeleteDialog({required this.group, required this.others});
+
+  final ProductGroup group;
+  final List<ProductGroup> others;
+
+  @override
+  ConsumerState<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends ConsumerState<_DeleteDialog> {
+  String? _moveTo;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    final count = widget.group.productCount;
+    final ready = count == 0 || _moveTo != null;
+
+    return AlertDialog(
+      scrollable: true,
+      title: Text(l10n.productGroupsDeleteTitle(
+          localizedCategoryTitle(l10n, widget.group.name))),
+      content: count == 0
+          ? Text(l10n.productGroupsDeleteEmptyNote)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(l10n.productGroupsDeleteMoveNote(
+                    l10n.searchGridItems(count, latinInt(count)))),
+                const SizedBox(height: AgoraTokens.s16),
+                MerchantDropdownField(
+                  label: l10n.productGroupsMoveTo,
+                  value: _moveTo,
+                  options: <MerchantDropdownOption>[
+                    for (final other in widget.others)
+                      MerchantDropdownOption(
+                        other.id,
+                        localizedCategoryTitle(l10n, other.name),
+                      ),
+                  ],
+                  onChanged: (String? id) => setState(() => _moveTo = id),
+                ),
+              ],
+            ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: ready
+              ? () => Navigator.pop<({String? moveTo})>(
+                  context, (moveTo: _moveTo))
+              : null,
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          child: Text(l10n.delete),
+        ),
+      ],
+    );
   }
 }

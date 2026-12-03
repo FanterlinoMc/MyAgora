@@ -2011,3 +2011,6 @@ before it verified or reported anything. Everything below was checked by the lea
   - `dart.bat analyze` on the 3 files: **No issues found!**
   - No money figure changed: the KPI, chart and period code is untouched apart from colour, type helper and date digits.
 - **Not verified:** nothing was rendered, at any width or in Arabic. That covers the link's wrap at 320, and the extra stock line on the narrow (<480) manager row, which is a `Wrap`, so it drops to its own line. The pop/pushReplacement branch was read from go_router 14's API (as in `product.dart`), not run.
+
+## 2026-12-02 — lead — cafés can have up to 20 groups (CTO)
+- The menu manager, item panel, QR menu rail and category list read the store's groups through `StoreModel.groupSlotsOf` instead of four slots. `group_index` is now 0..19 and always equals the group's position. Overrides spec §6. Details in the merchant report of the same date.

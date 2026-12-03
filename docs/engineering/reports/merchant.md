@@ -1424,3 +1424,11 @@ Append-only. Newest entry at the bottom.
 - **Supersedes:** the 2026-12-01 "group is optional" rule. `_handleSubmit`'s category fallback in `product.dart` is now unreachable from the form, and the file header comments in both forms still say "group chips".
 - **Verified:** `dart analyze` clean on the three files; `team_verify.sh` PASS; live hashes match on both domains.
 - **Not verified:** nothing rendered signed in.
+
+## 2026-12-02 — lead — product groups are real records (not committed, migration not applied)
+- **Why:** the CTO: renaming a group left its products behind, and a store could not have a fifth. Approved: real records, a maximum (20), names from 2 letters, cafés too, every change applied to all the group's products.
+- **Built:** `20261202_store_product_groups.sql` (backend lane), `product_group_repository.dart`, `product_type.dart` rewritten (rename, delete with a destination, move up, add). Both product forms, the manager chips, the add gate, the store tabs and the café screens read `StoreModel.productGroups` / `groupSlotsOf`. `updateStore` no longer sends the group names. `ProductTypeManager` and the `productType*` validators are deleted.
+- **Overrides:** CAFE_SUITE_SPEC §6 "exactly four groups" and acceptance item 5 (CTO, 2026-12-02). "Rename one to free a slot" is gone.
+- **Unmigrated database:** group names still show everywhere; the groups screen says the groups could not be loaded. Apply the migration before deploying.
+- **Verified:** the migration and 41 behaviour checks on an in-process Postgres (PGlite) with a reduced schema; `dart analyze` 0 errors, 0 warnings on the touched areas; `team_verify.sh` PASS.
+- **Not verified:** nothing rendered signed in; the migration has not run on Supabase.

@@ -1093,5 +1093,8 @@ Filed by the team lead.
       - `PASS`
   - **Not verified:** nothing was run against the database. Whether 20260920 is live is taken from the lead's brief; CLAUDE.md's deploy notes still say it is unapplied, and the `to_regclass` guard covers both cases.
 
+## 2026-12-02 — lead — `20261202_store_product_groups.sql` (NOT applied)
+- `store_product_groups`, `products.group_id` NOT NULL with a same-store foreign key, `stores.product_group_names`, four owner RPCs, and triggers that keep the copies and refuse a product with no group. It stops itself if any product matches none of its store's groups. Older app versions keep working by category text. Details in the merchant report of the same date.
+
 ## 2026-12-03 — lead — unused constants removed from `supabase_config.dart`
 - `serviceRoleKey` (a `'your-service-role-key'` placeholder; a service-role key never belongs in the client) and `debugLoggingEnabled = true` (read nowhere) are deleted.

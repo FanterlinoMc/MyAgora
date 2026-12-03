@@ -196,13 +196,11 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
         ref.watch(posIsStoreOwnerProvider(widget.storeId)).asData?.value;
     final needsTableCode = qrToken == null && isOwner == false;
     final categories = ref.watch(menuCategoriesProvider(widget.storeId));
-    // The four fixed groups (spec §6): the store's own
-    // `stores."productType0..3"`, the same four slots the menu manager names
-    // and the item migration backfills `group_index` from. A store that has
-    // named none of them keeps the free-text category rail it has today.
+    // The store's own groups, the same list the menu manager shows. A store
+    // that has named none keeps the free-text category rail it has today.
     final groupNames =
         ref.watch(cafeGuestGroupNamesProvider(widget.storeId)).asData?.value ??
-            const <String?>[null, null, null, null];
+            const <String?>[];
     final selectedCategory = ref.watch(posMenuCategoryProvider);
     final menuItems = ref.watch(
       selectedCategory == null
@@ -527,16 +525,14 @@ class _MenuTitle extends ConsumerWidget {
   }
 }
 
-/// The group filter — **the four fixed groups** of spec §6, not a list that
-/// grows with whatever a category field happens to say.
+/// The group filter: the store's own groups, not a list that grows with
+/// whatever a category field happens to say.
 ///
-/// The four names are the store's own `stores."productType0..3"`, which is
-/// where the menu manager reads them and where the item migration backfills
-/// `group_index` from. They are category NAMES, and `getCategoriesStream`
+/// They are category NAMES, and `getCategoriesStream`
 /// builds every `MenuCategory` with `id == name`, so selecting one filters
 /// through the existing `menuItemsByCategoryProvider` unchanged.
 ///
-/// A store that has named none of its four slots keeps the free-text rail it
+/// A store that has named no groups keeps the free-text rail it
 /// has today: four empty chips would be worse than the categories a guest can
 /// actually use. An item whose category matches no slot is not lost either —
 /// it is on "All", which is the rail's default.
@@ -551,7 +547,7 @@ class _CategoryRail extends ConsumerWidget {
 
   final AsyncValue<List<MenuCategory>> categories;
 
-  /// The four slots, in order; an entry is null when that slot is unnamed.
+  /// The groups, in order; an entry is null when an old slot is unnamed.
   final List<String?> groupNames;
 
   final String? selectedCategoryId;
@@ -581,7 +577,7 @@ class _CategoryRail extends ConsumerWidget {
           ),
         );
 
-    // The four groups win whenever the store has named any of them.
+    // The groups win whenever the store has named any of them.
     if (groups.isNotEmpty) {
       return SizedBox(
         height: AgoraTokens.minTarget + AgoraTokens.s14,
